@@ -1,0 +1,75 @@
+/**
+ * Links to the block explorer, which shows what the network holds of
+ * an account or a transaction. Which explorer, and how its addresses
+ * are written, is a setting the server passes on (`AppInfo.explorer`).
+ *
+ * @module
+ */
+import type { AppInfo } from "../server/routes.ts";
+import { elide } from "./format.ts";
+
+/**
+ * The explorer's page of an account.
+ *
+ * @param info - What the server told the page when it opened.
+ * @param address - The account's address.
+ * @returns The page's address.
+ */
+export function addressPage(info: AppInfo, address: string): string {
+  return info.explorer.address.replace(
+    "{address}",
+    encodeURIComponent(address),
+  );
+}
+
+/**
+ * The explorer's page of a transaction.
+ *
+ * @param info - What the server told the page when it opened.
+ * @param signature - The transaction's signature.
+ * @returns The page's address.
+ */
+export function transactionPage(info: AppInfo, signature: string): string {
+  return info.explorer.transaction.replace(
+    "{signature}",
+    encodeURIComponent(signature),
+  );
+}
+
+/**
+ * Makes a link show an account, and lead to its page on the explorer.
+ *
+ * @param link - The link.
+ * @param info - What the server told the page when it opened.
+ * @param address - The account's address.
+ * @param whole - Whether to write the whole address; shortened when
+ *   `false`.
+ */
+export function showAddress(
+  link: HTMLAnchorElement,
+  info: AppInfo,
+  address: string,
+  whole = false,
+): void {
+  link.href = addressPage(info, address);
+  link.textContent = whole ? address : elide(address);
+  link.title = `${address}: opens on ${info.explorer.name}, in a new tab`;
+}
+
+/**
+ * Makes a link show a transaction, and lead to its page on the
+ * explorer.
+ *
+ * @param link - The link.
+ * @param info - What the server told the page when it opened.
+ * @param signature - The transaction's signature.
+ */
+export function showTransaction(
+  link: HTMLAnchorElement,
+  info: AppInfo,
+  signature: string,
+): void {
+  link.href = transactionPage(info, signature);
+  link.textContent = elide(signature);
+  link.title = `${signature}: opens on ${info.explorer.name}, in a new tab`;
+}

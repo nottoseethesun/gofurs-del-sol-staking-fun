@@ -1,0 +1,35 @@
+{
+  "_about": [
+    "How a transaction is budgeted, sent and followed.",
+    "`unitMarginPercent` is added to the compute units a trial run used,",
+    "and `unitHeadroom` on top of that, for the instructions some wallets",
+    "add before they sign.",
+    "`priorityFee` prices each compute unit: the given percentile of the",
+    "fees recently paid on the same accounts, kept between the two",
+    "bounds, in micro-lamports per compute unit.",
+    "`resendSeconds` is how often a signed transaction is sent again",
+    "until the chain has it. `statusSeconds` is how often its status is",
+    "read. `settleChecks` is how many reads must find no trace of a",
+    "transaction, once it can no longer land, before it is called",
+    "expired. `validBlocks` is how long a blockhash lasts when the",
+    "wallet replaced the one the app issued.",
+    "`finalitySeconds` is how long a landed transaction is watched until",
+    "its block is final. `waitSeconds` is how long the page's wait for",
+    "news is held open. `remembered` is how many transactions the app",
+    "keeps in memory."
+  ],
+  "unitMarginPercent": 20,
+  "unitHeadroom": 20000,
+  "priorityFee": {
+    "percentile": 60,
+    "minMicroLamports": 1000,
+    "maxMicroLamports": 250000
+  },
+  "resendSeconds": 3,
+  "statusSeconds": 2,
+  "settleChecks": 5,
+  "validBlocks": 150,
+  "finalitySeconds": 45,
+  "waitSeconds": 20,
+  "remembered": 50
+}

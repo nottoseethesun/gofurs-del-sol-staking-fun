@@ -1,0 +1,45 @@
+{
+  "_about": [
+    "The staking pool the app serves, and how its tokens are shown.",
+    "`program` is the staking program and `stakePool` the pool's account.",
+    "`mint` is the token the pool must take: the app refuses a pool that",
+    "takes another. Every other account is read from the pool itself.",
+    "`tokens` names each mint for display. `wrappedSolMint` is the mint",
+    "whose rewards can be unwrapped to SOL.",
+    "`burnAddresses` are owners whose holdings of the token count as",
+    "burned, and are taken out of the supply.",
+    "`receiptSlots` is how many stake slots are looked up for a wallet.",
+    "`holderLabels` names well-known accounts in the holder charts.",
+    "`buy` is the link the page offers for buying the token: its label,",
+    "and an https address holding {address} where the token's mint goes."
+  ],
+  "network": "solana-mainnet",
+  "program": "STAKEGztX7S1MUHxcQHieZhELCntb9Ys9BgUbeEtMu1",
+  "stakePool": "3RW79ZnKub3CNHpnqtCBJVD3oxUU8gpstdXvhbq7QpqP",
+  "mint": "4xnxNjLkeVoJEAUFjj5xTvkdTLGYHtrdyyXThGDFhwmr",
+  "wrappedSolMint": "So11111111111111111111111111111111111111112",
+  "buy": {
+    "label": "Buy Gofurs del Sol",
+    "url": "https://raydium.io/swap/?inputMint=sol&outputMint={address}"
+  },
+  "tokens": {
+    "4xnxNjLkeVoJEAUFjj5xTvkdTLGYHtrdyyXThGDFhwmr": {
+      "symbol": "GOFURS",
+      "name": "GOFURS Del Sol"
+    },
+    "DgUqT2QwShdoxHCq46A4mfdiRQDZzTk353mrkLjCKXkS": {
+      "symbol": "sGOFURS",
+      "name": "Staked GOFURS"
+    },
+    "So11111111111111111111111111111111111111112": {
+      "symbol": "SOL",
+      "name": "Wrapped SOL"
+    }
+  },
+  "burnAddresses": ["1nc1nerator11111111111111111111111111111111"],
+  "receiptSlots": 64,
+  "holderLabels": {
+    "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1": "Raydium liquidity pools (AMM v4 authority)",
+    "F8ySGs1wuPycTCiz9PD56j1njGj96An3Aa6kxhxgnZ1T": "Raydium concentrated-liquidity pool"
+  }
+}

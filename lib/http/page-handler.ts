@@ -1,0 +1,96 @@
+/**
+ * A local app's page and its API, as one handler. The handler goes from
+ * a `Request` to a `Response`.
+ *
+ * Every request is checked before it is routed (`guard.ts`). The check
+ * allows only GET and POST. A request's `Host` must name this machine.
+ * The check allows a change only from the app's own page. Then the
+ * page's files are served. Each page carries a Content Security Policy.
+ * The policy admits scripts, styles and images from this origin. Then
+ * the API's routes are tried in order. Anything else is a 404. A thrown
+ * error becomes its response (`respond.ts`).
+ *
+ * @module
+ */
+import type { ServerSettings } from "../config/settings.ts";
+import { isMissing } from "../storage/build-file.ts";
+import { checkSender } from "./guard.ts";
+import type { Handler } from "./node-adapter.ts";
+import { PAGE_CSP, failure, json, secured } from "./respond.ts";
+
+/** One API route: a method, a path, and what answers it. */
+export interface Route {
+  readonly method: string;
+  readonly path: RegExp;
+  readonly handle: (
+    request: Request,
+    match: RegExpExecArray,
+    url: URL,
+  ) => Promise<Response>;
+}
+
+/** One of the page's files: what it is called, and its type. */
+export interface PageFile {
+  /** The name the app reads it by. */
+  readonly file: string;
+  /** Its content type. */
+  readonly type: string;
+  /** Whether it is the page itself, which carries the CSP. */
+  readonly page?: boolean;
+}
+
+/** What a page handler serves. */
+export interface PageHandlerDeps {
+  /** The address the server listens on, which requests must name. */
+  readonly listen: ServerSettings;
+  /** The page's files, by path. */
+  readonly files: ReadonlyMap<string, PageFile>;
+  /** Reads one of the page's files. */
+  readonly read: (file: string) => Promise<Uint8Array<ArrayBuffer>>;
+  /** The API's routes, tried in order. */
+  readonly routes: ReadonlyArray<Route>;
+  /** Where an unexpected error is logged. */
+  readonly log: (line: string) => void;
+}
+
+/**
+ * Builds the handler.
+ *
+ * @param deps - The address, the page's files, the routes, the log.
+ * @returns A function from each request to its response.
+ */
+export function createPageHandler(deps: PageHandlerDeps): Handler {
+  return async (request) => {
+    try {
+      checkSender(request, deps.listen);
+      const url = new URL(request.url);
+      const served = deps.files.get(url.pathname);
+      if (served !== undefined && request.method === "GET") {
+        const headers: Record<string, string> = { "content-type": served.type };
+        if (served.page === true) {
+          headers["content-security-policy"] = PAGE_CSP;
+        }
+        try {
+          return new Response(await deps.read(served.file), {
+            headers: secured(headers),
+          });
+        } catch (error) {
+          /*- A file the build may leave out, such as the coin's logo. */
+          if (!isMissing(error)) {
+            throw error;
+          }
+          return json(404, { error: "Not found." });
+        }
+      }
+      for (const route of deps.routes) {
+        const match = route.path.exec(url.pathname);
+        if (match !== null && route.method === request.method) {
+          return await route.handle(request, match, url);
+        }
+      }
+      return json(404, { error: "Not found." });
+    } catch (error) {
+      return failure(error, deps.log);
+    }
+  };
+}

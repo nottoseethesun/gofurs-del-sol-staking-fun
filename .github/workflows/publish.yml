@@ -1,0 +1,94 @@
+# Stages a release of Gofurs del Sol Staking on npm.
+#
+# Trigger: `release: published`, which fires when the owner publishes a
+# GitHub release. It does not also watch `push: tags`: the duplicate run
+# would put a red "canceled" annotation on every release.
+#
+# The job checks out the release's tag, refuses a tag that is not the
+# version package.json names, runs the gate (`npm run check:ci`), and
+# then stages the package: `npm stage publish`. A staged version is on
+# the registry but not yet public. The owner looks it over and approves
+# it with two-factor authentication (`npm stage approve`), which makes
+# it public. So no workflow, and no token a workflow holds, can publish
+# by itself.
+#
+# No npm token is stored in this repository. The job proves to npm who
+# it is with an OpenID Connect token GitHub issues for this workflow
+# (npm's trusted publishing), and the same token signs the package's
+# provenance: a public record of the commit and the workflow that built
+# it. The owner sets the trust up once on npmjs.com, for this
+# repository and this file's name, allowing `npm stage publish` only.
+#
+# Supply-chain hardening:
+#   * Every action is named by a full commit, its release in a comment.
+#   * `persist-credentials: false` on checkout: the job never pushes.
+#   * No dependency cache: the package is built from what `npm ci`
+#     installs, never from a cache another workflow's run saved.
+#   * `npm ci --ignore-scripts`: no dependency's install script runs.
+#     `npm stage publish` runs the project's own `prepack`, which builds
+#     the page and the installed command into the package.
+
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+
+# One run for each release. A re-publish of the same tag waits for the
+# run in flight.
+concurrency:
+  group: publish-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+# Each job is given only the permissions it uses.
+permissions: {}
+
+jobs:
+  stage:
+    name: Check and stage on npm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # The OpenID Connect token for npm's trusted publishing, and for
+      # the package's provenance.
+      id-token: write
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Check out the release's tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+
+      - name: Set up Node 26
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      # A release tagged v1.2.3, or 1.2.3, must be version 1.2.3 in
+      # package.json: the tag is what people read, and the version is
+      # what npm publishes.
+      - name: Check the tag is package.json's version
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$RELEASE_TAG" != "v$version" ] && [ "$RELEASE_TAG" != "$version" ]; then
+            echo "::error::The release is tagged $RELEASE_TAG, but package.json names version $version."
+            exit 1
+          fi
+          echo "Release $RELEASE_TAG is version $version."
+
+      - name: Install npm dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Install zizmor and actionlint
+        uses: ./.github/actions/install-workflow-linters
+
+      - name: npm run check:ci
+        run: npm run check:ci
+
+      - name: Stage the package on npm
+        run: npm stage publish --provenance --access public

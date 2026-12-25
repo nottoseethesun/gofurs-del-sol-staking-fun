@@ -1,0 +1,239 @@
+/**
+ * Tests of the server's answers (`lib/http/respond.ts`): the headers
+ * every answer carries, the page's Content Security Policy, JSON
+ * bodies, and how an error becomes an answer. An error written for a
+ * person keeps its message and status. Any other error becomes one
+ * plain sentence, and nothing of it reaches the page.
+ *
+ * @module
+ */
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import {
+  HttpError,
+  PAGE_CSP,
+  failure,
+  json,
+  secured,
+} from "../lib/http/respond.ts";
+import { UserError } from "../lib/user-error.ts";
+import { PAGE_POLICY, SHARED_HEADERS } from "./helpers/http-requests.ts";
+
+/** What the page is told of an error that was not written for it. */
+const GENTLE = "Something went wrong; the server log has details.";
+
+/**
+ * Turns an error into its answer, keeping what was logged.
+ *
+ * @param error - What a handler threw.
+ * @returns The answer, and each line logged.
+ */
+function answerTo(error: unknown): {
+  readonly response: Response;
+  readonly lines: ReadonlyArray<string>;
+} {
+  const lines: Array<string> = [];
+  const response = failure(error, (line) => {
+    lines.push(line);
+  });
+  return { response, lines };
+}
+
+describe("the page's Content Security Policy", () => {
+  test("admits scripts, styles, images and requests from the page's own origin alone", () => {
+    assert.equal(PAGE_CSP, PAGE_POLICY);
+    assert.deepEqual(PAGE_CSP.split("; "), [
+      "default-src 'none'",
+      "script-src 'self'",
+      "style-src 'self'",
+      "img-src 'self'",
+      "connect-src 'self'",
+      "form-action 'none'",
+      "base-uri 'none'",
+      "frame-ancestors 'none'",
+    ]);
+  });
+
+  test("admits nothing inline, nothing evaluated and no other origin", () => {
+    for (const loose of ["unsafe-inline", "unsafe-eval", "*", "data:"]) {
+      assert.equal(PAGE_CSP.includes(loose), false, loose);
+    }
+    assert.doesNotMatch(PAGE_CSP, /https?:/);
+  });
+});
+
+describe("secured", () => {
+  test("every answer forbids sniffing and framing, sends no referrer, and is never cached", () => {
+    const headers = secured({});
+    for (const [name, value] of SHARED_HEADERS) {
+      assert.equal(headers.get(name), value, name);
+    }
+  });
+
+  test("an answer's own headers are kept", () => {
+    const headers = secured({ "content-type": "text/css", allow: "GET" });
+    assert.equal(headers.get("content-type"), "text/css");
+    assert.equal(headers.get("allow"), "GET");
+  });
+
+  test("an answer's own headers cannot loosen the shared ones", () => {
+    const headers = secured({
+      "X-Frame-Options": "ALLOWALL",
+      "Cache-Control": "public, max-age=3600",
+      "x-content-type-options": "sniff",
+    });
+    for (const [name, value] of SHARED_HEADERS) {
+      assert.equal(headers.get(name), value, name);
+    }
+  });
+
+  test("no answer grants another origin anything", () => {
+    const names = [...secured({}).keys(), ...json(200, {}).headers.keys()];
+    assert.deepEqual(
+      names.filter((name) => name.startsWith("access-control-")),
+      [],
+    );
+  });
+});
+
+describe("json", () => {
+  test("sends a value as JSON, with its status, its type and the shared headers", async () => {
+    const response = json(201, { made: true, list: [1, "two", null] });
+    assert.equal(response.status, 201);
+    assert.equal(
+      response.headers.get("content-type"),
+      "application/json; charset=utf-8",
+    );
+    for (const [name, value] of SHARED_HEADERS) {
+      assert.equal(response.headers.get(name), value, name);
+    }
+    assert.equal(await response.text(), '{"made":true,"list":[1,"two",null]}');
+  });
+
+  test("sends a bigint as a decimal string, however deep and however large", async () => {
+    const response = json(200, {
+      lamports: 10n,
+      list: [2n ** 64n],
+      nested: { owed: -5n },
+    });
+    assert.deepEqual(await response.json(), {
+      lamports: "10",
+      list: ["18446744073709551616"],
+      nested: { owed: "-5" },
+    });
+  });
+
+  test("carries headers of its own, which cannot change its type", () => {
+    const response = json(
+      405,
+      { error: "No." },
+      { allow: "GET, POST", "content-type": "text/html" },
+    );
+    assert.equal(response.headers.get("allow"), "GET, POST");
+    assert.equal(
+      response.headers.get("content-type"),
+      "application/json; charset=utf-8",
+    );
+  });
+});
+
+describe("HttpError", () => {
+  test("is an error for the person, with status 400 unless told otherwise", () => {
+    const plain = new HttpError("Fix this.");
+    assert.ok(plain instanceof UserError);
+    assert.equal(plain.name, "HttpError");
+    assert.equal(plain.message, "Fix this.");
+    assert.equal(plain.status, 400);
+    assert.deepEqual(plain.headers, {});
+    const full = new HttpError("Not that.", 405, { allow: "GET" });
+    assert.equal(full.status, 405);
+    assert.deepEqual(full.headers, { allow: "GET" });
+  });
+});
+
+describe("failure", () => {
+  test("an error written for the person keeps its message and its status", async () => {
+    const { response, lines } = answerTo(new UserError("Fix this."));
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: "Fix this." });
+    assert.deepEqual(lines, []);
+    const gone = answerTo(new HttpError("No such transaction.", 404));
+    assert.equal(gone.response.status, 404);
+    assert.deepEqual(await gone.response.json(), {
+      error: "No such transaction.",
+    });
+    assert.deepEqual(gone.lines, []);
+  });
+
+  test("one the operator must look at is logged as well, by its message alone", async () => {
+    for (const status of [500, 503]) {
+      const { response, lines } = answerTo(
+        new UserError("Repair that.", status),
+      );
+      assert.equal(response.status, status);
+      assert.deepEqual(await response.json(), { error: "Repair that." });
+      assert.deepEqual(lines, ["[http] Repair that."]);
+    }
+  });
+
+  test("an HTTP error's own headers reach the answer, beside the shared ones", () => {
+    const { response } = answerTo(
+      new HttpError("Not that method.", 405, { allow: "GET, POST" }),
+    );
+    assert.equal(response.status, 405);
+    assert.equal(response.headers.get("allow"), "GET, POST");
+    for (const [name, value] of SHARED_HEADERS) {
+      assert.equal(response.headers.get(name), value, name);
+    }
+  });
+
+  test("any other error is answered with one plain sentence, and nothing of the error", async () => {
+    const bug = new Error(
+      "connect ECONNREFUSED 10.1.2.3:8899 reading /srv/app/data/pool.bin",
+    );
+    const { response, lines } = answerTo(bug);
+    assert.equal(response.status, 500);
+    const text = await response.text();
+    assert.equal(text, JSON.stringify({ error: GENTLE }));
+    for (const leak of ["ECONNREFUSED", "10.1.2.3", "/srv/", "    at "]) {
+      assert.equal(text.includes(leak), false, leak);
+    }
+    for (const [name, value] of SHARED_HEADERS) {
+      assert.equal(response.headers.get(name), value, name);
+    }
+    assert.equal(lines.length, 1);
+    const [line = ""] = lines;
+    assert.ok(line.startsWith("[http] internal error: Error: connect ECONN"));
+    assert.match(line, /\n\s+at /, "the log keeps the stack");
+  });
+
+  test("an error of a kind of its own, not written for the person, is answered the same way", async () => {
+    const { response, lines } = answerTo(new TypeError("x is not a function"));
+    assert.equal(response.status, 500);
+    assert.deepEqual(await response.json(), { error: GENTLE });
+    assert.equal(lines.length, 1);
+  });
+
+  test("a thrown value that is no error is answered the same way, and logged as text", async () => {
+    const thrown: ReadonlyArray<readonly [unknown, string]> = [
+      ["a string", "[http] internal error: a string"],
+      [404, "[http] internal error: 404"],
+      [null, "[http] internal error: null"],
+      [undefined, "[http] internal error: undefined"],
+    ];
+    for (const [value, logged] of thrown) {
+      const { response, lines } = answerTo(value);
+      assert.equal(response.status, 500);
+      assert.deepEqual(await response.json(), { error: GENTLE });
+      assert.deepEqual(lines, [logged]);
+    }
+  });
+
+  test("an error that has lost its stack is logged by its message", () => {
+    const bare = new Error("no trace");
+    Object.defineProperty(bare, "stack", { value: undefined });
+    const { response, lines } = answerTo(bare);
+    assert.equal(response.status, 500);
+    assert.deepEqual(lines, ["[http] internal error: no trace"]);
+  });
+});

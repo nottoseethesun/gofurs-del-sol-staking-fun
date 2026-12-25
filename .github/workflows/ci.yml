@@ -1,0 +1,79 @@
+# Continuous integration for Gofurs del Sol Staking, on each pull request
+# and push to main.
+#
+# One job, on Node 26, the lowest version the app runs on (package.json's
+# `engines`), runs `npm run check:ci`: the gate the CI protocol requires
+# locally, `npm run check` (docs/claude/CLAUDE-CI.md), without its
+# optional last step, `npm run spec`, the Spin models. No workflow runs
+# them: they need more memory than a free runner has, so they run on the
+# developer's machine only.
+#
+# CI does NOT re-list the individual tools. A second list would drift
+# from the npm scripts, and a tool would silently stop running in one of
+# them while both still reported success. security-audit.yml repeats
+# four of the same npm scripts as jobs of their own, so each one shows
+# as its own status check.
+#
+# No tool is pinned (docs/engineering.md, "Dependencies"): each run
+# installs what package-lock.json names, and the newest release of each
+# workflow linter. Each action a step uses is named by the exact commit
+# of one of its releases, the release in a comment beside it, since a
+# tag can be moved.
+#
+# So CI runs the gate but the Spin models, on the app's lowest Node.
+
+name: CI
+run-name: CI on ${{ github.head_ref || github.ref_name }}
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A newer push to the same ref cancels the older run still in flight.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Each job is given only the permissions it uses.
+permissions: {}
+
+jobs:
+  check:
+    name: Check (Node 26)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node 26
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+          cache: npm
+
+      # `npm ci` installs from package-lock.json exactly. It is the only
+      # command that verifies the lockfile can reproduce the tree; the
+      # local gate never does, because it runs against node_modules
+      # already on disk. `--ignore-scripts` leaves out the project's own
+      # install-time build, which would fetch the coin's logo from its
+      # host: the gate builds the page itself, without the logo
+      # (`npm run lint:html`), and no test needs a built page.
+      - name: Install npm dependencies
+        run: npm ci --ignore-scripts
+
+      # The gate's lint runs zizmor and actionlint over the workflows:
+      # the newest release of each, checked by its SHA-256
+      # (.github/actions/install-workflow-linters).
+      - name: Install zizmor and actionlint
+        uses: ./.github/actions/install-workflow-linters
+
+      - name: npm run check:ci
+        run: npm run check:ci

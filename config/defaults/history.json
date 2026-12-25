@@ -1,0 +1,39 @@
+{
+  "_about": [
+    "The reads of the chain's past. What an account holds now does",
+    "not say when it was made, by which transaction, or what it has",
+    "paid. Those come from the list of an account's past",
+    "transactions, and from the transactions themselves.",
+    "`pages` is the most pages of one account's list that are read;",
+    "a page lists 1,000 transactions. `retrySeconds` is how long",
+    "after a read of the pool's past fails it is tried again.",
+    "A wallet's stakes are numbered from 0, and a number is used",
+    "again once its stake is unstaked. The app looks at each number",
+    "in turn for past stakes, and stops after `unusedNumbersToStop`",
+    "numbers in a row that were never used.",
+    "`cacheMinutes` is how long a wallet's past is kept before it is",
+    "read again. A past transaction never changes, so each is read",
+    "once; `transactionsKept` is how many are kept in memory, and the",
+    "most that one read of a wallet takes.",
+    "An rpc endpoint paces these reads (`heavyMethods` in rpc.json),",
+    "so the first read of a wallet with many past stakes takes a",
+    "while: about a second and a half for each transaction.",
+    "`browser` is what the page keeps of the past in its browser's",
+    "local storage, so that the next visit reads only what is new:",
+    "the stakes and the daily counts that final transactions tell,",
+    "and never a transaction itself. `wallets` is how many wallets'",
+    "pasts it keeps, the most recently seen. `characters` is the",
+    "most characters all of it may take. At 0 the page keeps",
+    "nothing, and removes what it kept before. A browser gives one",
+    "site about five million."
+  ],
+  "pages": 20,
+  "retrySeconds": 60,
+  "unusedNumbersToStop": 2,
+  "cacheMinutes": 10,
+  "transactionsKept": 5000,
+  "browser": {
+    "wallets": 20,
+    "characters": 2000000
+  }
+}

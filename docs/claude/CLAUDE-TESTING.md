@@ -1,0 +1,224 @@
+# Testing
+
+Companion to [CLAUDE.md](../../CLAUDE.md). This document defines the
+test layers, and the tools each uses. It also defines the rules that
+protect production state from the tests.
+
+## Table of Contents
+
+- [No Mirroring](#no-mirroring)
+- [Test Layers](#test-layers)
+- [Running Tests](#running-tests)
+- [95% Coverage Regions](#95-coverage-regions)
+- [Production File Protection](#production-file-protection)
+  - [Protected files](#protected-files)
+  - [How a test keeps off them](#how-a-test-keeps-off-them)
+  - [`logs/`](#logs)
+  - [Adding new cache or config files](#adding-new-cache-or-config-files)
+  - [Vanilla state](#vanilla-state)
+  - [Test config files](#test-config-files)
+  - [Temp folders](#temp-folders)
+  - [Settings moved off what ships](#settings-moved-off-what-ships)
+  - [No outside service asked](#no-outside-service-asked)
+  - [A free port for every test that listens](#a-free-port-for-every-test-that-listens)
+- [Test Discipline](#test-discipline)
+- [TypeScript Test Patterns](#typescript-test-patterns)
+- [NEVER rules](#never-rules)
+
+---
+
+## No Mirroring
+
+**Never copy-paste a function into its test.** A "mirror" or "in-test replica" — re-expressing a function locally in the test to sidestep an import or visibility obstacle — is banned. Mirrors silently drift from the real code, so a green test says nothing about whether the code under test still works.
+
+Smell: doc comments that say `Mirror of …`, `In-test replica`, or "the mirror is small enough to keep in lockstep by inspection." If you are tempted to write one of those, stop.
+
+**Correct pattern** — when a function is private and needs a test, **extract it as a pure decision** and drive that directly. `import` the real module. If a helper is module-private and needs coverage, export it. No bundler, no `tsx` loader quirk, and no DOM obstacle justifies a local copy.
+
+Some logic is entangled with I/O or chain state: RPC round-trips, signing. There, extract only the **pure decision**, and leave the I/O in a thin wrapper. The pure decision is a function that takes state as parameters. It returns the intended action. Test the decision exhaustively; cover the wrapper once, with a fake in place of the chain.
+
+A change made purely for testability must be behavior-neutral: the wrapper still executes the same code path, it just routes the decision through an extracted function.
+
+---
+
+## Test Layers
+
+Each layer of tests has its own tool, scope and speed:
+
+| Layer                  | Tool                                 | Scope                                                                      | Speed                                             |
+| ---------------------- | ------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------- |
+| **TypeScript**         | `tsx --test` (`node:test` under tsx) | TypeScript helpers, codecs, builders                                       | A minute's limit on each test                     |
+| **Concurrency models** | Spin (`npm run spec`)                | Every interleaving of the off-chain processes, in Promela models (`spec/`) | Grows with a model's states; on this machine only |
+
+---
+
+## Running Tests
+
+```bash
+# The tests, a minute's limit on each
+npm test
+
+# Combined: lint + test + security
+npm run check
+
+# The same, then the Spin models, an optional check
+npm run check -- --spin-run
+```
+
+The gate runs `npm test` itself. **Never invoke a test runner directly — always `npm run check`.** Not `npm test`, not `tsx --test`, not `node --test`. `npm run check` runs the tests through `test:folders-kept`. That script fails a run whose tests changed a production file (below). A bare runner checks nothing. Say a test writes to a real config or cache path. The damage stays in place. The suite still exits 0, so nothing tells you.
+
+Every run of the tests passes `--test-timeout=60000`, the gate's and `npm test`'s alike. A test or hook still running after a minute fails, by name. The rest of its file runs. The limit is per test. It cannot end a test file that leaves a timer running, whose process never exits; in CI the check job's time limit does (`timeout-minutes` in `.github/workflows/ci.yml`).
+
+So run the tests through `npm run check` alone. Each test has a minute to finish.
+
+---
+
+## 95% Coverage Regions
+
+The suite as a whole keeps at least 80% line coverage. Some code is held higher: **95% of lines and 95% of branches, in each file on its own**. A file in a region cannot lean on the rest of the suite's average.
+
+The gate measures no coverage yet
+([CLAUDE-CI.md](CLAUDE-CI.md#what-npm-run-check-covers)). So neither the
+80% floor nor the 95% floor is checked. Once the gate measures coverage,
+measure a region whenever one of its files changes. Measure it from
+`npm run check`'s own report. Never measure it by invoking a test runner
+directly (see Running Tests above). In the lcov report, under a file's
+`SF:` line, each `BRDA:<line>,<block>,<branch>,<hits>` with hits `0` is
+a branch no test took.
+
+A branch no caller can reach is removed, with any test that existed only to reach it. A branch left uncovered is reachable, from data the app does not control. A test of it would pin a meaningless input as if it were correct. Each such branch is listed under its region, with why.
+
+No region is listed yet.
+
+---
+
+## Production File Protection
+
+A test never writes a production file: it points the code at a temp folder or a reader of its own (below), and never snapshots and restores an operator's file. The gate fails a run whose tests changed `config/` (`npm run test:folders-kept`). It names each file made, removed or written. The gate takes no backup. The check names the damage, and a test's own care prevents it.
+
+### Protected files
+
+Each file below is a production file, and a test never writes one. Until
+the project's runtime layout is final, this list is a sketch of what to
+expect. Update it as files appear.
+
+**App config and runtime data** — the three-tier layout: configuration,
+durable runtime data, and write-only logs never share a directory.
+
+- `config/defaults/*.json` — tracked, shipped defaults.
+- `config/overrides/*.json` — an operator's overrides. Gitignored contents, tracked `README.md`.
+- `logs/*` — write-only diagnostic output; the app never reads it back. **Not protected** — see below.
+
+**Caches (when added):** under `app-data/`, which git ignores, never
+`config/` or `tmp/`. The app keeps no durable runtime data.
+
+### How a test keeps off them
+
+- **Every path is a parameter.** A module reaches a file only through a path or a reader it is given. So only a test that names a path itself can reach the operator's files. See [CLAUDE-BEST-PRACTICES.md § Test Isolation](CLAUDE-BEST-PRACTICES.md#test-isolation).
+- **Config through a reader**, with this machine's overrides held out
+  ([Test config files](#test-config-files)).
+- **A folder of its own** for any other file ([Temp folders](#temp-folders)).
+
+### `logs/`
+
+Nothing restores a log file that a test truncates or deletes.
+
+### Adding new cache or config files
+
+When adding a new disk-backed cache or config file:
+
+1. If it's durable runtime data the app reads back later, a cache of what the chain or a service answered among it → `app-data/`, never `config/` or `tmp/`.
+2. If it's an override an operator chooses → `config/overrides/`, under the name of the default it overrides.
+3. If it's a shipped default → `config/defaults/`, one file per concern, and commit it. Its JSON Schema sits beside its loader, listed in `lib/config/file-schemas.ts`. The build and `tests/config-schema.test.ts` fail a shipped file that no schema covers, or that breaks its schema, naming the file and, where there is one, the key.
+4. If it's write-only diagnostic output → `logs/`, which no test may open from the repository's root: see above.
+5. Document new files in this file under "Protected files."
+
+### Vanilla state
+
+A test starts from the shipped defaults, never this machine's overrides:
+the config readers below hold the overrides out. No fixture copies of
+the defaults are kept: the shipped files are the defaults.
+
+### Test config files
+
+A test that needs config gives the code a reader of its own, a `ReadConfigText` (`lib/config/load.ts`):
+
+- One serves files from a map.
+- One reads the shipped defaults, with this machine's overrides held out.
+- One puts one override of the test's own on top of them.
+
+A test that needs any other file, such as a folder of overrides for `configReader` (`lib/config/read-config.ts`), makes it in a temp folder (below) and passes the path. Never the production path: nothing restores it yet.
+
+### Temp folders
+
+A run of the tests leaves no folder behind. A test that needs a folder
+makes it in the system's temp directory, named for its purpose:
+`mkdtemp(join(tmpdir(), "gofurs-<purpose>-"))`. It removes it in a
+`finally` or an `after` hook, whether its tests passed or failed.
+
+Use the system's temp directory, not the project's `tmp/`. Anything left in the project stays in the checkout. The system's directory is outside the checkout, and most systems clear it at boot. One folder per test, not one shared: the runner runs test files in parallel processes, which would overwrite one another's files.
+
+### Settings moved off what ships
+
+A test of a configured value runs on a value other than the shipped
+one: at the shipped value, code with that figure typed in passes too.
+A reader that puts the test's own value over the shipped defaults does
+that, and so does one that serves a whole config of the test's own. A
+test never writes a tracked file under `config/defaults/`. A test that
+checks the shipped values themselves, as `tests/config-schema.test.ts`
+does, reads the shipped files and moves nothing.
+
+### No outside service asked
+
+A test asks no service outside the machine. A result that depends on a third party fails when that party changes its answer, and a public rpc endpoint limits each caller's requests. The stand-ins: fakes for the chain and the rpc endpoints (`tests/helpers/`), and chain data saved in `tests/fixtures/`. One stage reaches out on purpose, the dependency audit: `npm audit`.
+
+To find a test that still asks an outside service, use a preload. Run the gate with `NODE_OPTIONS` loading it. The preload subscribes to two channels of `node:diagnostics_channel`:
+
+- `undici:request:create`, which every `fetch` passes.
+- `net.client.socket`, which every `net.connect` passes.
+
+The preload logs each request or connection that leaves loopback. Only the dependency audit should appear.
+
+### A free port for every test that listens
+
+A test that starts a server listens on port 0, so the system picks a free port, never a fixed number, however high. The system hands out high ports for outgoing connections too (32768–60999 on Linux). So another program can hold a fixed port when the test asks for it. The test then fails with nothing wrong in the code.
+
+---
+
+## Test Discipline
+
+- **Placeholder tests don't count.** `assert(true)`, empty `it.todo()`, or a body that does nothing is NOT a test. A real test calls the code under test, asserts what it returns and what it changes, and verifies post-conditions.
+- **One assertion per concept** — multiple `assert` calls are fine in one test, but each should check a distinct property. A failing assertion should tell you immediately which invariant broke.
+- **No shared mutable state between tests.** Each test sets up its own fakes and data. This covers in-process state as much as files on disk — see the in-memory-singleton rule in [CLAUDE-BEST-PRACTICES.md § Test Isolation](CLAUDE-BEST-PRACTICES.md#test-isolation).
+- **Deterministic seeds.** When tests generate keypairs or random data, use a seeded RNG so failures reproduce. Derive test keypairs from fixed bytes (Kit's `createKeyPairFromBytes`), never a fresh one per run. Keep `Date.now()` / `Math.random()` out of anything you assert on. A test that cannot be re-run to the same outcome cannot be debugged.
+- **Coverage ≥ 81%.** See [CLAUDE-BEST-PRACTICES.md § Coverage](CLAUDE-BEST-PRACTICES.md#coverage) for the rounding-variance margin.
+
+---
+
+## TypeScript Test Patterns
+
+The shape of a TypeScript test, on `node:test`:
+
+```ts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { stakeWeight } from "../lib/staking/math.ts";
+
+test("a lock-up shorter than the pool's shortest is refused", () => {
+  const rule = {
+    baseWeight: 1_000_000_000n,
+    maxWeight: 2_000_000_000n,
+    minDuration: 60n,
+    maxDuration: 120n,
+  };
+  assert.throws(() => stakeWeight(rule, 59n), RangeError);
+});
+```
+
+---
+
+## NEVER rules
+
+- **Never invoke a bare test runner** — `npm test`, `tsx --test` or `node --test`. Each bypasses the production-file check, `test:folders-kept`. See "Running Tests" above.
+- **Never run `npm run check` inside a sub-agent.** Sub-agents can be killed mid-process. A gate run killed during the tests never reports a production file they changed. Always run the full check directly in the main session where the process lifecycle is controlled.
+- **Never test against mainnet from CI.** A test asks no service outside the machine: see "No outside service asked" above.

@@ -1,0 +1,215 @@
+/**
+ * How the page writes what it shows: addresses, times, amounts,
+ * lock-ups and Sea Creature sizes.
+ *
+ * Every time is written twice, in UTC and in the browser's own time
+ * zone, each with its zone's code. A value the page does not have is
+ * written as {@link MISSING}.
+ *
+ * @module
+ */
+import { formatAmount, formatShare } from "../../../lib/format-amount.ts";
+import type { SizedShare } from "../../../lib/staking/view-types.ts";
+
+/** What stands for a value the page does not have. */
+export const MISSING = "---";
+
+/** How many seconds a day has. */
+export const DAY_SECONDS = 86_400;
+
+/** How many lamports one SOL is: nine decimal places. */
+const SOL_DECIMALS = 9;
+
+/** A token, as far as writing an amount of it needs. */
+export interface TokenText {
+  /** Its ticker. */
+  readonly symbol: string;
+  /** How many decimal places its smallest unit is. */
+  readonly decimals: number;
+}
+
+/**
+ * Shortens an address to its first and last four characters.
+ *
+ * @param address - The address.
+ * @returns Such as `4xnx…hwmr`.
+ */
+export function elide(address: string): string {
+  return address.length <= 11
+    ? address
+    : `${address.slice(0, 4)}…${address.slice(-4)}`;
+}
+
+/**
+ * Writes a time in one zone.
+ *
+ * @param ms - The time, in milliseconds since 1970.
+ * @param timeZone - The zone; the browser's own when omitted.
+ * @param seconds - Whether to write the seconds.
+ * @returns Such as `2026-12-25 15:42 UTC`.
+ */
+function stamp(
+  ms: number,
+  timeZone: string | undefined,
+  seconds: boolean,
+): string {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    ...(timeZone === undefined ? {} : { timeZone }),
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(seconds ? { second: "2-digit" } : {}),
+    hourCycle: "h23",
+    timeZoneName: "short",
+  }).formatToParts(new Date(ms));
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((item) => item.type === type)?.value ?? "";
+  const clock = seconds
+    ? `${part("hour")}:${part("minute")}:${part("second")}`
+    : `${part("hour")}:${part("minute")}`;
+  return (
+    `${part("year")}-${part("month")}-${part("day")} ${clock} ` +
+    part("timeZoneName")
+  );
+}
+
+/**
+ * Writes a time in UTC and in local time, each with its zone's code,
+ * as two texts: for a place too narrow to hold both on one line.
+ *
+ * @param ms - The time, in milliseconds since 1970.
+ * @param options - `seconds` writes the seconds; `timeZone` names the
+ *   local zone, which is the browser's own when omitted.
+ * @returns The time in UTC and then in local time, such as
+ *   `2026-12-25 15:42 UTC` and `2026-12-25 10:42 EST`; `null` for a
+ *   time that is no number.
+ */
+export function utcAndLocal(
+  ms: number,
+  options: { readonly seconds?: boolean; readonly timeZone?: string } = {},
+): readonly [string, string] | null {
+  if (!Number.isFinite(ms)) {
+    return null;
+  }
+  const seconds = options.seconds === true;
+  return [stamp(ms, "UTC", seconds), stamp(ms, options.timeZone, seconds)];
+}
+
+/**
+ * Writes a time in UTC and in local time, each with its zone's code.
+ *
+ * @param ms - The time, in milliseconds since 1970.
+ * @param options - `seconds` writes the seconds; `timeZone` names the
+ *   local zone, which is the browser's own when omitted.
+ * @returns Such as `2026-12-25 15:42 UTC · 2026-12-25 10:42 EST`.
+ */
+export function bothTimes(
+  ms: number,
+  options: { readonly seconds?: boolean; readonly timeZone?: string } = {},
+): string {
+  return utcAndLocal(ms, options)?.join(" · ") ?? MISSING;
+}
+
+/**
+ * Writes an amount of a token.
+ *
+ * @param amount - The amount, in the token's smallest unit.
+ * @param token - The token.
+ * @param places - The most decimal places to write; all when omitted.
+ * @returns Such as `468.69 GOFURS`.
+ */
+export function tokenText(
+  amount: string | bigint,
+  token: TokenText,
+  places?: number,
+): string {
+  return `${formatAmount(BigInt(amount), token.decimals, places)} ${token.symbol}`;
+}
+
+/**
+ * Writes an amount of SOL.
+ *
+ * @param lamports - The amount, in lamports.
+ * @param places - The most decimal places to write.
+ * @returns Such as `0.0274 SOL`.
+ */
+export function solText(lamports: string | bigint, places = 6): string {
+  return tokenText(lamports, { symbol: "SOL", decimals: SOL_DECIMALS }, places);
+}
+
+/**
+ * Writes a whole number with its digits grouped in threes.
+ *
+ * @param value - The number.
+ * @returns Such as `1,095`.
+ */
+export function countText(value: number): string {
+  return Math.round(value).toLocaleString("en-US");
+}
+
+/**
+ * Writes a lock-up in days.
+ *
+ * @param seconds - The lock-up, in seconds.
+ * @returns Such as `1,095 days`.
+ */
+export function daysText(seconds: number): string {
+  const days = Math.round(seconds / DAY_SECONDS);
+  return `${countText(days)} ${days === 1 ? "day" : "days"}`;
+}
+
+/**
+ * Writes a weight.
+ *
+ * @param weight - The weight: 1 for the base weight.
+ * @returns Such as `×1.29`.
+ */
+export function weightText(weight: number): string {
+  return `×${Number(weight.toFixed(4))}`;
+}
+
+/**
+ * Writes how long it is from one time to another.
+ *
+ * @param fromMs - The earlier time.
+ * @param toMs - The later time.
+ * @returns Such as `412 days`, `3 hours` or `less than a minute`.
+ */
+export function spanText(fromMs: number, toMs: number): string {
+  const minutes = Math.max(0, Math.floor((toMs - fromMs) / 60_000));
+  if (minutes < 1) {
+    return "less than a minute";
+  }
+  const plural = (count: number, unit: string): string =>
+    `${countText(count)} ${unit}${count === 1 ? "" : "s"}`;
+  if (minutes < 120) {
+    return plural(minutes, "minute");
+  }
+  const hours = Math.floor(minutes / 60);
+  return hours < 48
+    ? plural(hours, "hour")
+    : plural(Math.floor(hours / 24), "day");
+}
+
+/**
+ * Writes a share with its Sea Creature size.
+ *
+ * @param sized - The share and its size; `null` when there is none.
+ * @returns Such as `🦈 Super Shark`.
+ */
+export function sizeText(sized: SizedShare | null): string {
+  return sized === null ? MISSING : sized.seaCreature;
+}
+
+/**
+ * Writes a share as a percentage of something.
+ *
+ * @param sized - The share; `null` when there is none.
+ * @param of - What it is a share of, such as `of the staking pool`.
+ * @returns Such as `2.66% of the staking pool`.
+ */
+export function shareText(sized: SizedShare | null, of: string): string {
+  return sized === null ? MISSING : `${formatShare(sized.share)} ${of}`;
+}

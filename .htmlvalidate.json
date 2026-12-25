@@ -1,0 +1,26 @@
+{
+  "extends": ["html-validate:recommended"],
+  "rules": {
+    "void-style": "off",
+    "no-inline-style": "error",
+    "no-style-tag": "error",
+    "form-dup-name": "off",
+    "text-content": "off",
+    "no-implicit-button-type": "error",
+    "wcag/h63": "error",
+    "autocomplete-password": "off",
+    "input-missing-label": "error",
+    "class-pattern": [
+      "error",
+      {
+        "pattern": "/^gofurs-[a-z0-9]+(-[a-z0-9]+)*$/"
+      }
+    ],
+    "doctype-style": [
+      "error",
+      {
+        "style": "lowercase"
+      }
+    ]
+  }
+}

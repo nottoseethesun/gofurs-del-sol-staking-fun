@@ -1,0 +1,19 @@
+{
+  "_about": [
+    "The Stats section: how long its figures are kept before they are",
+    "read from the chain again, and how its charts are cut.",
+    "`heatmap.top` is how many holders the heat maps show.",
+    "`heatmap.neighbors` is how many holders above, and below, a wallet",
+    "that is outside the top are shown around it.",
+    "`topStakers` is how many of the largest stakers are charted.",
+    "`stakerList` is how many of the largest stakers are listed, each",
+    "with the Sea Creature size of its share of the pool.",
+    "`lockupBucketDays` are the upper ends of the lock-up groups, in",
+    "days; the last group runs to the pool's longest lock-up."
+  ],
+  "cacheSeconds": 300,
+  "heatmap": { "top": 100, "neighbors": 50 },
+  "topStakers": 10,
+  "stakerList": 100,
+  "lockupBucketDays": [90, 180, 365, 730]
+}

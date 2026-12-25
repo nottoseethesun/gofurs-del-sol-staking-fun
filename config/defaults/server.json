@@ -1,0 +1,9 @@
+{
+  "_about": [
+    "Where the staking app's local server listens.",
+    "The host must be this machine's own: 127.0.0.1, ::1 or localhost.",
+    "Nothing outside this machine can reach the app."
+  ],
+  "host": "127.0.0.1",
+  "port": 4747
+}

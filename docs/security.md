@@ -1,0 +1,576 @@
+# Security Reference
+
+Gofurs del Sol Staking is a web front-end for the staking pool of the token
+Gofurs del Sol (GOFURS), on Solana mainnet. A person runs it on their own
+computer: a server written in TypeScript serves one page to that person's
+browser, and a browser wallet signs each transaction. This document lists the
+app's security controls. For each one it says what the control protects, which
+code holds it, and which check keeps it in place.
+
+Three terms recur. The gate is `npm run check`, the one command that runs this
+project's lint passes, type check, tests and audits
+([docs/test-details.md](test-details.md)). An rpc endpoint is an outside
+party's server that answers questions about Solana and takes transactions for
+it, and every call to one goes through the Rpc Decider, this project's module
+in `lib/rpc/`. Spin is an outside party's model checker: `npm run spec` has it
+try a small model of the code in every order of events, as an optional step of
+the gate ([spec/README.md](../spec/README.md)).
+
+Each section below ends with "Kept by": the stage of the gate, the lint rule or
+the test file that fails when the control is taken out. The rules that a change
+to the code must follow are in
+[docs/claude/CLAUDE-SECURITY.md](claude/CLAUDE-SECURITY.md), and the parts
+named here are described in [docs/architecture.md](architecture.md).
+
+---
+
+## Table of Contents
+
+- [What's at Stake](#whats-at-stake)
+- [Summary of Primary Controls](#summary-of-primary-controls)
+- [Network](#network)
+- [The Wallet and Signing](#the-wallet-and-signing)
+- [Transaction Safety](#transaction-safety)
+- [Input Validation](#input-validation)
+- [Injection Prevention](#injection-prevention)
+- [Filesystem Safety](#filesystem-safety)
+- [The Browser's Storage](#the-browsers-storage)
+- [Third-Party Links and Data](#third-party-links-and-data)
+- [Supply Chain & Dependencies](#supply-chain--dependencies)
+- [Runtime Hardening](#runtime-hardening)
+- [Code Review Controls](#code-review-controls)
+- [Test-Time State Protection](#test-time-state-protection)
+- [What the App Does Not Protect Against](#what-the-app-does-not-protect-against)
+
+---
+
+## What's at Stake
+
+The person's tokens are in their own wallet. Their stakes are in the accounts
+of the staking program, an outside party's program on the chain, which this app
+calls and does not own. The app holds neither. It has no private key and no
+seed phrase: no part of the page or of the server asks for one, takes one or
+stores one. A wallet here is a browser extension that keeps the person's keys
+and signs with them.
+
+The harm the app could do is to prepare a wrong transaction, which the person
+then signs:
+
+- **A stake that cannot be undone.** A stake locks its GOFURS until its lock-up
+  ends, from 60 to 1,095 days in this pool, and the staking program has no
+  early withdrawal
+  ([docs/blockchain-contract-info.md](blockchain-contract-info.md)).
+- **A fee paid for nothing.** A transaction that fails on the chain still pays
+  the chain's fee.
+- **A transaction that is not the app's.** A signed transaction can move any
+  SOL and any token its signer owns, so one written by something other than
+  this app could send them anywhere.
+
+The wallet's own window is the last check. The wallet shows the transaction in
+a window of its own, which belongs to the extension and not to the page, and
+signs only when the person approves there. So nothing moves without that
+approval, whatever a page or a server prepared. The controls below make a wrong
+transaction unlikely to reach that window, and none replaces reading what the
+wallet shows.
+
+## Summary of Primary Controls
+
+| Control                                                                                            | What it protects                                                                                                  | Where                                                                                                                  | Kept by                                                                                                         |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| The app takes no key, and the repository holds none                                                | The person's keys stay in the wallet                                                                              | `app/staking/ui/wallets.ts`                                                                                            | `npm run audit:keys`, `npm run audit:secrets`                                                                   |
+| The server listens on this computer only                                                           | No other computer reaches the server                                                                              | The schema of `server.json`, in `lib/config/settings.ts`                                                               | `tests/config-settings.test.ts`                                                                                 |
+| The checks of `Host`, of the method, and of `Origin` with `x-gofurs: 1`                            | No page of another website reads from the server, or changes anything through it                                  | `lib/http/guard.ts`                                                                                                    | `tests/http-guard.test.ts`, `tests/server-security.test.ts`                                                     |
+| The Content Security Policy and the response headers                                               | The page runs its own script only, and is never framed                                                            | `lib/http/respond.ts`                                                                                                  | `tests/http-respond.test.ts`, `tests/server-pages.test.ts`                                                      |
+| A trial run before the wallet is asked                                                             | The person is asked to sign only what would succeed                                                               | `lib/chain/build.ts`                                                                                                   | `tests/chain-build.test.ts`                                                                                     |
+| The check of the signed transaction                                                                | The server sends only what it prepared, paid by the wallet it prepared it for                                     | `lib/chain/signed.ts`                                                                                                  | `tests/chain-signed.test.ts`                                                                                    |
+| One transaction on its way for a wallet, and one follower for each                                 | Nothing is sent twice                                                                                             | `lib/chain/tx-tracker.ts`, `lib/chain/follow.ts`                                                                       | `tests/chain-tx-tracker.test.ts`, and `spec/transaction.pml` through `npm run spec`                             |
+| A compute budget and a bounded price on every transaction                                          | A transaction's fee has a ceiling                                                                                 | `lib/chain/build.ts`                                                                                                   | `tests/chain-build.test.ts`                                                                                     |
+| A JSON Schema for every settings file and every request body                                       | No unchecked value reaches the code                                                                               | `lib/config/`, `lib/staking/api-schema.ts`                                                                             | `tests/config-schema.test.ts`, `tests/staking-api.test.ts`                                                      |
+| No HTML from strings, and one module that sends the page's requests                                | Text from the chain or from a service never runs as markup                                                        | `lib/ui/template.ts`, `lib/ui/api.ts`                                                                                  | `npm run lint:js`, `tests/lint-config-bans.test.ts`                                                             |
+| Every rpc call through the Rpc Decider                                                             | The app reads and sends on the configured network only                                                            | `lib/rpc/`                                                                                                             | `npm run lint:js`, `tests/rpc-health.test.ts`                                                                   |
+| One module reaches the browser's storage, and what it holds is checked each time it is handed back | Only the chain's final, public past is kept in the browser, and a changed value there never reaches a transaction | `lib/ui/browser-store.ts`, `app/staking/ui/kept-past.ts`, `lib/staking/kept-schema.ts`, `lib/staking/kept-exchange.ts` | `npm run lint:js`, `tests/lint-config-bans.test.ts`, `tests/kept-schema.test.ts`, `tests/kept-exchange.test.ts` |
+| The running app writes no file, and no request names a path                                        | A request cannot read or write a file of the person's                                                             | `app/staking/server/app-files.ts`                                                                                      | `npm run audit:security`, `tests/server-pages.test.ts`                                                          |
+| Audited dependencies and checked workflows                                                         | What an install brings in, and what GitHub runs                                                                   | `package.json`, `.github/workflows/`                                                                                   | `npm run audit:npm`, `npm run lint:github-actions`, `tests/workflows.test.ts`                                   |
+| The tests leave the settings as they found them                                                    | A person's overrides outlast a run of the tests                                                                   | `scripts/folders-kept/`                                                                                                | `npm run test:folders-kept`                                                                                     |
+
+## Network
+
+The server is an HTTP server on the person's own computer. `checkSender` in
+`lib/http/guard.ts` checks who sent each request, before a file is served or a
+route is tried. These checks, the body's size and the body's JSON Schema all
+come before the chain is read, so a refusal costs no rpc call.
+
+| Check                                  | A request is refused when                                                                                                                                                                          | The answer                                                                          | What it stops                                                                                                                                                                                                             |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The `Host` check                       | Its `Host` header is not `<host>:<port>`, `127.0.0.1:<port>` or `localhost:<port>`                                                                                                                 | 421, `This server answers only on this machine.`                                    | DNS rebinding: a website points its own domain name at `127.0.0.1`, so that its page's requests arrive at a local server. Such a request still carries the website's name in `Host`                                       |
+| GET and POST only                      | Its method is any other: GET reads, and POST changes. A TRACE is refused sooner: it cannot be held as a `Request`, so `lib/http/node-adapter.ts` answers it 400, `That request could not be read.` | 405, `This server does not answer that method.`, with the header `allow: GET, POST` | A request that reaches a route by a method the checks were not written for                                                                                                                                                |
+| A change comes from the app's own page | It is a POST whose `Origin` header is not `http://` followed by one of those three values, or which lacks the header `x-gofurs: 1`                                                                 | 403, `That request did not come from this page.`                                    | A change asked for by a page of another origin. A browser lets such a page send a header like `x-gofurs` only once the server has allowed it, in answer to a CORS preflight request, and this server sends no CORS header |
+
+- **Loopback only.** A loopback address is one that only programs on the same
+  computer can reach. The server listens on `host` and `port` of
+  `config/defaults/server.json`: `127.0.0.1` and `4747` as shipped. The file's
+  schema takes `127.0.0.1`, `::1` or `localhost` as `host`. With any other the
+  app does not start, and says
+  `config server.json: "host" must be one of: 127.0.0.1, ::1, localhost`. No
+  command-line option replaces the host. The server builds each request's
+  address from the address it listens on, never from `Host`
+  (`lib/http/node-adapter.ts`).
+- **The Content Security Policy.** A Content Security Policy is a response
+  header that tells the browser what a page may load, and where it may send
+  requests. Each of the app's three pages is served with `PAGE_CSP` of
+  `lib/http/respond.ts`:
+
+  ```text
+  default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+  ```
+
+  The page loads script, styles and images from the server alone, and sends
+  requests to the server alone. No page shows it in a frame. The policy admits
+  no inline script and no inline style, and the pages hold none.
+
+- **The other headers.** Every response carries these five, set by `secured` in
+  the same module:
+
+  | Header                       | Value                                 | What it does                                                                             |
+  | ---------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
+  | `x-content-type-options`     | `nosniff`                             | The browser takes a file as the type the server names, and guesses no other              |
+  | `x-frame-options`            | `DENY`                                | No page shows the app in a frame, in a browser that does not read `frame-ancestors`      |
+  | `referrer-policy`            | `no-referrer`                         | A link the person follows tells the site it leads to nothing about the page it came from |
+  | `cross-origin-opener-policy` | `same-origin`                         | A window of another origin gets no hold on the app's window                              |
+  | `cache-control`              | `no-cache, no-store, must-revalidate` | The browser keeps no copy of a page or of an answer                                      |
+
+**Kept by:** `tests/http-guard.test.ts`, `tests/http-respond.test.ts` and
+`tests/config-settings.test.ts`. `tests/server-security.test.ts` and
+`tests/server-pages.test.ts` start the whole server, and write the requests
+that matter to a socket byte for byte, as a hostile sender could.
+
+## The Wallet and Signing
+
+- **Wallets are found, never named.** The Wallet Standard is an outside party's
+  convention by which a wallet extension announces itself to a page.
+  `app/staking/ui/wallets.ts` lists the announced wallets with `getWallets()`
+  of the npm package `@wallet-standard/app`, and offers each one that has the
+  features `standard:connect` and `solana:signTransaction`. Nothing is
+  connected until the person picks a wallet, at every visit, and approves in
+  the wallet. The page then knows the account's address, and never a key.
+- **The app builds, and the wallet only signs.** The server builds each
+  transaction. The page hands its bytes to the wallet's
+  `solana:signTransaction`, which signs without sending, and posts the signed
+  bytes back. The server sends them, so everything that is sent has passed the
+  server's checks.
+- **A trial run comes first.** Before the wallet is asked, the server runs the
+  transaction on the chain without sending it, with the rpc method
+  `simulateTransaction`, which changes nothing (`lib/chain/build.ts`). When the
+  run shows that it would fail, the server logs `[tx] a trial run failed: …`,
+  answers 422 with the reason in the person's words, and the wallet is never
+  asked.
+- **The signed bytes must be the transaction the app built.** `readSigned` in
+  `lib/chain/signed.ts` reads what the wallet returned, before anything is
+  sent. Each planned instruction must be in it, in order, with the same
+  program, the same accounts and the same data. The wallet that pays must be
+  the one the transaction was prepared for, and its signature must be there.
+  Bytes that are no transaction are refused, and so is a form the app cannot
+  check: a message of version 1, or accounts named through an address lookup
+  table. A refusal is answered 422, as in
+  `The wallet returned a different transaction from the one that was prepared. Nothing was sent.`
+  A wallet may add instructions of its own, as some do to guard the wallet's
+  balances, and may set its own fee. Those are left to the person's reading of
+  the wallet's window.
+- **A declined signature sends nothing.** When the person says no in the
+  wallet, the page posts to `/api/tx/{id}/declined`, and the transaction ends
+  as `declined`:
+  `You declined the transaction in your wallet. Nothing was sent.` Only a
+  transaction that waits for its signature can be declined, so a late
+  "declined" never ends one on its way.
+- **A wallet changed mid-way declines the transaction.** When the wallet or its
+  account changes between the click and the arrival of the prepared
+  transaction, the page declines that transaction and asks no wallet
+  (`app/staking/ui/tx-flow.ts`):
+  `The wallet changed while the transaction was being prepared, so it was dropped unsigned. Nothing was sent.`
+  And `sign` in `wallets.ts` refuses an account other than the one a
+  transaction was prepared for.
+
+**Kept by:** `tests/chain-build.test.ts`, `tests/chain-signed.test.ts` and
+`tests/chain-tx-tracker.test.ts`. The Spin models `spec/pages.pml` and
+`spec/transaction.pml` check the rules of a changed wallet and of declining.
+`tests/page-wallets.test.ts` covers how the page tells a person's "no" from a
+wallet's failure. The rest of `wallets.ts` and of `tx-flow.ts` runs only in a
+browser with a wallet, and is checked by hand
+([docs/test-details.md](test-details.md)).
+
+## Transaction Safety
+
+The settings named below are in `config/defaults/transactions.json`, with their
+shipped values in parentheses.
+
+- **Refused early, at no cost.** Before anything is built,
+  `lib/staking/plan.ts` checks what would make the staking program refuse: the
+  amount, the wallet's balance, the pool's lock-up range and switches, and
+  whether the stake is there and unlocked. A stake also names its number, and
+  the plan refuses a number that is in use.
+- **A limit and a price on every transaction.** A compute unit is Solana's
+  measure of a transaction's work: a transaction names a limit of units, and a
+  price for each. `buildTransaction` in `lib/chain/build.ts` puts
+  `SetComputeUnitLimit` and `SetComputeUnitPrice` first in every transaction.
+  The limit is what the trial run used, or 300,000 units when the run gives no
+  figure, plus `unitMarginPercent` (20 percent), plus `unitHeadroom` (20,000
+  units), and at most 1,400,000 units. The price is the
+  `priorityFee.percentile` (60) of the fees recently paid on the accounts the
+  transaction changes, kept between `priorityFee.minMicroLamports` (1,000) and
+  `priorityFee.maxMicroLamports` (250,000), in millionths of a lamport for one
+  unit. When those fees cannot be read, the least is paid.
+- **The fee ceiling.** A lamport is the smallest unit of SOL: 1 SOL is
+  1,000,000,000 lamports. A transaction's fee is 5,000 lamports for its
+  signature, plus its limit times its price: at most 355,000 lamports as
+  shipped, which is 0.000355 SOL. An override can raise
+  `priorityFee.maxMicroLamports` to the 100,000,000 its schema allows, which
+  makes the ceiling 0.140005 SOL. The ceiling binds the transaction as the app
+  builds it: the check of the signed bytes does not cover the two fee
+  instructions, so a fee that the wallet set is the wallet's.
+- **Checked again, then sent.** The signed transaction is run once more without
+  being sent, with its signature verified (`lib/chain/follow.ts`). One that
+  would fail is reported as failed and is never sent, so it costs no fee. When
+  the chain cannot be reached for that check, nothing is sent.
+- **The blockhash lifetime.** Every transaction carries a blockhash, which
+  names a recent block, and the chain takes the transaction only up to a set
+  block height. One whose blockhash the chain does not know at that check is
+  reported as expired, and is not sent. A sent one is called expired only once
+  a final block is past its last valid block height, and `settleChecks` (5)
+  reads at or after that block find no trace of it. When the wallet replaced
+  the app's blockhash, the follower counts `validBlocks` (150) from the block
+  height it read at the check.
+- **Followed to final.** The follower sends the same signed bytes every
+  `resendSeconds` (3) and reads the status every `statusSeconds` (2). It calls
+  a transaction landed or failed only once a confirmed block holds it, then
+  watches for up to `finalitySeconds` (45) until that block is final: a
+  confirmed block is very likely to stay, and a final one cannot change. A read
+  that fails settles nothing.
+- **Never sent twice.** A signature lands once at most, so sending the same
+  bytes again cannot make a transaction land twice. A failover of the Rpc
+  Decider sends the same bytes to the next endpoint, and never asks for another
+  signature. The same signed bytes arriving at the server again start no second
+  follower (`lib/chain/tx-tracker.ts`). While a wallet's transaction is on its
+  way, a request to prepare another for that wallet is answered 409.
+- **The configured pool and network.** As it starts, the app reads the stake
+  pool once (`lib/staking/pool-reader.ts`). Its account must belong to
+  `program` of `config/defaults/staking.json`, decode as a stake pool, and take
+  the `mint` named there, or the app does not start. Every rpc endpoint in use
+  must answer the genesis hash in `config/defaults/chains.json`.
+
+**Kept by:** `tests/chain-build.test.ts`, the `tests/staking-plan-*.test.ts`
+files, `tests/chain-follow.test.ts` and `tests/chain-tx-tracker.test.ts`, with
+`tests/staking-pool-shape.test.ts` and `tests/rpc-health.test.ts` for the pool
+and the network. `spec/transaction.pml` checks that a wallet never has two
+transactions on their way, and that the same signed bytes start nothing twice.
+
+## Input Validation
+
+The page's own checks help the person as they type, and are never a control.
+The server checks every request again, and the staking program is the only
+authority on a stake.
+
+- **Settings.** JSON Schema is an outside party's standard for saying which
+  values a JSON document may hold, and Ajv is an outside party's npm package
+  that checks a document against a schema. Every file in `config/defaults/` has
+  a schema in `lib/config/`, listed in `lib/config/file-schemas.ts`. Ajv runs
+  in strict mode, and each schema is closed: a key it does not name is an
+  error. A wrong file, checked with its override merged in, stops the app
+  before it opens a port, and stops the build before anything is built
+  ([config/README.md](../config/README.md)).
+- **Request bodies.** A POST body is at most 16 KiB, measured before and while
+  it is read: a longer one is answered 413, `That upload is too large.`
+  (`lib/http/body.ts`). It must be JSON, or the answer is 400,
+  `The request is not JSON.` Then it is checked against its schema in
+  `lib/staking/api-schema.ts`, which takes no key it does not name. A body that
+  does not fit is answered 400 with a sentence that names the field, and never
+  repeats the value sent. A transaction's id in a path is 1 to 64 letters,
+  digits and hyphens (`lib/http/id-path.ts`).
+
+  | Field           | What it must be                                                                                                                        |
+  | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+  | `wallet`        | Text of 32 to 44 characters, which must then pass `isAddress` of `@solana/kit`. Otherwise: 400, `That is not a Solana wallet address.` |
+  | `amount`        | Text of 1 to 20 digits: the amount in the token's smallest unit                                                                        |
+  | `lockupSeconds` | A whole number from 1 to 10,000,000,000                                                                                                |
+  | `nonce`         | A whole number from 0 to 10,000: the stake's number                                                                                    |
+  | `unwrap`        | `true` or `false`                                                                                                                      |
+  | `transaction`   | Text of 4 to 1,700 characters of base64: the signed bytes, which are 1,232 bytes at most                                               |
+
+- **What the browser hands back.** The page hands the server what its browser
+  kept of the chain's past (`POST /api/kept`). That one body may be longer: as
+  long as the page may keep, and 16 KiB more, which is 2,000,000 characters and
+  16 KiB as shipped (`browser.characters`, in `history.json`). It is checked as
+  a request body, and then each kept past in it is checked against a closed
+  schema of its own (`lib/staking/kept-schema.ts`), which holds every address,
+  signature and amount to its form and limits the length of every list. A kept
+  past must also be of this network, this stake pool, this wallet and the
+  pool's reward vaults (`lib/staking/kept-past.ts`). One that fails a check is
+  passed over, and that past is read from the network
+  ([The Browser's Storage](#the-browsers-storage)).
+- **Amounts and addresses.** A token amount is a `bigint` in the token's
+  smallest unit, from the chain to the page: the server reads `amount` with
+  `BigInt`, and sends an amount to the page as text. `lib/format-amount.ts`
+  writes an amount for a person, and reads what a person typed, in whole-number
+  arithmetic, so no digit is lost to rounding. An address in a settings file
+  must pass `isAddress` too.
+
+**Kept by:** `tests/config-schema.test.ts` holds every shipped file to its
+schema. `tests/http-body.test.ts`, `tests/http-schema-body.test.ts`,
+`tests/staking-api.test.ts` and `tests/server-routes-bodies.test.ts` cover the
+bodies, `tests/kept-schema.test.ts`, `tests/kept-past.test.ts` and
+`tests/server-routes-kept.test.ts` what the browser hands back, and
+`tests/format-amount.test.ts` the amounts. `npm run typecheck` runs
+TypeScript's compiler with `strict`, which keeps a `bigint` and a `number`
+apart.
+
+## Injection Prevention
+
+The page shows text that comes from outside the app: a token's name from the
+chain, a wallet's name from an extension, a message from an rpc endpoint. None
+of it is ever parsed as HTML.
+
+- **Templates and `textContent`.** The page draws no HTML from a string. A row
+  is a `<template>` element of the page's own HTML, cloned by `cloneTemplate`
+  in `lib/ui/template.ts` and filled with `textContent`, which never parses
+  markup. Were a script element injected all the same, the Content Security
+  Policy admits script from the server's own files only, so it would not run.
+- **One module sends the page's requests.** `lib/ui/api.ts` is the only page
+  module that calls `fetch`. It sets `x-gofurs: 1` on every POST, and reads
+  every answer's error.
+- **The lint rules.** ESLint is an outside party's linter for JavaScript and
+  TypeScript. `npm run lint:js` runs it over every file with the rules in
+  `eslint.config.ts`, and a warning fails it:
+
+  | Rule                    | What it bans                                                                                                            | Where                                                                          |
+  | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+  | `no-restricted-syntax`  | An assignment to `innerHTML` or `outerHTML`, a call of `insertAdjacentHTML`, and `document.write` or `document.writeln` | Every file                                                                     |
+  | `no-restricted-syntax`  | An assignment to a property of `window`, and `import()`                                                                 | Every file                                                                     |
+  | `no-restricted-syntax`  | `Math.random()`                                                                                                         | Every file but the tests                                                       |
+  | `no-restricted-globals` | `fetch`, `XMLHttpRequest`, `WebSocket` and `EventSource`                                                                | Page code: `app/` and `lib/ui/`, except the server's files and `lib/ui/api.ts` |
+  | `no-restricted-imports` | The rpc factories of `@solana/kit`, and the packages they are built from                                                | Every file but `lib/rpc/rpc-decider.ts` and `lib/rpc/endpoint-transport.ts`    |
+
+- **The log.** `cleanLine` in `lib/log/log-line.ts` shows every control
+  character in a log line as its code, except color codes and tabs. So text
+  from outside cannot drive the person's terminal.
+
+**Kept by:** `npm run lint:js`, with no `eslint-disable` for one of its rules.
+`tests/lint-config-bans.test.ts` shows that each ban holds where it should.
+html-validate, an outside party's HTML linter, fails an inline `style`
+attribute (`npm run lint:html`). `tests/page-markup.test.ts` holds each page to
+no style and no script of its own, `tests/ui-api.test.ts` covers the header,
+and `tests/log.test.ts` the log's cleaning.
+
+## Filesystem Safety
+
+No path comes from a request or from a command-line argument, with one
+exception: `--overrides <folder>`, which the person who starts the app chooses.
+
+- **What the running app reads.** The settings, from `config/defaults/` and
+  from the overrides folder, by names that must match `^[a-z0-9_-]+\.json$`, so
+  no path leaves those two folders (`lib/config/read-config.ts`). The page's
+  files and the saved logo, from fixed places. And its own code, with its
+  dependencies' code.
+- **What writes a file.** The running app writes none, and only the build
+  writes into the app's folder:
+
+  | Program                                      | Where it writes                                                                                                                                                                                                                                                                      |
+  | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | The running app                              | Nowhere. A transaction is remembered in memory only (`remembered`, 50 as shipped). The page sets no cookie. It keeps one value in the browser's local storage, which is the browser's to write and not the app's ([The Browser's Storage](#the-browsers-storage))                    |
+  | The build, `npm run build`                   | Into `app/staking/dist/` and nowhere else: `main.js`, `index.html`, `token-logo.png`, and `launcher.js` when the package is packed. Each write goes to a temporary file beside its place and is then renamed, so a running app never reads half a file (`lib/storage/build-file.ts`) |
+  | `npm run build:pages`, a development command | Into `_site/`                                                                                                                                                                                                                                                                        |
+  | `npm run spec`, a development command        | Into folders of its own under the system's temp directory, and into `logs/spec-report.txt`                                                                                                                                                                                           |
+
+- **The served-file list.** The server gives a file for seven addresses, from a
+  fixed map: `SERVED` in `app/staking/server/app-files.ts`. A request's path is
+  looked up in the map, and is never joined to a folder. Any other path is
+  tried as an API route, then answered 404.
+
+  | Address                                                                | The file                                                                         |
+  | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+  | `/`                                                                    | `app/staking/dist/index.html`, the page                                          |
+  | `/app.js`                                                              | `app/staking/dist/main.js`, the page's script                                    |
+  | `/token-logo.png`                                                      | `app/staking/dist/token-logo.png`, the saved logo; 404 when the build saved none |
+  | `/user-manual.html`, `/disclosure.html`, `/styles.css`, `/favicon.svg` | The file of that name in `app/staking/ui/`                                       |
+
+**Kept by:** `npm run audit:security` runs the rule
+`security/detect-non-literal-fs-filename` of eslint-plugin-security, an outside
+party's ESLint plugin, over every file. The few modules that open a path held
+in a variable are exempt, each with its reason, in the table
+[Per-line exceptions](claude/CLAUDE-SECURITY.md#per-line-exceptions).
+`tests/lint-config-security.test.ts` holds the exempt files to that table.
+`tests/server-pages.test.ts` asks for paths that climb out of the folder, and
+`tests/read-config.test.ts` covers the names.
+
+## The Browser's Storage
+
+For faster loading, the page keeps one value in the browser's local storage,
+under the key `gofurs-del-sol-staking:past`. It is a copy of the final part of
+the chain's past, as the app worked it out
+([The Kept Past](architecture.md#the-kept-past)).
+
+- **What it holds.** The stake pool's transactions counted by day, and when the
+  pool opened. And for the wallets connected most recently, 20 as shipped
+  (`browser.wallets`): the wallet's address, and each of its stakes with its
+  amount, its lock-up, when it was made and unstaked, the two transactions that
+  did so, and what it was paid. All of it is public on the chain. It holds no
+  key, no seed phrase, no setting and no price.
+- **What it tells.** Which wallets were connected in this browser. Anyone who
+  can use the browser's profile can read that there. So can a page that
+  another program serves at the app's address, `http://127.0.0.1:4747` as
+  shipped, while the app is not running: a browser keeps a store for each
+  address, whatever program answers there.
+- **How much.** All of it takes at most `browser.characters` characters,
+  2,000,000 as shipped, and a wallet's past takes a few thousand. What does not
+  fit is let go, the wallet seen longest ago first. With `characters` at 0 the
+  page stores nothing, and removes what an earlier visit stored.
+- **One module.** `lib/ui/browser-store.ts` is the only page code that reaches
+  the browser's storage. It takes the storage from the page's entry point, and
+  answers every way a read or a write can fail. What is kept is decided in one
+  place, `app/staking/ui/kept-past.ts`.
+- **Never trusted.** The server checks what it is handed each time: its shape,
+  and the network, the pool, the wallet and the reward vaults it was read of.
+  It does not check it against the chain again, which would be the read that
+  the copy spares. So the copy is used only to show the past: the timeline of a
+  wallet's stakes, the activity map, when the pool opened, and the transaction
+  a calendar entry names. No transaction is built from it, and no balance, open
+  stake or reward comes from it. Those are read from the chain.
+- **Deleted at a press.** Settings, Stored History has a button that deletes
+  the value. The page then stores nothing more until it is opened again. Every
+  other open tab of the app hears of the deletion from the browser, and does
+  the same.
+- **Safari's notice.** Safari deletes what a site has stored once seven days of
+  use have passed without a click, a tap or a key press on the site, and tells
+  neither the person nor the page. So in Safari alone, at each visit, the page
+  shows a notice before it stores anything: it says what will be stored, and
+  that closing the tab stores nothing. Choosing Continue is such a click. The
+  page then asks Safari to keep what it stores (`navigator.storage.persist`),
+  and Safari alone decides. `isSafari` in `lib/ui/browser.ts` is the page's one
+  question about a browser's name.
+
+**Kept by:** `npm run lint:js` refuses `localStorage`, `sessionStorage`,
+`indexedDB`, `caches` and `cookieStore` in page code outside
+`lib/ui/browser-store.ts`, and `tests/lint-config-bans.test.ts` holds that ban.
+`tests/ui-browser-store.test.ts` covers each way the storage can fail, and
+what the page hears of another tab. `tests/page-kept-past.test.ts`,
+`tests/page-kept-keeper.test.ts` and `tests/page-kept-hand.test.ts` cover what
+is kept, when, and what is handed to the app, and
+`tests/page-kept-facts.test.ts` that a deletion stops the writing.
+`tests/ui-browser.test.ts` covers which browsers see the notice, and
+`tests/kept-schema.test.ts`, `tests/kept-past.test.ts` and
+`tests/kept-exchange.test.ts` the server's checks.
+
+## Third-Party Links and Data
+
+| Link or data    | How the app treats it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Buy link    | The Buy button leads to another website: Raydium, a decentralized exchange, as shipped (`buy.url` in `config/defaults/staking.json`). It first opens a dialog, "Before you leave this app", which shows the full address and says: "There is no guarantee of the security of the linked website. You accept all responsibility for any consequences of pressing the button, and of anything you do on that website." Its first button is "Stay here". The link carries the token's mint, and no referral code |
+| Explorer links  | The block explorer is an outside party's website that shows the chain's accounts and transactions: Solscan, as shipped. A link to it, and every other link that leaves the app, carries `target="_blank"` and `rel="noopener noreferrer"`. So the site that opens gets no hold on the app's window, and is not told which page it came from                                                                                                                                                                   |
+| Prices          | Numbers, never code. The server asks GeckoTerminal, an outside party's price service, through the npm package `crypto-price-fetchers`, which is another of the owner's projects. A price is used as a number and shown as text, and no transaction depends on one                                                                                                                                                                                                                                             |
+| The coin's logo | A checked image, never code. The build fetches the coin's logo from `url` in `config/defaults/token-logo.json`, within 20 seconds and 256 kilobytes, as shipped. It accepts a PNG only, told by the file's first bytes and never by its name, of at most 1,024 pixels a side (`lib/token-logo/png.ts`). An SVG is not accepted, since an SVG can carry script. The server checks the saved file again when it starts. A logo that fails is left out, and the page writes `$gofurs`                            |
+
+The project runs no server of its own, so the app reports nothing to the
+project or to its owner. What each outside party learns
+([docs/infra.md](infra.md) describes each service):
+
+| Who                                              | What they learn                                                                                                     | When                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| The rpc endpoint in use                          | The computer's IP address, the accounts the app reads, a connected wallet's among them, and each signed transaction | While the app runs             |
+| GeckoTerminal                                    | The IP address, and the addresses of the two tokens priced. No wallet's address                                     | While the app runs             |
+| The logo's host                                  | The IP address, and the token's mint                                                                                | Once for each build            |
+| The block explorer, and the site of the Buy link | What a browser sends to any site, and the address or the transaction the link names                                 | When the person follows a link |
+| The browser wallet                               | Each transaction it is asked to sign                                                                                | When the person signs          |
+
+**Kept by:** `tests/page-markup.test.ts` fails a link that opens a new tab that
+could reach back into the page, and `tests/page-links.test.ts` covers the
+explorer's links. The `tests/token-logo-*.test.ts` files cover the logo, and
+`tests/usd-prices.test.ts` the prices. No test asks an outside service.
+
+## Supply Chain & Dependencies
+
+`package.json` names each dependency by a range, and has no `overrides`.
+`package-lock.json` records the exact version and the checksum of every package
+of one install, and the workflows install from it with `npm ci`. Four audits
+and two linters check what is installed, what is written, and what GitHub runs:
+
+| Command                   | The tool                                                                                                                                                                                  | What fails it                                                                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run audit:npm`       | `npm audit --audit-level=high --omit=dev`, which asks npm's advisory database: the one stage of the gate that reaches an outside service                                                  | A finding of high severity or above in a dependency that ships                                                                   |
+| `npm run audit:secrets`   | secretlint, an outside party's scanner for credentials, with its recommended rules                                                                                                        | A credential in any file that `.gitignore` does not leave out                                                                    |
+| `npm run audit:keys`      | This project's own scan, `scripts/solana-key-scan/`, of every file that git tracks or would track                                                                                         | A Solana keypair, as a byte array or as base58 text, or a seed phrase of 12 or 24 BIP-39 words whose checksum holds              |
+| `npm run audit:security`  | ESLint with `eslint-security.config.ts`: eslint-plugin-security, another outside party's plugin, eslint-plugin-no-secrets, and this project's own rule `gofurs-del-sol/no-secret-logging` | An unsafe pattern, text random enough to be a secret, or a log call handed a value named as a password, a key, a token or a seed |
+| `npm run lint:zizmor`     | zizmor, an outside party's security linter for GitHub Actions workflows                                                                                                                   | A security finding of high severity in a workflow                                                                                |
+| `npm run lint:actionlint` | actionlint, an outside party's linter for the same workflows                                                                                                                              | Any mistake in a workflow                                                                                                        |
+
+| Practice        | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Install scripts | npm 12 and newer run no package's install script unless told that they may. The README's install command allows this app's own build step and no other package's: `--allow-scripts=gofurs-del-sol-staking-fun`. In a checkout, `allowScripts` in `package.json` records that the install script of esbuild, the bundler, does not run                                                                                                                     |
+| GitHub Actions  | A workflow is a file in `.github/workflows/` that tells GitHub what to run, and when. Each of the four names every action by the full commit of one of its releases, since a tag can be moved. Each has `permissions: {}` at its top, and grants a job only what that job uses. Each checks out with `persist-credentials: false`, and installs with `npm ci --ignore-scripts`, so no dependency's install script runs on GitHub's machines               |
+| Releases        | `publish.yml` never publishes by itself. On a published GitHub release it checks that the tag is the version in `package.json`, runs `npm run check:ci`, and stages the package with `npm stage publish --provenance --access public`. The owner approves the staged version on npm, with two-factor authentication. No npm token is stored in the repository: the job proves who it is with an OpenID Connect token that GitHub issues for that workflow |
+
+**Kept by:** the `audit` stage of the gate, which runs the four audits in
+order, and `npm run lint:github-actions`, which runs the two linters. The
+workflow `security-audit.yml` runs each audit again as a job of its own, on
+every pull request to `main`. `tests/workflows.test.ts` and
+`tests/workflows-each.test.ts` hold the four workflows to the rules above, read
+as text.
+
+## Runtime Hardening
+
+| Control                      | What the app does                                                                                                                                                                                                                                                                                                                                                                                        | Where                                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Graceful shutdown            | The first Ctrl+C, or a SIGTERM, starts an orderly shutdown. The app's server stops listening. The app then answers the page's waits for news, ends its waits on the rpc endpoints and its price requests, waits until the requests in flight are answered, and logs each step. A second Ctrl+C quits at once. A transaction on its way when the app stops is still settled by the chain                  | `lib/shutdown.ts`                                      |
+| Request deadlines            | A request that reads the chain waits `readDeadlineSeconds` at most, and the read of a wallet's past stakes `historyDeadlineSeconds`: 30 and 600 seconds as shipped, in `config/defaults/page.json`. Past its deadline a request is answered 503 with a sentence the page shows. A transaction still being prepared then is not registered, so none is left waiting for a signature that nobody asked for | `lib/http/deadline.ts`                                 |
+| Body size limits             | 16 KiB for a request's body, and 1,232 bytes for a signed transaction                                                                                                                                                                                                                                                                                                                                    | `lib/http/body.ts`, `lib/chain/signed.ts`              |
+| The port comes first         | The server takes its port before it asks the chain for anything, so a second copy of the app stops at once. While the app is starting, a request is answered 503, `This app is still starting: try again in a moment.`                                                                                                                                                                                   | `lib/http/node-adapter.ts`                             |
+| Endpoint names, never URLs   | An rpc endpoint's URL can carry an api key. The log, every error, the page and the route `/api/rpc-endpoints` name an endpoint by its `name`. `redact` replaces the URL by the name in every failure the Rpc Decider logs, and a map that outlives the endpoint list is keyed by a SHA-256 hash of the URL                                                                                               | `lib/rpc/endpoint-transport.ts`, `lib/rpc/endpoint.ts` |
+| What an error tells the page | An error written for a person reaches the page as its own sentence. Any other is logged as `[http] internal error: …` and answered 500, `Something went wrong; the server log has details.` So no stack trace reaches the page                                                                                                                                                                           | `lib/http/respond.ts`                                  |
+| One retry                    | The Rpc Decider is the only code that asks a failed rpc call again. It paces requests under each endpoint's limits, and holds every request for a pause when all endpoints fail                                                                                                                                                                                                                          | `lib/rpc/rpc-decider.ts`                               |
+
+**Kept by:** `tests/shutdown.test.ts`, `tests/server-routes-deadlines.test.ts`,
+`tests/http-body.test.ts`, `tests/http-node-adapter.test.ts`,
+`tests/rpc-endpoint-transport.test.ts`, `tests/rpc-decider-http.test.ts` and
+`tests/http-respond.test.ts`. `spec/rpc-failover.pml` checks the Rpc Decider's
+failover in every order of events.
+
+## Code Review Controls
+
+| Control                                  | What it does                                                                                                                                                                                                                                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every change goes through a pull request | Work is done on a feature branch, and the merge to `main` happens on GitHub. `.githooks/pre-push` refuses a push to `main`, and runs the gate before any other push                                                                                                                                         |
+| GitHub runs the checks again             | On each pull request to `main`, `ci.yml` runs `npm run check:ci`, the gate without the Spin models, and `security-audit.yml` runs the four audits. Whether a merge must wait for them is a setting of the repository on GitHub, which no file here records                                                  |
+| No silent exception                      | No `eslint-disable` is written for a main lint rule, and no project file is left out of a lint pass. An exception to a security lint rule is an override for named files in `eslint-security.config.ts`, with its reason, listed under [Per-line exceptions](claude/CLAUDE-SECURITY.md#per-line-exceptions) |
+| A change to a model is the owner's       | A change to a Spin model, to a mutant or to a size waits for the owner's yes ([docs/claude/CLAUDE-SPIN.md](claude/CLAUDE-SPIN.md))                                                                                                                                                                          |
+
+**Kept by:** the gate itself, the pre-push hook and the two workflows.
+`tests/lint-config.test.ts` fails a file left out of an ESLint pass and a rule
+switched off in a comment, and `tests/lint-config-security.test.ts` an
+exemption that the table lacks.
+
+## Test-Time State Protection
+
+A test never writes a file of the project or of the person. It gives the code a
+reader of its own for settings (`tests/helpers/config.ts`), which never sees
+this computer's overrides, and a folder of its own under the system's temp
+directory for anything else.
+
+The gate runs the tests through `npm run test:folders-kept`
+(`scripts/folders-kept/`). That command records the size and the modification
+time of each file under `config/`, and each folder's own time, runs
+`npm run test`, and compares. A file made, removed or written is named, even
+one that was put back. The last line is
+`[folders-kept] config/ holds what it held before the tests`, or it names the
+breach: the command then exits with code 3 when the tests themselves passed,
+and with 2 when one failed.
+
+**Kept by:** `npm run test:folders-kept`, which is the gate's test stage, and
+`tests/folders-kept.test.ts`.
+
+## What the App Does Not Protect Against
+
+| What                                                           | Why the app cannot stop it                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | What still holds                                                                                                                                                                                    |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A compromised wallet extension or browser                      | The wallet holds the keys, and the browser shows the page. An extension that signs something other than what it shows, or a browser that alters the page, is outside what the app can check                                                                                                                                                                                                                                                                                                         | The server refuses signed bytes that lack what the app planned. It cannot refuse instructions that a wallet added                                                                                   |
+| A malicious rpc endpoint, such as one a person adds themselves | An endpoint in an override of `rpc.json` must have an https address, and must answer the configured genesis hash, a healthy state and a recent slot. Nothing more is checked: the app does not verify an endpoint's answers, and it relies on the two shipped endpoints, which are outside parties' public services, in the same way. A dishonest endpoint can show false balances, stakes and rewards, can say that a trial run passed when the transaction would fail, and can drop a transaction | It cannot alter a signed transaction: a changed byte makes the signature false, and the chain refuses it                                                                                            |
+| The staking program itself                                     | The app calls the SPL Token Staking program of Mithraic Labs, and does not own it. The program's upgrade authority can replace its code, and the replacement could do anything with what the pool's vaults hold. No public record proves that the deployed program was built from the published source ([Who Controls What](blockchain-contract-info.md#who-controls-what))                                                                                                                         | Nothing the app can add: every staker relies on that authority                                                                                                                                      |
+| The linked buy site                                            | The site behind the Buy button is another party's, and the app has no part in what happens there                                                                                                                                                                                                                                                                                                                                                                                                    | The app warns before it opens the site                                                                                                                                                              |
+| A changed value in the browser's storage                       | Anyone who can use the browser's profile can change what the page stored there. So can a page that another program serves at the app's address while the app is not running. The server checks the value's shape, and that it is of this network, pool and wallet. It does not check it against the chain again                                                                                                                                                                                     | The value only draws the past. No transaction, balance, open stake or reward comes from it. Deleting it under Settings, Stored History, and starting the app again, reads the past from the network |
+| Other programs on the same computer                            | The checks of `Host`, `Origin` and `x-gofurs` hold a browser's pages. A program running under the person's own account can send the server any request with any header: it can have a transaction prepared, or have one that waits for its signature replaced or declined                                                                                                                                                                                                                           | It cannot sign a transaction                                                                                                                                                                        |

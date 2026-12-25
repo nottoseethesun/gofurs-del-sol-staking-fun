@@ -1,0 +1,24 @@
+{
+  "_about": [
+    "How the app learns what a token is worth in US dollars. It asks",
+    "price services through the crypto-price-fetchers package, in the",
+    "background, and the page shows what is known.",
+    "`cacheSeconds` is how long a price is kept before it is asked for",
+    "again.",
+    "GeckoTerminal is asked without a key, for the newest candle of the",
+    "token's pools. `poolsConsidered` is how many of the pools it lists",
+    "first are looked at, and `poolsTried` how many of those, deepest",
+    "first, are asked for a candle. A pool that holds less than",
+    "`minLiquidityUsd` is left out. A candle younger than",
+    "`freshMinutes` is taken at once; otherwise the newest candle of",
+    "the pools tried is taken, unless it is older than `maxAgeDays`.",
+    "`timeoutSeconds` is how long one request may take."
+  ],
+  "cacheSeconds": 600,
+  "poolsConsidered": 5,
+  "poolsTried": 3,
+  "minLiquidityUsd": 1000,
+  "freshMinutes": 60,
+  "maxAgeDays": 30,
+  "timeoutSeconds": 20
+}

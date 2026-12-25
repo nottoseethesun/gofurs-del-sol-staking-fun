@@ -1,0 +1,74 @@
+# ── Project-specific ─────────────────────────────────────────────────────────
+
+# Claude Code's per-machine settings.
+.claude/settings.local.json
+
+# Environment files can carry secrets.
+.env
+.env.*
+*.local
+
+# Configuration lives under config/, and three things there are tracked:
+#   - config/README.md            the layout, merge rules and inventory
+#   - config/defaults/            the shipped defaults, one file per concern
+#   - config/overrides/README.md  how to override a default
+# Everything else is ignored. An override is per-machine, and may carry
+# a private RPC URL with an API key in it.
+config/*
+!config/README.md
+!config/defaults/
+!config/overrides/
+config/overrides/*
+!config/overrides/README.md
+
+# Runtime data the app writes and reads back, should it ever keep any
+# (docs/claude/CLAUDE-TESTING.md, "Protected files"). Today it keeps
+# none: the app writes no file.
+app-data/
+
+# Write-only output, never read back: the last run's report of the
+# concurrency checks (npm run spec).
+logs/
+*.log
+npm-debug.log*
+
+# Key and wallet files, wherever they land. This app holds no key: a
+# browser wallet signs. These rules are a backstop.
+*.pem
+*.key
+*.seed
+keypair*.json
+keyfile*.json
+*.keyfile.json
+wallet*.json
+
+# Local temp files and working notes. Never part of the project, and a
+# place where a credential can get pasted while debugging.
+tmp/
+scratchpad/
+
+# The GitHub Pages site, as `npm run build:pages` assembles it.
+_site/
+
+# ── Node.js ──────────────────────────────────────────────────────────────────
+node_modules
+dist
+build
+coverage
+*.tsbuildinfo
+.eslintcache
+.stylelintcache
+*.tgz
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# ── Editor / OS ──────────────────────────────────────────────────────────────
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+
+# Emacs autosave / lock files
+\#*\#
+.\#*

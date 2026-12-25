@@ -1,0 +1,52 @@
+#!/bin/sh
+# pre-push — refuse a direct push to main, then run the full local gate.
+#
+# Wired by `npm install`, whose `prepare` script points core.hooksPath at
+# .githooks/. That is why this file lives in the repo: .git/hooks is not
+# version-controlled, so a hook there protects only the machine it was
+# written on.
+#
+# This hook CHECKS. It never rewrites a file. A hook that reformats on
+# the way out invalidates the `npm run check` that just passed, because
+# the committed bytes stop being the bytes that were checked.
+#
+# `--no-verify` bypasses this hook. CLAUDE.md forbids using it.
+
+set -e
+
+PROTECTED_BRANCH=main
+
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+	case "$remote_ref" in
+	"refs/heads/$PROTECTED_BRANCH")
+		echo "pre-push: refusing to push '$PROTECTED_BRANCH' directly." >&2
+		echo "" >&2
+		echo "  The merge to '$PROTECTED_BRANCH' happens through a pull request." >&2
+		echo "  Push your feature branch instead:" >&2
+		echo "" >&2
+		echo "      git push -u origin \$(git rev-parse --abbrev-ref HEAD)" >&2
+		echo "" >&2
+		echo "  Protocol: CLAUDE.md, Git" >&2
+		exit 1
+		;;
+	esac
+done
+
+# The SPIN models are an optional check, and the gate's slowest. SPIN_RUN=1
+# git push adds them: npm run check -- --spin-run. A branch with app work
+# runs them before its merge (docs/claude/CLAUDE-CI.md).
+case "${SPIN_RUN:-}" in
+"")
+	echo "pre-push: running 'npm run check' before pushing; SPIN_RUN=1 git push adds the SPIN models ..."
+	npm run check
+	;;
+1)
+	echo "pre-push: SPIN_RUN=1: running 'npm run check -- --spin-run', the gate with the SPIN models ..."
+	npm run check -- --spin-run
+	;;
+*)
+	echo "pre-push: SPIN_RUN is '${SPIN_RUN}'; only SPIN_RUN=1 adds the SPIN models. Nothing was pushed." >&2
+	exit 1
+	;;
+esac
+echo "pre-push: gate passed."

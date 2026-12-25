@@ -1,0 +1,19 @@
+{
+  "_about": [
+    "The coin's logo, which the page shows in front of each amount of",
+    "the staked token. The build fetches it: at install, and at every",
+    "npm run build. It is saved beside the built page, and is never",
+    "part of the code. `url` is where it is fetched from: an https",
+    "address holding {address} where the token's mint goes. It must",
+    "serve a PNG. `text` is what the page writes in front of an amount",
+    "when no logo is saved; it may not begin with a slash.",
+    "`maxKilobytes` is the largest file accepted, `maxPixels` the",
+    "largest width or height, and `timeoutSeconds` how long the fetch",
+    "may take."
+  ],
+  "url": "https://img-v1.raydium.io/icon/{address}.png",
+  "text": "$gofurs",
+  "maxKilobytes": 256,
+  "maxPixels": 1024,
+  "timeoutSeconds": 20
+}
