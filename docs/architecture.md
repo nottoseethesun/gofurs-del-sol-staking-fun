@@ -253,9 +253,16 @@ imports nothing, so the page's bundle carries none of the server's code.
    the server's address, and it must carry the header `X-Gofurs: 1`.
    Otherwise it gets status 403.
 
-One method never reaches the guard. A TRACE cannot be held as a
-`Request`, the web-standard object every handler takes. So
-`lib/http/node-adapter.ts` answers it with status 400 and
+Two kinds of request never reach the guard, since
+`lib/http/node-adapter.ts` cannot hand either on as a `Request`, the
+web-standard object every handler takes:
+
+- A TRACE: a `Request` cannot hold that method.
+- A request whose target is no path on this server. One that starts
+  with two slashes, or is a whole address of its own, would be read as
+  another server's address. A lone `*` names no path at all.
+
+The adapter answers each with status 400 and
 `That request could not be read.`, and logs it.
 
 A POST body is JSON of at most 16 KiB (`MAX_JSON_BYTES` in

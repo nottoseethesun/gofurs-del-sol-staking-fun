@@ -237,11 +237,12 @@ under `lib/`.
   request must carry this server's `Host`, against DNS rebinding. Only
   `GET` and `POST` are answered; any other method is a 405. A TRACE is
   refused sooner, with a 400: it cannot be held as a `Request`
-  (`lib/http/node-adapter.ts`). Every state
-  change must carry this page's `Origin` and the `X-Gofurs` header, which
-  a page on another origin cannot send without a CORS preflight the
-  server never grants (`lib/http/guard.ts`). Bodies are size-limited
-  before they are read (`lib/http/body.ts`).
+  (`lib/http/node-adapter.ts`). So is a request whose target is no path
+  on this server: two slashes at its start, a whole address, or `*`.
+  Every state change must carry this page's `Origin` and the `X-Gofurs`
+  header, which a page on another origin cannot send without a CORS
+  preflight the server never grants (`lib/http/guard.ts`). Bodies are
+  size-limited before they are read (`lib/http/body.ts`).
 - **What the page may do.** Its Content Security Policy admits scripts,
   styles, images and requests from its own origin only, and no framing
   (`lib/http/respond.ts`). Server text is placed with `textContent`,

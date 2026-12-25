@@ -114,7 +114,11 @@ come before the chain is read, so a refusal costs no rpc call.
   `config server.json: "host" must be one of: 127.0.0.1, ::1, localhost`. No
   command-line option replaces the host. The server builds each request's
   address from the address it listens on, never from `Host`
-  (`lib/http/node-adapter.ts`).
+  (`lib/http/node-adapter.ts`). A request names a path on that address. A
+  target that starts with two slashes, or is a whole address of its own, would
+  be read as another server's address, and a lone `*` names no path at all. The
+  same module answers each 400, `That request could not be read.`, before
+  `checkSender` sees it.
 - **The Content Security Policy.** A Content Security Policy is a response
   header that tells the browser what a page may load, and where it may send
   requests. Each of the app's three pages is served with `PAGE_CSP` of

@@ -152,6 +152,25 @@ describe("toRequest", () => {
     assert.equal(winding.url, "http://127.0.0.1:5151/a/c?d=/../e");
   });
 
+  test("a target that is no path on this server is refused", () => {
+    const targets = [
+      "//evil.example/app.js",
+      "http://evil.example/app.js",
+      `${BASE}/app.js`,
+      "*",
+    ];
+    for (const target of targets) {
+      assert.throws(
+        () => toRequest(incoming("GET", target), BASE),
+        {
+          name: "TypeError",
+          message: "the request names no path on this server",
+        },
+        target,
+      );
+    }
+  });
+
   test("the request gives up when the signal it was made with does", () => {
     const gone = new AbortController();
     const request = toRequest(incoming("GET", "/wait"), BASE, gone.signal);

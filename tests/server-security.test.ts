@@ -274,6 +274,31 @@ describe("the methods the server answers", () => {
       );
     });
   });
+
+  test("a request for anything but a path on this server is refused, and is sent nothing of the page", async () => {
+    await withApp({}, async (app) => {
+      const host = hostOf(app);
+      const targets = [
+        "//evil.example/app.js",
+        "http://evil.example/app.js",
+        `http://${host}/app.js`,
+        "*",
+      ];
+      for (const target of targets) {
+        const answer = await rawAnswer(
+          app.listen.port,
+          rawRequest("GET", target, host),
+        );
+        assert.equal(rawStatus(answer), 400, target);
+        assert.equal(
+          rawBody(answer),
+          '{"error":"That request could not be read."}',
+          target,
+        );
+      }
+      assert.deepEqual(app.world.calls, []);
+    });
+  });
 });
 
 describe("a change", () => {
