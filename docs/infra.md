@@ -1,0 +1,254 @@
+# What Runs Where
+
+Gofurs del Sol Staking is a web app that a person runs on their own
+computer, for the GOFURS staking pool on Solana's main network. This
+document says what runs, where it runs, which outside services it
+reaches, and what leaves the computer.
+
+The project has no server of its own on the internet. Everything the
+app does runs in one process on the person's computer. It reaches two
+kinds of outside service while it runs: rpc endpoints and a price
+service. The build reaches a third, once: the host of the coin's logo.
+GitHub holds the project's code, checks it, and publishes its documents
+and its releases.
+
+[docs/architecture.md](architecture.md) describes the parts of the app,
+and [docs/security.md](security.md) its defenses.
+
+---
+
+## Table of Contents
+
+- [The One Local Process](#the-one-local-process)
+- [The Rpc Endpoints](#the-rpc-endpoints)
+  - [The Limits and the Pacing](#the-limits-and-the-pacing)
+  - [The Failover Rule](#the-failover-rule)
+  - [Adding a Private Endpoint](#adding-a-private-endpoint)
+- [The Price Source](#the-price-source)
+- [The Logo's Host](#the-logos-host)
+- [What GitHub Does](#what-github-does)
+- [What Leaves the Computer](#what-leaves-the-computer)
+
+---
+
+## The One Local Process
+
+The app is one Node.js process: the server,
+`app/staking/server/index.ts`. Started through the installed command,
+`gofurs-del-sol-staking-fun`, it is two: the launcher starts the server
+and waits for it.
+
+- **What it listens on.** The server listens on `127.0.0.1`, port 4747,
+  as shipped (`config/defaults/server.json`). `127.0.0.1` is the
+  loopback address, which only programs on the same computer can reach.
+  The option `--port` replaces the port for one run. The settings file
+  accepts three hosts and no other: `127.0.0.1`, `::1` and `localhost`.
+  So no setting can put the app on a network.
+- **What it serves.** One page, its script and stylesheet, the User
+  Manual, the Disclosure, and the page's API
+  ([The API Layer](architecture.md#the-api-layer)).
+- **What it keeps.** Nothing. The app has no database and writes no
+  file while it runs. What it has read is in memory, and is gone when
+  the process stops.
+- **What the browser keeps.** The page stores a copy of the final part
+  of the chain's past in the browser's local storage, so that the next
+  visit reads only what is new
+  ([The Kept Past](architecture.md#the-kept-past)). It stays in the
+  browser's own files on this computer, under the app's address, until
+  the person or the browser deletes it.
+- **What it starts.** One worker thread, which names the Sea Creature
+  sizes. No other process, no timer that outlives the app, and no
+  service that starts with the computer.
+- **How it stops.** Ctrl+C in its terminal window, or a SIGTERM from
+  another program ([Shutdown](architecture.md#shutdown)).
+
+## The Rpc Endpoints
+
+An rpc endpoint is a server of an outside party that answers questions
+about Solana and takes transactions for it, over https. The app reads
+the chain and sends every transaction through one. Which one answers is
+decided by the Rpc Decider (`lib/rpc/`), this project's module that
+every rpc call passes through.
+
+`config/defaults/rpc.json` ships two endpoints for Solana's main
+network, in failover order:
+
+| Order | Name                         | Address                               | What it does not serve                                                                       |
+| ----- | ---------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1     | Solana Foundation public rpc | `https://api.mainnet-beta.solana.com` | Nothing is listed                                                                            |
+| 2     | PublicNode                   | `https://solana-rpc.publicnode.com`   | `getProgramAccounts`, `getTokenLargestAccounts`, `getSignaturesForAddress`, `getTransaction` |
+
+Neither address carries an API key. The methods listed for the second
+endpoint are its `unservedMethods`: a request for one of them goes to
+the first endpoint in the list that serves it, whichever endpoint is in
+use. The Stats section needs `getProgramAccounts`, and the timeline of a
+wallet's past stakes needs `getSignaturesForAddress` and
+`getTransaction`. So as shipped, those two parts of the page are always
+read from the first endpoint. While it does not answer, they cannot be
+read, and the rest of the app works from the second.
+
+### The Limits and the Pacing
+
+The Rpc Decider keeps under each endpoint's published limits by pacing
+its own requests. The limits as shipped, under `solana-mainnet` and
+`rateLimits` in `rpc.json`:
+
+| Limit                   | As shipped                | What it bounds                              |
+| ----------------------- | ------------------------- | ------------------------------------------- |
+| `shortBurst`            | 40 requests in 10 seconds | Every request to one endpoint               |
+| `heavyMethods`          | 8 requests in 10 seconds  | The requests for a method in `heavyMethods` |
+| `concurrentConnections` | 8                         | The requests under way at once              |
+
+The heavy methods as shipped are `sendTransaction`,
+`simulateTransaction`, `getProgramAccounts`, `getSignaturesForAddress`
+and `getTransaction`. The decider stays `pacingMarginPercent` under each
+limit: 10 as shipped. So it leaves about 278 milliseconds between two
+requests to an endpoint, about 1,389 milliseconds between two heavy
+ones, and has at most 7 under way at once. One request may take
+`timeoutMs`: 20,000 milliseconds as shipped.
+
+An endpoint may carry `rateLimits` of its own in `rpc.json`. Without
+them it is paced by the network's.
+
+### The Failover Rule
+
+The first endpoint in the list is the one preferred. When the app
+starts, it checks every endpoint and uses the first healthy one, and it
+does not start when none is healthy. It leaves an endpoint when at least
+`ratePercentage` of the requests to it failed within
+`rateDurationMinutes`: 50 percent within 5 minutes as shipped. It checks
+the next endpoint's health before it moves, stays there for
+`stickyMinutes` (60 as shipped), and then returns to the first endpoint
+once that one passes its health check. When every endpoint fails, it
+holds every request for `allEndpointsDownPauseMinutes` (1 as shipped)
+and starts over from the first endpoint.
+
+An endpoint is healthy when it serves the right network, says it is
+healthy, and is within `maxSlotLag` slots of the newest slot the app
+has seen: 150 as shipped. These settings are under `failover` and
+`health` in `rpc.json`, and
+[The Rpc Decider](engineering.md#the-rpc-decider) has the rules in full.
+The page shows the endpoints and their state under **Settings**, then
+**Network Connection**.
+
+### Adding a Private Endpoint
+
+A private endpoint is one a person rents or runs, and its URL usually
+carries an API key. Such a URL never goes into `config/defaults/`, which
+git tracks. It goes into an override: a file named `rpc.json` that
+holds only what it changes.
+
+1. **Choose the folder.** With the app installed from npm, the folder is
+   one of the person's own, named when the app starts:
+   `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`. In a
+   checkout, the folder is `config/overrides/`. Git ignores every file
+   there but its README, so the key cannot reach a commit.
+2. **List every endpoint.** A list in an override replaces the default's
+   list whole. So the file names every endpoint to use under
+   `solana-mainnet`, in failover order, the private one first. The
+   network's `rateLimits` may be left out, and the shipped limits then
+   stay. [config/README.md](../config/README.md) has such a file in
+   full.
+3. **List what it does not serve.** An endpoint that refuses a method
+   names it under `unservedMethods`. An endpoint that keeps only the
+   chain's recent past must list `getSignaturesForAddress` and
+   `getTransaction` there: it answers them with nothing and with no
+   error, so the app could not tell.
+4. **Start the app.** A file that breaks its JSON Schema is named with
+   its key, and the app does not start. `rpc.json` takes at most 10
+   endpoints for a network, and each address must start with `https://`.
+
+The key stays on the computer. The log, every error and the page name an
+endpoint by its `name`, never by its address.
+[config/overrides/README.md](../config/overrides/README.md) has the
+rules for overrides.
+
+## The Price Source
+
+Prices in US dollars come from GeckoTerminal, an outside party's price
+service for tokens that trade in pools on a chain. The server asks it
+through `crypto-price-fetchers`, an npm package that is another of the
+owner's projects, and it uses no API key.
+
+The server asks for the pools of two tokens, the staked token and
+wrapped SOL, and for the newest one-minute candle of up to `poolsTried`
+pools for each: 3 as shipped. It keeps what it was told for
+`cacheSeconds`: 600 seconds as shipped, in
+`config/defaults/prices.json`. It asks again only when a page asks for
+figures and the kept prices are older than that. A token that could not
+be priced keeps the price it had, with the time that price is from, and
+no other part of the app waits for a price.
+
+## The Logo's Host
+
+The coin's logo is a PNG image that the build fetches from the address
+`url` in `config/defaults/token-logo.json`. As shipped that is
+`https://img-v1.raydium.io/icon/{address}.png`, with the token's mint in
+place of `{address}`.
+
+Only the build asks that host: `npm run build`, and the build step of an
+install. It makes one request, and saves the image as
+`app/staking/dist/token-logo.png`. The running app serves the saved file
+and never fetches an image. The file is not in git and not in the npm
+package: each computer fetches its own copy. When the logo cannot be
+fetched, the build says why and still succeeds, and the page writes
+`$gofurs` (`text` in the same file) in front of each amount.
+
+## What GitHub Does
+
+The project's repository is on GitHub. A GitHub Actions workflow is a
+file that tells GitHub what to run, and when. Four of them run there,
+each a file in `.github/workflows/`:
+
+| Workflow             | When it runs                                                               | What it does                                                                                                                                                                  |
+| -------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`             | On a pull request to `main`, on a push to `main`, and when started by hand | Installs zizmor and actionlint, then runs `npm run check:ci`, the gate without the optional Spin models, on Node 26                                                           |
+| `security-audit.yml` | The same                                                                   | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own                                                               |
+| `pages.yml`          | When one of the site's files changes on `main`, and when started by hand   | Builds the site with `npm run build:pages` and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves                           |
+| `publish.yml`        | When a GitHub release is published                                         | Checks that the release's tag is the version in `package.json`, runs `npm run check:ci`, and stages the package on npm with provenance. The owner approves the staged release |
+
+- **Every workflow** installs with `npm ci --ignore-scripts`. So no
+  dependency's install script runs on a runner, and no runner fetches
+  the coin's logo.
+- **The Spin models,** the project's checks of concurrent work
+  ([spec/README.md](../spec/README.md)), run on the developer's computer
+  only. No workflow runs them, since a free runner has too little RAM.
+- **GitHub Pages** serves the User Manual at
+  <https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html>
+  and the Disclosure at
+  <https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/disclosure.html>.
+  A running app serves the same two pages itself, so it does not need
+  the site.
+- **npm** holds the released package, `gofurs-del-sol-staking-fun`.
+
+[docs/claude/CLAUDE-CI.md](claude/CLAUDE-CI.md) describes the gate and
+the workflows.
+
+## What Leaves the Computer
+
+The app sends nothing about the person to the project or its owner. The
+project runs no server that an app could report to. The page itself can
+send requests to its own server only: its Content Security Policy admits
+no other address. What does leave goes to the outside services, and each
+sees the computer's IP address, as any server sees the address of what
+asks it.
+
+| Who receives it                                  | What they receive                                                                                                                                                       | When                                                                                       |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| The rpc endpoint in use                          | The IP address. The addresses the app reads: the stake pool's accounts and, once a wallet is connected, that wallet's address and its accounts. Each signed transaction | While the app runs                                                                         |
+| GeckoTerminal                                    | The IP address, and the addresses of the two tokens priced. No wallet's address                                                                                         | While the app runs: a round of requests when the kept prices are older than `cacheSeconds` |
+| The logo's host                                  | The IP address, and the token's mint in the address asked for                                                                                                           | Once, at build time                                                                        |
+| The block explorer, and the site of the buy link | What a browser sends to any site, and the address or the transaction that the link names                                                                                | Only when the person follows a link                                                        |
+
+- **A private key never leaves the wallet.** The app has none to send.
+- **What the browser keeps stays here.** The page sends its stored copy
+  of the chain's past to its own server on this computer, and nowhere
+  else.
+- **A connected wallet's address** reaches the rpc endpoint, because
+  reading a wallet's balances and stakes means asking for its accounts.
+  Before a wallet is connected, nothing the app asks for names the
+  person's wallet.
+- **A signed transaction** is public once it is sent: the chain records
+  it.
+- **Installing the app** downloads its packages from npm, as any install
+  from npm does ([docs/installation-notes.md](installation-notes.md)).

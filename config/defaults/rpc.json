@@ -1,0 +1,75 @@
+{
+  "_about": [
+    "The rpc endpoints, per network, in failover order, and how they are",
+    "asked. Every request the app makes goes through these settings.",
+    "An endpoint whose url carries an api key belongs in",
+    "config/overrides/rpc.json, which git ignores: copy the network's",
+    "whole entry there and put the keyed endpoint first.",
+    "`unservedMethods` names what an endpoint refuses, so such a request",
+    "goes straight to one that serves it. The Stats section needs an",
+    "endpoint that serves getProgramAccounts.",
+    "An endpoint that keeps only the chain's recent past must list",
+    "getSignaturesForAddress and getTransaction there too: it answers",
+    "them with nothing, and with no error, so the app could not tell.",
+    "`heavyMethods` are counted against an endpoint's heavy cap too.",
+    "The reads of the chain's past are among them: the public endpoint",
+    "takes about ten getTransaction requests in ten seconds, and as",
+    "many getSignaturesForAddress, whatever its general limit.",
+    "`failover` says when an endpoint is given up on: the share of",
+    "failed requests, judged over a window, and how long the next one is",
+    "kept. `requests` paces and retries one request. `health.maxSlotLag`",
+    "is how far an endpoint may trail the newest slot seen."
+  ],
+  "heavyMethods": [
+    "sendTransaction",
+    "simulateTransaction",
+    "getProgramAccounts",
+    "getSignaturesForAddress",
+    "getTransaction"
+  ],
+  "failover": {
+    "ratePercentage": 50,
+    "rateDurationMinutes": 5,
+    "stickyMinutes": 60,
+    "allEndpointsDownPauseMinutes": 1
+  },
+  "requests": {
+    "timeoutMs": 20000,
+    "retryDelayMs": 500,
+    "pacingMarginPercent": 10,
+    "retryAfterFallbackSeconds": 5,
+    "maxRateLimitPenaltyMs": 60000
+  },
+  "health": {
+    "maxSlotLag": 150
+  },
+  "solana-mainnet": {
+    "rateLimits": {
+      "shortBurst": {
+        "windowSeconds": 10,
+        "maxRequests": 40
+      },
+      "heavyMethods": {
+        "windowSeconds": 10,
+        "maxRequests": 8
+      },
+      "concurrentConnections": 8
+    },
+    "endpoints": [
+      {
+        "name": "Solana Foundation public rpc",
+        "http": "https://api.mainnet-beta.solana.com"
+      },
+      {
+        "name": "PublicNode",
+        "http": "https://solana-rpc.publicnode.com",
+        "unservedMethods": [
+          "getProgramAccounts",
+          "getTokenLargestAccounts",
+          "getSignaturesForAddress",
+          "getTransaction"
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,65 @@
+# Installs the two linters of the GitHub Actions workflows on a CI
+# runner. `npm run lint` runs both. For a security problem, zizmor looks
+# over all of .github/ (`npm run lint:zizmor`). For a mistake,
+# actionlint looks over .github/workflows/ (`npm run lint:actionlint`).
+#
+# Each is the newest release from its own GitHub releases. Its archive
+# is checked against the SHA-256 digest GitHub's api records for it. So
+# a download that differs in one byte stops the job. No version is
+# named: each run takes the newest release (docs/engineering.md,
+# "Dependencies").
+#
+# Each binary goes into /usr/local/bin, already on the runner's PATH.
+# Adding a directory to GITHUB_PATH from an action is what zizmor's
+# github-env audit rates high: an action cannot see what triggered the
+# workflow.
+#
+# A development machine installs both with Homebrew instead
+# (`brew install zizmor actionlint`). actionlint runs ShellCheck over
+# each `run:` script. GitHub's runner carries ShellCheck already.
+
+name: Install the workflow linters
+description: The newest zizmor and actionlint releases, each archive checked against its SHA-256.
+
+runs:
+  using: composite
+  steps:
+    - name: Install zizmor's and actionlint's newest releases, each checked by its SHA-256
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+
+        # Installs one tool: its repository on GitHub, its archive's
+        # name for this runner, and its program's name. VERSION in the
+        # archive's name stands for the release's tag, less its `v`.
+        install_newest() {
+          local repository="$1" pattern="$2" binary="$3"
+          local release tag asset digest
+          release="$(gh api "repos/$repository/releases/latest")"
+          tag="$(jq -r .tag_name <<<"$release")"
+          asset="${pattern/VERSION/${tag#v}}"
+          digest="$(jq -r --arg asset "$asset" \
+            '.assets[] | select(.name == $asset) | .digest' <<<"$release")"
+          case "$digest" in
+            sha256:*) ;;
+            *)
+              echo "$binary $tag records no SHA-256 for $asset" >&2
+              exit 1
+              ;;
+          esac
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$asset" \
+            "https://github.com/$repository/releases/download/$tag/$asset"
+          echo "${digest#sha256:}  $RUNNER_TEMP/$asset" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/$binary"
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP/$binary" "$binary"
+          sudo install -m 0755 "$RUNNER_TEMP/$binary/$binary" \
+            "/usr/local/bin/$binary"
+          "$binary" --version
+        }
+
+        install_newest zizmorcore/zizmor \
+          zizmor-x86_64-unknown-linux-gnu.tar.gz zizmor
+        install_newest rhysd/actionlint \
+          actionlint_VERSION_linux_amd64.tar.gz actionlint

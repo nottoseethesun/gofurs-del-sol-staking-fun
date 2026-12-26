@@ -1,0 +1,9 @@
+{
+  "ignores": ["node_modules/**", "tmp/**", "app-data/**", "logs/**"],
+  "config": {
+    "MD013": false,
+    "MD041": true,
+    "MD024": { "siblings_only": true },
+    "MD033": true
+  }
+}

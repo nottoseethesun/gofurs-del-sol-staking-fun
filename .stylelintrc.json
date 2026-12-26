@@ -1,0 +1,45 @@
+{
+  "extends": "stylelint-config-standard",
+  "ignoreFiles": ["tmp/**", "app-data/**", "logs/**", "_site/**"],
+  "rules": {
+    "selector-class-pattern": [
+      "^gofurs-[a-z0-9]+(-[a-z0-9]+)*$",
+      {
+        "message": "Expected class selector \"%s\" to start with gofurs-, as CLAUDE.md § CSS requires"
+      }
+    ],
+    "container-name-pattern": [
+      "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      {
+        "message": "Expected container name \"%s\" to be kebab-case"
+      }
+    ],
+    "layer-name-pattern": [
+      "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      {
+        "message": "Expected layer name \"%s\" to be kebab-case"
+      }
+    ],
+    "selector-disallowed-list": [
+      ["/\\\\(?:00003[0-9]|0{0,3}3[0-9](?![0-9a-fA-F]))/"],
+      {
+        "message": "Unexpected escape for a digit in \"%s\": no name starts with a digit here, so none needs the escape (CLAUDE.md § CSS)"
+      }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "/^/": ["/\\\\(?:00003[0-9]|0{0,3}3[0-9](?![0-9a-fA-F]))/"]
+      },
+      {
+        "message": "Unexpected escape for a digit in \"%s\": no name starts with a digit here, so none needs the escape (CLAUDE.md § CSS)"
+      }
+    ],
+    "no-descending-specificity": null,
+    "declaration-block-no-redundant-longhand-properties": null,
+    "shorthand-property-no-redundant-values": null,
+    "declaration-property-value-no-unknown": null,
+    "at-rule-prelude-no-invalid": null,
+    "comment-word-disallowed-list": [["prettier-ignore"]],
+    "declaration-no-important": true
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "_about": [
+    "The block explorer the page links to, per network. `address` holds",
+    "{address} where an account's address goes, and `transaction` holds",
+    "{signature} where a transaction's signature goes.",
+    "For the Solana Explorer, override with:",
+    "https://explorer.solana.com/address/{address} and",
+    "https://explorer.solana.com/tx/{signature}"
+  ],
+  "solana-mainnet": {
+    "name": "Solscan",
+    "address": "https://solscan.io/account/{address}",
+    "transaction": "https://solscan.io/tx/{signature}"
+  }
+}

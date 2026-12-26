@@ -1,0 +1,9 @@
+{
+  "_about": [
+    "How npm run spec runs SPIN.",
+    "`memoryCapGb` is the most RAM one search may use, in GB of 1,024 MB.",
+    "A search never uses more than half this machine's RAM either.",
+    "To change it on one machine alone, set it in config/overrides/spin.json."
+  ],
+  "memoryCapGb": 48
+}

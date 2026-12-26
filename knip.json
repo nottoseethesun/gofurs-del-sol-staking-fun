@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": [
+    "eslint.config.ts",
+    "eslint-security.config.ts",
+    "scripts/*/index.ts",
+    "app/*/server/index.ts",
+    "app/*/launcher/index.ts",
+    "app/*/ui/main.ts"
+  ]
+}

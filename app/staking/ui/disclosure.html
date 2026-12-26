@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Disclosure: Gofurs del Sol Staking</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="gofurs-header">
+      <div class="gofurs-brand">
+        <span class="gofurs-brand-mark" aria-hidden="true"></span>
+        <p class="gofurs-brand-name">
+          <strong
+            >Gofurs del Sol
+            <span class="gofurs-brand-app">Staking</span></strong
+          >
+        </p>
+      </div>
+    </header>
+
+    <main class="gofurs-document">
+      <h1>Disclosure: Use at Your Own Risk</h1>
+
+      <!-- gofurs:region disclosure -->
+      <p>
+        This Disclosure belongs to Gofurs del Sol Staking, called "the software"
+        and "the app" below. The app shows it every time it starts, and it must
+        be acknowledged before the app can be used. Until then, no wallet is
+        connected, nothing is read from your wallet, and no transaction is
+        prepared or sent.
+      </p>
+      <p>
+        Read all of it. If you do not understand it, or do not accept it, do not
+        use the software.
+      </p>
+
+      <h2>What This Software Is</h2>
+      <p>
+        Gofurs del Sol Staking is free, open-source software. A person downloads
+        it and runs it on their own computer, where it serves a page to their
+        own browser. It reads one staking pool on the Solana network: the pool
+        of the Gofurs del Sol token (GOFURS). It prepares three kinds of
+        transaction for that pool: a stake, a claim of rewards, and an unstake.
+        The person's own browser wallet shows each transaction and signs it. The
+        software then sends the signed transaction to the network and follows it
+        until the network has settled it.
+      </p>
+      <p>
+        The software also shows estimates of value in US dollars, which it works
+        out from prices that a third-party price service gives. And it can write
+        calendar files of a wallet's unlock dates, which the person may bring
+        into a calendar of their own.
+      </p>
+      <p>
+        The software only facilitates staking in that one pool. It executes no
+        trade, routes no order, manages no position, lends nothing and borrows
+        nothing. It holds no private key and no seed phrase. It never has
+        custody of anyone's tokens: a person's tokens are in that person's own
+        wallet, or in the accounts of the staking program on the network.
+      </p>
+      <p>
+        The software runs only as a download. There is no hosted copy of it, and
+        a running copy accepts connections from its own computer only.
+      </p>
+
+      <h2>Creator, Offeror, and Operator</h2>
+      <p>
+        Gofurs del Sol Staking is free, open-source software published on
+        GitHub. Depending on your relationship to this software, one or more of
+        the following roles applies to you or to others in connection with its
+        use.
+      </p>
+      <!-- OWNER REVIEW: creator/offeror wording -->
+      <p>
+        The <strong>Creator</strong> and the <strong>Offeror</strong> of Gofurs
+        del Sol Staking are the contributors of the open-source project at
+        <a
+          href="https://github.com/nottoseethesun/gofurs-del-sol-staking-fun"
+          target="_blank"
+          rel="noopener noreferrer"
+          >github.com/nottoseethesun/gofurs-del-sol-staking-fun</a
+        >. They wrote the software, and they make it available to others, free
+        of charge, under the Apache License 2.0. The project operates no running
+        copy of the software for anyone. The software gives the contributors no
+        custody of any user's funds, no control over any running copy, and no
+        visibility into any transaction prepared or sent with it: it sends them
+        nothing. The software pays them nothing: it charges no fee, adds no
+        transfer of its own to any transaction, and puts no referral code in any
+        link.
+      </p>
+      <p>
+        Nothing communicated by the Offeror in connection with Gofurs del Sol
+        Staking constitutes a solicitation to engage in any specific
+        transaction, investment advice, or a recommendation regarding any crypto
+        asset, staking pool, lock-up, exchange, or wallet.
+      </p>
+      <p>
+        The <strong>Operator</strong> is the person running this software: that
+        is, you. You downloaded this software, you run it on your own computer,
+        you connect it to your own self-custodial wallet, and you alone decide
+        each stake, each claim and each unstake. You are the operator of this
+        copy of Gofurs del Sol Staking. Every transaction the software prepares
+        is requested by you, approved and signed in your own wallet, and sent to
+        the public blockchain on your own behalf.
+      </p>
+      <!-- OWNER REVIEW: hosted-service wording; no statute is named -->
+
+      <p>
+        The software is made to be run by one person, on that person's own
+        computer, for that person's own wallet. As written, it accepts
+        connections from the computer it runs on and from nowhere else. If you
+        change the software so that other people use your copy with their
+        wallets, you are offering a service to them, and obligations may apply
+        to you under the laws that govern such services. Seek legal counsel
+        before you do so.
+      </p>
+
+      <h2>Risk Disclaimer and Limitation of Liability</h2>
+      <p>
+        <strong
+          >THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+          EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+          MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND
+          NONINFRINGEMENT.</strong
+        >
+      </p>
+      <p>
+        The Apache License 2.0, under which this software is offered, sets out
+        the disclaimer of warranty and the limitation of liability that apply to
+        it.
+      </p>
+      <p>
+        <strong>BY USING THIS SOFTWARE, YOU ACKNOWLEDGE AND AGREE THAT:</strong>
+      </p>
+      <ol>
+        <li>
+          You are solely responsible for any and all financial losses, including
+          loss of cryptocurrency, tokens, or other digital assets, that may
+          result from the use or misuse of this software. You alone decide
+          whether to stake, how much, and for how long, and you alone bear every
+          consequence of those decisions.
+        </li>
+        <li>
+          This software interacts with a staking program and with token programs
+          on a public blockchain. Transactions are irreversible. The
+          contributors have no ability to reverse a transaction, to unlock a
+          stake, or to recover lost funds.
+        </li>
+        <li>
+          Staking places your tokens under the control of a smart contract: the
+          SPL Token Staking program on Solana. This project did not write that
+          program, does not control it, and has not audited it. A defect in that
+          program, or an attack on it, could result in partial or total loss of
+          staked tokens and of rewards.
+        </li>
+        <li>
+          The staking program is upgradeable. Whoever holds its upgrade
+          authority can replace its code, and with it the rules that the User
+          Manual describes. This project does not hold that authority and has no
+          say in its use.
+        </li>
+        <li>
+          The stake pool has an authority of its own. This project does not hold
+          that authority either. It can change the pool's switches, which
+          decide, among other things, whether the pool takes new stakes, whether
+          stakes may be withdrawn before their lock-up ends, and whether staking
+          tokens are minted and burned. A switch can change after you have
+          staked.
+        </li>
+        <li>
+          A lock-up cannot be shortened or canceled. Until it ends, the staking
+          program does not return the staked tokens, whatever happens to their
+          price, to the pool, or to your own circumstances. The only exception
+          is a switch that the pool's authority alone can set.
+        </li>
+        <li>
+          To unstake, your wallet must hold the staking tokens (sGOFURS) that
+          the stake brought it. If those tokens have been sent elsewhere or
+          lost, the stake cannot be withdrawn until the wallet holds enough of
+          them again.
+        </li>
+        <li>
+          Rewards are not promised. They are whatever is paid into the pool's
+          reward vaults, and nobody is obliged to pay any. Past rewards say
+          nothing about future rewards. Where the software shows a projection of
+          a stake's rewards, that figure is not a promise: what a stake earns
+          depends on what is paid into the reward vaults, and nothing is
+          scheduled. No figure the software shows about rewards is a forecast to
+          rely on.
+        </li>
+        <li>
+          The price of Gofurs del Sol, of SOL, and of any other reward token can
+          fall, and can fall to zero, while your tokens are locked. Locked
+          tokens cannot be sold or moved.
+        </li>
+        <li>
+          A value in US dollars that the software shows is an estimate. It is an
+          amount of tokens times a price from a third-party price service, which
+          this project does not run. The price may be wrong, out of date, or
+          missing, above all for a token that trades seldom. It is not the
+          amount a sale would bring.
+        </li>
+        <li>
+          A calendar file that the software writes is a convenience. Its entries
+          are a copy of the unlock dates at the moment the file was written, and
+          a calendar may show them wrongly, late, or not at all. The network
+          alone decides when a stake unlocks.
+        </li>
+        <li>
+          This software has not been formally audited. It may contain bugs,
+          errors, or vulnerabilities, and it may show a figure that is wrong or
+          out of date. Such a defect could contribute to a partial or total loss
+          of funds.
+        </li>
+        <li>
+          This software depends on things it does not control: the Solana
+          network, the RPC endpoints through which it reaches that network, and
+          your wallet. Any of them can fail, be slow, be out of reach, or answer
+          wrongly. A transaction may fail and still cost its network fee, or may
+          expire. You may be unable to stake, claim or unstake at the moment you
+          wish to.
+        </li>
+        <li>
+          You are responsible for the security of your own computer, browser and
+          wallet, and for the safekeeping of your keys and your seed phrase.
+          Only the wallet that made a stake can withdraw it. If you lose that
+          wallet's keys, you lose the means to withdraw the stake.
+        </li>
+        <li>
+          Nothing in this software, in its User Manual, or in this Disclosure is
+          financial, investment, legal or tax advice. The contributors expressly
+          disclaim any fiduciary duty or advisory relationship with users of
+          this software.
+        </li>
+        <li>
+          You are responsible for complying with all applicable laws and
+          regulations in your jurisdiction, including its tax laws.
+        </li>
+      </ol>
+      <p class="gofurs-callout">
+        <strong
+          >DO NOT USE THIS SOFTWARE WITH FUNDS YOU CANNOT AFFORD TO
+          LOSE.</strong
+        >
+      </p>
+
+      <h2>No Affiliation</h2>
+      <!-- OWNER REVIEW: affiliation wording -->
+      <p>
+        This software, and the project that publishes it, are independent. They
+        are not affiliated with, endorsed by, sponsored by, or acting for any of
+        the following:
+      </p>
+      <ul>
+        <li>
+          the Gofurs del Sol project, or any person or entity associated with
+          the creation, offering, or promotion of the Gofurs del Sol token;
+        </li>
+        <li>
+          Mithraic Labs, PsyOptions, or any other person or entity associated
+          with the creation, offering, or operation of the SPL Token Staking
+          program;
+        </li>
+        <li>
+          the authority of the Gofurs del Sol stake pool, or the upgrade
+          authority of the staking program;
+        </li>
+        <li>Raydium, Jupiter, Orca, Meteora, or any other exchange;</li>
+        <li>
+          the maker of any wallet, including Phantom, Solflare and Backpack;
+        </li>
+        <li>
+          the provider of any RPC endpoint, including the public endpoints the
+          software uses as shipped;
+        </li>
+        <li>the operator of any block explorer, including Solscan;</li>
+        <li>the operator of any price service, including GeckoTerminal;</li>
+        <li>
+          the maker of any calendar, including Apple, Google and Microsoft;
+        </li>
+        <li>
+          the Solana Foundation, or any other person or entity associated with
+          the Solana network.
+        </li>
+      </ul>
+      <p>
+        The software works with the following programs and services solely
+        because the Gofurs del Sol stake pool runs on them, because they are
+        needed to reach it, or because they supply a figure the page shows:
+      </p>
+      <ul>
+        <li>
+          <strong>The SPL Token Staking program</strong> on Solana, which holds
+          the stake pool and every stake in it, and pays the rewards. Its makers
+          publish its source under the Business Source License 1.1. This
+          software contains none of that source.
+        </li>
+        <li>
+          <strong>Solana's own programs</strong> for tokens, for token accounts,
+          and for a transaction's fee, which every transaction the software
+          prepares also uses.
+        </li>
+        <li>
+          <strong>RPC endpoints</strong>, through which the software reads the
+          network and sends transactions to it.
+        </li>
+        <li>
+          <strong>Your browser wallet</strong>, which signs each transaction.
+        </li>
+        <li>
+          <strong>A block explorer</strong>, to which addresses and transaction
+          signatures on the page link.
+        </li>
+        <li>
+          <strong>A price service</strong>, from which the software takes the
+          prices behind its estimates in US dollars.
+        </li>
+      </ul>
+
+      <h2>Conflicts of Interest</h2>
+      <!-- OWNER REVIEW: conflicts wording -->
+      <p>
+        Contributors to this project may hold Gofurs del Sol, and may have
+        stakes in the stake pool that this software serves. Wider use of this
+        software may increase staking in that pool, which may affect the price
+        of Gofurs del Sol and each staker's share of the pool's rewards.
+        Contributors who hold or stake Gofurs del Sol may therefore have a
+        financial interest in the software's adoption.
+      </p>
+      <p>
+        Contributors may also hold SOL, the Solana network's own coin, which
+        every participant in that network needs in order to pay network fees.
+      </p>
+      <p>
+        No holdings are listed here, because the contributors of an open-source
+        project can change, and so can what each of them holds. This is
+        disclosed so that you can make your own informed assessment. The
+        software itself treats every wallet alike: it reads the same public
+        figures for everyone, and it prepares the same transactions for every
+        wallet.
+      </p>
+
+      <h2>Fees</h2>
+      <p>
+        Gofurs del Sol Staking charges no fees of any kind. There is no
+        percentage fee, flat fee, per-transaction fee, or subscription collected
+        by the Creator, the Offeror, or anyone else in connection with the use
+        of this software. The software adds no transfer of its own to any
+        transaction it prepares: no fee, no tip and no donation. Rewards that
+        you claim go directly to your own wallet.
+      </p>
+      <p>
+        The only costs incurred in using the software are those of the Solana
+        network: the network fee of each transaction, which is a base fee plus a
+        priority fee, and the deposit, called rent, that the network requires
+        for each new account a transaction opens. These are paid to the network.
+        None of them goes to this project. A network fee and such deposits are
+        required for these transactions whichever software prepares them. The
+        size of the priority fee is set by this software, within bounds given in
+        its settings, and your wallet may set a fee of its own. The deposit for
+        a stake's own account returns to your wallet when the stake is
+        withdrawn.
+      </p>
+      <p>
+        The staking program on the network is the one other party that could
+        take a fee from a stake, a claim or a withdrawal. As it is published, it
+        takes none. This project does not control that program, and a fee of its
+        own would be the program's, not this software's.
+      </p>
+      <p>
+        Your wallet, an RPC endpoint of your own choosing, or an exchange may
+        charge fees of their own. Those fees are theirs, and this software has
+        no part in them.
+      </p>
+
+      <h2>The "Buy Gofurs del Sol" Link</h2>
+      <p>
+        The app's page has a button named "Buy Gofurs del Sol". It is a
+        convenience link to a third-party website: as shipped, a page of
+        Raydium, a decentralized exchange on Solana, with a swap from SOL to
+        Gofurs del Sol filled in. Pressing the button first shows a notice. Only
+        when you acknowledge that notice does the website open, in a new browser
+        tab.
+      </p>
+      <ul>
+        <li>
+          <strong
+            >There is no guarantee of the security of the linked
+            website.</strong
+          >
+          This project does not run that website, has not audited it, and does
+          not control what it shows or does.
+        </li>
+        <li>
+          <strong
+            >You accept all responsibility for any consequences of pressing the
+            button and of anything you do on that website.</strong
+          >
+        </li>
+        <li>
+          Other Solana exchanges exist where Gofurs del Sol might be
+          purchasable, such as Jupiter, Orca and Meteora. They are named as
+          examples only. This project recommends none of them, and does not
+          recommend Raydium.
+        </li>
+        <li>
+          The link carries no referral code. Neither this project nor any
+          contributor receives compensation of any kind from the link, from
+          Raydium, or from any other exchange.
+        </li>
+        <li>
+          This software executes no trade. A swap made on an exchange is a
+          transaction between you and that exchange's programs, with risks and
+          fees of its own, and this software has no part in it.
+        </li>
+      </ul>
+
+      <h2>What Other Parties Can See</h2>
+      <p>
+        The software runs on your own computer, but it cannot work without
+        reaching other parties. Each of them can see something.
+      </p>
+      <ul>
+        <li>
+          <strong>RPC endpoints.</strong> The software reaches the Solana
+          network through RPC endpoints: servers that third parties run. As
+          shipped, these are public endpoints named in the software's settings,
+          and Settings, then Network Connection, shows which one is in use. An
+          endpoint can see your computer's IP address, every address the
+          software asks it about, and every transaction the software sends
+          through it. Once a wallet is connected, those addresses include your
+          wallet's address, its token accounts and the accounts of its stakes.
+          The software first contacts the endpoints when it starts, before this
+          Disclosure is acknowledged, to check them and to read the stake pool's
+          public figures. It asks about a wallet only once one is connected.
+        </li>
+        <li>
+          <strong>The block explorer.</strong> Addresses and transaction
+          signatures on the page are links to a block explorer: as shipped,
+          Solscan. So is each square of the heat maps in the Stats section. When
+          you open such a link, your browser goes to the explorer's website,
+          which can see your IP address and which address or transaction you
+          opened.
+        </li>
+        <li>
+          <strong>The price service.</strong> For its estimates in US dollars,
+          the software asks a third-party price service what two tokens last
+          traded for: Gofurs del Sol and wrapped SOL. As shipped, that service
+          is GeckoTerminal. It can see your computer's IP address and which
+          tokens were asked about. The software sends it no wallet address. The
+          software first asks when it starts, before this Disclosure is
+          acknowledged, and then from time to time while the page is open.
+        </li>
+        <li>
+          <strong>The coin logo's host.</strong> When the software is installed
+          or built, it fetches the Gofurs del Sol logo once, from an address
+          named in its settings: as shipped, a host of Raydium's. That host can
+          see the IP address of the computer at that moment, and which token's
+          logo was asked for. While the app runs, the page loads the logo from
+          your own computer only.
+        </li>
+        <li>
+          <strong>The download.</strong> Installing or updating the software
+          fetches it, and the packages it needs, from the service you download
+          it from: the npm registry, or GitHub. As with any download, that
+          service can see the computer's IP address and what was fetched.
+        </li>
+        <li>
+          <strong>Your wallet extension.</strong> Your wallet can see the
+          address of the page that asks it to connect, which is an address on
+          your own computer, and every transaction it is asked to sign. What the
+          wallet itself sends to its maker or to anyone else is governed by the
+          wallet, not by this software.
+        </li>
+        <li>
+          <strong>The linked exchange.</strong> If you open the "Buy Gofurs del
+          Sol" link, that website can see your IP address and whatever you do
+          there.
+        </li>
+        <li>
+          <strong>A calendar you use.</strong> The software sends nothing to any
+          calendar. A calendar file is written on your own computer and handed
+          to your browser. Each entry in it holds your wallet's address, and the
+          stake's amount, dates, receipt address and transaction signature. If
+          you bring the file into a calendar service, that service holds what
+          the file holds.
+        </li>
+      </ul>
+      <p>
+        The software sends nothing to the contributors of this project. It has
+        no analytics and no telemetry, it asks for no account, and it keeps no
+        account of you.
+      </p>
+
+      <h2>Transaction History Is Public and Permanent</h2>
+      <p>
+        Solana is a public blockchain. Every stake, claim and unstake you make
+        is recorded on it, together with your wallet's address, the amounts and
+        the time. That record cannot be changed or removed, and anyone can read
+        it, with a block explorer or with software such as this.
+      </p>
+      <p>
+        The Stats section of this software reads those public records for every
+        staker and for every holder of Gofurs del Sol. It counts each wallet's
+        staked and unstaked tokens, charts the largest stakers, and shows the
+        largest holders in heat maps, each by its wallet address. It also counts
+        the transactions that named the stake pool, day by day. Your wallet's
+        address, its holdings and its stakes can appear there, in anyone's copy
+        of this software, as they can in any block explorer. The software cannot
+        hide them.
+      </p>
+      <p>
+        The software shows a transaction's signature, its state and its network
+        fee while it follows that transaction. This information comes from the
+        public blockchain, read by the program on your own computer. That
+        program keeps its record of the transactions it has followed in its
+        memory only: the record is gone when the program stops. Nothing of it is
+        transmitted to, stored by, or accessible to the contributors of this
+        project.
+      </p>
+
+      <!-- OWNER REVIEW: stored-history wording -->
+      <p>
+        For faster loading, the software's page stores a part of the public
+        blockchain's past in your web browser's local storage, on your own
+        computer: the stake pool's transactions counted by day, and the past
+        stakes of each wallet you connect, with that wallet's address. Anyone
+        who can use that browser on your computer can read it there. It stays
+        until you delete it, under Settings, Stored History, or until the
+        browser deletes it. Nothing of it is transmitted to, stored by, or
+        accessible to the contributors of this project.
+      </p>
+
+      <h2>Cybersecurity</h2>
+      <p>
+        You are responsible for the security of the computer, the browser and
+        the wallet that you use this software with. The software can be no more
+        secure than they are. The following is a summary of how the software is
+        built, as of the current Disclosure version date:
+      </p>
+      <ul>
+        <li>
+          The software holds no private key and no seed phrase, and never asks
+          for either. Signing happens in your own wallet, which shows you each
+          transaction first.
+        </li>
+        <li>
+          <strong
+            >Nobody from this project will ever ask for your seed phrase or your
+            private key.</strong
+          >
+          Anyone who asks for either is attempting to steal from you.
+        </li>
+        <li>
+          The software listens on your own computer only. It accepts no
+          connection from any other machine, and its settings do not allow that
+          to be changed.
+        </li>
+        <li>
+          The software answers only requests addressed to this computer. It
+          takes a request to prepare a transaction, or to send a signed one,
+          only from its own page.
+        </li>
+        <li>
+          The page is served under a strict Content Security Policy: it loads
+          its script, its styles and its images from your own computer only.
+        </li>
+        <li>
+          Before it sends a transaction that your wallet has signed, the
+          software checks that the transaction still holds every instruction the
+          software prepared, unchanged, and that the wallet that pays is the one
+          connected. It then runs the transaction on the network without sending
+          it. A transaction that fails either check is not sent.
+        </li>
+        <li>
+          There is no hosted copy of this software. A website that offers this
+          software's page, and asks you to connect a wallet there, is not this
+          software.
+        </li>
+        <li>This software has had no formal security audit.</li>
+      </ul>
+      <p>
+        Your wallet's own screen is the last check on every transaction. Do not
+        approve a transaction that you do not understand.
+      </p>
+
+      <h2>User Education</h2>
+      <p>
+        The software explains itself. A circled "i" beside each figure and each
+        choice on the page opens a short explanation of what the thing is, what
+        its figures mean, and what you can do. The
+        <a href="user-manual.html" target="_blank" rel="noopener"
+          >User Manual</a
+        >
+        explains every part of the page, the fees, the messages the software
+        shows, and how staking in this pool works.
+      </p>
+      <p>
+        Read the User Manual before you stake, and above all its section
+        <a
+          href="user-manual.html#staking-mechanics"
+          target="_blank"
+          rel="noopener"
+          >Staking Mechanics</a
+        >. That section covers weights and shares, lock-ups, the staking token,
+        how rewards are shared, the pool's switches, who can change what, and
+        what can go wrong.
+      </p>
+      <!-- OWNER REVIEW: accuracy wording, added with the User Manual's notice -->
+
+      <p>
+        What the User Manual, its Frequently Asked Questions and the
+        explanations on the page say about how staking works is this project's
+        own reading of the staking program's published source and of the pool's
+        accounts on the network. A best effort was made to get it right. It has
+        not been audited, and its accuracy cannot be guaranteed: see
+        <a href="user-manual.html#accuracy" target="_blank" rel="noopener"
+          >A best effort, not an audit</a
+        >. The figures the page works out from those accounts, such as those of
+        its Stats section, rest on the same reading, and the same holds for
+        them. The staking program on the network alone decides what happens to a
+        stake.
+      </p>
+      <p>
+        Before any stake, the page shows a preview of it: its weight, its
+        shares, the staking tokens it would bring, and when it would unlock.
+        Before any transaction, the page shows a summary, and your wallet then
+        shows the transaction itself. Nothing is sent until you approve it in
+        your wallet.
+      </p>
+
+      <h2>Taxes and the Law</h2>
+      <p>
+        Staking, claiming rewards, unstaking, and buying or selling tokens may
+        have tax consequences where you live. Working them out, reporting them
+        and paying them is your responsibility alone. The software keeps no tax
+        records and gives no tax advice.
+      </p>
+      <p>
+        The use of this software, of the staking program, or of crypto assets in
+        general may be restricted or unlawful in some places, or for some
+        people. You are responsible for knowing and following the laws and
+        regulations that apply to you. The software checks nothing about who you
+        are or where you are.
+      </p>
+
+      <p>
+        This software is licensed under the
+        <a
+          href="https://www.apache.org/licenses/LICENSE-2.0"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Apache 2.0 License</a
+        >.
+      </p>
+      <p>Disclosure version: 2026-12-25</p>
+      <!-- gofurs:end disclosure -->
+    </main>
+
+    <footer class="gofurs-footer">
+      <p>Gofurs del Sol Staking: Disclosure</p>
+      <p><a href="user-manual.html">User Manual</a></p>
+    </footer>
+  </body>
+</html>

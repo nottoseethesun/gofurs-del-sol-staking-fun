@@ -1,0 +1,314 @@
+/**
+ * Tests for the rpc settings (`lib/config/rpc-settings.ts`): the
+ * shipped `rpc.json`, a file of the tests' own, and what one override
+ * at a time changes on top of the shipped defaults.
+ * `tests/rpc-settings-refusals.test.ts` covers what the loader refuses.
+ *
+ * The file has two kinds of key. The shared ones say how every network
+ * is asked. Every other key is a network, with its endpoints in
+ * failover order and the limits they publish. This machine's own
+ * overrides are never read.
+ *
+ * @module
+ */
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { loadRpcSettings } from "../lib/config/rpc-settings.ts";
+import { onlyFile, refusalOf } from "./helpers/base-config-refusal.ts";
+import { overriding, shipped } from "./helpers/config.ts";
+
+/** The network the shipped file describes. */
+const MAINNET = "solana-mainnet";
+
+/** The limits the shipped network's endpoints publish. */
+const SHIPPED_LIMITS = {
+  shortBurst: { windowSeconds: 10, maxRequests: 40 },
+  sustained: null,
+  heavyMethods: { windowSeconds: 10, maxRequests: 8 },
+  concurrentConnections: 8,
+};
+
+/** The shared keys of an `rpc.json` of the tests' own. */
+const SHARED = {
+  heavyMethods: ["getProgramAccounts"],
+  failover: {
+    ratePercentage: 25,
+    rateDurationMinutes: 2,
+    stickyMinutes: 30,
+    allEndpointsDownPauseMinutes: 0,
+  },
+  requests: {
+    timeoutMs: 5_000,
+    retryDelayMs: 0,
+    pacingMarginPercent: 0,
+    retryAfterFallbackSeconds: 2,
+    maxRateLimitPenaltyMs: 0,
+  },
+  health: { maxSlotLag: 20 },
+};
+
+/** A network of the tests' own: its second endpoint has limits of its own. */
+const TEST_NETWORK = {
+  rateLimits: { shortBurst: { windowSeconds: 1, maxRequests: 5 } },
+  endpoints: [
+    { name: "first", http: "https://one.example" },
+    {
+      name: "second",
+      http: "https://two.example/rpc",
+      rateLimits: {
+        shortBurst: { windowSeconds: 2, maxRequests: 9 },
+        sustained: { windowSeconds: 60, maxRequests: 100 },
+        heavyMethods: null,
+        concurrentConnections: 4,
+      },
+      unservedMethods: ["getProgramAccounts", "getTransaction"],
+    },
+  ],
+};
+
+/**
+ * Loads the shipped network's settings with one override of `rpc.json`.
+ *
+ * @param override - The override.
+ * @returns The settings.
+ */
+function withOverride(override: unknown): ReturnType<typeof loadRpcSettings> {
+  return loadRpcSettings(MAINNET, overriding("rpc.json", override));
+}
+
+describe("loadRpcSettings, on the shipped file", () => {
+  test("ships two public endpoints, in failover order, under the network's limits", () => {
+    const { network, endpoints } = loadRpcSettings(MAINNET, shipped);
+    assert.equal(network, "solana-mainnet");
+    assert.deepEqual(
+      endpoints.map((endpoint) => [endpoint.name, endpoint.url]),
+      [
+        ["Solana Foundation public rpc", "https://api.mainnet-beta.solana.com"],
+        ["PublicNode", "https://solana-rpc.publicnode.com"],
+      ],
+    );
+    for (const endpoint of endpoints) {
+      assert.deepEqual(endpoint.limits, SHIPPED_LIMITS, endpoint.name);
+    }
+  });
+
+  test("ships the methods the second endpoint does not serve, and none for the first", () => {
+    const { endpoints } = loadRpcSettings(MAINNET, shipped);
+    assert.deepEqual(
+      endpoints.map((endpoint) => [...endpoint.unservedMethods]),
+      [
+        [],
+        [
+          "getProgramAccounts",
+          "getTokenLargestAccounts",
+          "getSignaturesForAddress",
+          "getTransaction",
+        ],
+      ],
+    );
+  });
+
+  test("ships what every network shares: the heavy methods, the failover, the pacing", () => {
+    const settings = loadRpcSettings(MAINNET, shipped);
+    assert.deepEqual(
+      [...settings.heavyMethods],
+      [
+        "sendTransaction",
+        "simulateTransaction",
+        "getProgramAccounts",
+        "getSignaturesForAddress",
+        "getTransaction",
+      ],
+    );
+    assert.deepEqual(settings.failover, {
+      ratePercentage: 50,
+      rateDurationMinutes: 5,
+      stickyMinutes: 60,
+      allEndpointsDownPauseMinutes: 1,
+    });
+    assert.deepEqual(settings.requests, {
+      timeoutMs: 20_000,
+      retryDelayMs: 500,
+      pacingMarginPercent: 10,
+      retryAfterFallbackSeconds: 5,
+      maxRateLimitPenaltyMs: 60_000,
+    });
+    assert.deepEqual(settings.health, { maxSlotLag: 150 });
+  });
+});
+
+describe("loadRpcSettings, on a file of the tests' own", () => {
+  test("gives an endpoint its own limits, or else the network's, and null for each cap left out", () => {
+    const read = onlyFile("rpc.json", { ...SHARED, "test-net": TEST_NETWORK });
+    assert.deepEqual(loadRpcSettings("test-net", read), {
+      network: "test-net",
+      endpoints: [
+        {
+          name: "first",
+          url: "https://one.example",
+          limits: {
+            shortBurst: { windowSeconds: 1, maxRequests: 5 },
+            sustained: null,
+            heavyMethods: null,
+            concurrentConnections: null,
+          },
+          unservedMethods: new Set(),
+        },
+        {
+          name: "second",
+          url: "https://two.example/rpc",
+          limits: {
+            shortBurst: { windowSeconds: 2, maxRequests: 9 },
+            sustained: { windowSeconds: 60, maxRequests: 100 },
+            heavyMethods: null,
+            concurrentConnections: 4,
+          },
+          unservedMethods: new Set(["getProgramAccounts", "getTransaction"]),
+        },
+      ],
+      heavyMethods: new Set(["getProgramAccounts"]),
+      failover: SHARED.failover,
+      requests: SHARED.requests,
+      health: SHARED.health,
+    });
+  });
+
+  test("gives each network its own endpoints, under the same shared keys", () => {
+    const other = {
+      rateLimits: { shortBurst: { windowSeconds: 3, maxRequests: 7 } },
+      endpoints: [{ name: "third", http: "https://three.example" }],
+    };
+    const read = onlyFile("rpc.json", {
+      ...SHARED,
+      "test-net": TEST_NETWORK,
+      other,
+    });
+    const settings = loadRpcSettings("other", read);
+    assert.deepEqual(
+      settings.endpoints.map((endpoint) => endpoint.name),
+      ["third"],
+    );
+    assert.deepEqual(settings.failover, SHARED.failover);
+  });
+
+  test("refuses a file that lacks a shared key, or a network that lacks its endpoints or limits", () => {
+    const { health: _left, ...lacking } = SHARED;
+    assert.equal(
+      refusalOf(() =>
+        loadRpcSettings(
+          "test-net",
+          onlyFile("rpc.json", { ...lacking, "test-net": TEST_NETWORK }),
+        ),
+      ),
+      'config rpc.json: "health" is missing',
+    );
+    for (const key of ["endpoints", "rateLimits"] as const) {
+      const { [key]: _gone, ...partial } = TEST_NETWORK;
+      assert.equal(
+        refusalOf(() =>
+          loadRpcSettings(
+            "test-net",
+            onlyFile("rpc.json", { ...SHARED, "test-net": partial }),
+          ),
+        ),
+        `config rpc.json: "test-net.${key}" is missing`,
+      );
+    }
+  });
+});
+
+describe("loadRpcSettings, with an override", () => {
+  test("takes the README's example: an endpoint of one's own first, a public one behind it", () => {
+    const { endpoints } = withOverride({
+      [MAINNET]: {
+        rateLimits: {
+          shortBurst: { windowSeconds: 10, maxRequests: 40 },
+          heavyMethods: { windowSeconds: 10, maxRequests: 8 },
+          concurrentConnections: 8,
+        },
+        endpoints: [
+          { name: "My endpoint", http: "https://example.invalid/my-api-key" },
+          {
+            name: "Solana Foundation public rpc",
+            http: "https://api.mainnet-beta.solana.com",
+          },
+        ],
+      },
+    });
+    assert.deepEqual(
+      endpoints.map((endpoint) => [endpoint.name, endpoint.url]),
+      [
+        ["My endpoint", "https://example.invalid/my-api-key"],
+        ["Solana Foundation public rpc", "https://api.mainnet-beta.solana.com"],
+      ],
+    );
+  });
+
+  test("an override's endpoints replace the shipped list whole, under the shipped limits", () => {
+    const { endpoints } = withOverride({
+      [MAINNET]: {
+        endpoints: [{ name: "mine", http: "https://mine.example" }],
+      },
+    });
+    assert.deepEqual(endpoints, [
+      {
+        name: "mine",
+        url: "https://mine.example",
+        limits: SHIPPED_LIMITS,
+        unservedMethods: new Set(),
+      },
+    ]);
+  });
+
+  test("an override changes one shared value, and leaves the rest as shipped", () => {
+    const settings = withOverride({ failover: { stickyMinutes: 15 } });
+    assert.deepEqual(settings, {
+      ...loadRpcSettings(MAINNET, shipped),
+      failover: {
+        ratePercentage: 50,
+        rateDurationMinutes: 5,
+        stickyMinutes: 15,
+        allEndpointsDownPauseMinutes: 1,
+      },
+    });
+  });
+
+  test("an override's heavy methods replace the shipped ones whole", () => {
+    const settings = withOverride({ heavyMethods: ["getBalance"] });
+    assert.deepEqual(settings.heavyMethods, new Set(["getBalance"]));
+    assert.deepEqual(
+      withOverride({ heavyMethods: [] }).heavyMethods,
+      new Set(),
+    );
+  });
+
+  test("an override adds a long-window cap, and clears a published one with null", () => {
+    const { endpoints } = withOverride({
+      [MAINNET]: {
+        rateLimits: {
+          sustained: { windowSeconds: 3_600, maxRequests: 5_000 },
+          heavyMethods: null,
+          concurrentConnections: null,
+        },
+      },
+    });
+    for (const endpoint of endpoints) {
+      assert.deepEqual(endpoint.limits, {
+        shortBurst: { windowSeconds: 10, maxRequests: 40 },
+        sustained: { windowSeconds: 3_600, maxRequests: 5_000 },
+        heavyMethods: null,
+        concurrentConnections: null,
+      });
+    }
+  });
+
+  test("passes over keys that start with _, at every depth", () => {
+    const settings = withOverride({
+      _note: "my own node goes first",
+      failover: { _stickyMinutes: 0, stickyMinutes: 15 },
+      [MAINNET]: { _endpoints: [], rateLimits: { _sustained: 5 } },
+    });
+    assert.equal(settings.failover.stickyMinutes, 15);
+    assert.equal(settings.endpoints.length, 2);
+  });
+});

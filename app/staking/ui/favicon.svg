@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Gofurs del Sol Staking</title>
+  <!-- The page's brand mark as a picture: a sun in the theme's green
+       over an azure horizon, on the theme's night purple. The colours
+       are those of styles.css, written out since a picture cannot read
+       the page's custom properties. -->
+  <rect width="64" height="64" rx="14" fill="#0b0417" />
+  <circle cx="32" cy="30" r="15" fill="#5eb257" />
+  <rect x="8" y="36" width="48" height="20" fill="#0b0417" />
+  <rect x="10" y="38" width="44" height="5" rx="2.5" fill="#74bdf7" />
+  <rect x="16" y="47" width="32" height="5" rx="2.5" fill="#8a4dd0" />
+</svg>

@@ -1,0 +1,19 @@
+{
+  "_about": [
+    "The networks the app can use, by the name every other config file",
+    "calls them. `label` is what the page calls the network, and",
+    "`blockchain` the blockchain's own name, as a calendar note gives it.",
+    "`genesisHash` tells a network apart: an rpc endpoint that answers",
+    "with another hash is refused. `walletChain` is what a browser",
+    "wallet calls the network (the Wallet Standard's chain id).",
+    "`geckoTerminalNetwork` is what the price service GeckoTerminal",
+    "calls it."
+  ],
+  "solana-mainnet": {
+    "label": "Solana Mainnet",
+    "blockchain": "Solana",
+    "genesisHash": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+    "walletChain": "solana:mainnet",
+    "geckoTerminalNetwork": "solana"
+  }
+}

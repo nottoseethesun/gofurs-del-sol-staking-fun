@@ -1,0 +1,484 @@
+/**
+ * The Stats section of the page: what the staking program's accounts
+ * say of the pool as it stands, in tiles, six charts, a map of the
+ * pool's activity day by day, the timeline of the pool's open stakes,
+ * two heat maps, and a list of the largest stakers.
+ *
+ * The section reads its figures from the server (`API_PATHS.stats`),
+ * when it is asked to and then by itself, once in every
+ * `AppInfo.statsRefreshMs` while the page is in view. One timer waits
+ * for the next read, and each read sets it again. A read that comes
+ * due while the page is out of view waits until the page is seen. Only
+ * the answer to the latest read is drawn (`lib/ui/latest.ts`).
+ *
+ * The status line says what is being read, and then when the figures
+ * shown were read. A read that fails says so gently, and the figures
+ * of the read before stay, with the time they are from. When no
+ * figures were read yet, the failure is a notice the person can
+ * dismiss.
+ *
+ * Some figures come from elsewhere: the page's entry hands the section
+ * the pool at every read of it, the connected wallet, and the lock-up
+ * the stake form shows. The charts, the heat maps and the list of
+ * stakers write amounts of the staked token, so they are drawn once
+ * both the figures and the pool are known. The activity map counts
+ * transactions, and waits for the figures alone. The pool's timeline
+ * waits for both as well: the pool gives it the chain's clock and the
+ * reward vaults. The list marks the row of the connected wallet.
+ *
+ * @module
+ */
+import { formatAmount, formatShare } from "../../../lib/format-amount.ts";
+import { API_PATHS } from "../../../lib/staking/api-paths.ts";
+import type { StatsView } from "../../../lib/staking/stats.ts";
+import type {
+  PoolView,
+  TokenView,
+  WalletView,
+} from "../../../lib/staking/view-types.ts";
+import { ApiError, getJson } from "../../../lib/ui/api.ts";
+import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
+import { latest } from "../../../lib/ui/latest.ts";
+import { cloneTemplate, part } from "../../../lib/ui/template.ts";
+import type { AppInfo } from "../server/routes.ts";
+import { createActivityMap } from "./activity-map.ts";
+import { readTheme } from "./chart-theme.ts";
+import { createCharts } from "./charts.ts";
+import {
+  MISSING,
+  bothTimes,
+  countText,
+  shareText,
+  sizeText,
+  weightText,
+} from "./format.ts";
+import { createHeatmaps } from "./heatmaps.ts";
+import type { PastKeeper } from "./kept-past.ts";
+import type { Piece, TokenMarks } from "./marks.ts";
+import { createPoolTimeline } from "./pool-timeline.ts";
+import { createStakerList } from "./staker-list.ts";
+import { createWalletSearch } from "./wallet-search.ts";
+
+/** What the Stats section uses from the rest of the page. */
+export interface StatsPanelDeps {
+  /** What the server told the page when it opened. */
+  readonly info: AppInfo;
+  /** Writes amounts of tokens. */
+  readonly marks: TokenMarks;
+  /** Opens the help topic of a key, as a circled "i" does. */
+  readonly help: (key: string) => void;
+  /** The keeping of the chain's past in this browser. */
+  readonly keeper: Pick<PastKeeper, "hand" | "keep">;
+}
+
+/** The Stats section. */
+export interface StatsPanel {
+  /**
+   * Reads the figures again. `fresh` asks the server to read the chain
+   * again rather than answer from what it keeps.
+   */
+  readonly refresh: (fresh: boolean) => void;
+  /** Draws what comes from the pool: called at every read of the pool. */
+  readonly setPool: (pool: PoolView) => void;
+  /**
+   * Draws "your size", and marks the wallet's row in the list of
+   * stakers; `null` when no wallet is connected.
+   */
+  readonly setWallet: (wallet: WalletView | null) => void;
+  /**
+   * Marks a lock-up on the weight chart: the one the stake form shows;
+   * `null` for none.
+   */
+  readonly setLockup: (days: number | null) => void;
+}
+
+/** What a read asks the server for. */
+interface Ask {
+  /** The address searched for in the heat maps; empty for none. */
+  readonly wallet: string;
+  /** Whether the server is to read the chain again. */
+  readonly fresh: boolean;
+}
+
+/** The section's tiles. */
+interface Tiles {
+  /** Fills the tiles that come from the pool. */
+  readonly pool: (pool: PoolView) => void;
+  /** Fills the tiles that come from the section's own read. */
+  readonly stats: (view: StatsView) => void;
+  /** Fills "your size"; `null` when no wallet is connected. */
+  readonly wallet: (wallet: WalletView | null) => void;
+}
+
+/** How many decimal places a figure of the whole supply is written to. */
+const SUPPLY_PLACES = 2;
+
+/** What the status line says while a read is under way. */
+const READING = "Reading every stake and every holder…";
+
+/** What the status line says when the first read failed. */
+const NOT_READ_YET = "The figures are not read yet.";
+
+/** What a failure says when the server gave no sentence of its own. */
+const COULD_NOT_READ =
+  "The figures could not be read. Use “Read again now” to try once more.";
+
+/** What stands in each chart's place before the first read. */
+const WAITING = "Reading…";
+
+/** What stands in each chart's place while the pool is not read. */
+const WAITING_FOR_POOL = "Waiting for the pool…";
+
+/** What stands in each chart's place when the first read failed. */
+const NO_FIGURES = "No figures yet.";
+
+/** What "your size" says when no wallet is connected. */
+const NO_WALLET = "connect a wallet to see it";
+
+/**
+ * Builds the address of a read.
+ *
+ * @param ask - What the read asks for.
+ * @returns The path, with its query.
+ */
+function pathOf(ask: Ask): string {
+  const query = new URLSearchParams({ wallet: ask.wallet });
+  if (ask.fresh) {
+    query.set("fresh", "1");
+  }
+  return `${API_PATHS.stats}?${query.toString()}`;
+}
+
+/**
+ * Tells whether two tokens are written the same way.
+ *
+ * @param one - A token; `null` when none is known.
+ * @param other - Another token.
+ * @returns `true` when amounts of both read the same.
+ */
+function sameToken(one: TokenView | null, other: TokenView): boolean {
+  return (
+    one !== null &&
+    one.mint === other.mint &&
+    one.symbol === other.symbol &&
+    one.decimals === other.decimals
+  );
+}
+
+/**
+ * Lists what one staked token has earned from each reward vault, a
+ * line for each vault.
+ *
+ * @param pool - The pool.
+ * @returns The pieces of the lines, for `TokenMarks.put`.
+ */
+function earnedPieces(pool: PoolView): Array<Piece> {
+  if (pool.rewards.length === 0) {
+    return ["no reward vault"];
+  }
+  return pool.rewards.flatMap((reward, at): Array<Piece> => {
+    const earned = { amount: reward.perTokenAtBaseWeight, token: reward.token };
+    return at === 0 ? [earned] : ["\n", earned];
+  });
+}
+
+/**
+ * Finds the section's tiles in the page.
+ *
+ * @param marks - Writes amounts of tokens.
+ * @returns What fills the tiles.
+ * @throws When the page lacks one of the tiles.
+ */
+function createTiles(marks: TokenMarks): Tiles {
+  const tile = (name: string): HTMLElement =>
+    byId(`gofurs-kpi-${name}`, HTMLElement);
+  const stakedShare = tile("staked-share");
+  const stakedMeter = byId("gofurs-kpi-staked-meter", HTMLMeterElement);
+  const stakedNote = tile("staked-note");
+  const stakers = tile("stakers");
+  const stakes = tile("stakes");
+  const weight = tile("weight");
+  const shares = tile("shares");
+  const supply = tile("supply");
+  const burned = tile("burned");
+  const holders = tile("holders");
+  const earned = tile("earned");
+  const sizeSupply = tile("size-supply");
+  const sizeSupplyNote = tile("size-supply-note");
+  const sizePool = tile("size-pool");
+  const sizePoolNote = tile("size-pool-note");
+
+  return {
+    pool: (pool) => {
+      const { token } = pool;
+      /*- A figure of the whole supply is written to two places: the
+          supply is a few thousand tokens, so whole tokens would hide
+          a good part of a figure. */
+      const whole = (amount: string): Piece => ({
+        amount,
+        token,
+        places: SUPPLY_PLACES,
+      });
+      const share = formatShare(pool.stakedShare);
+      stakedShare.textContent = share;
+      stakedMeter.value = Math.min(1, Math.max(0, pool.stakedShare));
+      stakedMeter.textContent = share;
+      marks.put(
+        stakedNote,
+        whole(pool.staked),
+        " of ",
+        whole(pool.circulating),
+      );
+      weight.textContent =
+        pool.averageWeight > 0 ? weightText(pool.averageWeight) : MISSING;
+      /*- Shares are counted in the staked token's smallest unit, so
+          they are written with its decimal places. They are no amount
+          of tokens, and so carry no mark. */
+      shares.textContent = `${formatAmount(
+        BigInt(pool.totalShares),
+        token.decimals,
+        SUPPLY_PLACES,
+      )} shares`;
+      marks.put(supply, whole(pool.circulating));
+      marks.put(burned, whole(pool.burned), " burned");
+      marks.put(earned, ...earnedPieces(pool));
+    },
+    stats: (view) => {
+      stakers.textContent = countText(view.stakers);
+      stakes.textContent =
+        view.openStakes === 1
+          ? "1 open stake"
+          : `${countText(view.openStakes)} open stakes`;
+      holders.textContent = countText(view.holders);
+    },
+    wallet: (wallet) => {
+      sizeSupply.textContent = sizeText(wallet?.ofSupply ?? null);
+      sizePool.textContent = sizeText(wallet?.ofPool ?? null);
+      sizeSupplyNote.textContent =
+        wallet === null
+          ? NO_WALLET
+          : shareText(wallet.ofSupply, "of the circulating supply");
+      sizePoolNote.textContent =
+        wallet === null
+          ? NO_WALLET
+          : shareText(wallet.ofPool, "of the staking pool");
+    },
+  };
+}
+
+/**
+ * Builds the Stats section. It reads nothing until `refresh` is called.
+ *
+ * @param deps - What the section uses from the rest of the page.
+ * @returns The section.
+ * @throws When the page lacks a part of the section, the stylesheet
+ *   lacks one of the charts' colors, or the charts were not set up
+ *   first (`setUpCharts` of `charts.ts`).
+ */
+export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
+  const { info, marks } = deps;
+  const theme = readTheme();
+  const status = byId("gofurs-stats-status", HTMLParagraphElement);
+  const spinner = within(status, ".gofurs-spinner", HTMLSpanElement);
+  const words = within(status, ".gofurs-spinner + span", HTMLSpanElement);
+  const again = byId("gofurs-stats-refresh", HTMLButtonElement);
+  const notices = byId("gofurs-stats-notices", HTMLDivElement);
+  const chartsHost = byId("gofurs-charts", HTMLDivElement);
+  const mapsHost = byId("gofurs-heatmap-figures", HTMLDivElement);
+  const listHost = byId("gofurs-staker-list", HTMLDivElement);
+  const tiles = createTiles(marks);
+  const charts = createCharts({
+    host: chartsHost,
+    info,
+    marks,
+    help: deps.help,
+    theme,
+  });
+  /*- The activity map stands after the six charts, in their place. */
+  const activity = createActivityMap({ host: chartsHost, help: deps.help });
+  /*- The pool's timeline stands after the activity map. */
+  const timeline = createPoolTimeline({
+    host: chartsHost,
+    info,
+    marks,
+    theme,
+    help: deps.help,
+  });
+  const heatmaps = createHeatmaps({ host: mapsHost, info, marks, theme });
+  const stakerList = createStakerList({
+    host: listHost,
+    info,
+    marks,
+    help: deps.help,
+  });
+
+  /*- The figures of the latest read that succeeded; none yet. */
+  let view: StatsView | null = null;
+  /*- The staked token, once the pool is read. */
+  let staked: TokenView | null = null;
+  /*- The pool as it was last read; none yet. The pool's timeline is
+      drawn from it. */
+  let lastPool: PoolView | null = null;
+  /*- The one timer: it waits for the next read. */
+  let timer: number | null = null;
+  /*- Set when a read came due while the page was out of view. */
+  let overdue = false;
+
+  const say = (message: string): void => {
+    charts.say(message);
+    activity.say(message);
+    timeline.say(message);
+    heatmaps.say(message);
+    stakerList.say(message);
+  };
+
+  /*- Shows whether a read is under way. Figures that are being read
+      again stay in place, dimmed. */
+  const setBusy = (busy: boolean): void => {
+    setVisible(spinner, busy);
+    again.disabled = busy;
+    for (const host of [chartsHost, mapsHost, listHost]) {
+      host.classList.toggle("gofurs-dimmed", busy && view !== null);
+    }
+  };
+
+  const clearNotice = (): void => {
+    notices.replaceChildren();
+    setVisible(notices, false);
+  };
+
+  const showNotice = (message: string): void => {
+    const notice = cloneTemplate("gofurs-notice-template", HTMLDivElement);
+    notice.classList.add("gofurs-notice-error");
+    notice.setAttribute("role", "alert");
+    part(notice, "text", HTMLParagraphElement).textContent = message;
+    part(notice, "dismiss", HTMLButtonElement).addEventListener("click", () => {
+      clearNotice();
+      again.focus();
+    });
+    notices.replaceChildren(notice);
+    setVisible(notices, true);
+  };
+
+  const drawFigures = (): void => {
+    if (view === null) {
+      return;
+    }
+    activity.draw(view.activity);
+    if (lastPool === null) {
+      timeline.say(WAITING_FOR_POOL);
+    } else {
+      timeline.draw(view, lastPool);
+    }
+    if (staked === null) {
+      charts.say(WAITING_FOR_POOL);
+      heatmaps.say(WAITING_FOR_POOL);
+      stakerList.say(WAITING_FOR_POOL);
+      return;
+    }
+    charts.draw(view, staked);
+    heatmaps.draw(view.heatmap, staked);
+    stakerList.draw(view, staked);
+  };
+
+  const disarm = (): void => {
+    if (timer !== null) {
+      window.clearTimeout(timer);
+      timer = null;
+    }
+    overdue = false;
+  };
+
+  const read = (fresh: boolean): void => {
+    disarm();
+    words.textContent = READING;
+    setBusy(true);
+    void reader.ask({ wallet: search.wallet(), fresh });
+  };
+
+  /*- Sets the timer for the next read. A read that comes due while the
+      page is out of view is made when the page is next seen. */
+  const arm = (): void => {
+    disarm();
+    if (!(info.statsRefreshMs > 0)) {
+      return;
+    }
+    timer = window.setTimeout(() => {
+      timer = null;
+      if (document.visibilityState === "visible") {
+        read(false);
+      } else {
+        overdue = true;
+      }
+    }, info.statsRefreshMs);
+  };
+
+  const search = createWalletSearch(() => {
+    read(false);
+  });
+
+  const reader = latest<Ask, StatsView>({
+    load: async (ask, signal) => {
+      /*- What this browser kept of the pool's past is handed over
+          first, so that the app lists only what is newer. */
+      await deps.keeper.hand(null, signal);
+      return getJson<StatsView>(pathOf(ask), signal);
+    },
+    draw: (next) => {
+      view = next;
+      clearNotice();
+      words.textContent = `Read ${bothTimes(next.readAt)} · slot ${next.slot}`;
+      setBusy(false);
+      tiles.stats(next);
+      search.show(next.heatmap);
+      drawFigures();
+      arm();
+      /*- The pool's past is kept once it has been read whole. */
+      if (next.activity?.complete === true) {
+        deps.keeper.keep(null, next.activity.readAt);
+      }
+    },
+    fail: (error) => {
+      const message =
+        error instanceof ApiError ? error.message : COULD_NOT_READ;
+      if (view === null) {
+        words.textContent = NOT_READ_YET;
+        showNotice(message);
+        say(NO_FIGURES);
+      } else {
+        const from = bothTimes(view.readAt);
+        words.textContent = `${message} These figures are from ${from}.`;
+      }
+      setBusy(false);
+      arm();
+    },
+  });
+
+  again.addEventListener("click", () => {
+    read(true);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (overdue && document.visibilityState === "visible") {
+      read(false);
+    }
+  });
+  say(WAITING);
+
+  return {
+    refresh: read,
+    setPool: (pool) => {
+      tiles.pool(pool);
+      lastPool = pool;
+      const known = sameToken(staked, pool.token);
+      staked = pool.token;
+      if (!known) {
+        drawFigures();
+      }
+    },
+    setWallet: (wallet) => {
+      tiles.wallet(wallet);
+      stakerList.setWallet(wallet?.address ?? null);
+    },
+    setLockup: charts.setLockup,
+  };
+}

@@ -1,0 +1,2241 @@
+/*
+ * Gofurs del Sol Staking: the one dark theme, and the app's layout.
+ *
+ * The palette is the Gofurs del Sol treatment of the Solana colors:
+ * green, teal, azure and violet on a night purple. Each color code is
+ * written once, below, under the color's name. Everything else names a
+ * role, and a role names a color. A tint mixes a role with the page.
+ *
+ * The layout is mobile-first. Its base is one column for a phone 390px
+ * wide, the narrowest screen the app supports. Wider screens add
+ * columns at the two breakpoints below.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* The palette. */
+  --gofurs-night-purple: #0b0417;
+  --gofurs-violet: #8a4dd0;
+  --gofurs-lilac: #d8affe;
+  --gofurs-mist: #e7dff5;
+  --gofurs-leaf-green: #5eb257;
+  --gofurs-mint: #88e5a2;
+  --gofurs-teal: #38dcce;
+  --gofurs-azure: #74bdf7;
+  --gofurs-rose: #f2a4c8;
+  --gofurs-sun-gold: #fddc74;
+  --gofurs-old-gold: #b89827;
+  --gofurs-solana-green: #14f195;
+
+  /* Roles. */
+  --gofurs-page: var(--gofurs-night-purple);
+  --gofurs-surface: color-mix(
+    in oklab,
+    var(--gofurs-night-purple) 88%,
+    var(--gofurs-violet)
+  );
+  --gofurs-raised: color-mix(
+    in oklab,
+    var(--gofurs-night-purple) 78%,
+    var(--gofurs-violet)
+  );
+  --gofurs-line: color-mix(
+    in oklab,
+    var(--gofurs-night-purple) 58%,
+    var(--gofurs-violet)
+  );
+  --gofurs-text: var(--gofurs-mist);
+  --gofurs-muted: color-mix(
+    in oklab,
+    var(--gofurs-mist) 74%,
+    var(--gofurs-night-purple)
+  );
+  --gofurs-action: var(--gofurs-leaf-green);
+  --gofurs-action-lit: var(--gofurs-mint);
+  --gofurs-on-action: var(--gofurs-night-purple);
+  --gofurs-status: var(--gofurs-azure);
+  --gofurs-warning: var(--gofurs-lilac);
+  --gofurs-error: var(--gofurs-rose);
+  --gofurs-good: var(--gofurs-mint);
+  --gofurs-link: var(--gofurs-teal);
+  --gofurs-highlight: var(--gofurs-sun-gold);
+  --gofurs-usd: var(--gofurs-solana-green);
+
+  /* What the charts draw with: read by the page code, by name. */
+  --gofurs-chart-bar: var(--gofurs-teal);
+  --gofurs-chart-bar-second: var(--gofurs-violet);
+  --gofurs-chart-line: var(--gofurs-leaf-green);
+  --gofurs-chart-grid: var(--gofurs-line);
+  --gofurs-chart-text: var(--gofurs-muted);
+  --gofurs-heat-holdings: var(--gofurs-lilac);
+  --gofurs-heat-pool: var(--gofurs-mint);
+
+  /* A heat map's squares. A wallet with no share has a dim square, the
+     color of a raised surface. The others run from a darker shade of
+     the map's own color up to that color: one hue, the lighter the
+     larger the share. The darkest shade is the darkest that still
+     stands out from the squares' ground, and on which a square's
+     number, in the dark ink, can be read. */
+  --gofurs-heat-none: var(--gofurs-raised);
+  --gofurs-heat-holdings-low: color-mix(
+    in oklab,
+    var(--gofurs-heat-holdings) 63%,
+    var(--gofurs-night-purple)
+  );
+  --gofurs-heat-pool-low: color-mix(
+    in oklab,
+    var(--gofurs-heat-pool) 60%,
+    var(--gofurs-night-purple)
+  );
+
+  /* A bar at rest. The bar's color at full strength is lighter than a
+     mark may be on a dark surface, so it is kept for the bar pointed at. */
+  --gofurs-chart-bar-rest: color-mix(
+    in oklab,
+    var(--gofurs-chart-bar) 82%,
+    var(--gofurs-night-purple)
+  );
+
+  /* What a chart's marks lie on, and what a heat map's squares lie on. */
+  --gofurs-chart-surface: var(--gofurs-raised);
+  --gofurs-heat-surface: var(--gofurs-page);
+
+  /* The steps of the staking activity map: a day with no transaction,
+     then four greens, the lighter the more transactions a day had. */
+  --gofurs-activity-none: var(--gofurs-heat-none);
+  --gofurs-activity-1: color-mix(
+    in oklab,
+    var(--gofurs-leaf-green) 62%,
+    var(--gofurs-night-purple)
+  );
+  --gofurs-activity-2: color-mix(
+    in oklab,
+    var(--gofurs-leaf-green) 84%,
+    var(--gofurs-night-purple)
+  );
+  --gofurs-activity-3: color-mix(
+    in oklab,
+    var(--gofurs-mint) 25%,
+    var(--gofurs-leaf-green)
+  );
+  --gofurs-activity-4: var(--gofurs-mint);
+
+  /* What the two timelines of stakes draw with. The tokens staked are
+     a bar at rest, and what they earned in the same token is the
+     charts' second color. What they earned in another token, SOL, is
+     an old gold: the sun's gold is lighter than a mark may be on a
+     dark surface. */
+  --gofurs-timeline-staked: var(--gofurs-chart-bar-rest);
+  --gofurs-timeline-staked-lit: var(--gofurs-chart-bar);
+  --gofurs-timeline-earned: var(--gofurs-chart-bar-second);
+  --gofurs-timeline-earned-lit: var(--gofurs-lilac);
+  --gofurs-timeline-other: var(--gofurs-old-gold);
+
+  /* The same bars over days that are still to come: this much of the
+     bar's color, mixed into the charts' surface, so that they stand
+     back. */
+  --gofurs-timeline-planned-share: 55%;
+  --gofurs-timeline-staked-planned: color-mix(
+    in oklab,
+    var(--gofurs-timeline-staked) var(--gofurs-timeline-planned-share),
+    var(--gofurs-chart-surface)
+  );
+  --gofurs-timeline-staked-planned-lit: color-mix(
+    in oklab,
+    var(--gofurs-timeline-staked-lit) var(--gofurs-timeline-planned-share),
+    var(--gofurs-chart-surface)
+  );
+  --gofurs-timeline-earned-planned: color-mix(
+    in oklab,
+    var(--gofurs-timeline-earned) var(--gofurs-timeline-planned-share),
+    var(--gofurs-chart-surface)
+  );
+  --gofurs-timeline-earned-planned-lit: color-mix(
+    in oklab,
+    var(--gofurs-timeline-earned-lit) var(--gofurs-timeline-planned-share),
+    var(--gofurs-chart-surface)
+  );
+
+  /* The line of today: the header's four colors, from the line's top
+     to its bottom. */
+  --gofurs-timeline-today-1: var(--gofurs-leaf-green);
+  --gofurs-timeline-today-2: var(--gofurs-teal);
+  --gofurs-timeline-today-3: var(--gofurs-azure);
+  --gofurs-timeline-today-4: var(--gofurs-violet);
+
+  /* Sizes. */
+  --gofurs-gap: 12px;
+  --gofurs-radius: 10px;
+  --gofurs-target: 48px;
+  --gofurs-wide: 1180px;
+  --gofurs-sans: system-ui, -apple-system, "Segoe UI", roboto, sans-serif;
+  --gofurs-mono: ui-monospace, "SF Mono", menlo, consolas, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--gofurs-page);
+  scrollbar-color: var(--gofurs-line) var(--gofurs-page);
+}
+
+body {
+  min-width: 390px;
+  margin: 0;
+  background: var(--gofurs-page);
+  color: var(--gofurs-text);
+  font-family: var(--gofurs-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  accent-color: var(--gofurs-action);
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+ol,
+figure {
+  margin: 0;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+h2 {
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+
+h4 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+a {
+  color: var(--gofurs-link);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--gofurs-text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--gofurs-highlight);
+  outline-offset: 2px;
+}
+
+/* Hidden wins over whatever display a class of the element asks for.
+   The id inside :is() names no element: it lends the rule an id's
+   weight, which no class rule outweighs. */
+:is(.gofurs-hidden, #gofurs-no-such-element) {
+  display: none;
+}
+
+/* Said to a screen reader, and shown to no one. */
+.gofurs-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.gofurs-skip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 12px 16px;
+  background: var(--gofurs-action);
+  color: var(--gofurs-on-action);
+  font-weight: 700;
+  transform: translateY(-120%);
+}
+
+.gofurs-skip:focus {
+  z-index: 10;
+  color: var(--gofurs-on-action);
+  transform: none;
+}
+
+/* ─── Header ─────────────────────────────────────────────────────── */
+
+.gofurs-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  gap: 8px;
+  padding: 10px var(--gofurs-gap);
+  border-bottom: 2px solid transparent;
+  background:
+    linear-gradient(var(--gofurs-page), var(--gofurs-page)) padding-box,
+    linear-gradient(
+        90deg,
+        var(--gofurs-leaf-green),
+        var(--gofurs-teal),
+        var(--gofurs-azure),
+        var(--gofurs-violet)
+      )
+      border-box;
+}
+
+.gofurs-brand {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.gofurs-brand-mark {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 210deg,
+    var(--gofurs-leaf-green),
+    var(--gofurs-teal),
+    var(--gofurs-azure),
+    var(--gofurs-violet),
+    var(--gofurs-leaf-green)
+  );
+}
+
+.gofurs-brand-name {
+  overflow: hidden;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gofurs-brand-app {
+  color: var(--gofurs-action-lit);
+}
+
+.gofurs-header-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.gofurs-wallet-button {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ─── Buttons ────────────────────────────────────────────────────── */
+
+.gofurs-button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--gofurs-target);
+  padding: 8px 16px;
+  border: 1px solid var(--gofurs-action);
+  border-radius: var(--gofurs-radius);
+  background: color-mix(in srgb, var(--gofurs-action) 10%, transparent);
+  color: var(--gofurs-action-lit);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.gofurs-button:hover {
+  border-color: var(--gofurs-action-lit);
+  background: color-mix(in srgb, var(--gofurs-action) 22%, transparent);
+  color: var(--gofurs-action-lit);
+}
+
+.gofurs-button-action {
+  border-color: var(--gofurs-action);
+  background: var(--gofurs-action);
+  color: var(--gofurs-on-action);
+  font-weight: 700;
+}
+
+.gofurs-button-action:hover {
+  border-color: var(--gofurs-action-lit);
+  background: var(--gofurs-action-lit);
+  color: var(--gofurs-on-action);
+}
+
+.gofurs-button-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--gofurs-action-lit);
+  padding-inline: 10px;
+}
+
+.gofurs-button-quiet:hover {
+  border-color: var(--gofurs-action);
+  background: transparent;
+}
+
+.gofurs-button-wide {
+  width: 100%;
+}
+
+.gofurs-button:disabled {
+  border-color: var(--gofurs-line);
+  background: var(--gofurs-surface);
+  color: var(--gofurs-muted);
+  cursor: not-allowed;
+}
+
+/* The circle-i: what it opens explains the thing beside it. */
+.gofurs-info {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0 0 1px 1px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--gofurs-mist) 12%, transparent);
+  color: var(--gofurs-muted);
+  font-family: var(--gofurs-mono);
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 24px;
+  text-align: center;
+  text-transform: lowercase;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+/* A touch reaches it across the full target size. */
+.gofurs-info::after {
+  position: absolute;
+  inset: -12px;
+  content: "";
+}
+
+.gofurs-info:hover {
+  background: color-mix(in oklab, var(--gofurs-status) 30%, transparent);
+  color: var(--gofurs-text);
+}
+
+/* ─── Menus ──────────────────────────────────────────────────────── */
+
+/* A menu opens under its button. Where the browser cannot tie the two
+   together, the page's script sets the place (`menus.ts`), and until
+   it has, the menu stands under the header's right end. */
+.gofurs-menu {
+  position: fixed;
+  inset: auto;
+  top: 112px;
+  right: var(--gofurs-gap);
+  min-width: 220px;
+  max-width: calc(100vw - 2 * var(--gofurs-gap));
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+  background: var(--gofurs-raised);
+  color: var(--gofurs-text);
+  box-shadow: 0 12px 32px
+    color-mix(in oklab, var(--gofurs-night-purple) 80%, transparent);
+}
+
+.gofurs-menu > [focusgroup] {
+  display: grid;
+  gap: 2px;
+}
+
+@supports (position-area: block-end) {
+  .gofurs-menu {
+    top: auto;
+    right: auto;
+    margin-block-start: 6px;
+    position-area: block-end span-inline-start;
+    position-try-fallbacks:
+      flip-inline,
+      flip-block,
+      flip-block flip-inline;
+  }
+}
+
+/* The button of a menu that is open. */
+.gofurs-button[aria-expanded="true"] {
+  border-color: var(--gofurs-action-lit);
+}
+
+.gofurs-menu-item {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--gofurs-target);
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--gofurs-text);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The pointer moves the focus with it, so one item is lit at a time.
+   The ring of :focus-visible shows only for the keyboard. */
+.gofurs-menu-item:hover,
+.gofurs-menu-item:focus {
+  background: color-mix(in oklab, var(--gofurs-violet) 35%, transparent);
+  color: var(--gofurs-text);
+}
+
+.gofurs-menu-note {
+  padding: 6px 12px;
+  color: var(--gofurs-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+/* ─── The Buy link, above the page's cards ─────────────────────────── */
+
+.gofurs-buy-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* ─── An amount of the staked token, with the coin in front ───────── */
+
+/* An amount stands on the baseline of the words around it. The coin
+   has no baseline of its own, and is centered on the line instead. */
+.gofurs-amount {
+  display: inline-flex;
+  gap: 0.3em;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.gofurs-coin {
+  align-self: center;
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  border-radius: 50%;
+}
+
+.gofurs-coin-text {
+  color: var(--gofurs-muted);
+  font-size: 0.85em;
+}
+
+/* ─── The page ───────────────────────────────────────────────────── */
+
+.gofurs-main {
+  display: grid;
+  gap: var(--gofurs-gap);
+  max-width: var(--gofurs-wide);
+  margin: 0 auto;
+  padding: var(--gofurs-gap);
+}
+
+.gofurs-main > * {
+  min-width: 0;
+}
+
+.gofurs-card {
+  display: grid;
+  gap: var(--gofurs-gap);
+  align-content: start;
+  padding: 16px;
+  border: 1px solid var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+  background: var(--gofurs-surface);
+}
+
+.gofurs-card > * {
+  min-width: 0;
+}
+
+.gofurs-card-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+/* What a card shows of a connected wallet, one block under another. */
+.gofurs-wallet-full {
+  display: grid;
+  gap: var(--gofurs-gap);
+}
+
+.gofurs-wallet-full > * {
+  min-width: 0;
+}
+
+.gofurs-reading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gofurs-status-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--gofurs-status);
+  font-size: 0.9rem;
+}
+
+.gofurs-footer {
+  display: grid;
+  gap: 6px;
+  max-width: var(--gofurs-wide);
+  margin: 0 auto;
+  padding: 16px var(--gofurs-gap) 32px;
+  color: var(--gofurs-muted);
+  font-size: 0.875rem;
+}
+
+.gofurs-footer a {
+  margin-inline-end: 16px;
+}
+
+/* ─── Notices: status in azure, warnings in lilac, errors in rose ── */
+
+.gofurs-notices {
+  display: grid;
+  gap: 8px;
+}
+
+.gofurs-notice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in oklab, var(--gofurs-tone) 45%, transparent);
+  border-inline-start-width: 4px;
+  border-radius: var(--gofurs-radius);
+  background: color-mix(in oklab, var(--gofurs-tone) 10%, var(--gofurs-page));
+  color: var(--gofurs-tone);
+
+  --gofurs-tone: var(--gofurs-status);
+}
+
+.gofurs-notice-status {
+  --gofurs-tone: var(--gofurs-status);
+}
+
+.gofurs-notice-warning {
+  --gofurs-tone: var(--gofurs-warning);
+}
+
+.gofurs-notice-error {
+  --gofurs-tone: var(--gofurs-error);
+}
+
+.gofurs-notice-good {
+  --gofurs-tone: var(--gofurs-good);
+}
+
+.gofurs-notice:empty {
+  display: none;
+}
+
+.gofurs-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in oklab, var(--gofurs-status) 30%, transparent);
+  border-top-color: var(--gofurs-status);
+  border-radius: 50%;
+  animation: gofurs-spin 0.9s linear infinite;
+}
+
+@keyframes gofurs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gofurs-spinner {
+    animation-duration: 6s;
+  }
+}
+
+.gofurs-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gofurs-muted);
+}
+
+.gofurs-dot-good {
+  background: var(--gofurs-good);
+}
+
+.gofurs-dot-warning {
+  background: var(--gofurs-warning);
+}
+
+.gofurs-dot-error {
+  background: var(--gofurs-error);
+}
+
+.gofurs-tag {
+  padding: 2px 10px;
+  border: 1px solid color-mix(in oklab, var(--gofurs-tone) 50%, transparent);
+  border-radius: 999px;
+  color: var(--gofurs-tone);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  --gofurs-tone: var(--gofurs-status);
+}
+
+.gofurs-tag-good {
+  --gofurs-tone: var(--gofurs-good);
+}
+
+.gofurs-tag-warning {
+  --gofurs-tone: var(--gofurs-warning);
+}
+
+/* ─── Figures in tiles, and facts in rows ───────────────────────── */
+
+/* The tiles' own width decides how its tiles are laid out: the rules
+   below ask it, since a card is as wide as a phone or half a desk. */
+.gofurs-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--gofurs-gap);
+  container-type: inline-size;
+}
+
+/* At most three tiles abreast: each is three tenths of the row or
+   more, so a fourth never fits. */
+.gofurs-tiles-three {
+  grid-template-columns: repeat(auto-fit, minmax(max(160px, 30%), 1fr));
+}
+
+.gofurs-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  align-content: start;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+  background: var(--gofurs-raised);
+}
+
+/* The card's leading figure takes the whole row where the tiles stand
+   two abreast: under the width of three tiles and their two gaps. */
+@container (inline-size < 504px) {
+  .gofurs-tile-lead {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A tile whose figure is a line of several amounts takes the whole
+   row. */
+.gofurs-tile-wide {
+  grid-column: 1 / -1;
+}
+
+/* A tile whose figure is long, such as an amount with nine decimals,
+   is two tiles wide. The narrowest page holds two tiles abreast, so
+   the span never asks for a column the row lacks. */
+.gofurs-tile-double {
+  grid-column: span 2;
+}
+
+.gofurs-tile dt {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--gofurs-muted);
+  font-size: 0.875rem;
+}
+
+.gofurs-tile dd {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.gofurs-tile .gofurs-tile-note,
+.gofurs-facts .gofurs-tile-note {
+  color: var(--gofurs-muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.gofurs-facts {
+  display: grid;
+  gap: 8px 20px;
+}
+
+.gofurs-facts > div {
+  display: grid;
+  gap: 0 12px;
+  min-width: 0;
+}
+
+.gofurs-facts dt {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--gofurs-muted);
+  font-size: 0.875rem;
+}
+
+.gofurs-facts dd {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.gofurs-meter {
+  width: 100%;
+  height: 10px;
+}
+
+.gofurs-progress {
+  width: 100%;
+  height: 8px;
+}
+
+.gofurs-address {
+  font-family: var(--gofurs-mono);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.gofurs-wallet-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.gofurs-wallet-label {
+  color: var(--gofurs-muted);
+  font-size: 0.875rem;
+}
+
+/* The wallet's two totals, above its stakes. */
+.gofurs-totals,
+.gofurs-sizes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--gofurs-gap);
+}
+
+/* A total is an amount to its last decimal place, so on a phone each
+   total takes the whole row. */
+.gofurs-totals {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.gofurs-total,
+.gofurs-size {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  align-content: start;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+  background: var(--gofurs-raised);
+}
+
+.gofurs-total dt,
+.gofurs-size dt {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--gofurs-muted);
+  font-size: 0.875rem;
+}
+
+.gofurs-total-amount,
+.gofurs-size-name {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.gofurs-size .gofurs-tile-note {
+  color: var(--gofurs-muted);
+  font-size: 0.85rem;
+}
+
+/* A value in US dollars. */
+.gofurs-usd {
+  color: var(--gofurs-usd);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.gofurs-tile .gofurs-usd {
+  font-size: 1rem;
+}
+
+/* In a narrow tile, an amount may break between its coin and its
+   number, so that it never runs out of the tile. */
+.gofurs-tile .gofurs-amount,
+.gofurs-total .gofurs-amount {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.gofurs-prices-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--gofurs-muted);
+  font-size: 0.85rem;
+}
+
+/* The calendar files of the unlock dates: below the stakes, at the
+   right. */
+.gofurs-calendar {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  text-align: end;
+}
+
+.gofurs-calendar-title {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+
+.gofurs-calendar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.gofurs-calendar-status:empty {
+  display: none;
+}
+
+/* The wallet's stakes over time, below the stakes. */
+.gofurs-timeline {
+  display: grid;
+  gap: 8px;
+}
+
+.gofurs-timeline > * {
+  min-width: 0;
+}
+
+/* What a Copy button did, said beside it for a moment. */
+.gofurs-copy-status {
+  margin-inline-start: auto;
+  color: var(--gofurs-status);
+  font-size: 0.85rem;
+}
+
+.gofurs-notices:empty {
+  display: none;
+}
+
+/* ─── Forms ──────────────────────────────────────────────────────── */
+
+/* One column that never grows past its card: a field's input would
+   otherwise claim its natural width, and push the form wider. */
+.gofurs-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.gofurs-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.gofurs-field label,
+.gofurs-option label {
+  font-weight: 600;
+}
+
+.gofurs-label-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.gofurs-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.gofurs-input-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--gofurs-target);
+  padding: 8px 12px;
+  border: 1px solid var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+  background: var(--gofurs-page);
+  color: var(--gofurs-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.gofurs-input-row input[aria-invalid="true"] {
+  border-color: var(--gofurs-error);
+}
+
+.gofurs-input-unit {
+  color: var(--gofurs-muted);
+  font-size: 0.9rem;
+}
+
+.gofurs-slider {
+  width: 100%;
+  min-height: var(--gofurs-target);
+  margin: 0;
+}
+
+.gofurs-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gofurs-hint {
+  color: var(--gofurs-muted);
+  font-size: 0.875rem;
+}
+
+.gofurs-hint:empty {
+  display: none;
+}
+
+.gofurs-field-error {
+  color: var(--gofurs-error);
+  font-size: 0.9rem;
+}
+
+.gofurs-option {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+.gofurs-option input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
+.gofurs-option .gofurs-hint {
+  flex-basis: 100%;
+}
+
+.gofurs-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gofurs-gap);
+  padding: 12px;
+  border: 1px dashed var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+}
+
+.gofurs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gofurs-actions:empty {
+  display: none;
+}
+
+/* ─── A transaction's steps ─────────────────────────────────────── */
+
+.gofurs-tx-what {
+  font-weight: 600;
+}
+
+.gofurs-steps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  counter-reset: gofurs-step;
+}
+
+.gofurs-steps li {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  color: var(--gofurs-muted);
+  font-size: 0.8rem;
+  text-align: center;
+  counter-increment: gofurs-step;
+}
+
+.gofurs-steps li::before {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--gofurs-line);
+  border-radius: 50%;
+  font-weight: 700;
+  content: counter(gofurs-step);
+  place-items: center;
+}
+
+.gofurs-steps li[data-state="done"] {
+  color: var(--gofurs-good);
+}
+
+.gofurs-steps li[data-state="done"]::before {
+  border-color: var(--gofurs-good);
+  background: var(--gofurs-good);
+  color: var(--gofurs-on-action);
+  content: "\2713";
+}
+
+.gofurs-steps li[data-state="current"] {
+  color: var(--gofurs-status);
+  font-weight: 700;
+}
+
+.gofurs-steps li[data-state="current"]::before {
+  border-color: var(--gofurs-status);
+}
+
+.gofurs-steps li[data-state="stopped"] {
+  color: var(--gofurs-warning);
+  font-weight: 700;
+}
+
+.gofurs-steps li[data-state="stopped"]::before {
+  border-color: var(--gofurs-warning);
+  content: "\2715";
+}
+
+/* ─── Stakes ─────────────────────────────────────────────────────── */
+
+.gofurs-stakes {
+  display: grid;
+  gap: var(--gofurs-gap);
+}
+
+.gofurs-stakes:empty {
+  display: none;
+}
+
+.gofurs-stake {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+  background: var(--gofurs-raised);
+}
+
+.gofurs-stake-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ─── Charts ─────────────────────────────────────────────────────── */
+
+.gofurs-charts,
+.gofurs-heatmaps,
+.gofurs-heatmap-figures {
+  display: grid;
+  gap: 20px;
+}
+
+.gofurs-charts > *,
+.gofurs-heatmaps > *,
+.gofurs-heatmap-figures > * {
+  min-width: 0;
+}
+
+/* The figures while they are read again: kept in place, and dimmed
+   once the read has taken a moment. */
+.gofurs-dimmed {
+  opacity: 0.55;
+  transition: opacity 0s linear 0.4s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gofurs-dimmed {
+    transition: opacity 0.2s ease 0.4s;
+  }
+}
+
+/* A figure is one column, as wide as its place and no wider: what it
+   holds never widens it. */
+.gofurs-figure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-content: start;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+  background: var(--gofurs-chart-surface);
+}
+
+.gofurs-plot {
+  position: relative;
+  height: 260px;
+}
+
+/* The canvas takes its size from its box, and gives it none. */
+.gofurs-plot canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* A heat map. Its squares lie on a darker ground, so that the dimmest
+   of them still shows. The code sets how many rows high the ground is. */
+.gofurs-plot-square {
+  height: auto;
+  aspect-ratio: 1;
+  max-width: 720px;
+  border-radius: 6px;
+  background: var(--gofurs-heat-surface);
+}
+
+/* A heat map's canvas while the pointer is over a square: a click
+   opens that square's wallet. */
+.gofurs-plot-link {
+  cursor: pointer;
+}
+
+/* What a figure says in place of a chart that has nothing to draw. */
+.gofurs-plot-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding: 16px;
+  border-radius: inherit;
+  background: var(--gofurs-chart-surface);
+  color: var(--gofurs-muted);
+  text-align: center;
+  place-items: center;
+}
+
+.gofurs-plot-square .gofurs-plot-empty {
+  background: var(--gofurs-heat-surface);
+}
+
+/* A figure in a tile that takes a line for each of its parts. */
+.gofurs-tile .gofurs-lines {
+  font-size: 1rem;
+  white-space: pre-line;
+}
+
+/* The large figure of one of the section's tiles, when it is an
+   amount: the number goes under its mark where the tile is too narrow
+   for both. */
+#gofurs-stats-tiles dd:not(.gofurs-tile-note) .gofurs-amount {
+  flex-wrap: wrap;
+}
+
+/* The search of the heat maps. Its field takes the whole row where
+   the buttons do not fit beside it, and never widens the section. */
+.gofurs-heatmaps .gofurs-field {
+  min-width: 0;
+}
+
+.gofurs-heatmaps .gofurs-input-row {
+  flex-wrap: wrap;
+}
+
+.gofurs-heatmaps .gofurs-input-row input {
+  flex: 1 1 260px;
+}
+
+.gofurs-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--gofurs-muted);
+  font-size: 0.85rem;
+}
+
+.gofurs-legend-item {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.gofurs-legend-swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--gofurs-chart-bar-rest);
+}
+
+.gofurs-legend-swatch-second {
+  background: var(--gofurs-chart-bar-second);
+}
+
+/* A heat map's colors, from the least share to the most. They are
+   mixed as the squares' own colors are, and lie on the squares' own
+   ground, as the squares do. */
+.gofurs-legend-swatch-holdings,
+.gofurs-legend-swatch-pool {
+  width: 56px;
+}
+
+.gofurs-legend-swatch-holdings,
+.gofurs-legend-swatch-pool,
+.gofurs-legend-swatch-none {
+  margin-inline: 3px;
+  box-shadow: 0 0 0 3px var(--gofurs-heat-surface);
+}
+
+.gofurs-legend-swatch-holdings {
+  background: linear-gradient(
+    90deg in oklab,
+    var(--gofurs-heat-holdings-low),
+    var(--gofurs-heat-holdings)
+  );
+}
+
+.gofurs-legend-swatch-pool {
+  background: linear-gradient(
+    90deg in oklab,
+    var(--gofurs-heat-pool-low),
+    var(--gofurs-heat-pool)
+  );
+}
+
+/* The square of a wallet with no share. */
+.gofurs-legend-swatch-none {
+  background: var(--gofurs-heat-none);
+}
+
+.gofurs-legend-swatch-found {
+  border: 2px solid var(--gofurs-highlight);
+  background: transparent;
+}
+
+.gofurs-table-view summary {
+  min-height: var(--gofurs-target);
+  padding: 12px 0;
+  color: var(--gofurs-link);
+  cursor: pointer;
+}
+
+/* A table too wide or too long for its place scrolls inside it. The
+   place is a container, so that the table's title can be as wide as
+   the place and no wider. */
+.gofurs-table-scroll {
+  max-height: 420px;
+  overflow: auto;
+  container-type: inline-size;
+}
+
+/* The title keeps its place while the table scrolls sideways. */
+.gofurs-table-scroll caption {
+  position: sticky;
+  inset-inline-start: 0;
+  max-width: 100cqi;
+}
+
+/* The headings stay in view while a long table scrolls under them. */
+.gofurs-table-scroll thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--gofurs-chart-surface);
+  box-shadow: inset 0 -1px 0 var(--gofurs-line);
+  vertical-align: bottom;
+}
+
+/* A long heading breaks into lines of like length. In a narrow place,
+   where a wide table scrolls sideways, it keeps to a few lines, and a
+   short heading stays as narrow as its word. */
+.gofurs-table-heading {
+  text-wrap: balance;
+}
+
+@container (inline-size < 480px) {
+  .gofurs-table-heading {
+    display: inline-block;
+    width: max-content;
+    max-width: 8.5em;
+  }
+}
+
+/* The cells stand a little closer than in other tables, so that five
+   columns fit in half of a wide screen. */
+.gofurs-table-scroll th,
+.gofurs-table-scroll td {
+  padding-inline: 8px;
+}
+
+/* A row's name and each of its figures stay on one line. A wallet's
+   name may take more lines, but its address stays whole. */
+.gofurs-table-scroll tbody th,
+.gofurs-table-scroll td {
+  white-space: nowrap;
+}
+
+.gofurs-table-scroll tbody th:has(a) {
+  white-space: normal;
+}
+
+.gofurs-table-scroll .gofurs-address {
+  white-space: nowrap;
+}
+
+/* A column of numbers: its digits line up from the end. */
+.gofurs-number {
+  text-align: end;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  padding: 4px 0 8px;
+  color: var(--gofurs-muted);
+  text-align: start;
+}
+
+th,
+td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--gofurs-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+th {
+  color: var(--gofurs-muted);
+  font-weight: 600;
+}
+
+tr[data-found="true"] > * {
+  background: color-mix(in oklab, var(--gofurs-highlight) 16%, transparent);
+}
+
+/* The list of the largest stakers: a table of up to a hundred rows. It
+   scrolls inside a place of its own. That place is a container, so the
+   table's shape follows the width of the place and not the screen's.
+   A link that takes the focus stops clear of the headings, which stay
+   at the top of the place. */
+.gofurs-staker-scroll {
+  max-block-size: min(500px, 80vh);
+  overflow: auto;
+  scroll-padding-block-start: 4.5rem;
+  container-type: inline-size;
+}
+
+/* What the list says in its place while it lists no one. */
+.gofurs-staker-empty {
+  display: grid;
+  min-height: 96px;
+  padding: 16px;
+  color: var(--gofurs-muted);
+  text-align: center;
+  place-items: center;
+}
+
+/* Each cell keeps its own line under it, so a cell that stays in view
+   keeps its line too. A row is tall enough for a finger. */
+.gofurs-staker-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.gofurs-staker-table th,
+.gofurs-staker-table td {
+  padding: 12px 8px;
+}
+
+.gofurs-staker-table td {
+  white-space: nowrap;
+}
+
+/* A row's ground. It is opaque, so that nothing shows through a cell
+   that stays in view while others scroll under it. */
+.gofurs-staker-table tbody tr {
+  --gofurs-staker-ground: var(--gofurs-chart-surface);
+}
+
+.gofurs-staker-table tbody th,
+.gofurs-staker-table tbody td {
+  background: var(--gofurs-staker-ground);
+}
+
+/* The row of the connected wallet: tinted, and marked in words. */
+.gofurs-staker-table tbody .gofurs-staker-own {
+  --gofurs-staker-ground: color-mix(
+    in oklab,
+    var(--gofurs-highlight) 16%,
+    var(--gofurs-chart-surface)
+  );
+}
+
+.gofurs-tag.gofurs-staker-mark {
+  --gofurs-tone: var(--gofurs-highlight);
+}
+
+/* The headings stay in view while the rows scroll under them. */
+.gofurs-staker-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--gofurs-chart-surface);
+  vertical-align: bottom;
+  text-wrap: balance;
+}
+
+/* A wallet stays in view while its row scrolls sideways. */
+.gofurs-staker-table .gofurs-staker-wallet {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+}
+
+.gofurs-staker-table thead .gofurs-staker-wallet {
+  z-index: 3;
+}
+
+/* A wallet: its name where it has one, its address, and the mark of
+   the connected wallet. */
+.gofurs-staker-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+
+.gofurs-staker-name {
+  color: var(--gofurs-text);
+  overflow-wrap: anywhere;
+}
+
+/* An address stays whole on its line. Its link reaches past its
+   letters, so that a finger finds it. */
+.gofurs-staker-table .gofurs-address {
+  position: relative;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.gofurs-staker-table .gofurs-address::after {
+  position: absolute;
+  inset: -12px -6px;
+  content: "";
+}
+
+/* In a narrow place the table is a pile of cards, one for each staker.
+   The headings go, and each figure follows the name of its column. A
+   card's first line is the staker's place and its wallet: it stays in
+   view while the rest of the card scrolls under it. */
+@container (inline-size < 44rem) {
+  .gofurs-staker-table {
+    display: block;
+  }
+
+  .gofurs-staker-table thead {
+    display: none;
+  }
+
+  .gofurs-staker-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+    gap: 10px;
+  }
+
+  .gofurs-staker-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    padding-block-end: 6px;
+    overflow: clip;
+    border: 1px solid var(--gofurs-line);
+    border-radius: var(--gofurs-radius);
+    background: var(--gofurs-staker-ground);
+  }
+
+  .gofurs-staker-table .gofurs-staker-own {
+    border-color: var(--gofurs-highlight);
+  }
+
+  .gofurs-staker-table tbody th,
+  .gofurs-staker-table tbody td {
+    border-bottom: 0;
+  }
+
+  .gofurs-staker-table .gofurs-staker-rank,
+  .gofurs-staker-table tbody .gofurs-staker-wallet {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    border-bottom: 1px solid var(--gofurs-line);
+  }
+
+  .gofurs-staker-table .gofurs-staker-rank {
+    flex: none;
+    min-width: 3.25rem;
+    padding-inline-start: 12px;
+    font-weight: 700;
+    text-align: start;
+  }
+
+  .gofurs-staker-table tbody .gofurs-staker-wallet {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .gofurs-staker-table td[data-label] {
+    display: flex;
+    flex: none;
+    gap: 12px;
+    justify-content: space-between;
+    width: 100%;
+    padding: 4px 12px;
+    white-space: normal;
+  }
+
+  .gofurs-staker-table .gofurs-staker-wallet + td {
+    padding-block-start: 10px;
+  }
+
+  .gofurs-staker-table td[data-label]::before {
+    color: var(--gofurs-muted);
+    content: attr(data-label) ": ";
+  }
+}
+
+/* The staking activity map: a calendar of squares, one for each day.
+   Its box grows with it, and keeps room for the words that stand in
+   the map's place while there is none. */
+.gofurs-plot.gofurs-plot-activity {
+  height: auto;
+  min-height: 96px;
+}
+
+.gofurs-activity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.gofurs-activity-ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* The button of the time the map shows now. */
+.gofurs-activity-range[aria-pressed="true"] {
+  border-color: var(--gofurs-action);
+  background: color-mix(in oklab, var(--gofurs-action) 22%, transparent);
+}
+
+.gofurs-activity-total {
+  font-weight: 700;
+}
+
+/* The squares lie on a darker ground, as a heat map's do. A year of
+   them is wider than a phone, so the ground scrolls sideways. The
+   names of the days keep the ground's edge, so no square shows
+   beside them, and a square that takes the focus stops clear of
+   them. */
+.gofurs-activity-scroll {
+  padding-block: 10px;
+  padding-inline: 0 10px;
+  overflow-x: auto;
+  scroll-padding-inline: 3.75rem 0.75rem;
+  border-radius: 6px;
+  background: var(--gofurs-heat-surface);
+}
+
+/* A column for each week, all of one width, and as wide as there is
+   room for. */
+.gofurs-activity-grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--gofurs-muted);
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.gofurs-activity-grid td {
+  padding: 0;
+  border: 0;
+}
+
+.gofurs-activity-grid .gofurs-activity-month {
+  height: 18px;
+  white-space: nowrap;
+}
+
+/* The names of the days of the week stay in view while the weeks
+   scroll past under them. */
+.gofurs-activity-grid .gofurs-activity-weekday {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  width: 1px;
+  padding-inline: 10px 6px;
+  background: var(--gofurs-heat-surface);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* A day's cell is larger than its square, so that the square is easy
+   to point at and no gap lies between two days. The place of a day
+   without a square is as large, so every week is as wide as the
+   next. */
+.gofurs-activity-grid .gofurs-activity-day,
+.gofurs-activity-grid .gofurs-activity-gap {
+  padding: 1.5px;
+}
+
+.gofurs-activity-day:focus-visible {
+  outline: 2px solid var(--gofurs-highlight);
+  outline-offset: -1px;
+}
+
+.gofurs-activity-square {
+  display: block;
+  min-width: 12px;
+  aspect-ratio: 1;
+  border-radius: 2px;
+}
+
+/* The square the line under the map tells of. */
+.gofurs-activity-told .gofurs-activity-square {
+  outline: 1px solid var(--gofurs-text);
+}
+
+.gofurs-activity-step-0 {
+  background: var(--gofurs-activity-none);
+}
+
+.gofurs-activity-step-1 {
+  background: var(--gofurs-activity-1);
+}
+
+.gofurs-activity-step-2 {
+  background: var(--gofurs-activity-2);
+}
+
+.gofurs-activity-step-3 {
+  background: var(--gofurs-activity-3);
+}
+
+.gofurs-activity-step-4 {
+  background: var(--gofurs-activity-4);
+}
+
+/* A step in the map's key: a square on the squares' own ground, so
+   that the step of no transaction shows. */
+.gofurs-legend-swatch-activity {
+  margin: 3px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 3px var(--gofurs-heat-surface);
+}
+
+/* The line under the squares: the day pointed at, and its count. It
+   keeps its room, so that nothing under it moves as it changes. */
+.gofurs-activity-readout {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  min-height: 5.6em;
+  color: var(--gofurs-muted);
+  font-size: 0.85rem;
+}
+
+.gofurs-activity-lead {
+  color: var(--gofurs-text);
+  font-weight: 700;
+}
+
+/* A day is written whole, on one line. */
+.gofurs-activity-when {
+  white-space: nowrap;
+}
+
+/* Where colors are forced, the squares keep their own: the colors
+   are the figures. */
+@media (forced-colors: active) {
+  .gofurs-activity-square,
+  .gofurs-legend-swatch {
+    forced-color-adjust: none;
+  }
+}
+
+@media (width >= 720px) {
+  .gofurs-activity-readout {
+    min-height: 2.9em;
+  }
+}
+
+/* The two heat maps stand side by side where there is room for both,
+   and the activity map takes the width of two charts. */
+@media (width >= 1040px) {
+  .gofurs-heatmap-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gofurs-figure-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ─── The timelines of stakes ────────────────────────────────────── */
+
+/* A timeline's keys: the tokens staked, what they earned in the same
+   token, and the same bar over days that are still to come. */
+.gofurs-legend-swatch-staked {
+  background: var(--gofurs-timeline-staked);
+}
+
+.gofurs-legend-swatch-earned {
+  background: var(--gofurs-timeline-earned);
+}
+
+.gofurs-legend-swatch-planned {
+  background: var(--gofurs-timeline-staked-planned);
+}
+
+/* What was earned in another token: a pin's round head on the
+   timeline of a wallet's stakes, and a thin line on the pool's. */
+.gofurs-legend-swatch-pin {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--gofurs-timeline-other);
+}
+
+.gofurs-legend-swatch-step {
+  height: 2px;
+  border-radius: 0;
+  background: var(--gofurs-timeline-other);
+}
+
+/* The line of today. */
+.gofurs-legend-swatch-today {
+  width: 2px;
+  margin-inline: 5px;
+  border-radius: 0;
+  background: linear-gradient(
+    var(--gofurs-timeline-today-1),
+    var(--gofurs-timeline-today-2),
+    var(--gofurs-timeline-today-3),
+    var(--gofurs-timeline-today-4)
+  );
+}
+
+/* What stands under the timeline of a wallet's stakes: a button for
+   each stake, and the stake chosen, in full. */
+.gofurs-timeline-under {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The stakes' buttons, under a line that says what they are for. */
+.gofurs-timeline-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+/* The buttons' row is measured, so that a button can tell whether it
+   has room for all its words. */
+.gofurs-timeline-stakes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  container-type: inline-size;
+}
+
+/* A stake's button: small, with a line around it, so that many stand
+   in a row. The button of the stake that is shown in full is filled. */
+.gofurs-timeline-stake {
+  padding-inline: 12px;
+  border-color: var(--gofurs-line);
+  font-size: 0.875rem;
+}
+
+.gofurs-timeline-stake[aria-pressed="true"] {
+  border-color: var(--gofurs-action);
+  background: color-mix(in oklab, var(--gofurs-action) 22%, transparent);
+}
+
+/* A past stake's button says "unstaked" after the stake's name, where
+   the row is wide enough for the name and the word on one line. In a
+   narrower row the button keeps to the name, which is one line. */
+@container (inline-size < 22rem) {
+  .gofurs-timeline-stake-ended {
+    display: none;
+  }
+}
+
+.gofurs-timeline-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-block-start: 8px;
+  padding: 14px;
+  border: 1px solid var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+  background: var(--gofurs-surface);
+}
+
+.gofurs-timeline-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+.gofurs-timeline-detail h4 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* What the stake earned: a block for each reward token. */
+.gofurs-timeline-rewards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.gofurs-timeline-reward {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding-block-start: 10px;
+  border-top: 1px solid var(--gofurs-line);
+}
+
+.gofurs-timeline-reward h5 {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+/* ─── Dialogs ────────────────────────────────────────────────────── */
+
+.gofurs-dialog {
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+  background: var(--gofurs-surface);
+  color: var(--gofurs-text);
+}
+
+.gofurs-dialog-wide {
+  width: min(860px, calc(100vw - 24px));
+}
+
+/* One column as wide as the dialog and no wider: a long address or a
+   long button would otherwise widen it past the screen. */
+.gofurs-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.gofurs-dialog > h1,
+.gofurs-dialog > .gofurs-card-head {
+  padding: 16px 16px 12px;
+  border-bottom: 1px solid var(--gofurs-line);
+}
+
+.gofurs-dialog h1 {
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+
+.gofurs-dialog > .gofurs-hint {
+  padding: 0 16px 12px;
+}
+
+.gofurs-dialog-body {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.gofurs-dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--gofurs-line);
+}
+
+/* Both rules stop a scroll in the dialog from moving the page under it. */
+.gofurs-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+.gofurs-dialog::backdrop {
+  overflow: hidden;
+  background: color-mix(in oklab, var(--gofurs-night-purple) 78%, transparent);
+  backdrop-filter: blur(3px);
+  overscroll-behavior: contain;
+}
+
+.gofurs-address-list,
+.gofurs-wallet-list {
+  display: grid;
+  gap: 10px;
+}
+
+.gofurs-address-item {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--gofurs-line);
+  border-radius: var(--gofurs-radius);
+  background: var(--gofurs-raised);
+}
+
+.gofurs-address-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gofurs-address-label {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-weight: 600;
+}
+
+.gofurs-address-full {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+/* ─── Written content: the Disclosure, and what a circle-i opens ── */
+
+.gofurs-document {
+  display: block;
+}
+
+.gofurs-document > * + *,
+.gofurs-document section > * + * {
+  margin-block-start: 12px;
+}
+
+/* A document that is a page of its own: the User Manual, and the
+   Disclosure. */
+main.gofurs-document {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 20px var(--gofurs-gap) 48px;
+}
+
+/* The sticky header must not cover what a link jumps to. */
+.gofurs-document [id] {
+  scroll-margin-top: 140px;
+}
+
+.gofurs-document nav ol,
+.gofurs-document nav ul {
+  gap: 4px;
+  list-style: none;
+}
+
+.gofurs-document table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.gofurs-document th,
+.gofurs-document td {
+  padding: 6px 10px;
+  border: 1px solid var(--gofurs-line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.gofurs-document .gofurs-number {
+  text-align: end;
+}
+
+.gofurs-document h2,
+.gofurs-document h3 {
+  margin-block-start: 24px;
+  color: var(--gofurs-action-lit);
+}
+
+.gofurs-document h4 {
+  margin: 20px 0 0;
+  font-size: 1rem;
+}
+
+.gofurs-document ul,
+.gofurs-document ol {
+  display: grid;
+  gap: 8px;
+  padding-inline-start: 22px;
+}
+
+.gofurs-document ul {
+  list-style: disc;
+}
+
+.gofurs-document ol {
+  list-style: decimal;
+}
+
+.gofurs-document dt {
+  margin-block-start: 12px;
+  font-weight: 700;
+}
+
+.gofurs-document dd {
+  color: var(--gofurs-muted);
+}
+
+.gofurs-document code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--gofurs-raised);
+  font-family: var(--gofurs-mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.gofurs-document strong {
+  color: var(--gofurs-text);
+}
+
+.gofurs-callout {
+  padding: 10px 14px;
+  border-inline-start: 4px solid var(--gofurs-warning);
+  border-radius: var(--gofurs-radius);
+  background: color-mix(
+    in oklab,
+    var(--gofurs-warning) 10%,
+    var(--gofurs-page)
+  );
+  color: var(--gofurs-warning);
+}
+
+/* ─── Wider screens ──────────────────────────────────────────────── */
+
+@media (width >= 720px) {
+  .gofurs-header {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding-inline: 20px;
+  }
+
+  .gofurs-wallet-button {
+    flex: none;
+  }
+
+  .gofurs-menu {
+    top: 68px;
+  }
+
+  .gofurs-document [id] {
+    scroll-margin-top: 84px;
+  }
+
+  .gofurs-main {
+    padding: 20px;
+  }
+
+  .gofurs-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gofurs-plot {
+    height: 300px;
+  }
+
+  .gofurs-plot-square {
+    height: auto;
+  }
+}
+
+@media (width >= 1040px) {
+  .gofurs-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gofurs-main > .gofurs-buy-row,
+  .gofurs-main > .gofurs-notices,
+  .gofurs-main > .gofurs-reading,
+  .gofurs-main > .gofurs-card-wide,
+  .gofurs-main > .gofurs-card:last-of-type {
+    grid-column: 1 / -1;
+  }
+
+  .gofurs-charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

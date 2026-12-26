@@ -1,0 +1,26 @@
+{
+  "_about": [
+    "How the page and the server keep what is shown current.",
+    "`refreshSeconds` is how often the page reads the pool and the",
+    "connected wallet again while it is open.",
+    "`overviewCacheSeconds` is how long the server keeps one read of",
+    "them, so that the page's parts share a read.",
+    "`previewDelayMs` is how long the page waits after a keystroke or a",
+    "move of the lock-up slider before it asks for the stake's preview.",
+    "`walletsKept` is how many wallets' reads the server keeps at once.",
+    "`lockupPresetDays` are the lock-ups the stake form offers at a",
+    "press, in days. The form shows those the pool allows, and always",
+    "the pool's shortest and longest.",
+    "`readDeadlineSeconds` is how long a request of the page waits for",
+    "the network. Past it, the page is told the network is slow, and",
+    "asks again by itself. `historyDeadlineSeconds` is the same limit",
+    "for the read of a wallet's past stakes, which takes longer."
+  ],
+  "refreshSeconds": 30,
+  "overviewCacheSeconds": 5,
+  "previewDelayMs": 250,
+  "walletsKept": 20,
+  "lockupPresetDays": [90, 180, 365, 730],
+  "readDeadlineSeconds": 30,
+  "historyDeadlineSeconds": 600
+}

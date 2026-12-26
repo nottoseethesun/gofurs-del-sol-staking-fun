@@ -1,0 +1,217 @@
+/**
+ * Tests that the README (`README.md`) holds what a newcomer needs,
+ * and that it agrees with the files it speaks of: its banner image,
+ * its Install section and the Prerequisites that section leads to,
+ * its table of the settings files, and the address it says the app
+ * opens at.
+ *
+ * `docs-markdown.test.ts` holds the README's table of contents and
+ * its links to the rules every document keeps. Nothing is written.
+ *
+ * @module
+ */
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { loadServerSettings } from "../lib/config/settings.ts";
+import { shipped } from "./helpers/config.ts";
+import { docsFilesIn, docsPathKind, docsText } from "./helpers/docs-files.ts";
+import {
+  docsCommands,
+  docsHeadings,
+  docsLinks,
+  docsRows,
+  docsSection,
+  type DocsHeading,
+} from "./helpers/docs-markdown.ts";
+
+/** The README. */
+const README = "README.md";
+
+/** The image the README opens with. */
+const BANNER = "assets/images/banner-image.jpg";
+
+/** The folder of the shipped settings files. */
+const DEFAULTS = "config/defaults";
+
+/** An address on this computer, with its port. */
+const LOCAL_ADDRESS = /http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+/g;
+
+/**
+ * Each computer the Prerequisites must cover: how its section's
+ * heading names it, and the command that installs with its tool.
+ */
+const COVERED: ReadonlyArray<{
+  readonly computer: string;
+  readonly heading: RegExp;
+  readonly command: RegExp;
+}> = [
+  {
+    computer: "Linux, with apt",
+    heading: /Debian|Ubuntu/,
+    command: /^sudo apt(?:-get)? install\b/,
+  },
+  {
+    computer: "Linux, the Red Hat way",
+    heading: /Red Hat/,
+    command: /^sudo (?:dnf|yum) install\b/,
+  },
+  {
+    computer: "macOS, with Homebrew",
+    heading: /macOS/,
+    command: /^brew install\b/,
+  },
+  {
+    computer: "Windows, with Chocolatey",
+    heading: /Windows/,
+    command: /^choco install\b/,
+  },
+];
+
+/**
+ * Finds one of the README's sections by its heading.
+ *
+ * @param text - The README.
+ * @param title - The heading's text.
+ * @returns The heading.
+ */
+function sectionNamed(text: string, title: string): DocsHeading {
+  const heading = docsHeadings(text).find(
+    (one) => one.level === 2 && one.text === title,
+  );
+  assert.ok(heading, `the README has no "## ${title}" section`);
+  return heading;
+}
+
+/**
+ * Lists the headings inside a section.
+ *
+ * @param text - The README.
+ * @param section - The section's heading.
+ * @returns Each deeper heading, up to the next section.
+ */
+function headingsIn(text: string, section: DocsHeading): Array<DocsHeading> {
+  const all = docsHeadings(text);
+  const next = all.find(
+    (one) => one.line > section.line && one.level <= section.level,
+  );
+  return all.filter(
+    (one) =>
+      one.line > section.line && (next === undefined || one.line < next.line),
+  );
+}
+
+describe("the README's opening", () => {
+  test("the banner is the only image above the first section", () => {
+    const text = docsText(README);
+    const first = docsHeadings(text).find((one) => one.level === 2);
+    assert.ok(first, "the README has no section");
+    const above = docsLinks(text).filter(
+      (link) => link.image && link.line < first.line,
+    );
+    assert.deepEqual(
+      above.map((image) => image.target),
+      [BANNER],
+    );
+    const opening = text.split("\n").slice(0, first.line - 1);
+    assert.equal(
+      opening.some((line) => /<img\b/i.test(line)),
+      false,
+      "an image is written as HTML above the first section",
+    );
+  });
+
+  test("the banner's file is in the repository", () => {
+    assert.equal(docsPathKind(BANNER), "file");
+  });
+});
+
+describe("the README's Install section", () => {
+  test("gives the install from npm first, and recommends that one alone", () => {
+    const text = docsText(README);
+    const ways = headingsIn(text, sectionNamed(text, "Install")).filter(
+      (one) => one.level === 3,
+    );
+    const [first, ...rest] = ways;
+    assert.ok(first, "the Install section names no way to install");
+    assert.match(first.text, /npm/);
+    assert.match(first.text, /recommended/i);
+    assert.deepEqual(
+      rest.filter((way) => /recommended/i.test(way.text)),
+      [],
+      "a second way to install is recommended too",
+    );
+    assert.ok(rest.length > 0, "the Install section names one way only");
+  });
+
+  test("the recommended way gives the npm command that installs the app", () => {
+    const text = docsText(README);
+    const [first] = headingsIn(text, sectionNamed(text, "Install"));
+    assert.ok(first, "the Install section names no way to install");
+    const commands = docsCommands(docsSection(text, first));
+    assert.ok(
+      commands.some((line) =>
+        /^(?:sudo )?npm install (?:--global|-g)\b/.test(line),
+      ),
+      `"${first.text}" gives no "npm install --global" command`,
+    );
+  });
+
+  test("leads to the Prerequisites", () => {
+    const text = docsText(README);
+    const prerequisites = sectionNamed(text, "Prerequisites");
+    const install = sectionNamed(text, "Install");
+    const links = docsLinks(docsSection(text, install)).map(
+      (link) => link.target,
+    );
+    assert.ok(
+      links.includes(`#${prerequisites.anchor}`),
+      `the Install section has no link to #${prerequisites.anchor}`,
+    );
+    assert.ok(
+      prerequisites.line < install.line,
+      "the Prerequisites come after the Install section",
+    );
+  });
+});
+
+describe("the README's Prerequisites", () => {
+  for (const { computer, heading, command } of COVERED) {
+    test(`cover ${computer}, with the command that installs`, () => {
+      const text = docsText(README);
+      const section = headingsIn(
+        text,
+        sectionNamed(text, "Prerequisites"),
+      ).find((one) => heading.test(one.text));
+      assert.ok(section, `no heading of the Prerequisites names ${computer}`);
+      const commands = docsCommands(docsSection(text, section));
+      assert.ok(
+        commands.some((line) => command.test(line)),
+        `"${section.text}" gives no command like ${String(command)}`,
+      );
+    });
+  }
+});
+
+describe("the README's account of the settings", () => {
+  test("its table has a row for every shipped settings file, and no other", () => {
+    const text = docsText(README);
+    const rows = docsRows(docsSection(text, sectionNamed(text, "Configure")));
+    const named = rows
+      .map((cells) => /^`([^`]+\.json)`$/.exec(cells[0] ?? "")?.[1])
+      .filter((name) => name !== undefined);
+    const files = docsFilesIn(DEFAULTS, ".json").map((file) =>
+      file.slice(DEFAULTS.length + 1),
+    );
+    assert.ok(files.length > 0, `${DEFAULTS} holds no settings file`);
+    assert.deepEqual([...named].sort(), files);
+  });
+
+  test("the address it says the app opens at is the shipped one", () => {
+    const { host, port } = loadServerSettings(shipped);
+    const named = docsText(README).match(LOCAL_ADDRESS) ?? [];
+    assert.ok(named.length > 0, "the README names no address to open");
+    for (const address of named) {
+      assert.equal(address, `http://${host}:${port}`);
+    }
+  });
+});

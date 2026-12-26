@@ -1,0 +1,198 @@
+/**
+ * Tests of the pages' stylesheet (`app/staking/ui/styles.css`) against
+ * the project's rules for CSS: never `!important`, every class with
+ * the project's prefix, and each color code written once, in a custom
+ * property named for the color.
+ *
+ * They also hold the stylesheet to what uses it: a custom property
+ * the stylesheet reads with `var()`, or the page's code reads for the
+ * charts' colors, is one the stylesheet sets. And they hold it to the
+ * project's one theme, a dark one.
+ *
+ * Every stylesheet in the pages' folder is held to the rules, so a new
+ * one is too. The files are read as text and never changed. No
+ * browser is used.
+ *
+ * @module
+ */
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { docsFilesIn, docsText } from "./helpers/docs-files.ts";
+import {
+  classesNamed,
+  colorCodes,
+  readStyles,
+  type StyleDeclaration,
+} from "./helpers/page-styles.ts";
+
+/** The folder the pages and their stylesheet are written in. */
+const UI = "app/staking/ui";
+
+/** How every class of the project begins. */
+const CLASS_PREFIX = "gofurs-";
+
+/** A custom property a value reads. */
+const READ = /var\(\s*(--[\w-]+)/g;
+
+/** A custom property the page's code names, as a text in quotes. */
+const NAMED_IN_CODE = /"(--[a-z][a-z0-9-]*)"/g;
+
+/** A declaration, with the stylesheet it is in. */
+interface Placed extends StyleDeclaration {
+  /** The stylesheet, from the repository's root. */
+  readonly file: string;
+}
+
+/**
+ * Says where a declaration is, for a message.
+ *
+ * @param declaration - The declaration.
+ * @returns Its stylesheet and line.
+ */
+function where(declaration: Placed): string {
+  return `${declaration.file}:${declaration.line}`;
+}
+
+/**
+ * Lists every declaration of every stylesheet of the pages.
+ *
+ * @returns Each declaration, with its stylesheet.
+ */
+function declarations(): Array<Placed> {
+  return docsFilesIn(UI, ".css").flatMap((file) =>
+    readStyles(docsText(file)).declarations.map((declaration) => ({
+      ...declaration,
+      file,
+    })),
+  );
+}
+
+/**
+ * Lists the custom properties the stylesheets set.
+ *
+ * @returns Each one's name.
+ */
+function propertiesSet(): Set<string> {
+  return new Set(
+    declarations()
+      .map((declaration) => declaration.property)
+      .filter((property) => property.startsWith("--")),
+  );
+}
+
+/**
+ * Lists the color codes the stylesheets write.
+ *
+ * @returns Each code, with the declaration that writes it.
+ */
+function colorsWritten(): Array<{ code: string; declaration: Placed }> {
+  return declarations().flatMap((declaration) =>
+    colorCodes(declaration.value).map((code) => ({ code, declaration })),
+  );
+}
+
+describe("the pages' stylesheet", () => {
+  test("is found, and its declarations are read", () => {
+    assert.ok(docsFilesIn(UI, ".css").includes(`${UI}/styles.css`));
+    assert.ok(declarations().length > 0, "no declaration was read");
+  });
+
+  test("never says !important", () => {
+    const forced = declarations()
+      .filter((declaration) => /!\s*important/i.test(declaration.value))
+      .map((declaration) => `${where(declaration)} ${declaration.property}`);
+    assert.deepEqual(forced, []);
+  });
+
+  test("names only classes that begin with the project's prefix", () => {
+    const named = docsFilesIn(UI, ".css").flatMap((file) =>
+      readStyles(docsText(file)).preludes.flatMap((prelude) =>
+        classesNamed(prelude.text).map((name) => ({
+          name,
+          at: `${file}:${prelude.line}`,
+        })),
+      ),
+    );
+    const others = named
+      .filter(({ name }) => !name.startsWith(CLASS_PREFIX))
+      .map(({ name, at }) => `${at} .${name}`);
+    assert.deepEqual(others, []);
+    assert.ok(named.length > 0, "no class selector was read");
+  });
+
+  test("writes a color code only in a custom property", () => {
+    const written = colorsWritten();
+    const elsewhere = written
+      .filter(({ declaration }) => !declaration.property.startsWith("--"))
+      .map(
+        ({ code, declaration }) =>
+          `${where(declaration)} ${declaration.property} writes ${code}`,
+      );
+    assert.deepEqual(elsewhere, []);
+    assert.ok(written.length > 0, "no color code was read");
+  });
+
+  test("writes each color code once", () => {
+    const places = new Map<string, Array<string>>();
+    for (const { code, declaration } of colorsWritten()) {
+      places.set(code, [...(places.get(code) ?? []), where(declaration)]);
+    }
+    const repeated = [...places]
+      .filter(([, at]) => at.length > 1)
+      .map(([code, at]) => `${code} at ${at.join(" and ")}`);
+    assert.deepEqual(repeated, []);
+  });
+});
+
+describe("the pages' one theme", () => {
+  test("is dark, and the stylesheet says so", () => {
+    const schemes = declarations()
+      .filter((declaration) => declaration.property === "color-scheme")
+      .map((declaration) => declaration.value);
+    assert.ok(schemes.length > 0, "no stylesheet sets color-scheme");
+    assert.deepEqual([...new Set(schemes)], ["dark"]);
+  });
+
+  test("has no second theme beside it: nothing is styled by the color scheme a person prefers", () => {
+    const byPreference = docsFilesIn(UI, ".css").flatMap((file) =>
+      readStyles(docsText(file))
+        .preludes.filter((prelude) =>
+          /prefers-color-scheme/i.test(prelude.text),
+        )
+        .map((prelude) => `${file}:${prelude.line} ${prelude.text}`),
+    );
+    const eitherWay = declarations()
+      .filter((declaration) => /light-dark\(/i.test(declaration.value))
+      .map((declaration) => `${where(declaration)} ${declaration.property}`);
+    assert.deepEqual([...byPreference, ...eitherWay], []);
+  });
+});
+
+describe("a custom property", () => {
+  test("that a stylesheet reads is one the stylesheets set", () => {
+    const set = propertiesSet();
+    const unset = declarations().flatMap((declaration) =>
+      [...declaration.value.matchAll(READ)]
+        .map((match) => String(match[1]))
+        .filter((name) => !set.has(name))
+        .map((name) => `${where(declaration)} var(${name})`),
+    );
+    assert.deepEqual(unset, []);
+    assert.ok(set.size > 0, "the stylesheets set no custom property");
+  });
+
+  test("that the page's code reads is one the stylesheets set", () => {
+    const set = propertiesSet();
+    const read = docsFilesIn(UI, ".ts").flatMap((file) =>
+      [...docsText(file).matchAll(NAMED_IN_CODE)].map((match) => ({
+        file,
+        name: String(match[1]),
+      })),
+    );
+    const unset = read
+      .filter(({ name }) => !set.has(name))
+      .map(({ file, name }) => `${file} reads ${name}`);
+    assert.deepEqual(unset, []);
+    assert.ok(read.length > 0, "the page's code names no custom property");
+  });
+});
