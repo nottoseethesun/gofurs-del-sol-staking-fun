@@ -89,7 +89,7 @@ export interface Views {
   readonly keptTaken: KeptTakenView;
   /** The service's answer to `takeKept`. */
   readonly kept: KeptView;
-  /** What the check for a newer release found. */
+  /** What the check for a newer version found. */
   readonly updates: UpdateView;
 }
 
@@ -99,7 +99,7 @@ export interface ApiWorldOptions {
   readonly service?: Partial<StakingService>;
   /** Methods of the tracker to use in place of the fake's own. */
   readonly tracker?: Partial<TxTracker>;
-  /** The check for a newer release, in place of the fake's own. */
+  /** The check for a newer version, in place of the fake's own. */
   readonly updates?: ReleaseCheck;
   /** How long a read or a prepare may take; ample when omitted. */
   readonly readDeadlineMs?: number;
@@ -377,6 +377,8 @@ export function sampleViews(): Views {
       latest: "1.3.0",
       newer: true,
       page: "https://releases.example/latest",
+      way: "npm",
+      commands: ["npm install the-app@latest"],
     },
   };
 }

@@ -332,8 +332,8 @@ describe("the reads", () => {
   });
 });
 
-describe("the check for a newer release", () => {
-  test("is answered with what it found: the version that runs, the latest one, and the page that offers it", async () => {
+describe("the check for a newer version", () => {
+  test("is answered with what it found: the version that runs, the latest one, the page that tells of it, and how to install it", async () => {
     const world = apiWorld();
     const response = await world.handler(pageRead(API_PATHS.updates));
     assert.equal(response.status, 200);
@@ -342,12 +342,14 @@ describe("the check for a newer release", () => {
       latest: "1.3.0",
       newer: true,
       page: "https://releases.example/latest",
+      way: "npm",
+      commands: ["npm install the-app@latest"],
     });
     assert.deepEqual(world.calls, [{ name: "updates", args: [] }]);
   });
 
   test("that could not be made reaches the client as its sentence, and the log once", async () => {
-    const sentence = "GitHub could not be asked for the latest release.";
+    const sentence = "npm could not be asked for the latest version.";
     const world = apiWorld({
       updates: {
         check: async () => {

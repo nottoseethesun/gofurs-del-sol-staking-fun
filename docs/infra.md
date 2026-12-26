@@ -11,8 +11,8 @@ process on the computer of whoever runs it, and a client in each web
 browser that opens it. The process merely serves the same exact content
 to each client. It reaches these kinds of outside service while it runs:
 rpc endpoints, the providers of the chain's past, a price service, and
-GitHub when a person asks for updates. The build reaches one more, once:
-the host of the coin's logo.
+npm or GitHub when a person asks for updates. The build reaches one more,
+once: the host of the coin's logo.
 GitHub also holds the project's code, checks it, and publishes its
 documents and its releases.
 
@@ -235,13 +235,14 @@ no other part of the app waits for a price.
 
 ## The Question for Updates
 
-GitHub is asked for the project's latest release when a person opens
-**Help**, then **Check for Updates**, and at no other time. The question is
-one request, to `latestRelease` in `config/defaults/updates.json`. It says
-nothing of the person, and does not name the version that runs. The app
-compares the release's version with its own, and shows where to find a newer
-one. It never downloads or installs one. An answer is kept for `cacheMinutes`:
-5 as shipped.
+The app asks for its latest version when a person opens **Help**, then **Check
+for Updates**, and at no other time. The question is one request, to an address
+in `config/defaults/updates.json`. A copy that npm installed asks npm's
+registry (`latestPackage`). A copy that runs from source asks GitHub
+(`latestRelease`). The request says nothing of the person, and does not name
+the version that runs. The app compares the version it is told with its own,
+and shows how to install a newer one. It never downloads or installs one. An
+answer is kept for `cacheMinutes`: 5 as shipped.
 
 ## The Logo's Host
 
@@ -311,7 +312,7 @@ address of what asks it.
 | The rpc endpoint in use                                                                    | The IP address. The addresses the app reads: the stake pool's accounts and, once a wallet is connected, that wallet's address and its accounts. Each signed transaction | While the app runs                                                                          |
 | The provider of the chain's past in use                                                    | The IP address. The address of the stake pool, the accounts of a connected wallet's stakes, and the transactions read. The person's key, where the provider needs one   | When the Stats section or a wallet's past stakes are read, or a calendar file is made       |
 | GeckoTerminal                                                                              | The IP address, and the addresses of the two tokens priced. No wallet's address                                                                                         | While the app runs: a round of requests when the kept prices are older than the time chosen |
-| GitHub                                                                                     | The IP address                                                                                                                                                          | When the person opens **Check for Updates**                                                 |
+| npm, or GitHub for a copy from source                                                      | The IP address                                                                                                                                                          | When the person opens **Check for Updates**                                                 |
 | The logo's host                                                                            | The IP address, and the token's mint in the address asked for                                                                                                           | Once, at build time                                                                         |
 | The block explorer, the site of the buy link, and the page where a provider gives its keys | What a browser sends to any site, and the address or the transaction that an explorer's link names                                                                      | Only when the person follows a link                                                         |
 

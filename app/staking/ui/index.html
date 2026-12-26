@@ -1623,22 +1623,89 @@
           ></span>
           <span id="gofurs-updates-said"></span>
         </p>
-        <div class="gofurs-actions gofurs-hidden" id="gofurs-updates-get">
-          <a
-            class="gofurs-button gofurs-button-action"
-            href="/user-manual.html#update"
-            target="_blank"
-            rel="noopener"
-            >Get the update</a
+        <!-- Shown once an update is out. A part with data-way is shown to a
+             copy that was installed that way alone: with npm, or with git. -->
+        <div class="gofurs-document gofurs-hidden" id="gofurs-updates-get">
+          <section
+            id="gofurs-updates-steps"
+            aria-labelledby="gofurs-updates-steps-title"
           >
-          <a
-            class="gofurs-button"
-            id="gofurs-updates-news"
-            href="/user-manual.html#update"
-            target="_blank"
-            rel="noopener noreferrer"
-            >What is new</a
-          >
+            <h2 id="gofurs-updates-steps-title">Get the update</h2>
+            <ol>
+              <li>
+                Stop the app: close the window it runs in, or press Ctrl+C
+                there.
+              </li>
+              <li>
+                <span data-way="npm"
+                  >Open a terminal, and run this command. It puts the new
+                  version in the place of this one.</span
+                >
+                <span data-way="git"
+                  >Open a terminal in the project's top-level directory, and run
+                  these commands. They fetch the new version, and build
+                  it.</span
+                >
+                <div class="gofurs-address-item">
+                  <div class="gofurs-address-head">
+                    <span class="gofurs-address-label">Terminal</span>
+                    <span
+                      class="gofurs-copy-status"
+                      id="gofurs-updates-copied"
+                      role="status"
+                    ></span>
+                    <button
+                      type="button"
+                      class="gofurs-button gofurs-button-quiet"
+                      id="gofurs-updates-copy"
+                    >
+                      Copy<span class="gofurs-visually-hidden">
+                        what to run</span
+                      >
+                    </button>
+                  </div>
+                  <pre
+                    class="gofurs-commands gofurs-selects-whole"
+                  ><code id="gofurs-updates-commands">---</code></pre>
+                </div>
+              </li>
+              <li>
+                <span data-way="npm"
+                  >Start the app again, by its icon or with the command
+                  <code>gofurs-del-sol-staking-fun</code>.</span
+                >
+                <span data-way="git"
+                  >Start the app again, with <code>npm start</code> or by its
+                  icon, if you made one.</span
+                >
+                Then reload this page.
+              </li>
+            </ol>
+            <p>
+              The User Manual has these steps too, under
+              <a href="/user-manual.html#update" target="_blank" rel="noopener"
+                >Update</a
+              >.
+            </p>
+          </section>
+          <p id="gofurs-updates-hosted">
+            Someone hosts this copy of the app for others, and it is they who
+            update it. There is nothing for you to do. See
+            <a href="/user-manual.html#hosted" target="_blank" rel="noopener"
+              >If someone else hosts the app</a
+            >
+            in the User Manual.
+          </p>
+          <div class="gofurs-actions">
+            <a
+              class="gofurs-button"
+              id="gofurs-updates-news"
+              href="/user-manual.html#update"
+              target="_blank"
+              rel="noopener noreferrer"
+              >What is new</a
+            >
+          </div>
         </div>
       </div>
       <form method="dialog" class="gofurs-dialog-foot">

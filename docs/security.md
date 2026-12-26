@@ -664,7 +664,7 @@ one the app's server runs on:
 | The provider of the chain's past in use                                                                                                     | The computer's IP address, the stake pool, the accounts of a connected wallet's stakes, the transactions read, and the person's key where the provider needs one | When the Stats section or a wallet's past stakes are read |
 | GeckoTerminal                                                                                                                               | The computer's IP address, and the addresses of the two tokens priced. No wallet's address                                                                       | While the app runs                                        |
 | The logo's host                                                                                                                             | The computer's IP address, and the token's mint                                                                                                                  | Once for each build                                       |
-| GitHub                                                                                                                                      | The computer's IP address. The request says nothing of the person, and does not name the version that runs                                                       | When a person opens _Check for Updates_                   |
+| npm, or GitHub for a copy that runs from source                                                                                             | The computer's IP address. The request says nothing of the person, and does not name the version that runs                                                       | When a person opens _Check for Updates_                   |
 | The block explorer, the site of the Buy link, the page where a provider gives its keys, and GitHub, for _Feedback_ and the links of _About_ | What a browser sends to any site, and the address or the transaction an explorer's link names. What a person writes on GitHub is public                          | When the person follows a link                            |
 | The browser wallet                                                                                                                          | Each transaction it is asked to sign                                                                                                                             | When the person signs                                     |
 
@@ -672,7 +672,7 @@ one the app's server runs on:
 could reach back into the page, and `tests/page-links.test.ts` covers the
 explorer's links. The `tests/token-logo-*.test.ts` files cover the logo,
 `tests/usd-prices.test.ts` the prices, and `tests/release-check.test.ts` the
-question to GitHub. No test asks an outside service.
+question to npm or GitHub. No test asks an outside service.
 
 ## Supply Chain & Dependencies
 

@@ -370,8 +370,9 @@ that web server:
 
 As the host, you are the app's operator. Your server sees each visitor's
 wallet address, their transactions, and the keys to history providers that
-they set. Updating the app is up to you. Obligations may apply to you under
-the law: read the
+they set. Updating the app is up to you: install it again as in step 1, with
+`@latest` after its name, then run `sudo systemctl restart gofurs-staking`.
+Obligations may apply to you under the law: read the
 [Disclosure](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/disclosure.html)
 first. The security reference says
 [what changes when you host the app for others](docs/security.md#hosting-the-app-for-others).
@@ -441,7 +442,9 @@ a folder of its own, and `--port` a port of its own.
 ## Update
 
 In the app, _Help_, then _Check for Updates_, says whether a newer version
-is out. The app never updates itself. Stop it before you update it.
+is out. If one is, it shows the commands below for the way you installed the
+app. The app never updates itself: stop it, run the commands, and start it
+again.
 
 Installed from npm, install again. It replaces the app, builds it anew,
 and puts its icon back on your desktop. On macOS and Windows:

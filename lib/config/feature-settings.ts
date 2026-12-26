@@ -87,6 +87,8 @@ export interface BrowserKeeping {
 export interface UpdateSettings {
   /** The address that answers with the project's latest release. */
   readonly latestRelease: string;
+  /** The address that answers with the app's latest version at npm. */
+  readonly latestPackage: string;
   /** The project's page of its latest release. */
   readonly releasePage: string;
   /** How long an answer is kept before it is asked for again, in ms. */
@@ -160,6 +162,7 @@ export function historyFileSchema(): SchemaObject {
 export function updatesFileSchema(): SchemaObject {
   return strictObject({
     latestRelease: HTTPS_URL,
+    latestPackage: HTTPS_URL,
     releasePage: HTTPS_URL,
     cacheMinutes: whole(1, 1_440),
     timeoutSeconds: whole(1, 120),
@@ -271,12 +274,14 @@ export function loadHistorySettings(read: ReadConfigText): HistorySettings {
 export function loadUpdateSettings(read: ReadConfigText): UpdateSettings {
   const file = loadChecked<{
     readonly latestRelease: string;
+    readonly latestPackage: string;
     readonly releasePage: string;
     readonly cacheMinutes: number;
     readonly timeoutSeconds: number;
   }>("updates.json", updatesFileSchema(), read);
   return {
     latestRelease: file.latestRelease,
+    latestPackage: file.latestPackage,
     releasePage: file.releasePage,
     cacheMs: file.cacheMinutes * 60_000,
     timeoutMs: file.timeoutSeconds * 1_000,

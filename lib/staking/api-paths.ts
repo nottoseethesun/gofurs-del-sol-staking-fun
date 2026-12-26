@@ -64,7 +64,7 @@ export const API_PATHS = {
   firstProvider: "/api/history-providers/first",
   /** POST: takes out a provider the person added, or a provider's key. */
   removeProvider: "/api/history-providers/remove",
-  /** GET: whether a newer release of the app is out. */
+  /** GET: whether a newer version of the app is out, and how to get it. */
   updates: "/api/updates",
 } as const;
 

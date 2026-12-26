@@ -110,7 +110,7 @@ import { createPoolHistory } from "../../../lib/staking/history.ts";
 import { keptChecker } from "../../../lib/staking/kept-schema.ts";
 import { txDescriber } from "../../../lib/staking/log-lines.ts";
 import { createStakingService } from "../../../lib/staking/service.ts";
-import { appFolders } from "../../../lib/storage/app-folders.ts";
+import { appFolders, isInstalled } from "../../../lib/storage/app-folders.ts";
 import {
   RUN_RECORD_FILE,
   runRecordFile,
@@ -373,6 +373,8 @@ async function start(
             updates: createReleaseCheck({
               settings: settings.updates,
               running: version,
+              way: isInstalled(APP) ? "npm" : "git",
+              system: process.platform,
               stopping: stopping.signal,
               log,
             }),

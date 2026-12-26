@@ -501,14 +501,14 @@ open, until Enter is pressed. So the reason can be read there.
 
 ## What Needs the Internet
 
-| Command                                   | What it reaches                                                                              | Without the internet                   |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `npm start`, `gofurs-del-sol-staking-fun` | The rpc endpoints; GeckoTerminal for prices; GitHub, when a person opens _Check for Updates_ | The app does not start                 |
-| `npm run test-install`                    | Ubuntu's image and packages, NodeSource, npm, the logo's host, and the rpc endpoints         | The test cannot be made                |
-| `npm run build`, `postinstall`            | The host of the coin's logo                                                                  | The build succeeds, without a new logo |
-| `npm run audit:npm`                       | The advisory database                                                                        | The audit cannot be made               |
-| `npm run audit`, `check:ci`, `check`      | The same, through `audit:npm`                                                                | The gate cannot pass its audit step    |
-| `npm install`                             | npm, for the packages, and then the build's logo                                             | No install                             |
+| Command                                   | What it reaches                                                                                                                                 | Without the internet                   |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `npm start`, `gofurs-del-sol-staking-fun` | The rpc endpoints; GeckoTerminal for prices; GitHub for `npm start`, and npm for the installed command, when a person opens _Check for Updates_ | The app does not start                 |
+| `npm run test-install`                    | Ubuntu's image and packages, NodeSource, npm, the logo's host, and the rpc endpoints                                                            | The test cannot be made                |
+| `npm run build`, `postinstall`            | The host of the coin's logo                                                                                                                     | The build succeeds, without a new logo |
+| `npm run audit:npm`                       | The advisory database                                                                                                                           | The audit cannot be made               |
+| `npm run audit`, `check:ci`, `check`      | The same, through `audit:npm`                                                                                                                   | The gate cannot pass its audit step    |
+| `npm install`                             | npm, for the packages, and then the build's logo                                                                                                | No install                             |
 
 The other steps of the gate work without the internet, and so do
 `build:page`, `build:pages` and `spec`. zizmor runs with `--offline`.

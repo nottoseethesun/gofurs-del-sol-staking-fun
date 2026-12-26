@@ -88,7 +88,7 @@ the staking program, belongs to another party and runs on the chain.
                                program, the stake pool, the tokens
 
  the build ---- once, at build time -------------> the logo's host
- Check for Updates ---- when a person opens it --> GitHub
+ Check for Updates ---- when a person opens it --> npm, or GitHub
 ```
 
 ### The Server
@@ -168,7 +168,7 @@ folder is one concern:
 | `lib/storage/`      | Where the app writes and who may read it, the note of the copy that runs, the files the build writes, and the repository's files as the gate's checks read them.                                                     |
 | `lib/token-logo/`   | The coin's logo: its fetch, the check that it is a PNG image, and the look for the saved file.                                                                                                                       |
 | `lib/ui/`           | Page code that is not this page's alone: the one way to the server, to the browser's storage and to its console, typed lookups of elements, latest-wins reads and templates.                                         |
-| `lib/updates/`      | The question whether a newer release of the app is out.                                                                                                                                                              |
+| `lib/updates/`      | The question whether a newer version of the app is out, and the commands that install it.                                                                                                                            |
 | `lib/` itself       | Modules of one job each, such as kept reads (`cached.ts`), shutdown (`shutdown.ts`) and token amounts as text (`format-amount.ts`).                                                                                  |
 
 [docs/engineering.md](engineering.md#the-shared-modules) lists every
@@ -359,7 +359,7 @@ project's code. The other two are followed links, and the wallet.
 | ------------------------------------ | ---------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------- |
 | The rpc endpoints                    | The server, through the Rpc Decider            | While the app runs                    | Every read of the chain but its past, and every send of a transaction      |
 | The providers of the past            | The server, through a second Rpc Decider       | While the app runs                    | The chain's past: lists of an account's transactions, and the transactions |
-| GitHub                               | The server                                     | When a person opens Check for Updates | The version of the app's latest release                                    |
+| npm, or GitHub                       | The server                                     | When a person opens Check for Updates | The latest version of the app                                              |
 | GeckoTerminal                        | The server, through `crypto-price-fetchers`    | While the app runs                    | The prices of GOFURS and of SOL in US dollars                              |
 | The logo's host                      | The build                                      | At build time only                    | The coin's logo, a PNG image                                               |
 | The block explorer, and the buy link | Nobody in the app: the page only links to them | When the person follows a link        | Showing an account or a transaction; buying the token                      |
@@ -377,9 +377,12 @@ project's code. The other two are followed links, and the wallet.
   transactions before it is used. The person can add providers, set their
   own key to one, and choose the order, under _Settings_, then _History
   Providers_. The same rules of failover hold as for the other list.
-- **GitHub** is asked for the project's latest release, and only when a
-  person opens _Help_, then _Check for Updates_ (`lib/updates/`). The app
-  compares the version and shows a link. It never updates itself.
+- **npm, or GitHub,** is asked for the app's latest version, and only when a
+  person opens _Help_, then _Check for Updates_ (`lib/updates/`). A copy that
+  npm installed asks npm's registry. A copy that runs from source asks GitHub
+  for the project's latest release. The app compares the version. Where a newer
+  one is out, it shows the commands that install it, for the way the copy was
+  installed and the system it runs on. It never updates itself.
 - **GeckoTerminal** is an outside party's price service for tokens that
   trade in pools on a chain. The server asks it without an API key,
   through `crypto-price-fetchers`. That npm package is another of the
@@ -469,7 +472,7 @@ hyphens.
 | POST   | `/api/history-providers/key`    | `name`, and `key`, the person's key to that provider; `own`                                                            | The same two, once the key has passed its check                                                                                                                 |
 | POST   | `/api/history-providers/first`  | `name`; `own`                                                                                                          | The same two, with that provider in front                                                                                                                       |
 | POST   | `/api/history-providers/remove` | `name`; `own`                                                                                                          | The same two, without a provider the person added, or without a shipped one's key                                                                               |
-| GET    | `/api/updates`                  | Nothing                                                                                                                | The version that runs, the latest release, and whether that is newer                                                                                            |
+| GET    | `/api/updates`                  | Nothing                                                                                                                | The version that runs, the latest one, whether that is newer, how the app was installed, and the commands that update it                                        |
 
 - **Amounts and numbers.** `amount` is a string of digits, in the
   token's smallest unit. `nonce` is a stake's number among the wallet's

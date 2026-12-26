@@ -293,7 +293,7 @@ installed.
 | `npm run build:page`               | Nothing                                              | It builds the page only                                                              |
 | Starting and running the app       | An rpc endpoint for Solana                           | The app does not start. While it runs, the page says what it cannot read             |
 | Showing amounts in US dollars      | GeckoTerminal                                        | The page shows no dollars, or the last prices with their time. Everything else works |
-| _Help_, _Check for Updates_        | GitHub                                               | The dialog says that GitHub could not be asked. Everything else works                |
+| _Help_, _Check for Updates_        | npm, or GitHub for a copy that runs from source      | The dialog says which of them could not be asked, and why. Everything else works     |
 | Reading the User Manual in the app | Nothing: the app serves it                           | Not applicable                                                                       |
 
 The page itself comes from the app's server, so opening it on the computer

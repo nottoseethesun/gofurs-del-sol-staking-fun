@@ -30,7 +30,7 @@ rules the code is written under are in [CLAUDE.md](../CLAUDE.md) and in
   - [The Staking Modules](#the-staking-modules)
   - [The Storage Modules](#the-storage-modules)
   - [The Token Logo Modules](#the-token-logo-modules)
-  - [The Update Module](#the-update-module)
+  - [The Update Modules](#the-update-modules)
   - [The Page Helper Modules](#the-page-helper-modules)
 - [The App](#the-app)
   - [The Server's Wiring](#the-servers-wiring)
@@ -299,16 +299,30 @@ how the modules work together.
 | `png.ts`        | `pngSize`, `logoProblem`: whether bytes are a PNG image within the size allowed         | `fetch-logo.ts`, `saved-logo.ts`, the build |
 | `saved-logo.ts` | `tokenMarkGetter`, `isLogoAddress`: the look for the saved logo when the app starts     | The server's entry                          |
 
-### The Update Module
+### The Update Modules
 
-`lib/updates/release-check.ts` exports `createReleaseCheck`, which the
-server's entry calls, and the `UpdateView` type. It asks GitHub for the
-project's latest release when the page's dialog _Check for Updates_ opens,
-and never by itself. It compares the release's version with the one that
-runs, as npm does, through the package `semver`. A release's tag is always
-the version in `package.json`, since the workflow that publishes a release
-refuses any other. An answer is kept for `cacheMinutes`: 5 as shipped, in
-`config/defaults/updates.json`.
+| Module               | What it exports                                                                                    | Who calls it       |
+| -------------------- | -------------------------------------------------------------------------------------------------- | ------------------ |
+| `release-check.ts`   | `createReleaseCheck`: whether a newer version is out; and the `UpdateView` type                    | The server's entry |
+| `update-commands.ts` | `updateCommands`: what a person types to update the app; and the `InstallWay` type, `npm` or `git` | `release-check.ts` |
+
+The app asks when the page's dialog _Check for Updates_ opens, and never by
+itself. Whom it asks follows from how the copy was installed, which
+`isInstalled` of `lib/storage/app-folders.ts` tells:
+
+- **From npm:** npm's registry, for the package's latest version. A release
+  reaches npm some time after GitHub, once the owner has approved it there. So
+  the app offers no version that npm could not install yet.
+- **From source:** GitHub, for the project's latest release. A release's tag is
+  always the version in `package.json`, since the workflow that publishes a
+  release refuses any other.
+
+The app compares that version with the one that runs, as npm does, through the
+package `semver`. An answer is kept for `cacheMinutes`: 5 as shipped, in
+`config/defaults/updates.json`. The commands are constants of the code. No
+answer from outside, and no path of the computer, goes into them.
+`tests/update-commands.test.ts` holds them to those of the README, of the User
+Manual and of the installation notes.
 
 ### The Page Helper Modules
 
@@ -449,19 +463,19 @@ the Disclosure, reads the settings out of the HTML
 kept in the browser, behind a notice in Safari, and wires the modules
 below to the overview read. The modules, grouped by what the person sees:
 
-| What the person sees                | Modules in `app/staking/ui/`                                                                                                                                                                                                                                                                                         |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The card "Your stakes"              | `stakes-panel.ts`, `stake-row.ts`, `wallet-unread.ts`, `calendar-download.ts`, `usd.ts`, `marks.ts`, `format.ts`                                                                                                                                                                                                     |
-| The stake form, "Stake GOFURS"      | `stake-form.ts`, `stake-input.ts`; `actions.ts` and `confirm.ts`, which put each action to the person to confirm                                                                                                                                                                                                     |
-| The card "Your transaction"         | `tx-flow.ts`, which prepares, has signed and follows a transaction; `tx-panel.ts`, which draws its five steps                                                                                                                                                                                                        |
-| The timeline of the wallet's stakes | `history-loader.ts`, `stake-timeline.ts`, `timeline-layout.ts`, `timeline-chart.ts`, `timeline-rewards.ts`, `stake-facts.ts`, `stake-detail.ts`, `stake-worth.ts`                                                                                                                                                    |
-| The card "The staking pool"         | `pool-panel.ts`                                                                                                                                                                                                                                                                                                      |
-| The Stats section                   | `stats-panel.ts`, `charts.ts`, `chart-bars.ts`, `chart-figure.ts`, `chart-theme.ts`, `chart-words.ts`, `weight-chart.ts`, `activity-map.ts`, `activity-days.ts`, `pool-timeline.ts`, `heatmaps.ts`, `wallet-search.ts`, `staker-list.ts`                                                                             |
-| The dialogs and menus               | `dialogs.ts`, `menus.ts`, `settings-dialogs.ts`, `providers-dialog.ts` (History Providers), `price-updates.ts`, `local-settings-dialog.ts` (Clear Local Settings), `help-dialogs.ts` (Donate, Check for Updates, and About), `endpoint-words.ts`, `disclosure.ts`, `notices.ts`, `copy.ts`, `links.ts`, `wallets.ts` |
-| What the person set                 | `local-settings.ts`, which keeps it in the browser and hands it to each request that needs it                                                                                                                                                                                                                        |
-| What the browser keeps of the past  | `kept-past.ts`, which hands it to the server and keeps it; `kept-dialog.ts`, the dialog Stored History; `storage-notice.ts`, Safari's notice                                                                                                                                                                         |
-| Help and the User Manual            | `help.ts`, with `user-manual.html`                                                                                                                                                                                                                                                                                   |
-| The page's log, in the console      | `log-lines.ts`: what the log says of each answer of the server                                                                                                                                                                                                                                                       |
+| What the person sees                | Modules in `app/staking/ui/`                                                                                                                                                                                                                                                                                                              |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The card "Your stakes"              | `stakes-panel.ts`, `stake-row.ts`, `wallet-unread.ts`, `calendar-download.ts`, `usd.ts`, `marks.ts`, `format.ts`                                                                                                                                                                                                                          |
+| The stake form, "Stake GOFURS"      | `stake-form.ts`, `stake-input.ts`; `actions.ts` and `confirm.ts`, which put each action to the person to confirm                                                                                                                                                                                                                          |
+| The card "Your transaction"         | `tx-flow.ts`, which prepares, has signed and follows a transaction; `tx-panel.ts`, which draws its five steps                                                                                                                                                                                                                             |
+| The timeline of the wallet's stakes | `history-loader.ts`, `stake-timeline.ts`, `timeline-layout.ts`, `timeline-chart.ts`, `timeline-rewards.ts`, `stake-facts.ts`, `stake-detail.ts`, `stake-worth.ts`                                                                                                                                                                         |
+| The card "The staking pool"         | `pool-panel.ts`                                                                                                                                                                                                                                                                                                                           |
+| The Stats section                   | `stats-panel.ts`, `charts.ts`, `chart-bars.ts`, `chart-figure.ts`, `chart-theme.ts`, `chart-words.ts`, `weight-chart.ts`, `activity-map.ts`, `activity-days.ts`, `pool-timeline.ts`, `heatmaps.ts`, `wallet-search.ts`, `staker-list.ts`                                                                                                  |
+| The dialogs and menus               | `dialogs.ts`, `menus.ts`, `settings-dialogs.ts`, `providers-dialog.ts` (History Providers), `price-updates.ts`, `local-settings-dialog.ts` (Clear Local Settings), `help-dialogs.ts` (Donate and About), `updates-dialog.ts` (Check for Updates), `endpoint-words.ts`, `disclosure.ts`, `notices.ts`, `copy.ts`, `links.ts`, `wallets.ts` |
+| What the person set                 | `local-settings.ts`, which keeps it in the browser and hands it to each request that needs it                                                                                                                                                                                                                                             |
+| What the browser keeps of the past  | `kept-past.ts`, which hands it to the server and keeps it; `kept-dialog.ts`, the dialog Stored History; `storage-notice.ts`, Safari's notice                                                                                                                                                                                              |
+| Help and the User Manual            | `help.ts`, with `user-manual.html`                                                                                                                                                                                                                                                                                                        |
+| The page's log, in the console      | `log-lines.ts`: what the log says of each answer of the server                                                                                                                                                                                                                                                                            |
 
 The Stats section draws tiles, six charts, a map of the pool's activity
 day by day, the timeline of the pool's open stakes, two heat maps and a

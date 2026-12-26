@@ -4,8 +4,9 @@
  *
  * About repeats what stands elsewhere: the license's copyright line,
  * the license's file, the project's address, and the place of the
- * vignette at the top of the README. These tests hold each to its
- * source, so none can fall behind it.
+ * vignette at the top of the README. Check for Updates names what
+ * starts the app again after an update, for each way to install it.
+ * These tests hold each to its source, so none can fall behind it.
  *
  * The page is read as text. No browser is used.
  *
@@ -14,6 +15,8 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, test } from "node:test";
+import type { InstallWay } from "../lib/updates/update-commands.ts";
+import { readmeCommands } from "../scripts/test-install/readme.ts";
 import { docsText } from "./helpers/docs-files.ts";
 import {
   descendantsOf,
@@ -28,6 +31,7 @@ const PAGE = readMarkup(docsText("app/staking/ui/index.html"));
 
 /** What the package says of itself. */
 const PACKAGE = JSON.parse(docsText("package.json")) as {
+  readonly name: string;
   readonly license: string;
   readonly homepage: string;
   readonly repository: { readonly url: string };
@@ -138,15 +142,52 @@ describe("the About dialog", () => {
 });
 
 describe("the Check for Updates dialog", () => {
-  test("leads to the part of the manual that says how to update", () => {
+  test("leads to the parts of the manual on an update, and on a copy that someone hosts", () => {
     const manual = readMarkup(docsText("app/staking/ui/user-manual.html"));
-    const [get] = descendantsOf(byId("gofurs-updates-get")).filter(
-      ({ name }) => name === "a",
+    for (const [part, id] of [
+      ["gofurs-updates-steps", "update"],
+      ["gofurs-updates-hosted", "hosted"],
+    ] as const) {
+      const links = descendantsOf(byId(part)).filter(
+        ({ name }) => name === "a",
+      );
+      assert.deepEqual(
+        links.map((link) => link.attributes.get("href")),
+        [`/user-manual.html#${id}`],
+      );
+      const [heading] = withId(manual, id);
+      assert.ok(heading, `the manual has a part "${id}"`);
+      assert.deepEqual(links.map(textOf), [textOf(heading)]);
+    }
+  });
+
+  test("tells each way to install the app its own steps, and how it starts again", () => {
+    const { npm, git } = readmeCommands(docsText("README.md"));
+    const parts = descendantsOf(byId("gofurs-updates-steps")).filter(
+      ({ attributes }) => attributes.has("data-way"),
     );
-    assert.ok(get);
-    const [file, id] = (get.attributes.get("href") ?? "").split("#");
-    assert.equal(file, "/user-manual.html");
-    assert.equal(withId(manual, id ?? "").length, 1);
+    const startsOf = (way: InstallWay): Array<string> =>
+      parts
+        .filter(({ attributes }) => attributes.get("data-way") === way)
+        .flatMap(descendantsOf)
+        .filter(({ name }) => name === "code")
+        .map(textOf);
+    assert.deepEqual(startsOf("npm"), [npm.start]);
+    assert.deepEqual(startsOf("git"), [git.start]);
+    assert.deepEqual(
+      parts.map(({ attributes }) => attributes.get("data-way")),
+      ["npm", "git", "npm", "git"],
+    );
+  });
+
+  test("asks npm for this package's latest version", () => {
+    const { latestPackage } = JSON.parse(
+      docsText("config/defaults/updates.json"),
+    ) as { readonly latestPackage: string };
+    assert.equal(
+      latestPackage,
+      `https://registry.npmjs.org/${PACKAGE.name}/latest`,
+    );
   });
 
   test("asks GitHub for this project's releases, and links to them", () => {

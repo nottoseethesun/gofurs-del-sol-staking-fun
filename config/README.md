@@ -491,11 +491,14 @@ How a transaction is budgeted, sent and followed.
 ### updates.json
 
 Where the app looks for a newer version of itself. It looks only when a person
-opens **Help**, then **Check for Updates**.
+opens **Help**, then **Check for Updates**. It asks one of the two addresses:
+`latestPackage` where npm installed the app, and `latestRelease` where the app
+runs from source.
 
-| Setting          | Meaning                                                                                 | Shipped                                             | Allowed      |
-| ---------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------ |
-| `latestRelease`  | The address asked for the project's latest release. It must answer as GitHub's API does | The project's, in GitHub's API                      | An https URL |
-| `releasePage`    | The page the app links to when a newer release is out                                   | The project's page of its latest release, on GitHub | An https URL |
-| `cacheMinutes`   | How long an answer is kept before the address is asked again, in minutes                | `5`                                                 | 1 to 1,440   |
-| `timeoutSeconds` | How long one question may take, in seconds                                              | `10`                                                | 1 to 120     |
+| Setting          | Meaning                                                                                      | Shipped                                             | Allowed      |
+| ---------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------ |
+| `latestRelease`  | The address asked for the project's latest release. It must answer as GitHub's API does      | The project's, in GitHub's API                      | An https URL |
+| `latestPackage`  | The address asked for the app's latest version at npm. It must answer as npm's registry does | The app's package, in npm's registry                | An https URL |
+| `releasePage`    | The page the app links to when a newer version is out                                        | The project's page of its latest release, on GitHub | An https URL |
+| `cacheMinutes`   | How long an answer is kept before the address is asked again, in minutes                     | `5`                                                 | 1 to 1,440   |
+| `timeoutSeconds` | How long one question may take, in seconds                                                   | `10`                                                | 1 to 120     |

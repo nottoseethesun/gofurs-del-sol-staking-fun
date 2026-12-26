@@ -880,8 +880,9 @@
       <h3 id="update">Update</h3>
       <p>
         <em>Help</em>, then <em>Check for Updates</em>, says whether a newer
-        version is out: see <a href="#help-updates">Check for Updates</a>. The
-        app never updates itself. To update it:
+        version is out. If one is, it shows these steps for the way you
+        installed the app: see <a href="#help-updates">Check for Updates</a>.
+        The app never updates itself. To update it:
       </p>
       <ol>
         <li>
@@ -1285,8 +1286,9 @@
             <th scope="row"><code>updates.json</code></th>
             <td>
               Where <em>Check for Updates</em> asks for the app's latest
-              release: GitHub. How long an answer is kept before it asks again:
-              5 minutes (<code>cacheMinutes</code>).
+              version: npm, or GitHub for a copy that runs from source. How long
+              an answer is kept before it asks again: 5 minutes
+              (<code>cacheMinutes</code>).
             </td>
           </tr>
           <tr>
@@ -3476,8 +3478,8 @@
         </dd>
         <dt>Check for Updates</dt>
         <dd>
-          Asks whether a newer version of the app is out, and leads to it. See
-          <a href="#help-updates">Check for Updates</a>.
+          Asks whether a newer version of the app is out, and shows how to
+          install it. See <a href="#help-updates">Check for Updates</a>.
         </dd>
         <dt>About</dt>
         <dd>
@@ -5191,34 +5193,46 @@
       <section id="help-updates" data-help="updates">
         <h3>Check for Updates</h3>
         <p>
-          Asks GitHub, where the project publishes the app, for its latest
-          release, and compares that with the version you run. The app asks only
-          when you open this, and never by itself.
+          Finds out whether a newer version of the app is out, and shows how to
+          install it. The app asks only when you open this, and never by itself.
+        </p>
+        <p>
+          It asks the place this copy of the app came from. A copy installed
+          from npm asks npm for the app's latest version. A copy that runs from
+          source asks GitHub for the project's latest release. A new version is
+          on GitHub first, and reaches npm after that.
         </p>
         <dl>
           <dt>Up to date</dt>
           <dd>
-            No release is newer than the version you run. As long as no version
-            has been released at all, the line says so.
+            No version is newer than the one you run. As long as none has been
+            released at all, the line says so.
           </dd>
           <dt>Update available</dt>
           <dd>
-            A newer version is out. <em>Get the update</em> opens the steps to
-            install it, in this manual. The button beside it opens the release's
-            own page on GitHub, which says what is new.
+            A newer version is out. Below the line are the steps to install it,
+            for the way this copy was installed: you stop the app, run the
+            command or commands shown there in a terminal, and start the app
+            again. <em>Copy</em> copies them. <em>What is new</em> opens the
+            release's own page on GitHub.
           </dd>
-          <dt>GitHub could not be asked</dt>
+          <dt>Someone hosts this copy</dt>
+          <dd>
+            A copy that someone hosts for others shows no steps: only the host
+            can update it.
+          </dd>
+          <dt>npm or GitHub could not be asked</dt>
           <dd>
             The line says why. The app works as before. Check your internet
-            connection, and try again. GitHub answers only so many questions an
+            connection, and try again. Each answers only so many questions an
             hour from one internet address; the line says so when that is the
             reason.
           </dd>
         </dl>
         <p>
           The app never downloads or installs an update by itself: see
-          <a href="user-manual.html#update">Update</a>. The question tells
-          GitHub this computer's IP address, and nothing about you or your
+          <a href="user-manual.html#update">Update</a>. The question tells npm
+          or GitHub this computer's IP address, and nothing about you or your
           wallet. An answer is kept for five minutes as shipped
           (<code>cacheMinutes</code>, in <code>updates.json</code>).
         </p>
@@ -6273,9 +6287,10 @@
           otherwise.
         </li>
         <li>
-          <strong>GitHub</strong> sees this computer's IP address when you open
-          <em>Check for Updates</em>. The app asks it for the latest release
-          then, and at no other time.
+          <strong>npm or GitHub</strong> sees this computer's IP address when
+          you open <em>Check for Updates</em>: npm where the app was installed
+          from it, and GitHub where it runs from source. The app asks for its
+          latest version then, and at no other time.
         </li>
         <li>
           <strong>The block explorer</strong> sees your IP address and what you

@@ -58,7 +58,7 @@ export interface RouteDeps {
   readonly service: StakingService;
   /** The record of the app's transactions. */
   readonly tracker: TxTracker;
-  /** The check for a newer release of the app. */
+  /** The check for a newer version of the app. */
   readonly updates: ReleaseCheck;
   /** Checks each request's body. */
   readonly bodies: ApiBodies;

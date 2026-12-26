@@ -2250,6 +2250,24 @@ main.gofurs-document {
   overflow-wrap: anywhere;
 }
 
+/* What a person types in a terminal, each command on a line of its own.
+   A long one goes on below as it does in a terminal, once the line is
+   full: a break after a hyphen would read as a space there. */
+.gofurs-commands {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.gofurs-commands code {
+  padding: 0;
+  background: none;
+}
+
+.gofurs-document li > .gofurs-address-item {
+  margin-block: 8px 4px;
+}
+
 .gofurs-document strong {
   color: var(--gofurs-text);
 }
