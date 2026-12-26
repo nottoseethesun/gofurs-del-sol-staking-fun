@@ -45,6 +45,10 @@ on the chain are in
   - [What the Clients Share](#what-the-clients-share)
   - [What a Public Host Adds](#what-a-public-host-adds)
 - [The Outside Services](#the-outside-services)
+- [Why the Rpc Requests Do Not Come From the Browser](#why-the-rpc-requests-do-not-come-from-the-browser)
+  - [What Turns a Web Page Away](#what-turns-a-web-page-away)
+  - [What a Web Page Could Read](#what-a-web-page-could-read)
+  - [What Follows From It](#what-follows-from-it)
 - [The API Layer](#the-api-layer)
   - [What Every Request Must Pass](#what-every-request-must-pass)
   - [The Paths](#the-paths)
@@ -369,7 +373,8 @@ project's code. The other two are followed links, and the wallet.
   party that answers questions about Solana and takes transactions for
   it, over https. `config/defaults/rpc.json` lists three, in failover
   order. [docs/infra.md](infra.md#the-rpc-endpoints) names them and
-  their limits.
+  their limits. The next section says
+  [why the browser does not ask them itself](#why-the-rpc-requests-do-not-come-from-the-browser).
 - **The providers of the past** are rpc endpoints too, in a list of their
   own (`historyEndpoints` in the same file). Few endpoints keep the whole
   past, and one that keeps only its last days would give a wallet too few
@@ -401,6 +406,60 @@ project's code. The other two are followed links, and the wallet.
   convention by which a wallet announces itself to a page. The page
   offers each wallet that can connect and can sign a Solana transaction
   without sending it.
+
+## Why the Rpc Requests Do Not Come From the Browser
+
+The app's server makes every rpc request. The client, in the person's web
+browser, makes none. A web page can ask an rpc endpoint by itself, but only an
+endpoint that lets web pages in. Of those that need no key, the only one that
+has everything the app needs does not.
+
+### What Turns a Web Page Away
+
+To each request that a page sends to another website, the browser adds a line
+that names the page's own address, such as `Origin: http://127.0.0.1:4747`. A
+page's script cannot change that line. The Solana Foundation's public rpc looks
+at it, and turns away every website that it does not know. Here is one question
+(`getSlot`), asked again with only that line changed:
+
+| The request to `https://api.mainnet.solana.com`             | The answer              |
+| ----------------------------------------------------------- | ----------------------- |
+| As the app's server sends it, with no `Origin` line         | 200, answered           |
+| With `Origin: http://127.0.0.1:4747`, the app's own address | 403, "Access forbidden" |
+| With the `Origin` of some other website                     | 403, "Access forbidden" |
+| With `Origin: https://solana.com`                           | 200, answered           |
+
+So the 403 is a rule of that endpoint, and no fault of the app or of the
+browser. The server is a program and not a web page. Its requests have no such
+line, and are answered.
+
+### What a Web Page Could Read
+
+These are the reads that the app needs, asked without a key by a page in
+Chrome. The calls that take a transaction were made with none in them, so that
+nothing was sent:
+
+| What the app needs                                                                           | Solana Foundation public rpc | PublicNode               | Pocket Network                |
+| -------------------------------------------------------------------------------------------- | ---------------------------- | ------------------------ | ----------------------------- |
+| The live figures: the pool, a wallet's accounts, the recent fees                             | Refused, 403                 | Answered                 | Answered                      |
+| Trying out a transaction, and sending it                                                     | Refused, 403                 | Takes the call           | Takes the call                |
+| The list of all the pool's stakes (`getProgramAccounts`), which the Stats section is made of | Refused, 403                 | Refused: only with a key | Refused: not for this program |
+| The pool's past, from its first transaction on                                               | Refused, 403                 | Does not have it         | Does not have it              |
+
+Both tables were made on 2026-12-26.
+
+### What Follows From It
+
+- **The Stats section and the chain's past need the server.** Without a key,
+  only the Solana Foundation's endpoint gives them, and it answers programs
+  alone.
+- **A key in `rpc.json` stays on the server.** Whoever runs the app can put an
+  endpoint of their own there, whose address holds their key. If the browser
+  did the asking, every visitor of a hosted copy could read that key.
+- **What a person chose is used all the same.** Their own list of history
+  providers, with their keys, is kept in their browser. It comes along with
+  each request that needs it, and the server writes it down nowhere: see
+  [How the Settings Reach a Client](#how-the-settings-reach-a-client).
 
 ## The API Layer
 
