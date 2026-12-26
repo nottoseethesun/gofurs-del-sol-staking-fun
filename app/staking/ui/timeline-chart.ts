@@ -1,6 +1,6 @@
 /**
  * What the charts of the two timelines of stakes share: their axes,
- * their bars, the line of today, and their keys.
+ * their bars, the line of today, their keys and their tooltips.
  *
  * A timeline has an axis of days along its foot and an axis of the
  * staked token on its left. What a pool pays in the staked token is
@@ -12,6 +12,11 @@
  * It is placed by a corner, and its width and height are worked out
  * from the axes at every draw. So it spans its days exactly, however
  * wide the page is ({@link barLayer}).
+ *
+ * A tooltip gives amounts of tokens, and what they are worth in US
+ * dollars. Chart.js writes each part of a tooltip in one color, and
+ * the values have a color of their own. So the amounts stand above the
+ * tooltip's body, and the values are its body ({@link tipWriter}).
  *
  * The line of today is drawn by `chartjs-plugin-annotation`, in the
  * colors of the page's header, with a flag above the chart
@@ -101,6 +106,35 @@ export interface KeyWords {
   readonly other: { readonly swatch: string; readonly label: string } | null;
   /** Of a bar over days still to come; `null` when there is none. */
   readonly planned: string | null;
+}
+
+/** The lines of a timeline's tooltip, in their four parts. */
+export interface TimelineTip {
+  /** What is pointed at. */
+  readonly title: ReadonlyArray<string>;
+  /** Its amounts of tokens. */
+  readonly amounts: ReadonlyArray<string>;
+  /** What the amounts are worth in US dollars. */
+  readonly worth: ReadonlyArray<string>;
+  /** Its dates, and what else there is to say. */
+  readonly more: ReadonlyArray<string>;
+}
+
+/** The mark a tooltip is written for, as far as a timeline looks at it. */
+export interface TipItem {
+  /** The place of the mark's set among the chart's sets. */
+  readonly datasetIndex: number;
+  /** The mark's place in its set. */
+  readonly dataIndex: number;
+}
+
+/** What writes the parts of a tooltip, for Chart.js. */
+export interface TipWriter {
+  readonly title: (items: ReadonlyArray<TipItem>) => Array<string>;
+  readonly beforeBody: (items: ReadonlyArray<TipItem>) => Array<string>;
+  readonly label: (item: TipItem) => Array<string>;
+  readonly labelTextColor: () => string;
+  readonly footer: (items: ReadonlyArray<TipItem>) => Array<string>;
 }
 
 /** What the annotation plugin hands an option that is worked out. */
@@ -587,4 +621,25 @@ export function timelineKey(words: KeyWords): Array<Element> {
   }
   items.push(legendItem(["gofurs-legend-swatch-today"], "Today"));
   return items;
+}
+
+/**
+ * Builds what writes a timeline's tooltip.
+ *
+ * @param theme - The charts' colors and font.
+ * @param tipAt - Writes the lines for a mark; `null` when there is
+ *   nothing to say of it.
+ * @returns What Chart.js calls for each part of the tooltip.
+ */
+export function tipWriter(
+  theme: ChartTheme,
+  tipAt: (item: TipItem | undefined) => TimelineTip | null,
+): TipWriter {
+  return {
+    title: (items) => [...(tipAt(items[0])?.title ?? [])],
+    beforeBody: (items) => [...(tipAt(items[0])?.amounts ?? [])],
+    label: (item) => [...(tipAt(item)?.worth ?? [])],
+    labelTextColor: () => theme.usd,
+    footer: (items) => [...(tipAt(items[0])?.more ?? [])],
+  };
 }

@@ -83,7 +83,9 @@ const NOTE =
   "together.";
 
 /** What stands in the map's place while the history is not read. */
-const NOT_READ = "The pool's history is not read yet.";
+const NOT_READ =
+  "The pool's history is not read yet. The app keeps asking for it, and " +
+  "the map appears here by itself.";
 
 /** What the line under the squares says while it tells of no day. */
 const HINT =

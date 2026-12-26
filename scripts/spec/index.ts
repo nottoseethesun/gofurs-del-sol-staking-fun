@@ -34,6 +34,7 @@ import { fileURLToPath } from "node:url";
 import { readConfigText } from "../../lib/config/read-config.ts";
 import { loadSpinSettings } from "../../lib/config/spin-settings.ts";
 import { writeLine } from "../../lib/log/log-line.ts";
+import { terminalLog } from "../../lib/log/places.ts";
 import { exitCodeFor, watchForShutdown } from "../../lib/shutdown.ts";
 import { checkModels } from "./check.ts";
 import {
@@ -150,7 +151,7 @@ await buildCommand()
       (signal) => {
         stop.signal = signal;
       },
-      writeLine,
+      terminalLog(),
       "spec",
     );
     try {

@@ -20,6 +20,9 @@
  * or disconnects there. The page follows: the address shown is always
  * the wallet's.
  *
+ * Which wallets were found, and each connection, switch and failure, is
+ * a line of the page's log, tagged `[wallet]`.
+ *
  * @module
  */
 import {
@@ -36,8 +39,9 @@ import {
   type StandardDisconnectFeature,
   type StandardEventsFeature,
 } from "@wallet-standard/features";
-import { messageOf } from "../../../lib/error-message.ts";
+import { messageOf, reasonOf } from "../../../lib/error-message.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import type { AppInfo } from "../server/routes.ts";
 import type { Copier } from "./copy.ts";
@@ -151,6 +155,9 @@ export function createWallets(deps: WalletsDeps): Wallets {
   /*- Counts the picks, so that a slow wallet's answer to an older
       pick is dropped. */
   let picks = 0;
+  /*- What takes the focus once a wallet is connected; `null` for the
+      button that opened the list, which the browser gives it back to. */
+  let next: HTMLElement | null = null;
 
   const usable = (wallet: Wallet): boolean => {
     const features = featuresOf(wallet);
@@ -195,6 +202,13 @@ export function createWallets(deps: WalletsDeps): Wallets {
 
   const set = (next: Connected | null): void => {
     const before = connected?.account.address ?? null;
+    if (next !== null && next.account.address !== before) {
+      const { address } = next.account;
+      pageLog.info(`[wallet] connected: ${next.wallet.name}, ${address}`);
+    } else if (next === null && connected !== null) {
+      const { name } = connected.wallet;
+      pageLog.info(`[wallet] disconnected: ${name}, ${before ?? ""}`);
+    }
     if (connected !== null && connected.wallet !== next?.wallet) {
       connected.forget();
     }
@@ -209,12 +223,19 @@ export function createWallets(deps: WalletsDeps): Wallets {
   const disconnect = (): void => {
     const wallet = connected?.wallet ?? null;
     set(null);
+    /*- The wallet's button, and its menu with it, is gone. */
+    connect.focus({ preventScroll: true });
     if (wallet !== null) {
       /*- The wallet is asked to forget the page too. One that cannot,
           or will not, changes nothing here. */
       void featuresOf(wallet)
         [StandardDisconnect]?.disconnect()
-        .catch(() => undefined);
+        .catch((error: unknown) => {
+          pageLog.warn(
+            `[wallet] ${wallet.name} did not forget the page: ` +
+              reasonOf(error),
+          );
+        });
     }
   };
 
@@ -246,6 +267,7 @@ export function createWallets(deps: WalletsDeps): Wallets {
     picks += 1;
     const mine = picks;
     status.textContent = `Waiting for ${wallet.name}: approve the connection in its window.`;
+    pageLog.info(`[wallet] ${wallet.name} is asked to connect`);
     try {
       const answer = await featuresOf(wallet)[StandardConnect]?.connect();
       if (mine !== picks) {
@@ -253,6 +275,7 @@ export function createWallets(deps: WalletsDeps): Wallets {
       }
       const account = accountOf(answer?.accounts ?? wallet.accounts);
       if (account === null) {
+        pageLog.warn(`[wallet] ${wallet.name} shared no Solana account`);
         status.textContent =
           `${wallet.name} shared no Solana account. Pick a Solana ` +
           "account in the wallet, then try again.";
@@ -262,10 +285,13 @@ export function createWallets(deps: WalletsDeps): Wallets {
       set({ wallet, account, forget: same ?? listen(wallet) });
       notices.clear("wallet");
       dialog.close();
+      next?.focus({ preventScroll: true });
     } catch (error) {
       if (mine !== picks) {
         return;
       }
+      const write = isRejection(error) ? pageLog.info : pageLog.warn;
+      write(`[wallet] ${wallet.name} did not connect: ${reasonOf(error)}`);
       status.textContent = isRejection(error)
         ? `The connection to ${wallet.name} was not approved. Nothing was read.`
         : `${wallet.name} could not connect: ${messageOf(error)}`;
@@ -275,6 +301,11 @@ export function createWallets(deps: WalletsDeps): Wallets {
   const drawList = (): void => {
     const wallets = registry.get().filter(usable);
     status.textContent = wallets.length === 0 ? NO_WALLET : PICK;
+    const names = wallets.map(({ name }) => name).join(", ");
+    pageLog.info(
+      `[wallet] able to sign, in this browser: ${wallets.length} found` +
+        (names === "" ? "" : `, ${names}`),
+    );
     list.replaceChildren(
       ...wallets.map((wallet) => {
         const item = cloneTemplate(
@@ -290,7 +321,8 @@ export function createWallets(deps: WalletsDeps): Wallets {
     );
   };
 
-  const choose = (): void => {
+  const choose = (focusNext: HTMLElement | null): void => {
+    next = focusNext;
     drawList();
     /*- Closing the list drops the answer of a pick still waiting. */
     void askDialog(dialog).then(() => {
@@ -312,15 +344,17 @@ export function createWallets(deps: WalletsDeps): Wallets {
       drawList();
     }
   });
-  connect.addEventListener("click", choose);
-  byId("gofurs-connect-inline", HTMLButtonElement).addEventListener(
-    "click",
-    choose,
-  );
-  byId("gofurs-wallet-change", HTMLButtonElement).addEventListener(
-    "click",
-    choose,
-  );
+  /*- These three are gone from the page once a wallet is connected, or
+      stand in the closed menu of the wallet's own button. */
+  for (const opener of [
+    connect,
+    byId("gofurs-connect-inline", HTMLButtonElement),
+    byId("gofurs-wallet-change", HTMLButtonElement),
+  ]) {
+    opener.addEventListener("click", () => {
+      choose(chip);
+    });
+  }
   byId("gofurs-wallet-disconnect", HTMLButtonElement).addEventListener(
     "click",
     disconnect,
@@ -341,7 +375,9 @@ export function createWallets(deps: WalletsDeps): Wallets {
   return {
     address: () => connected?.account.address ?? null,
     name: () => connected?.wallet.name ?? null,
-    choose,
+    choose: () => {
+      choose(null);
+    },
     sign: async (address, transaction) => {
       const now = connected;
       if (now === null || now.account.address !== address) {

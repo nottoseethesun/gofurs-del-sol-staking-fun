@@ -6,9 +6,18 @@
  * with their message. The message says what happened in words an
  * operator can act on.
  *
+ * And the words for an endpoint that answers, though not as an rpc
+ * service does ({@link NOT_RPC}).
+ *
  * @module
  */
 import { UserError } from "../user-error.ts";
+
+/**
+ * What is said of an endpoint whose answer is no JSON, or is JSON with
+ * neither a result nor an error in it.
+ */
+export const NOT_RPC = "it does not answer as an rpc service does";
 
 /**
  * No endpoint answered at startup as a healthy node, with the network's

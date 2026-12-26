@@ -5,7 +5,8 @@
  *
  * The gist is a dot and a sentence: connected through the first
  * endpoint, connected through a standby because the first was
- * failing, or held because no endpoint answers. The sentence names
+ * failing, reading through one that fails now, or held because no
+ * endpoint answers. The sentence names
  * the network as the page shows it, such as "Solana Mainnet", and
  * never by the key the settings know it by. An endpoint is named by
  * its name.
@@ -36,8 +37,8 @@ function statusOf(changes: Partial<RpcStatus> = {}): RpcStatus {
     current: "First Endpoint",
     holdRemainingMs: 0,
     endpoints: [
-      { name: "First Endpoint", primary: true, state: "in use" },
-      { name: "Second Endpoint", primary: false, state: "standby" },
+      { name: "First Endpoint", primary: true, state: "in use", why: null },
+      { name: "Second Endpoint", primary: false, state: "standby", why: null },
     ],
     ...changes,
   };
@@ -47,8 +48,8 @@ function statusOf(changes: Partial<RpcStatus> = {}): RpcStatus {
 const ON_STANDBY = statusOf({
   current: "Second Endpoint",
   endpoints: [
-    { name: "First Endpoint", primary: true, state: "failing" },
-    { name: "Second Endpoint", primary: false, state: "in use" },
+    { name: "First Endpoint", primary: true, state: "failing", why: null },
+    { name: "Second Endpoint", primary: false, state: "in use", why: null },
   ],
 });
 
@@ -64,6 +65,23 @@ describe("rpcGist", () => {
     assert.deepEqual(rpcGist(ON_STANDBY, NETWORK), {
       dot: "gofurs-dot-warning",
       says: "Connected to Test Network through Second Endpoint, a standby: First Endpoint was failing.",
+    });
+  });
+
+  test("warns while the endpoint in use fails, and does not call that connected", () => {
+    const status = statusOf({
+      endpoints: [
+        {
+          name: "First Endpoint",
+          primary: true,
+          state: "in use",
+          why: "HTTP 503",
+        },
+      ],
+    });
+    assert.deepEqual(rpcGist(status, NETWORK), {
+      dot: "gofurs-dot-warning",
+      says: "The app reads Test Network through First Endpoint, which fails now. It keeps trying.",
     });
   });
 
@@ -103,9 +121,19 @@ describe("rpcGist", () => {
     const status = statusOf({
       current: "Third Endpoint",
       endpoints: [
-        { name: "Second Endpoint", primary: false, state: "down" },
-        { name: "Third Endpoint", primary: false, state: "in use" },
-        { name: "First Endpoint", primary: true, state: "down" },
+        {
+          name: "Second Endpoint",
+          primary: false,
+          state: "down",
+          why: "no answer",
+        },
+        { name: "Third Endpoint", primary: false, state: "in use", why: null },
+        {
+          name: "First Endpoint",
+          primary: true,
+          state: "down",
+          why: "no answer",
+        },
       ],
     });
     assert.equal(

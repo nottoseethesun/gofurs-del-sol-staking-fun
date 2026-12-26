@@ -5,40 +5,47 @@
  * Most figures the app shows are read from what the chain holds now.
  * These cannot be: an account does not say when it was made, or how
  * often it was used. So the app lists the transactions that named the
- * pool, newest first, a page at a time (`ChainClient.signatures`).
- * A wallet's own past stakes are read in `wallet-history.ts`.
+ * pool, newest first (`lib/chain/past-list.ts`). A wallet's own past
+ * stakes are read in `wallet-history.ts`.
  *
  * - **The pool's past is listed once**, back to the pool's first
- *   transaction, and kept. The oldest transaction's time is when the
- *   pool opened. Each successful transaction is counted under its day,
- *   in UTC: the Stats section's activity map is drawn from the counts.
- * - **Afterward only what is new is listed**: the transactions newer
- *   than the newest one kept. A transaction is counted once, whatever
- *   the pages hold, since the keeper remembers every signature it has
- *   counted.
+ *   transaction, which the settings name, and kept. That transaction's
+ *   time is when the pool opened. Each successful transaction is
+ *   counted under its day, in UTC: the Stats section's activity map is
+ *   drawn from the counts.
+ * - **Afterward only what is new is listed**: the transactions above
+ *   the edge, which is the newest final place the count has taken
+ *   (`lib/chain/edge.ts`). Those above the edge are listed again at
+ *   each reading, since an endpoint may tell of a new slot before it
+ *   has the whole of it. The latest reading alone says which they are.
+ * - **A reading counts whole, or not at all.** One that fails part of
+ *   the way changes nothing, and the next is made from the edge again.
  * - **A list says when, and not what.** It gives a transaction's time
  *   and whether it failed, and not what it did. So a day's count is of
  *   stakes, claims and unstakes together, with the few transactions
  *   the pool's authority made.
+ * - **A transaction can be listed before its time is known.** An
+ *   endpoint may list one some seconds before it knows when the block
+ *   was made. With no time it has no day. So it is not counted yet, and
+ *   the edge stays below it: each reading lists it again, until an
+ *   endpoint tells its time.
  * - **What is final can be kept elsewhere.** A transaction in a slot
- *   the network has made final can no longer change. Once the list
- *   reaches back to the pool's first transaction, the keeper gives out
- *   the counts of the final transactions, with its place in the list
- *   (`lib/chain/edge.ts`). A keeper that has read nothing takes such
- *   counts back, and lists only what is newer. So the page's browser
- *   can hold them between one run of the app and the next
- *   (`kept-past.ts`).
+ *   the network has made final can no longer change. So the keeper
+ *   gives out the counts of what the edge covers, with the edge. It
+ *   takes such counts back where they reach further than its own, and
+ *   lists only what is newer. So the page's browser can hold them
+ *   between one run of the app and the next (`kept-past.ts`).
  *
  * @module
  */
 import type { Address } from "@solana/kit";
-import {
-  SIGNATURES_PER_READ,
-  type ChainClient,
-  type SignatureInfo,
-} from "../chain/chain-client.ts";
-import { edgeAfter, isBelow, isTaken, type Edge } from "../chain/edge.ts";
+import type { ChainClient, SignatureInfo } from "../chain/chain-client.ts";
+import { edgeAfter, type Edge } from "../chain/edge.ts";
+import { listNewer } from "../chain/past-list.ts";
 import { messageOf } from "../error-message.ts";
+import type { Log } from "../log/log.ts";
+import { RpcStoppedError } from "../rpc/rpc-errors.ts";
+import { further, type Reaching } from "./kept-join.ts";
 
 /** The part of the chain client the reads of the pool's past use. */
 export type HistoryReader = Pick<ChainClient, "signatures" | "tip">;
@@ -69,11 +76,8 @@ export interface PoolActivity {
 export interface PoolPast {
   /** How far the list of the pool's transactions was taken, for good. */
   readonly edge: Edge;
-  /**
-   * When the pool's first transaction was: seconds since 1970; `null`
-   * when the chain does not say.
-   */
-  readonly openedAt: bigint | null;
+  /** When the pool's first transaction was: seconds since 1970. */
+  readonly openedAt: bigint;
   /** Each day that had a final transaction, oldest first. */
   readonly days: ReadonlyArray<ActivityDay>;
   /** When the pool's past was last brought up to date, in ms since 1970. */
@@ -86,12 +90,14 @@ export interface PoolHistoryDeps {
   readonly chain: HistoryReader;
   /** The stake pool. */
   readonly stakePool: Address;
+  /** The pool's first transaction. */
+  readonly firstTransaction: string;
   /** The most pages of an account's past that are read. */
   readonly maxPages: number;
   /** How long after a failed read it is tried again, in ms. */
   readonly retryMs: number;
-  /** Writes one line to the log. */
-  readonly log: (line: string) => void;
+  /** The log. */
+  readonly log: Log;
   /** The time, in milliseconds; tests pass their own. */
   readonly now?: () => number;
 }
@@ -101,9 +107,8 @@ export interface PoolHistory {
   /**
    * When the pool's first transaction was: seconds since 1970; `null`
    * while it is not known. This never waits, and it never starts the
-   * first reading: `catchUp` does. Once that has been started, a call
-   * goes on in the background with a reading that failed or stopped
-   * short, and a later call has its answer.
+   * first reading: `catchUp` does. After a reading that failed, a call
+   * makes it again in the background, and a later call has its answer.
    */
   readonly openedAt: () => bigint | null;
   /**
@@ -112,26 +117,26 @@ export interface PoolHistory {
    */
   readonly activity: () => PoolActivity | null;
   /**
-   * Brings the pool's past up to date: lists what is new, and goes on
-   * with the first reading if it has not reached the pool's first
-   * transaction. Calls made while one is under way share it. It never
-   * rejects: a failure is logged, and the next call tries again.
+   * Brings the pool's past up to date: lists what is new, or all of it
+   * when nothing has been read. Calls made while one is under way share
+   * it. It never rejects: a failure is logged, and the next call tries
+   * again.
    */
   readonly catchUp: () => Promise<void>;
   /** Settles once the reading under way, if any, has ended. */
   readonly settled: () => Promise<void>;
   /**
-   * Takes the final part of the pool's past as it was kept elsewhere.
-   * It is taken only by a keeper that has read nothing and is reading
-   * nothing: what the keeper read itself is never replaced.
+   * Takes the final part of the pool's past as it was kept elsewhere,
+   * when it reaches further than what the keeper holds. A keeper that
+   * is reading takes nothing.
    *
    * @param past - The final part, as {@link PoolHistory.kept} gave it.
    * @returns Whether it was taken.
    */
   readonly seed: (past: PoolPast) => boolean;
   /**
-   * The final part of the pool's past, to keep elsewhere; `null` until
-   * the list reaches back to the pool's first transaction.
+   * The final part of the pool's past, to keep elsewhere; `null` when
+   * the count does not reach back to the pool's first transaction.
    */
   readonly kept: () => PoolPast | null;
 }
@@ -148,43 +153,65 @@ export function dayOf(seconds: bigint): string {
 
 /** The pool's past, as far as it has been read. */
 interface PoolLog {
-  /** When the pool opened; `null` while the reading has not got there. */
+  /** When the pool opened; `null` while that is not known. */
   readonly opened: () => bigint | null;
-  /** Whether the first reading can still go further back. */
-  readonly unfinished: () => boolean;
   /** The counts by day, as of a moment. */
   readonly activity: (readAt: number) => PoolActivity;
-  /** Lists what is new, then goes further back; rejects on a failure. */
-  readonly read: () => Promise<void>;
+  /** Lists what is new, and counts it; rejects on a failure. */
+  readonly read: () => Promise<Reading>;
   /** The final part, as of a moment; `null` while it is not whole. */
   readonly kept: (readAt: number) => PoolPast | null;
-  /** Takes a final part kept elsewhere; `false` once anything was read. */
+  /** Takes a final part kept elsewhere, if it reaches further. */
   readonly seed: (past: PoolPast) => boolean;
 }
 
+/** What one reading of the pool's past found, for the log. */
+interface Reading {
+  /** How many transactions it listed that the one before it did not. */
+  readonly added: number;
+  /** How many of those listed have no time yet. */
+  readonly untimed: number;
+  /** The newest slot the network had made final. */
+  readonly finalSlot: bigint;
+}
+
 /**
- * Adds a transaction to the counts by day, or takes it out again.
+ * Adds transactions to counts by day.
  *
- * @param days - The counts.
- * @param entry - The transaction. A failed one, and one the chain
- *   gives no time for, changes nothing.
- * @param by - 1 to add it, -1 to take it out.
+ * @param days - The counts so far.
+ * @param entries - The transactions. A failed one, and one with no time
+ *   yet, adds nothing.
+ * @returns The counts with them.
  */
-function tally(
-  days: Map<string, number>,
-  entry: SignatureInfo,
-  by: 1 | -1,
-): void {
-  if (entry.failed || entry.blockTime === null) {
-    return;
+function withCounted(
+  days: ReadonlyMap<string, number>,
+  entries: ReadonlyArray<SignatureInfo>,
+): ReadonlyMap<string, number> {
+  const sum = new Map(days);
+  for (const { failed, blockTime } of entries) {
+    if (!failed && blockTime !== null) {
+      const day = dayOf(blockTime);
+      sum.set(day, (sum.get(day) ?? 0) + 1);
+    }
   }
-  const day = dayOf(entry.blockTime);
-  const sum = (days.get(day) ?? 0) + by;
-  if (sum > 0) {
-    days.set(day, sum);
-  } else {
-    days.delete(day);
-  }
+  return sum;
+}
+
+/**
+ * Finds the slot up to which a list can be counted for good.
+ *
+ * @param entries - The listed transactions.
+ * @param finalSlot - The newest slot the network has made final.
+ * @returns That slot, or a lower one: the last below every transaction
+ *   that has no time yet.
+ */
+function goodUpTo(
+  entries: ReadonlyArray<SignatureInfo>,
+  finalSlot: bigint,
+): bigint {
+  return entries
+    .filter(({ blockTime }) => blockTime === null)
+    .reduce((up, { slot }) => (slot <= up ? slot - 1n : up), finalSlot);
 }
 
 /**
@@ -206,159 +233,104 @@ function daysOf(days: ReadonlyMap<string, number>): ReadonlyArray<ActivityDay> {
  * @returns The log, with nothing read yet.
  */
 function poolLog(
-  deps: Pick<PoolHistoryDeps, "chain" | "stakePool" | "maxPages" | "log">,
+  deps: Pick<
+    PoolHistoryDeps,
+    "chain" | "stakePool" | "firstTransaction" | "maxPages" | "log"
+  >,
 ): PoolLog {
-  /*- Every signature counted since the app started, so that none is
-      counted twice, whatever a page holds. */
-  const counted = new Set<string>();
-  const perDay = new Map<string, number>();
-  /*- Counted, and not final when last looked at. */
-  let waiting: Array<SignatureInfo> = [];
-  /*- How far the list is taken for good: what the edge covers is
-      counted, whether this run of the app counted it or an earlier
-      one did. */
+  /*- How far the list is taken for good, and the counts of what that
+      covers: this run of the app counted it, or an earlier one did. */
   let edge: Edge | null = null;
-  let newest: string | null = null;
-  /*- Where the first reading goes on from, and that transaction's
-      time: once the reading is over, when the pool opened. */
-  let oldest: string | null = null;
-  let first: bigint | null = null;
-  let reachedStart = false;
-  let pagesBack = 0;
+  let settled: ReadonlyMap<string, number> = new Map();
+  /*- What the latest reading listed above the edge. */
+  let above: ReadonlyArray<SignatureInfo> = [];
+  let opened: bigint | null = null;
+  /*- Whether the counts reach back to the pool's first transaction. */
+  let complete = false;
 
-  const count = (entry: SignatureInfo): void => {
-    if (counted.has(entry.signature)) {
-      return;
-    }
-    counted.add(entry.signature);
-    tally(perDay, entry, 1);
-    waiting.push(entry);
-  };
-
-  /** Moves the edge over what has become final. */
-  const settle = (finalSlot: bigint): void => {
-    const newestFirst = waiting.toSorted((one, other) =>
-      one.slot === other.slot ? 0 : one.slot < other.slot ? 1 : -1,
+  /** Takes a whole reading, in one step with no wait in it. */
+  const take = (
+    entries: ReadonlyArray<SignatureInfo>,
+    finalSlot: bigint,
+  ): Reading => {
+    const known = new Set(above.map(({ signature }) => signature));
+    const upTo = goodUpTo(entries, finalSlot);
+    settled = withCounted(
+      settled,
+      entries.filter(({ slot }) => slot <= upTo),
     );
-    edge = edgeAfter(edge, newestFirst, finalSlot);
-    waiting = waiting.filter((entry) => entry.slot > finalSlot);
-  };
-
-  /** Lists the transactions newer than the newest one kept. */
-  const readNewer = async (): Promise<void> => {
-    /*- Before the first reading there is none to be newer than, and
-        that reading lists from the top itself. A first reading that
-        found the pool with no transaction at all kept none either:
-        every transaction listed since is new, down to the pool's
-        first. */
-    if (newest === null && !reachedStart) {
-      return;
-    }
-    const wasEmpty = newest === null;
-    const fresh: Array<SignatureInfo> = [];
-    let before: string | null = null;
-    let reached = false;
-    for (let page = 0; page < deps.maxPages && !reached; page += 1) {
-      const listed = await deps.chain.signatures(deps.stakePool, {
-        before,
-        until: newest,
-      });
-      fresh.push(...listed);
-      /*- The list ends at the newest transaction kept. An endpoint
-          that does not know that one lists on, so a transaction below
-          the edge ends it too. */
-      reached =
-        listed.length < SIGNATURES_PER_READ ||
-        listed.some((entry) => isBelow(edge, entry));
-      before = listed.at(-1)?.signature ?? null;
-    }
-    if (!reached) {
-      throw new Error(
-        `the pool has more than ${deps.maxPages} pages of transactions ` +
-          "newer than the ones counted (`pages` in history.json)",
-      );
-    }
-    /*- Counted only now, with every page in hand. A read that fails
-        part of the way counts nothing, and is made again whole. */
-    fresh.filter((entry) => !isTaken(edge, entry)).forEach(count);
-    if (wasEmpty) {
-      first = fresh.at(-1)?.blockTime ?? first;
-    }
-    newest = fresh[0]?.signature ?? newest;
-  };
-
-  /** Goes on with the first reading, toward the pool's first transaction. */
-  const readBack = async (): Promise<void> => {
-    while (!reachedStart && pagesBack < deps.maxPages) {
-      const listed = await deps.chain.signatures(deps.stakePool, {
-        before: oldest,
-        until: null,
-      });
-      /*- One step with no wait in it: the page is counted and the
-          place is moved together. A later failure goes on from here,
-          and counts no page twice. */
-      pagesBack += 1;
-      listed.forEach(count);
-      newest ??= listed[0]?.signature ?? null;
-      const last = listed.at(-1);
-      if (last !== undefined) {
-        oldest = last.signature;
-        first = last.blockTime;
-      }
-      reachedStart = listed.length < SIGNATURES_PER_READ;
-      if (!reachedStart && pagesBack === deps.maxPages) {
-        deps.log(
-          `[history] the pool's past is longer than ${deps.maxPages} ` +
-            "pages: when the pool opened is not known, and the " +
-            "activity map starts where the reading stopped",
-        );
-      }
-    }
+    edge = edgeAfter(edge, entries, upTo);
+    above = entries.filter(({ slot }) => slot > upTo);
+    return {
+      added: entries.filter(({ signature }) => !known.has(signature)).length,
+      untimed: above.filter(({ blockTime }) => blockTime === null).length,
+      finalSlot,
+    };
   };
 
   return {
-    opened: () => (reachedStart ? first : null),
-    unfinished: () => !reachedStart && pagesBack < deps.maxPages,
+    opened: () => opened,
     activity: (readAt) => {
+      const days = daysOf(withCounted(settled, above));
       const today = dayOf(BigInt(Math.floor(readAt / 1_000)));
       return {
-        days: daysOf(perDay),
-        from: first === null ? today : dayOf(first),
+        days,
+        from: opened === null ? (days[0]?.day ?? today) : dayOf(opened),
         to: today,
-        complete: reachedStart,
+        complete,
         readAt,
       };
     },
     read: async () => {
-      /*- Asked before the lists are. So a listed transaction at or
-          below this slot was final when it was listed. */
+      /*- Asked before the list is. So a listed transaction at or below
+          this slot was final when it was listed. */
       const { slot } = await deps.chain.tip("finalized");
-      await readNewer();
-      await readBack();
-      settle(slot);
-    },
-    kept: (readAt) => {
-      if (!reachedStart || edge === null) {
-        return null;
+      const { entries, whole } = await listNewer(deps.chain, {
+        address: deps.stakePool,
+        edge,
+        first: deps.firstTransaction,
+        maxPages: deps.maxPages,
+      });
+      if (edge !== null && !whole) {
+        throw new Error(
+          `the pool has more than ${deps.maxPages} pages of transactions ` +
+            "newer than the ones counted (`pages` in history.json)",
+        );
       }
-      const final = new Map(perDay);
-      for (const entry of waiting) {
-        tally(final, entry, -1);
+      if (edge === null) {
+        complete = whole;
+        opened =
+          entries.find(({ signature }) => signature === deps.firstTransaction)
+            ?.blockTime ?? null;
+        if (!whole) {
+          deps.log.warn(
+            `[history] the pool's past is longer than ${deps.maxPages} ` +
+              "pages: when the pool opened is not known, and the " +
+              "activity map starts where the reading stopped",
+          );
+        }
       }
-      return { edge, openedAt: first, days: daysOf(final), readAt };
+      return take(entries, slot);
     },
+    kept: (readAt) =>
+      !complete || edge === null || opened === null
+        ? null
+        : { edge, openedAt: opened, days: daysOf(settled), readAt },
     seed: (past) => {
-      const [latest] = past.edge.signatures;
-      if (newest !== null || pagesBack > 0 || latest === undefined) {
+      const isFurther =
+        !complete ||
+        edge === null ||
+        further<Reaching>({ edge }, past) === past;
+      if (!isFurther || past.edge.signatures.length === 0) {
         return false;
       }
-      for (const { day, transactions } of past.days) {
-        perDay.set(day, transactions);
-      }
       edge = past.edge;
-      newest = latest;
-      first = past.openedAt;
-      reachedStart = true;
+      settled = new Map(
+        past.days.map(({ day, transactions }) => [day, transactions]),
+      );
+      above = [];
+      opened = past.openedAt;
+      complete = true;
       return true;
     },
   };
@@ -377,36 +349,42 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
   const log = poolLog(deps);
   let readAt: number | null = null;
   let reading: Promise<void> | null = null;
-  let failedAt = Number.NEGATIVE_INFINITY;
+  /*- When the latest reading failed; `null` when it did not. */
+  let failedAt: number | null = null;
   /*- The failure last logged. A failure that repeats is logged once,
       until a read succeeds. */
   let said = "";
-  /*- Whether a reading was ever started. The first is started by
-      `catchUp` alone, which the read of the Stats figures calls. A
-      page hands over what its browser kept before it asks for those
-      figures, and a past handed over is taken only while nothing has
-      been read. So the app never starts the long first reading on its
-      own, ahead of the page that may spare it. */
-  let started = false;
 
   const read = async (): Promise<void> => {
+    const began = now();
     try {
-      await log.read();
+      const { added, untimed, finalSlot } = await log.read();
       readAt = now();
-      failedAt = Number.NEGATIVE_INFINITY;
+      const line =
+        `[history] the past of pool= ${deps.stakePool}: ${added} ` +
+        `transactions more, final up to slot ${finalSlot}, without their ` +
+        `time yet= ${untimed}, read in ${readAt - began} ms`;
+      if (added > 0) {
+        deps.log.info(line);
+      } else {
+        deps.log.verbose(line);
+      }
+      failedAt = null;
       said = "";
     } catch (error) {
       failedAt = now();
       const line = `[history] could not read the pool's past: ${messageOf(error)}`;
-      if (line !== said) {
+      if (error instanceof RpcStoppedError) {
+        /*- The app is stopping, which is no trouble. */
+        deps.log.verbose(line);
+      } else if (line !== said) {
         said = line;
-        deps.log(line);
+        deps.log.warn(line);
       }
     }
   };
 
   const catchUp = async (): Promise<void> => {
-    started = true;
     reading ??= read().finally(() => {
       reading = null;
     });
@@ -414,11 +392,15 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
   };
 
   return {
+    /*- The first reading is started by `catchUp` alone, which the read
+        of the Stats figures calls. A page hands over what its browser
+        kept before it asks for those figures. So the app never starts
+        the long first reading on its own, ahead of the page that may
+        spare it. */
     openedAt: () => {
       if (
-        started &&
-        log.unfinished() &&
         reading === null &&
+        failedAt !== null &&
         now() - failedAt >= deps.retryMs
       ) {
         void catchUp();
@@ -430,14 +412,15 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
     settled: async () => {
       await reading;
     },
-    /*- One step with no wait in it. A reading under way has asked for
-        its first page already, and would count it on top of what was
-        taken here. So nothing is taken while one runs. */
+    /*- One step with no wait in it. A reading under way lists what is
+        newer than the edge it began with, and would be counted on top
+        of what was taken here. So nothing is taken while one runs. */
     seed: (past) => {
       if (reading !== null || !log.seed(past)) {
         return false;
       }
-      readAt = past.readAt;
+      /*- A moment still to come was written by a clock that was wrong. */
+      readAt = Math.min(past.readAt, now());
       return true;
     },
     kept: () => (readAt === null ? null : log.kept(readAt)),

@@ -84,6 +84,7 @@ Nothing re-lists a tool, so the chain and the full gate cannot diverge.
 | **Types**              | `npm run typecheck`         | `tsc` with `strict` and `noUncheckedIndexedAccess`, over every TypeScript file; no implicit `any`                                                                                                                                                                                                                                                                                                                                                                                                               |
 | **Prettier**           | `npm run format:check`      | Every TS / JS / JSON / MD / YAML file formatted                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | **Tests**              | `npm run test:folders-kept` | `tsx --test --test-timeout=60000 "tests/**/*.test.ts"`: a test or hook still running after a minute fails, by name                                                                                                                                                                                                                                                                                                                                                                                              |
+| **Coverage**           | `npm run test:folders-kept` | The tests ran at least 80% of the lines of `app/`, `lib/` and `scripts/` (`npm run test:coverage`). `coverage/report.txt` names the lines that never ran, by file.                                                                                                                                                                                                                                                                                                                                              |
 | **Folders kept**       | `npm run test:folders-kept` | After the tests, `config/` holds what it held before. Each file made, removed or written is named.                                                                                                                                                                                                                                                                                                                                                                                                              |
 | **Security: deps**     | `npm run audit:npm`         | `npm audit --audit-level=high --omit=dev` — no high-severity CVEs in what ships                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | **Security: secrets**  | `npm run audit:secrets`     | secretlint — no hardcoded token of an outside service, and no PEM private key                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -93,16 +94,21 @@ Nothing re-lists a tool, so the chain and the full gate cannot diverge.
 
 All of these must pass for `npm run check` to exit 0.
 
-**Not yet wired in.** One gate this project has committed to is absent
-from the chain above: the 80% coverage floor
-([CLAUDE-TESTING.md](CLAUDE-TESTING.md#95-coverage-regions)). The gate
-measures no coverage, and the project has no coverage tool yet. Wire one
-in the same commit as the first test that needs it. A gate that exists
-only in this document gates nothing. Nor does `npm test` yet run
+**Not wired in.** The gate does not check a region of the code that is
+held to 95% ([CLAUDE-TESTING.md](CLAUDE-TESTING.md#95-coverage-regions)):
+none is listed yet. Nor does `npm test` run
 `tests/config-schema.test.ts` before every other test. That file is the
 shipped config files' own test. Run first, it would report a wrong
 shipped value as the cause. The failures that value causes would come
 after. Wiring it splits `test` in two: that file first, then the rest.
+
+**The install test is no part of the gate.** `npm run test-install`
+installs the app as the README says, in new LXD containers of stock
+Ubuntu, and checks that it works there
+([test-details.md § The Install Test](../test-details.md#the-install-test)).
+Run it by hand before a push that changes what an install does: the
+README's commands, `files` or the install scripts in `package.json`, the
+build, the launcher, the icon, or the app's start.
 
 **The knip gate checks files, not exports.** `lint:knip` runs `knip --include files`: a TypeScript or JavaScript file that no entry point reaches fails the lint. Only that issue type gates. Unused _exports_ are deliberate seams that keep a module composable and testable, not defects. knip finds most entry points by itself, the test files among them. `knip.json` declares the rest: files loaded by a path rather than an import. One is `eslint-security.config.ts`, which only an npm script's `--config` names. Another is `eslint.config.ts`, which ESLint loads by its name. knip finds that one itself. `lint:unused-modules` does not: it walks from `knip.json`'s entry list and the npm scripts' files. Add each new one there. Undeclared, a tool run from a shell reads as unreachable and fails the gate. Running `node_modules/.bin/knip` with no flags also lists unused exports and dependencies, as information only. Expect false positives there: it cannot see the secretlint preset that `.secretlintrc.json` loads.
 
@@ -146,12 +152,12 @@ files.
 Four GitHub Actions workflows run on the remote, each a file in
 `.github/workflows/`.
 
-| GitHub Actions workflow | What it does                                                                                                                                                                                                                                    |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`                | Installs zizmor and actionlint (`.github/actions/install-workflow-linters`), then runs `npm run check:ci`, the gate without the optional Spin models, on Node 26                                                                                |
-| `security-audit.yml`    | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own — one npm script each                                                                                                           |
-| `pages.yml`             | Builds the site with `npm run build:pages`, and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves                                                                                            |
-| `publish.yml`           | Runs when a GitHub release is published. It checks that the release's tag is the version in `package.json`, runs `npm run check:ci`, and stages the package on npm with provenance (`npm stage publish`). The owner approves the staged release |
+| GitHub Actions workflow | What it does                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`                | Two jobs, side by side, on Node 26. `check` installs zizmor and actionlint (`.github/actions/install-workflow-linters`), then runs `npm run check:ci`, the gate without the optional Spin models. `install-test` installs LXD, then runs `npm run test-install`                                                                                    |
+| `security-audit.yml`    | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own — one npm script each                                                                                                                                                                                                              |
+| `pages.yml`             | Builds the site with `npm run build:pages`, and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves                                                                                                                                                                                               |
+| `publish.yml`           | Runs when a GitHub release is published, as two jobs, one after the other. `check` checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. `stage`, which alone can ask for the token npm knows it by, stages the package on npm with provenance (`npm stage publish`). The owner approves the staged release |
 
 `ci.yml` and `security-audit.yml` run on PRs to `main`, on pushes to
 `main`, and when started by hand. `pages.yml` runs when one of the
@@ -159,10 +165,19 @@ site's files changes on `main`, or when started by hand.
 
 Every workflow installs with `npm ci --ignore-scripts`. So no
 dependency's install script runs on a runner, and no runner fetches the
-coin's logo. Each action a step uses is named by the exact commit of one
+coin's logo. The install test is the one exception, and keeps to its own
+containers: there it installs the app as a person would, with its install
+scripts. Each action a step uses is named by the exact commit of one
 of its releases, the release in a comment beside it, since a tag can be
 moved. Each workflow gives no permission at its top, and each job is
 given only the ones it uses.
+
+**The install test can fail through no fault of the code.** It asks
+Ubuntu, the Snap Store, NodeSource, npm, GitHub and the chain, and any of
+them may not answer. Read the job's last lines first: they name the step,
+with what it wrote. For an outside service's fault, start the failed job
+again with `gh run rerun <run id> --failed`. A pull request is merged only
+once it is green.
 
 zizmor and actionlint are not npm packages. A development machine
 installs both with Homebrew (`brew install zizmor actionlint`), and

@@ -14,6 +14,7 @@ import {
   pastTransaction,
   type ListedInstruction,
   type ListedTransaction,
+  type PastTransaction,
 } from "../lib/chain/past-transaction.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 
@@ -104,6 +105,18 @@ function listed(
 }
 
 /**
+ * Reads a transaction the endpoint has the whole record of.
+ *
+ * @param transaction - The transaction, as an endpoint lists it.
+ * @returns What it says of it.
+ */
+function recorded(transaction: ListedTransaction): PastTransaction {
+  const past = pastTransaction(SIGNATURE, transaction);
+  assert.ok(past !== null, "the endpoint has its record");
+  return past;
+}
+
+/**
  * The amounts of the transfers put with each call.
  *
  * @param transaction - The transaction, as an endpoint lists it.
@@ -112,7 +125,7 @@ function listed(
 function amounts(
   transaction: ListedTransaction,
 ): Array<readonly [string, Array<bigint>]> {
-  return pastTransaction(SIGNATURE, transaction).calls.map(
+  return recorded(transaction).calls.map(
     ({ program, transfers }) =>
       [program, transfers.map(({ amount }) => amount)] as const,
   );
@@ -120,7 +133,7 @@ function amounts(
 
 describe("pastTransaction: what it says of the transaction", () => {
   test("keeps the signature, the slot and the block's time", () => {
-    const past = pastTransaction(SIGNATURE, listed([]));
+    const past = recorded(listed([]));
     assert.deepEqual(past, {
       signature: SIGNATURE,
       slot: 77n,
@@ -131,12 +144,12 @@ describe("pastTransaction: what it says of the transaction", () => {
   });
 
   test("a block's time the endpoint does not know stays unknown", () => {
-    const past = pastTransaction(SIGNATURE, { ...listed([]), blockTime: null });
+    const past = recorded({ ...listed([]), blockTime: null });
     assert.equal(past.blockTime, null);
   });
 
   test("a transaction the chain records an error for failed", () => {
-    const past = pastTransaction(SIGNATURE, {
+    const past = recorded({
       ...listed([call(PROGRAM)]),
       meta: { err: { InstructionError: [0, { Custom: 6001 }] } },
     });
@@ -144,31 +157,28 @@ describe("pastTransaction: what it says of the transaction", () => {
     assert.equal(past.calls.length, 1);
   });
 
-  test("a transaction with no record of what running it did is not told to have worked", () => {
-    const past = pastTransaction(SIGNATURE, {
-      ...listed([call(PROGRAM)]),
-      meta: null,
-    });
-    assert.equal(past.failed, true);
-    assert.deepEqual(
-      past.calls.map(({ program, transfers }) => [program, transfers]),
-      [[PROGRAM, []]],
-    );
+  test("one with no record of what running it did is not read at all: it may have worked, or not", () => {
+    const transaction = { ...listed([call(PROGRAM)]), meta: null };
+    assert.equal(pastTransaction(SIGNATURE, transaction), null);
   });
 
-  test("a record that lists no inner instructions is read as having none", () => {
-    const past = pastTransaction(SIGNATURE, {
-      ...listed([call(PROGRAM)]),
-      meta: { err: null, innerInstructions: null },
-    });
-    assert.equal(past.failed, false);
-    assert.deepEqual(past.calls[0]?.transfers, []);
+  test("one that worked, with no record of what was done beneath its calls, is not read either", () => {
+    /*- An endpoint that has the record writes an empty list where
+        nothing was done. */
+    for (const meta of [
+      { err: null, innerInstructions: null },
+      { err: null },
+    ]) {
+      const transaction = { ...listed([call(PROGRAM)]), meta };
+      assert.equal(pastTransaction(SIGNATURE, transaction), null);
+    }
+    assert.deepEqual(recorded(listed([call(PROGRAM)])).calls[0]?.transfers, []);
   });
 });
 
 describe("pastTransaction: a call", () => {
   test("is listed with its program, its accounts in order, and its data", () => {
-    const past = pastTransaction(SIGNATURE, listed([call(PROGRAM)]));
+    const past = recorded(listed([call(PROGRAM)]));
     assert.deepEqual(past.calls, [
       {
         program: PROGRAM,
@@ -180,8 +190,7 @@ describe("pastTransaction: a call", () => {
   });
 
   test("an instruction the endpoint parsed is no call", () => {
-    const past = pastTransaction(
-      SIGNATURE,
+    const past = recorded(
       listed([transfer("250"), call(PROGRAM), transfer("300")]),
     );
     assert.deepEqual(
@@ -193,8 +202,7 @@ describe("pastTransaction: a call", () => {
   });
 
   test("data that is empty, missing or not base58 reads as no bytes", () => {
-    const past = pastTransaction(
-      SIGNATURE,
+    const past = recorded(
       listed([
         { programId: PROGRAM, accounts: [FROM], data: "" },
         { programId: PROGRAM, accounts: [FROM] },
@@ -208,10 +216,7 @@ describe("pastTransaction: a call", () => {
   });
 
   test("a call the endpoint lists no accounts for has none", () => {
-    const past = pastTransaction(
-      SIGNATURE,
-      listed([{ programId: PROGRAM, data: DATA }]),
-    );
+    const past = recorded(listed([{ programId: PROGRAM, data: DATA }]));
     assert.deepEqual(past.calls[0]?.accounts, []);
   });
 });
@@ -231,8 +236,7 @@ describe("pastTransaction: the transfers beneath a call", () => {
       },
       stackHeight: 2,
     };
-    const past = pastTransaction(
-      SIGNATURE,
+    const past = recorded(
       listed([call(PROGRAM)], [[0, [transfer("250", 2), checked]]]),
     );
     assert.deepEqual(past.calls[0]?.transfers, [

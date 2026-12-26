@@ -30,13 +30,13 @@ import {
   claimCall,
   depositCall,
   listedAs,
-  listedEntries,
   pastOf,
   putPast,
   transferFrom,
   withdrawCall,
   type PastAbout,
 } from "./helpers/service-past.ts";
+import { listedRun } from "./helpers/past-slots.ts";
 
 /** Seconds in a day. */
 const DAY = 86_400n;
@@ -459,7 +459,7 @@ describe("readWalletPast: a past longer than one list", () => {
     past.chain.transactions.set("unstaked", unstaked);
     past.chain.signatures.set(about.receipt, [
       listedAs(unstaked),
-      ...listedEntries(failed, "failed", MADE + 50n * DAY, true),
+      ...listedRun(failed, "failed", MADE + 50n * DAY, MADE + 50n * DAY, true),
       listedAs(made),
     ]);
     return about.receipt;
@@ -482,12 +482,12 @@ describe("readWalletPast: a past longer than one list", () => {
       [["made", "unstaked", [0n, 9n]]],
     );
     /*- The first page holds the unstake and 999 failed transactions.
-        The second begins after the last of them. */
+        The second begins above the slot of the last of them. */
     assert.deepEqual(
       past.listed.filter(([address]) => address === receipt),
       [
         [receipt, null],
-        [receipt, "failed-998"],
+        [receipt, "failed-997"],
       ],
     );
   });
@@ -505,12 +505,12 @@ describe("readWalletPast: a past longer than one list", () => {
       past.listed.filter(([address]) => address === receipt),
       [
         [receipt, null],
-        [receipt, "made"],
+        [receipt, "failed-997"],
       ],
     );
   });
 
-  test("a transaction that two pages both list is followed once", async () => {
+  test("a page that ends inside a slot passes nothing over, and what two pages both list is followed once", async () => {
     const past = reading();
     const about = await past.about(0);
     const made = pastOf("made", MADE, deposit(about, 0));
@@ -524,29 +524,34 @@ describe("readWalletPast: a past longer than one list", () => {
     for (const transaction of [made, one, other]) {
       past.chain.transactions.set(transaction.signature, transaction);
     }
-    /*- The first page ends with `claimed a`, below `claimed b`. The
-        second page comes from the other endpoint, which lists
-        `claimed b` after `claimed a`: so it lists it again. */
-    const first = [
-      ...listedEntries(
-        SIGNATURES_PER_READ - 2,
-        "failed",
-        MADE + 50n * DAY,
-        true,
-      ),
-      listedAs(other),
-      listedAs(one),
-    ];
-    const second = [listedAs(other), listedAs(made)];
-    const pageOf = (before: string | null): ReadonlyArray<SignatureInfo> =>
-      before === "claimed a" ? second : first;
+    /*- The first page ends with `claimed b`, and lacks `claimed a`.
+        The second page comes from the other endpoint, which lists
+        `claimed a` above `claimed b`. It is asked for what lies below
+        the last slot that was listed whole. */
+    const late = MADE + 50n * DAY;
+    const pages: ReadonlyMap<
+      string | null,
+      ReadonlyArray<SignatureInfo>
+    > = new Map([
+      [
+        null,
+        [
+          ...listedRun(SIGNATURES_PER_READ - 1, "failed", late, late, true),
+          listedAs(other),
+        ],
+      ],
+      ["failed-998", [listedAs(one), listedAs(other), listedAs(made)]],
+      ["claimed b", [listedAs(made)]],
+    ]);
     const read = await readWalletPast(
       {
         ...past.deps,
         chain: {
           signatures: (address, range) =>
             Promise.resolve(
-              address === about.receipt ? pageOf(range.before) : [],
+              (address === about.receipt
+                ? pages.get(range.before)
+                : undefined) ?? [],
             ),
         },
       },

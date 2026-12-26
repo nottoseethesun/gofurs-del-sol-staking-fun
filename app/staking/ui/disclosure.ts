@@ -16,6 +16,7 @@
  * @module
  */
 import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
 import { askDialog } from "./dialogs.ts";
 
 /** The value of the button that acknowledges the Disclosure. */
@@ -64,8 +65,10 @@ export function createDisclosure(): Disclosure {
   return {
     acknowledged: async () => {
       while ((await ask(true)) !== ACCEPT) {
+        pageLog.info("[page] the Disclosure was left: the app stays closed");
         await askDialog(exited);
       }
+      pageLog.info("[page] the Disclosure was acknowledged");
     },
     show: () => {
       void ask(false);

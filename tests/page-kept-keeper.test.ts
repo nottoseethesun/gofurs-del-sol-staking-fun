@@ -14,12 +14,13 @@
  * exists, and no request leaves the process. What the keeping hands
  * back to the app is tested in `page-kept-hand.test.ts`. What it says
  * of itself, and how it forgets, is tested in
- * `page-kept-facts.test.ts`.
+ * `page-kept-facts.test.ts`, and what it logs in
+ * `page-kept-log.test.ts`.
  *
  * @module
  */
 import assert from "node:assert/strict";
-import { afterEach, describe, mock, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { settleAll } from "./helpers/fake-clock.ts";
 import {
@@ -30,6 +31,7 @@ import {
   madeUpKeeping,
   type MadeUpStore,
 } from "./helpers/page-kept.ts";
+import { pageLogged } from "./helpers/page-log.ts";
 import {
   pageAnswering,
   pageHeld,
@@ -47,6 +49,10 @@ import {
 function walletsWritten(browser: MadeUpStore): Array<ReadonlyArray<unknown>> {
   return browser.writes.map(({ wallets }) => wallets);
 }
+
+beforeEach(() => {
+  pageLogged();
+});
 
 afterEach(() => {
   mock.restoreAll();

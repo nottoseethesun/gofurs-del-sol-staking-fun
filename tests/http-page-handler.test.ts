@@ -21,6 +21,7 @@ import {
 } from "../lib/http/page-handler.ts";
 import { HttpError, json } from "../lib/http/respond.ts";
 import { UserError } from "../lib/user-error.ts";
+import { levelsInto, type KeptLine } from "./helpers/base-log.ts";
 import {
   HOST,
   LISTEN,
@@ -33,7 +34,9 @@ import {
 } from "./helpers/http-requests.ts";
 
 /** What the page is told of an error that was not written for it. */
-const GENTLE = "Something went wrong; the server log has details.";
+const GENTLE =
+  "Something went wrong in the app. Its error log says what: the User " +
+  "Manual, under Troubleshooting, says where that is.";
 
 /** A small page's files, by the address each is asked for by. */
 const FILES: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
@@ -54,8 +57,10 @@ interface World {
   readonly handler: Handler;
   /** The name of each file the handler read, oldest first. */
   readonly reads: ReadonlyArray<string>;
-  /** Each line the handler logged, oldest first. */
-  readonly lines: ReadonlyArray<string>;
+  /** Each line the handler logged, but the small steps. */
+  readonly lines: ReadonlyArray<KeptLine>;
+  /** The text of each small step it logged. */
+  readonly steps: ReadonlyArray<string>;
 }
 
 /**
@@ -78,7 +83,8 @@ function fileError(code: string, message: string): Error {
  */
 function world(routes: ReadonlyArray<Route> = []): World {
   const reads: Array<string> = [];
-  const lines: Array<string> = [];
+  const lines: Array<KeptLine> = [];
+  const steps: Array<string> = [];
   const handler = createPageHandler({
     listen: LISTEN,
     files: FILES,
@@ -94,11 +100,14 @@ function world(routes: ReadonlyArray<Route> = []): World {
       return new TextEncoder().encode(text);
     },
     routes,
-    log: (line) => {
-      lines.push(line);
+    log: {
+      ...levelsInto(lines),
+      verbose: (line) => {
+        steps.push(line);
+      },
     },
   });
-  return { handler, reads, lines };
+  return { handler, reads, lines, steps };
 }
 
 /**
@@ -225,7 +234,10 @@ describe("the page's files", () => {
     assert.equal(text, JSON.stringify({ error: GENTLE }));
     assert.equal(text.includes("/srv/"), false);
     assert.equal(lines.length, 1);
-    assert.match(lines[0] ?? "", /permission denied, open \/srv\/ui\/locked/);
+    assert.match(
+      lines[0]?.line ?? "",
+      /permission denied, open \/srv\/ui\/locked/,
+    );
   });
 
   test("a file is given to a read alone: a change sent to its address finds no route", async () => {
@@ -321,16 +333,28 @@ describe("the API's routes", () => {
     assert.equal(busy.headers.get("retry-after"), "5");
     carriesSharedHeaders(busy, "a refusal");
     assert.equal(await errorOf(busy), "Try again shortly.");
-    assert.deepEqual(lines, []);
+    assert.deepEqual(lines, [
+      {
+        level: "warn",
+        line:
+          "[http] GET /api/wallet: answered 400: That is not a Solana " +
+          "wallet address.",
+      },
+      {
+        level: "warn",
+        line: "[http] GET /api/busy: answered 429: Try again shortly.",
+      },
+    ]);
   });
 
   test("a route's fault reaches the page as one plain sentence, and the log keeps the rest", async () => {
+    const fault = new Error("cannot open /srv/app/pool.bin");
     const { handler, lines } = world([
       {
         method: "GET",
         path: /^\/api\/broken$/,
         handle: async () => {
-          throw new Error("rpc at https://rpc.example/?api-key=hidden failed");
+          throw fault;
         },
       },
     ]);
@@ -339,11 +363,49 @@ describe("the API's routes", () => {
     carriesSharedHeaders(response, "a fault");
     const text = await response.text();
     assert.equal(text, JSON.stringify({ error: GENTLE }));
-    for (const leak of ["rpc.example", "hidden", "    at "]) {
+    for (const leak of ["pool.bin", "/srv/", "    at "]) {
       assert.equal(text.includes(leak), false, leak);
     }
+    assert.deepEqual(lines, [
+      {
+        level: "error",
+        line:
+          "[http] GET /api/broken: an internal error: cannot open " +
+          "/srv/app/pool.bin",
+        thrown: fault,
+      },
+    ]);
+  });
+
+  test("the log has a small step for each request, with its answer's status, and no error for a 404", async () => {
+    const { handler, steps, lines } = world();
+    await handler(pageRead("/"));
+    await handler(pageRead("/nowhere"));
+    assert.deepEqual(
+      steps.map((line) => line.replace(/\d+ ms$/, "N ms")),
+      ["[http] GET /: 200 in N ms", "[http] GET /nowhere: 404 in N ms"],
+    );
+    assert.deepEqual(lines, []);
+  });
+
+  test("the log never has what follows a path, where a person may have pasted a private key", async () => {
+    const pasted = "5".repeat(88);
+    const { handler, steps, lines } = world([
+      {
+        method: "GET",
+        path: /^\/api\/stats$/,
+        handle: async () => {
+          throw new UserError("That is not a Solana wallet address.", 400);
+        },
+      },
+    ]);
+    await handler(pageRead(`/api/stats?wallet=${pasted}`));
+    await handler(pageRead(`/nowhere?wallet=${pasted}`));
     assert.equal(lines.length, 1);
-    assert.match(lines[0] ?? "", /^\[http\] internal error: Error: rpc at /);
+    assert.equal(steps.length, 2);
+    for (const line of [...lines.map((kept) => kept.line), ...steps]) {
+      assert.equal(line.includes(pasted), false, line);
+    }
   });
 });
 
@@ -425,7 +487,7 @@ describe("the check of who sent a request", () => {
     assert.deepEqual(reached, ["the stake"]);
   });
 
-  test("a refusal is not logged: it is the sender's to put right", async () => {
+  test("a refusal is a warning in the log, with why; a page that does not exist is none", async () => {
     const { handler, lines } = guarded();
     const refusals = [
       await handler(pageRead("/", { host: "evil.example" })),
@@ -444,6 +506,25 @@ describe("the check of who sent a request", () => {
       refusals.map((response) => response.status),
       [421, 405, 403, 404],
     );
-    assert.deepEqual(lines, []);
+    assert.deepEqual(lines, [
+      {
+        level: "warn",
+        line:
+          "[http] GET /: answered 421: This server answers only on this " +
+          "machine.",
+      },
+      {
+        level: "warn",
+        line:
+          "[http] PUT /: answered 405: This server does not answer that " +
+          "method.",
+      },
+      {
+        level: "warn",
+        line:
+          "[http] POST /api/stake: answered 403: That request did not come " +
+          "from this page.",
+      },
+    ]);
   });
 });

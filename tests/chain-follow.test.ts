@@ -157,7 +157,7 @@ describe("follow: the check before sending", () => {
     ]);
     assert.deepEqual(bench.chain.sent, []);
     assert.deepEqual(bench.lines, [
-      "[tx] the check before sending failed: every endpoint is down",
+      `[tx] the check before sending failed, signature= ${TX.signed.signature}: every endpoint is down`,
     ]);
   });
 
@@ -181,7 +181,7 @@ describe("follow: the check before sending", () => {
       },
     ]);
     assert.deepEqual(bench.lines, [
-      "[tx] a failure could not be explained: no table for this program",
+      `[tx] a failure could not be explained, signature= ${TX.signed.signature}: no table for this program`,
     ]);
   });
 });

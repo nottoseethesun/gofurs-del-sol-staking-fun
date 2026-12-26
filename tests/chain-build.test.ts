@@ -34,6 +34,7 @@ import {
 import type { ChainFailure } from "../lib/staking/program-errors.ts";
 import { UserError } from "../lib/user-error.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { logInto } from "./helpers/base-log.ts";
 import { messageOfWire } from "./helpers/chain-signing.ts";
 import { fakeChain, type FakeChain } from "./helpers/fake-chain.ts";
 
@@ -126,7 +127,7 @@ function bench(settings: BuildSettings = SETTINGS): Bench {
       explained.push({ failure, program });
       return REASON;
     },
-    log: (line) => lines.push(line),
+    log: logInto(lines),
   };
   return { chain, lines, explained, feesAskedOn, deps };
 }
@@ -433,7 +434,7 @@ describe("buildTransaction: the trial run", () => {
       },
     ]);
     assert.deepEqual(lines, [
-      '[tx] a trial run failed: {"InstructionError":["2",{"Custom":"6001"}]}; one',
+      `[tx] a trial run failed, wallet= ${WALLET}: {"InstructionError":["2",{"Custom":"6001"}]}; one`,
     ]);
   });
 
@@ -496,7 +497,7 @@ describe("buildTransaction: the trial run", () => {
     };
     await assert.rejects(buildTransaction(deps, WALLET, PLANNED), UserError);
     assert.deepEqual(lines, [
-      '[tx] a trial run failed: {"InstructionError":[3,{"Custom":6005}]}; second | third | fourth | fifth',
+      `[tx] a trial run failed, wallet= ${WALLET}: {"InstructionError":[3,{"Custom":6005}]}; second | third | fourth | fifth`,
     ]);
   });
 

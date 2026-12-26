@@ -12,9 +12,13 @@
  * Changes that show elsewhere on the page are said once to a screen
  * reader through the page's one polite announcer.
  *
+ * Each notice is also a `verbose` line of the page's log. So the log
+ * says what the person was told, beside what led to it.
+ *
  * @module
  */
 import { byId } from "../../../lib/ui/dom.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 
 /** A notice's kind. */
@@ -92,6 +96,7 @@ export function createNotices(): Notices {
 
   return {
     show: (kind, message, key) => {
+      pageLog.verbose(`[page] notice, ${kind}: ${message}`);
       const notice = make(kind, message);
       const before = key === undefined ? undefined : keyed.get(key);
       if (before === undefined) {

@@ -2,11 +2,12 @@
  * What the page's browser keeps of the chain's past, between one run
  * of the app and the next.
  *
- * The app writes no file, and holds what it reads only while it runs.
- * So the page keeps the final part of the past in its browser's local
- * storage, and hands it back when it opens. The app then reads only
- * what is newer. This module says what is kept, and turns it to and
- * from what the readers hold (`history.ts`, `wallet-history.ts`).
+ * The app holds what it reads of the chain only while it runs, and
+ * writes none of it to a file. So the page keeps the final part of the
+ * past in its browser's local storage, and hands it back when it opens.
+ * The app then reads only what is newer. This module says what is kept,
+ * and turns it to and from what the readers hold (`history.ts`,
+ * `wallet-history.ts`).
  *
  * - **Only what can no longer change is kept**: what the transactions
  *   of final slots tell. So a kept past stays true for as long as it
@@ -59,11 +60,8 @@ export interface KeptPool {
   readonly at: number;
   /** How far the list of the pool's transactions was taken. */
   readonly edge: KeptEdge;
-  /**
-   * When the pool's first transaction was: seconds since 1970. It is
-   * left out when the chain does not say.
-   */
-  readonly opened?: number;
+  /** When the pool's first transaction was: seconds since 1970. */
+  readonly opened: number;
   /** The first day counted, in days since 1970, in UTC. */
   readonly from: number;
   /** The final transactions of each day, from that day on. */
@@ -228,7 +226,7 @@ export function keptPoolOf(past: PoolPast, of: KeptOf): KeptPool {
     stakePool: of.stakePool,
     at: past.readAt,
     edge: keptEdge(past.edge),
-    ...(past.openedAt === null ? {} : { opened: Number(past.openedAt) }),
+    opened: Number(past.openedAt),
     from,
     counts,
   };
@@ -257,7 +255,7 @@ export function poolPastOf(kept: KeptPool, of: KeptOf): PoolPast | null {
   });
   return {
     edge: edgeOf(kept.edge),
-    openedAt: momentOf(kept.opened),
+    openedAt: BigInt(kept.opened),
     days,
     readAt: kept.at,
   };

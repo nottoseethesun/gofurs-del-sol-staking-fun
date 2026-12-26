@@ -12,6 +12,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, test } from "node:test";
 import { createRpcDecider } from "../lib/rpc/rpc-decider.ts";
+import { logInto, noLog } from "./helpers/base-log.ts";
 import {
   UNLIMITED,
   anAccount,
@@ -81,7 +82,7 @@ async function withNode(
 }
 
 describe("createRpcDecider: over HTTP, on the system's clock", () => {
-  test("names its first endpoint before it has started", () => {
+  test("names its first endpoint before it has started, and says that none is checked", () => {
     const decider = createRpcDecider({
       settings: settingsOver(
         ["first", "second"].map((name) => ({
@@ -92,15 +93,15 @@ describe("createRpcDecider: over HTTP, on the system's clock", () => {
         })),
       ),
       genesisHash: genesisHash(),
-      log: () => undefined,
+      log: noLog(),
     });
     assert.deepEqual(decider.status(), {
       network: "test-net",
       current: "first",
       holdRemainingMs: 0,
       endpoints: [
-        { name: "first", primary: true, state: "in use" },
-        { name: "second", primary: false, state: "standby" },
+        { name: "first", primary: true, state: "unchecked", why: null },
+        { name: "second", primary: false, state: "unchecked", why: null },
       ],
     });
     assert.equal(decider.slotFloor(), 0n);
@@ -119,7 +120,7 @@ describe("createRpcDecider: over HTTP, on the system's clock", () => {
           },
         ]),
         genesisHash: genesisHash(),
-        log: (line) => lines.push(line),
+        log: logInto(lines),
       });
       await decider.start();
       const { value } = await decider.rpc.getBalance(anAccount()).send();

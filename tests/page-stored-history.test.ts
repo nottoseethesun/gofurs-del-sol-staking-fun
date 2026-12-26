@@ -379,8 +379,21 @@ describe("the Settings menu", () => {
     );
   });
 
-  test("has the items the manual lists for it, in the manual's order", () => {
-    const items = inside(only(appPage(), "gofurs-settings-menu"), "button");
+  test("has the items and the group of choices the manual lists for it, in the manual's order", () => {
+    const page = appPage();
+    /*- A group's choices are made as the page runs. Its title, which
+        names the group, stands in the markup. */
+    const items = descendantsOf(only(page, "gofurs-settings-menu")).flatMap(
+      (element) => {
+        if (classesOf(element).includes("gofurs-menu-item")) {
+          return [element];
+        }
+        const title = element.attributes.get("aria-labelledby");
+        return element.attributes.get("role") === "group" && title !== undefined
+          ? [only(page, title)]
+          : [];
+      },
+    );
     const guide = manual();
     const listed = partUnder(guide, only(guide, "using-settings")).filter(
       (element) => element.name === "dt",

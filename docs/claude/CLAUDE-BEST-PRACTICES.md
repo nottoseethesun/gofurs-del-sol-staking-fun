@@ -1,7 +1,7 @@
 # Best Practices
 
 Companion to [CLAUDE.md](../../CLAUDE.md). The engineering discipline
-for Gofurs del Sol Staking's code (TypeScript + Solana).
+for Gofurs del Sol Staking Fun's code (TypeScript + Solana).
 
 ## Table of Contents
 
@@ -13,6 +13,7 @@ for Gofurs del Sol Staking's code (TypeScript + Solana).
 - [Test Isolation](#test-isolation)
 - [Coverage](#coverage)
 - [RPC & Network](#rpc--network)
+- [Logging](#logging)
 - [Debugging & Investigation](#debugging--investigation)
 - [CLI Tools](#cli-tools)
 - [UI & Display](#ui--display)
@@ -64,9 +65,10 @@ that belong together. That can leave a request half-answered. It can
 leave a temp folder that nothing removes. So a stop is a sequence the
 program runs itself:
 
-1. **The first Ctrl+C, or a SIGTERM, starts it**, and says so in the
-   log. SIGTERM is what one program sends to stop another, so the app
-   shuts down the same way whether a person or a program stops it.
+1. **The first Ctrl+C, a SIGTERM, or the closing of the terminal's
+   window starts it**, and says so in the log. SIGTERM is what one
+   program sends to stop another, so the app shuts down the same way
+   whether a person or a program stops it.
 2. **Take no new work.** A server stops listening. It closes each
    connection once that connection has no request in flight.
 3. **Let the work in flight finish.** Requests already being answered
@@ -80,6 +82,25 @@ program runs itself:
 **A second Ctrl+C quits at once**, for the person who will not wait.
 That is the only abrupt exit, and it is the person's choice.
 
+**One request to stop can arrive as several signals.** npm passes a
+Ctrl+C on to the program, which has it from the terminal already. A
+log-out sends a SIGTERM and a SIGHUP at once. A Ctrl+C can end the
+window's shell, and so close the window. So whatever arrives within half a
+second of the first signal is part of the same request, and is passed
+over (`SAME_REQUEST_MS` in `lib/shutdown.ts`).
+
+**A closed window is a stop like any other.** The system tells the
+program so by SIGHUP, and may do it more than once. So a SIGHUP never
+counts, however late it comes, neither as the first signal nor as the
+second. From then on, each write to the terminal fails. That
+failure counts as the closed window too, and never as an error of the
+program's: the app still ends in order, and the rest of its lines go to
+its log file. The icon on the desktop starts the app in a window of its
+own. So this is how many people stop it.
+
+**A line that is lost for another reason stops nothing.** A program whose
+output goes to a file on a full disk warns once in its log, and goes on.
+
 `lib/shutdown.ts` is the one implementation: `watchForShutdown` hears
 the signals, calls the program's own shutdown on the first, and quits
 on the second. A program supplies only its steps. Work in flight is
@@ -89,20 +110,21 @@ step, and hands back the wait for those requests. `closeServer` does
 both at once.
 
 **A program that shuts down through `lib/shutdown.ts` runs as one
-process.** Its npm script starts it as `node --import tsx <file>`, never
-as `tsx <file>`. The `tsx` command is a launcher: a second process in
-front of the program. The launcher passes each signal on to the program.
-On a busy machine it passes on a Ctrl+C the program already has, and the
-program takes that for the second, and quits at once.
-`tests/one-process-commands.test.ts` fails on a script that starts one
-through the launcher.
+process.** Its npm script is `exec node --import tsx <file>`, and nothing
+else. Each part has its reason:
 
-**npm runs every script with dash**, on every system, so a program gets
-each Ctrl+C once. `.npmrc` names dash, as `script-shell`. npm passes
-each Ctrl+C on to the shell it started. dash stays between npm and the
-program. So npm's copy of the Ctrl+C stops at dash. bash and zsh step
-aside for the program. The program would then get the Ctrl+C and npm's
-copy of it.
+- **`node --import tsx`, never the `tsx` command.** That command is a
+  launcher: a second process in front of the program, which can end before
+  the program does.
+- **`exec`.** npm runs a script in a shell, and passes a signal on to that
+  shell. Some shells, such as Ubuntu's, end on a SIGTERM and leave the
+  program running, with no window and no one to stop it. With `exec`, the
+  shell hands its own process to the program, and the signal reaches the
+  program.
+
+`tests/one-process-commands.test.ts` holds each such script to this form.
+No `.npmrc` names the shell for npm to use: npm then runs no script at
+all, the install's own included, on a system without that shell.
 
 **A command that runs to completion**, such as `npm run build` or a
 lint script, may keep Node's default, which ends it at once. That holds
@@ -153,7 +175,7 @@ The TypeScript compiler checks types too, but it cannot replace these explicit c
 
 ## Test Isolation
 
-- **Tests must NEVER write production files** — not the operator's overrides under `config/`. Nor `app-data/`. A test that would touch one points the code at a temp folder instead, and never snapshots and restores the file ([CLAUDE-TESTING.md § Production File Protection](CLAUDE-TESTING.md#production-file-protection)).
+- **Tests must NEVER write production files** — not the operator's overrides under `config/`. Nor the app's data and logs, in `app-data/` and `logs/` or in the account's own folders. A test that would touch one points the code at a temp folder instead, and never snapshots and restores the file ([CLAUDE-TESTING.md § Production File Protection](CLAUDE-TESTING.md#production-file-protection)).
 - **Every path a module reaches is a parameter, so only a test that names a path itself can reach the operator's files.** A config loader takes its reader (`ReadConfigText`, in `lib/config/load.ts`), and a test gives it one with this machine's overrides held out.
 - **Audit ALL test files when adding new persistent state** — any new on-disk artifact. Examples: a local cache, a file the build writes. When one appears, grep all test files. Verify no test reaches it but through a path the test names itself. A single unprotected test file can destroy an operator's configuration.
 - **In-memory singletons must be restored too, not just files** — restoring a file on disk does nothing for a value another module is already holding. A module-level `let` or a memoized handle outlives every test in the process. Such a handle is an RPC client, or a cached config object. So the `after` hook must reset it to match what the file was restored to. Otherwise the next save writes stale test data back over the real thing. Prefer passing state in as a parameter so there is no singleton to restore; where a test must set one, reset it in that same test.
@@ -162,6 +184,7 @@ The TypeScript compiler checks types too, but it cannot replace these explicit c
 
 ## Coverage
 
+- **The gate fails under 80% of the lines** — `npm run test:coverage` measures it, over every TypeScript file in `app/`, `lib/` and `scripts/`, also one that no test loads. Every line of a file counts, its comments among them ([How Much the Tests Run](../test-details.md#how-much-the-tests-run)). `coverage/report.txt` names the lines that never ran.
 - **Maintain coverage at least 1% above the minimum** — different CI runners and toolchain versions can report slightly different coverage numbers. If local coverage is at 80.01% (minimum 80%), it may report 79.97% on CI. Always ensure coverage is at least 81% locally to avoid CI flakes from rounding variance.
 - **Real tests only** — placeholder tests (`assert(true)`, empty `it.todo()`) do NOT count toward coverage. A real test calls the code under test, asserts what it returns and what it changes, and verifies post-conditions.
 
@@ -173,11 +196,27 @@ The TypeScript compiler checks types too, but it cannot replace these explicit c
 - **Set a confirmation commitment explicitly** on every send — `processed` for UX, `confirmed` for state reads, `finalized` for anything irreversible. Never use the SDK default.
 - **Compute-unit budgeting on every TX** — set the compute unit limit (`getSetComputeUnitLimitInstruction`, based on a measured upper bound, not a guess) and the compute unit price (`getSetComputeUnitPriceInstruction`, the priority fee), both from `@solana-program/compute-budget`. On Solana mainnet the priority fee varies.
 
+## Logging
+
+The log is how a person finds out what the app did when nobody watched.
+A failure that leaves no line is a defect of its own.
+
+- **Nothing ends silently.** An error that nothing caught, and a promise whose failure nobody heard, are written with their stack to the window, the log and the error log. The program then ends with exit code 1 (`lib/log/crash-watch.ts`). The page hears its own uncaught errors in the same way, logs them, and tells the person (`lib/ui/uncaught.ts`).
+- **Log through the `Log` you are handed**, never through `console`. A module takes its log as a parameter and never knows where the lines end up. Page code logs through `lib/ui/page-log.ts` alone. `lib/log/log.ts` says what each of the four levels is for.
+- **The category names the part that logs**: `[rpc]`, `[tx]`, `[http]`. It follows the time, so one search finds all that a part did.
+- **Give the full context in every line of the main operations.** A line about a transaction says what it does, its amounts, its wallet, and its signature or its id. The reader of one line must not need the line before it.
+- **Say what was found, what was decided, and how many.** `[stats] …: open stakes= 226, stakers= 177, …, read in 2018 ms` can be checked against the page. `reading done` cannot.
+- **Write a token's symbol beside its amount or address.** A line with a bare number or a bare mint leaves the reader to look it up.
+- **Log signatures and pubkeys with a space after `=`** — write `signature= %s` and `pubkey= %s` so the value is a separate word that can be double-click-copied in the terminal. Applies to every TX signature, account address, and program ID a developer might need to copy.
+- **Never log a secret**, nor what a person typed, nor a transaction's bytes. An endpoint appears by its name, never its address. A request appears by its method and path, never its query: a person can paste a secret into any field. [CLAUDE-SECURITY.md § Private key exposure](CLAUDE-SECURITY.md#private-key-exposure) has the lint rule that watches for it.
+- **The app never reads its own logs.** What it must know later goes in its data folder.
+- **Never remove a log line because the work it helped with is done.** It helps with the next fault too. A line too frequent for every day is logged as `verbose`.
+- **The error log holds errors only**, never a warning, and each that nothing in the app was ready for with its stack. A start that succeeds empties it, once the app serves its page. A start that fails adds its reason, and takes nothing away. So whatever stands in it went wrong since the app last started well.
+
 ## Debugging & Investigation
 
 - **Trace the COMPLETE data flow before writing fixes** — read every function in the chain from page → server → RPC → account → return value. Identify the exact line where the bug manifests. A fix that addresses the wrong layer creates a new bug.
 - **Use definitive boolean / status fields** — never use heuristic guesses for state. When tracking lifecycle (e.g. "has this transaction landed?"), use an explicit flag set at the moment the event occurs, not an inference from balances or counters.
-- **Log signatures and pubkeys with a space after `=`** — write `signature= %s` and `pubkey= %s` so the value is a separate word that can be double-click-copied in the terminal. Applies to every TX signature, account address, and program ID a developer might need to copy.
 
 ## CLI Tools
 
@@ -196,7 +235,7 @@ These rules bind every command-line tool — the app's own command, a `scripts/`
 
 - **No skeuomorphic icons** — avoid emoji icons that mimic real-world objects. Use minimal inline SVG or Unicode geometric symbols. Icons should be abstract and consistent. A Sea Creature size is not an icon. It is shown as `crypto-price-fetchers` names it, such as "🐬 Dabbing Dolphin": the emoji is part of the size's name.
 - All date / time displays show both UTC and local time with timezone code.
-- **A page's server is the source of truth for every data value.** A change a person asks for goes to the server first. The page shows it only once a server answer carries it. That means no optimistic display. It means no flag that makes the page skip a server answer. It also means no browser copy of a server value.
+- **A page's server is the source of truth for every data value.** A change a person asks for goes to the server first. The page shows it only once a server answer carries it. That means no optimistic display. It means no flag that makes the page skip a server answer. It also means no browser copy of a server value. The chain's final past is the one thing a browser keeps. The page never shows it from there: it hands it back to the server, which checks it and answers with the past ([CLAUDE.md § The Page](../../CLAUDE.md#the-page)).
 - **Never read rendered DOM to decide a page's state** — no `classList.contains(...)`. Read no computed style or `data-` attribute to choose what happens next. The DOM is an output of state, never an input to it; reading it back couples logic to presentation and breaks the moment a class is renamed. Keep state in the page code's own variables, and let the DOM render from them.
 - CSS and markup rules live in [CLAUDE-CODE-STYLE.md § CSS](CLAUDE-CODE-STYLE.md#css) — they are not repeated here.
 - **Page code never draws HTML.** A page's structure is raw markup in an `.html` file, which html-validate checks. So is every repeating piece, such as a list's row or a menu's item. The markup is the page itself, or a `<template>` in it. The page code clones that template, and fills it with text (`lib/ui/template.ts`). No `createElement` trees for structure, and no markup strings. State updates target specific text nodes, never rewrite a parent's `innerHTML`. Page code older than this rule is changed to follow it when next touched.
@@ -216,7 +255,7 @@ These rules bind every command-line tool — the app's own command, a `scripts/`
 ## Dependencies & Tooling
 
 - **Never use `npx` — JavaScript and TypeScript alike.** Every TypeScript tool this project runs — `tsx`, `tsc`, `eslint`, `prettier`, `markdownlint-cli2`, `stylelint`, `secretlint` — is an npm binary, so this rule governs everyday TypeScript work, not just JS scripts. Run them through `npm run <script>` or an explicit `node_modules/.bin/<tool>` path. `npx <tool>` resolves — and will silently _install_ — a version the lockfile does not record, at run time, so the tool that shaped your output need not be the tool CI runs. When a tool has no script yet, add it to `devDependencies` and give it a `package.json` script rather than typing a one-off command.
-- **An npm script longer than 100 characters moves into a file.** Past that length an inline `package.json` command cannot be read at a glance, cannot carry a comment explaining why a step is ordered where it is, and cannot be tested. Extract it to `scripts/<name>.ts`, have the npm script run that file with `tsx`, and document it. No script exceeds it. The test-protection check, `npm run test:folders-kept`, runs a file of its own, `scripts/folders-kept/index.ts`. So each npm script that lists other scripts still stays under the limit.
+- **An npm script longer than 100 characters moves into a file.** Past that length an inline `package.json` command cannot be read at a glance, cannot carry a comment explaining why a step is ordered where it is, and cannot be tested. Extract it to `scripts/<name>.ts`, have the npm script run that file with `tsx`, and document it. No script exceeds it, and `tests/npm-scripts.test.ts` holds them all to it. The test-protection check, `npm run test:folders-kept`, runs a file of its own, `scripts/folders-kept/index.ts`. So each npm script that lists other scripts still stays under the limit.
 - **Prefer well-known npm packages** for anything mildly specialized (token math, codec, signature primitives) rather than hand-rolling. Examples: `@solana/kit`, `@solana-program/token`, `@solana-program/compute-budget`.
 - **Never pin a dependency.** `package.json` names ranges (`^1.2.3`), never an exact version, with no `overrides` entry. The rule is for the project's dependencies. It is not for how the project's own workflows reference the GitHub Actions they run. Each action is named by the exact commit of one of its releases. The release is in a comment beside it, since a tag can be moved. The lockfile is committed and regenerated often. See [engineering.md § Dependencies](../engineering.md#dependencies). Three exceptions alone:
   - The project does not build, or does not work, without the pin. The pin then says why, and what will lift it. It is claimed only after the gate has failed without the pin.

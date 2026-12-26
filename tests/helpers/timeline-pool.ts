@@ -17,9 +17,16 @@
  * @module
  */
 import { shownOf, type Shown } from "../../app/staking/ui/pool-timeline.ts";
+import type { Prices } from "../../app/staking/ui/usd.ts";
 import type { PoolSpanView } from "../../lib/staking/pool-timeline.ts";
 import type { PoolView, TokenView } from "../../lib/staking/view-types.ts";
-import { gofurs, marksOf, poolOf, sol } from "./timeline-stakes.ts";
+import {
+  gofurs,
+  marksOf,
+  poolOf,
+  pricesToday,
+  sol,
+} from "./timeline-stakes.ts";
 
 /** The chain's clock of the made-up pool: 2026-12-25 12:00 UTC. */
 export const POOL_NOW = Date.UTC(2026, 11, 25, 12);
@@ -115,11 +122,14 @@ export function openSpans(): Array<PoolSpanView> {
  * @param spans - The pool's open stakes: the three of
  *   {@link openSpans} when omitted.
  * @param pool - The pool: that of {@link poolAt} when omitted.
+ * @param prices - The prices: those of {@link pricesToday} when
+ *   omitted.
  * @returns What the chart shows.
  */
 export function shownFor(
   spans: ReadonlyArray<PoolSpanView> = openSpans(),
   pool: PoolView = poolAt(),
+  prices: Prices = pricesToday(),
 ): Shown {
-  return shownOf(spans, pool, marksOf(pool));
+  return shownOf(spans, pool, marksOf(pool), prices);
 }

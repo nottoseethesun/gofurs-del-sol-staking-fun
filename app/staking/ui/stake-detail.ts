@@ -13,6 +13,12 @@
  * what a stake was paid while the wallet's past transactions are not
  * read: the panel then says so in a line of its own.
  *
+ * Each amount has its value in US dollars under it, at today's prices
+ * whatever the stake's days are (`stake-worth.ts`), and a line names
+ * the prices. The values change with the prices, every few minutes.
+ * They are written in their places on their own, and nothing else in
+ * the panel is filled again for them.
+ *
  * @module
  */
 import { formatAmount } from "../../../lib/format-amount.ts";
@@ -33,20 +39,43 @@ import {
   NOT_UNSTAKED,
   STATE_WORDS,
   unstakedText,
+  type DrawnStakes,
   type StakeFacts,
   type StakeState,
 } from "./stake-facts.ts";
+import { pricesUsed } from "./stake-worth.ts";
+import { worthText, type Holding } from "./usd.ts";
 
 /** What a stake earned in one reward token. */
 export interface RewardDetail {
   /** What the amounts are of, such as `Rewards in SOL`. */
   readonly heading: string;
   /** What the stake was paid; `null` when that is not known. */
-  readonly paid: Amount | null;
+  readonly paid: Holding | null;
   /** What it may claim now; `null` when that is not known. */
-  readonly claimable: Amount | null;
+  readonly claimable: Holding | null;
   /** The two together; `null` when either is not known. */
-  readonly earned: Amount | null;
+  readonly earned: Holding | null;
+}
+
+/** What the amounts of one reward token are worth in US dollars. */
+export interface RewardWorth {
+  /** Of what the stake was paid. */
+  readonly paid: string;
+  /** Of what it may claim now. */
+  readonly claimable: string;
+  /** Of the two together. */
+  readonly earned: string;
+}
+
+/** What a stake's amounts are worth in US dollars, as text. */
+export interface StakeWorth {
+  /** Of the tokens staked. */
+  readonly amount: string;
+  /** Of what it earned, a part for each reward token. */
+  readonly rewards: ReadonlyArray<RewardWorth>;
+  /** Which prices the values use. */
+  readonly prices: string;
 }
 
 /** One stake in full, as text. */
@@ -56,7 +85,7 @@ export interface StakeDetail {
   /** Where it stands. */
   readonly state: StakeState;
   /** The tokens staked. */
-  readonly amount: Amount;
+  readonly amount: Holding;
   /** The lock-up, in days. */
   readonly lockup: string;
   /** The stake's weight. */
@@ -85,6 +114,8 @@ export interface StakeDetail {
   readonly rewards: ReadonlyArray<RewardDetail>;
   /** Whether what it was paid is known. */
   readonly paidKnown: boolean;
+  /** What its amounts are worth. */
+  readonly worth: StakeWorth;
 }
 
 /** What the panel uses from the rest of the page. */
@@ -119,7 +150,7 @@ function rewardsOf(
     const { token } = reward;
     const paid = stake.paid?.[place];
     const claimable = stake.claimable[place];
-    const amount = (value: string | undefined): Amount | null =>
+    const amount = (value: string | undefined): Holding | null =>
       value === undefined ? null : { amount: value, token };
     return {
       heading:
@@ -137,24 +168,54 @@ function rewardsOf(
 }
 
 /**
+ * Writes what a stake's amounts are worth.
+ *
+ * @param amount - The tokens staked.
+ * @param rewards - What it earned in each reward token.
+ * @param drawn - The pool, and today's prices.
+ * @returns The values, as text; `---` for an amount that is not known,
+ *   and for one whose token has no price.
+ */
+function worthOfStake(
+  amount: Holding,
+  rewards: ReadonlyArray<RewardDetail>,
+  { pool, prices }: Pick<DrawnStakes, "pool" | "prices">,
+): StakeWorth {
+  const value = (of: Holding | null): string =>
+    of === null ? MISSING : worthText([of], prices);
+  return {
+    amount: value(amount),
+    rewards: rewards.map((reward) => ({
+      paid: value(reward.paid),
+      claimable: value(reward.claimable),
+      earned: value(reward.earned),
+    })),
+    prices: pricesUsed(pool, prices),
+  };
+}
+
+/**
  * Writes one stake in full.
  *
  * @param facts - The stake.
- * @param pool - The pool: it names the tokens.
+ * @param drawn - The pool, which names the tokens, and today's prices.
  * @param staked - How the staked token is named in text, such as
  *   `$gofurs`.
  * @returns The stake's facts, as text.
  */
 export function detailOf(
   facts: StakeFacts,
-  pool: PoolView,
+  drawn: Pick<DrawnStakes, "pool" | "prices">,
   staked: string,
 ): StakeDetail {
   const { stake } = facts;
+  const { pool } = drawn;
+  const amount = { amount: stake.amount, token: pool.token };
+  const rewards = rewardsOf(facts, pool, staked);
   return {
     title: facts.name,
     state: facts.state,
-    amount: { amount: stake.amount, token: pool.token },
+    amount,
     lockup: daysText(stake.lockupSeconds),
     weight: stake.weight === null ? MISSING : weightText(stake.weight),
     /*- Shares are counted in the staked token's smallest unit, so
@@ -173,8 +234,9 @@ export function detailOf(
     deposit: stake.depositSignature,
     withdraw: stake.withdrawSignature,
     noWithdraw: stake.open ? NOT_UNSTAKED : MISSING,
-    rewards: rewardsOf(facts, pool, staked),
+    rewards,
     paidKnown: stake.paid !== null,
+    worth: worthOfStake(amount, rewards, drawn),
   };
 }
 
@@ -198,6 +260,8 @@ export function createStakeDetail(
   /*- The panel as it was last filled, as text. A panel whose text is
       the same is left alone. */
   let filled = "";
+  /*- The parts of the panel for each reward token, in order. */
+  let blocks: ReadonlyArray<Element> = [];
 
   const put = (place: Element, amount: Amount | null): void => {
     if (amount === null) {
@@ -236,7 +300,7 @@ export function createStakeDetail(
     put(part(block, "earned", HTMLElement), reward.earned);
     return block;
   };
-  const fill = (detail: StakeDetail): void => {
+  const fill = (detail: Omit<StakeDetail, "worth">): void => {
     at("title").textContent = detail.title;
     state.textContent = STATE_WORDS[detail.state];
     state.classList.toggle("gofurs-tag-good", detail.state === "unlocked");
@@ -253,8 +317,24 @@ export function createStakeDetail(
     link("receipt", detail.receipt, MISSING, showAddress);
     link("deposit", detail.deposit, MISSING, showTransaction);
     link("withdraw", detail.withdraw, detail.noWithdraw, showTransaction);
-    rewards.replaceChildren(...detail.rewards.map(rewardBlock));
+    blocks = detail.rewards.map(rewardBlock);
+    rewards.replaceChildren(...blocks);
     setVisible(unread, !detail.paidKnown);
+  };
+  /*- Writes the values into the panel as it stands. No element is
+      made again, so a link that has the focus keeps it. */
+  const value = (worth: StakeWorth): void => {
+    at("amount-usd").textContent = worth.amount;
+    at("prices").textContent = worth.prices;
+    blocks.forEach((block, place) => {
+      const of = worth.rewards[place];
+      const put = (name: string, text: string | undefined): void => {
+        part(block, name, HTMLElement).textContent = text ?? MISSING;
+      };
+      put("paid-usd", of?.paid);
+      put("claimable-usd", of?.claimable);
+      put("earned-usd", of?.earned);
+    });
   };
 
   return {
@@ -263,11 +343,13 @@ export function createStakeDetail(
       if (detail === null) {
         return;
       }
-      const text = JSON.stringify(detail);
+      const { worth, ...facts } = detail;
+      const text = JSON.stringify(facts);
       if (text !== filled) {
         filled = text;
-        fill(detail);
+        fill(facts);
       }
+      value(worth);
     },
   };
 }

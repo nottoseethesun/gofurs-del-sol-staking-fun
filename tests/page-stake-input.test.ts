@@ -1,7 +1,7 @@
 /**
  * Tests of what a person types into the stake form
  * (`app/staking/ui/stake-input.ts`): an amount of the token, and a
- * lock-up in days.
+ * lock-up in days, and what the server is asked about the two.
  *
  * An amount is read digit for digit, so it reaches the network exact.
  * Anything the page cannot be sure of is refused with a sentence that
@@ -19,6 +19,7 @@ import {
   amountAsTyped,
   daysRange,
   presetDays,
+  previewAsked,
   readAmount,
   readDays,
   type DaysRange,
@@ -294,6 +295,51 @@ describe("readDays", () => {
       problemOf(readDays("181", only)),
       "The longest lock-up this pool takes is 180 days.",
     );
+  });
+});
+
+describe("previewAsked", () => {
+  const POOL = { token: GOFURS, range: RANGE };
+
+  test("asks about the stake the two fields make up", () => {
+    assert.deepEqual(
+      previewAsked({ amount: "12.5", days: "365" }, POOL, null),
+      { amount: "12500000", lockupSeconds: 365 * DAY },
+    );
+  });
+
+  test("names the wallet, when one is connected", () => {
+    assert.deepEqual(
+      previewAsked({ amount: "1", days: "30" }, POOL, "a wallet"),
+      { wallet: "a wallet", amount: "1000000", lockupSeconds: 30 * DAY },
+    );
+  });
+
+  test("asks about more than a wallet holds, since the person only weighs it up", () => {
+    const typed = { amount: "4000", days: "30" };
+    assert.equal(readAmount(typed.amount, GOFURS, 0n).ok, false);
+    assert.deepEqual(previewAsked(typed, POOL, "a wallet"), {
+      wallet: "a wallet",
+      amount: "4000000000",
+      lockupSeconds: 30 * DAY,
+    });
+  });
+
+  test("asks nothing while either field cannot be read", () => {
+    for (const typed of [
+      { amount: "", days: "30" },
+      { amount: "0", days: "30" },
+      { amount: "1,5", days: "30" },
+      { amount: "1", days: "" },
+      { amount: "1", days: "29" },
+      { amount: "1", days: "1096" },
+    ]) {
+      assert.equal(
+        previewAsked(typed, POOL, null),
+        null,
+        JSON.stringify(typed),
+      );
+    }
   });
 });
 

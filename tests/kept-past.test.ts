@@ -121,16 +121,6 @@ describe("the pool's past, written to keep", () => {
     assert.deepEqual(kept.counts, [2, 0, 5]);
   });
 
-  test("a pool whose opening time the chain does not say is kept without one", () => {
-    const kept = keptPoolOf(
-      { ...samplePoolPast(), openedAt: null },
-      sampleOf(),
-    );
-    assert.equal("opened" in kept, false);
-    const { opened: _left, ...rest } = storedPool();
-    assert.deepEqual(kept, rest);
-  });
-
   test("a past with no day counted is kept with no count, and comes back with no day", () => {
     const past = { ...samplePoolPast(), days: [] };
     const kept = keptPoolOf(past, sampleOf());
@@ -170,18 +160,6 @@ describe("the pool's past, read back", () => {
     });
     assert.equal(past?.openedAt, 1_750_000_000n);
     assert.equal(past?.readAt, SAMPLE_READ_AT);
-  });
-
-  test("an opening time that was left out, or is null, comes back as not known", () => {
-    const { opened: _left, ...without } = storedPool();
-    assert.equal(poolPastOf(without, sampleOf())?.openedAt, null);
-    /*- The check of a kept past lets null stand for a fact left out. */
-    const checked = keptChecker().pool({ ...storedPool(), opened: null });
-    assert.ok(checked !== null);
-    assert.deepEqual(poolPastOf(checked, sampleOf()), {
-      ...samplePoolPast(),
-      openedAt: null,
-    });
   });
 
   test("of another network, or of another stake pool, is not used", () => {

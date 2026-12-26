@@ -15,6 +15,12 @@
  * accounts, such as `getProgramAccounts`. Naming them here sends such a
  * request straight to an endpoint that serves it.
  *
+ * The reads of the chain's past have a list of their own,
+ * `historyEndpoints`: few endpoints keep the whole past. An entry with
+ * `httpTemplate` is a service that needs the person's own key, which
+ * goes where the template says `{key}`. The person sets the key, and the
+ * list's order, in the app's Settings. The file never holds a key.
+ *
  * An endpoint's url can carry an api key. Such a url belongs in
  * `config/overrides/rpc.json`, which git ignores, never in the default.
  *
@@ -23,7 +29,9 @@
 import type { SchemaObject } from "ajv/dist/2020.js";
 import type { ReadConfigText } from "./load.ts";
 import {
+  ENDPOINT_URL,
   HTTPS_URL,
+  KEY_URL_TEMPLATE,
   NAME,
   invalidValue,
   loadChecked,
@@ -60,6 +68,21 @@ export interface EndpointConfig {
   readonly limits: RateLimits;
   /** The methods it does not serve; a request for one goes elsewhere. */
   readonly unservedMethods: ReadonlySet<string>;
+}
+
+/** One provider of the chain's past, as `rpc.json` lists it. */
+export interface HistoryEndpointConfig {
+  /** What logs and the page call it. */
+  readonly name: string;
+  /** Its https URL; with `{key}` in it when the service needs a key. */
+  readonly url: string;
+  /**
+   * The service's own page on its keys; `null` for an endpoint that
+   * needs no key.
+   */
+  readonly keyPage: string | null;
+  /** What it allows: its own limits, or else the network's. */
+  readonly limits: RateLimits;
 }
 
 /** When an endpoint is given up on, and for how long. */
@@ -100,6 +123,13 @@ export interface RpcSettings {
   readonly network: string;
   /** The network's endpoints, in failover order. */
   readonly endpoints: ReadonlyArray<EndpointConfig>;
+  /**
+   * The providers of the chain's past, in failover order. At least one
+   * needs no key.
+   */
+  readonly historyEndpoints: ReadonlyArray<HistoryEndpointConfig>;
+  /** What the network's endpoints allow, unless one says otherwise. */
+  readonly limits: RateLimits;
   /** The methods counted against the heavy cap. */
   readonly heavyMethods: ReadonlySet<string>;
   readonly failover: FailoverSettings;
@@ -156,7 +186,7 @@ function endpointSchema(): SchemaObject {
   return strictObject(
     {
       name: NAME,
-      http: HTTPS_URL,
+      http: ENDPOINT_URL,
       rateLimits: rateLimitsSchema(),
       unservedMethods: METHODS,
     },
@@ -165,18 +195,49 @@ function endpointSchema(): SchemaObject {
 }
 
 /**
- * One network: its endpoints, and the limits they publish.
+ * One provider of the chain's past. It has a template and the page on
+ * its keys when it needs a key, and a url when it needs none. The
+ * schema is chosen by that, so a wrong entry is told what is wrong
+ * with it, and not that it fits neither.
+ *
+ * @returns The schema.
+ */
+function historyEndpointSchema(): SchemaObject {
+  return {
+    type: "object",
+    if: { properties: { httpTemplate: {} }, required: ["httpTemplate"] },
+    then: strictObject(
+      {
+        name: NAME,
+        httpTemplate: KEY_URL_TEMPLATE,
+        keyPage: HTTPS_URL,
+        rateLimits: rateLimitsSchema(),
+      },
+      ["rateLimits"],
+    ),
+    else: strictObject(
+      { name: NAME, http: ENDPOINT_URL, rateLimits: rateLimitsSchema() },
+      ["rateLimits"],
+    ),
+  };
+}
+
+/**
+ * One network: its endpoints, the providers of its past, and the limits
+ * they publish.
  *
  * @returns The schema.
  */
 function networkRpcSchema(): SchemaObject {
+  const listOf = (items: SchemaObject): SchemaObject => ({
+    type: "array",
+    items,
+    minItems: 1,
+    maxItems: MAX_ENDPOINTS,
+  });
   return strictObject({
-    endpoints: {
-      type: "array",
-      items: endpointSchema(),
-      minItems: 1,
-      maxItems: MAX_ENDPOINTS,
-    },
+    endpoints: listOf(endpointSchema()),
+    historyEndpoints: listOf(historyEndpointSchema()),
     rateLimits: rateLimitsSchema(),
   });
 }
@@ -230,9 +291,19 @@ interface EndpointFile {
   readonly unservedMethods?: ReadonlyArray<string>;
 }
 
+/** One provider of the chain's past, as the file gives it. */
+interface HistoryEndpointFile {
+  readonly name: string;
+  readonly http?: string;
+  readonly httpTemplate?: string;
+  readonly keyPage?: string;
+  readonly rateLimits?: RateLimitsFile;
+}
+
 /** One network, as the file gives it. */
 interface NetworkRpcFile {
   readonly endpoints: ReadonlyArray<EndpointFile>;
+  readonly historyEndpoints: ReadonlyArray<HistoryEndpointFile>;
   readonly rateLimits: RateLimitsFile;
 }
 
@@ -263,26 +334,62 @@ function rateLimitsOf(file: RateLimitsFile): RateLimits {
  * Refuses a list that names one endpoint twice, by name or by URL. Logs
  * and the page tell endpoints apart by name.
  *
- * @param entries - The network's endpoints.
- * @param network - The network, for the message.
+ * @param entries - The list's endpoints, each with its name and URL.
+ * @param list - The list's key, dotted, for the message.
  * @throws {ConfigError} When an entry repeats an earlier one.
  */
 function requireDistinct(
-  entries: ReadonlyArray<EndpointFile>,
-  network: string,
+  entries: ReadonlyArray<{ readonly name: string; readonly url: string }>,
+  list: string,
 ): void {
   for (const [index, entry] of entries.entries()) {
     const twin = entries.findIndex(
-      (other) => other.name === entry.name || other.http === entry.http,
+      (other) => other.name === entry.name || other.url === entry.url,
     );
     if (twin < index) {
       throw invalidValue(
         "rpc.json",
-        `${network}.endpoints[${index}]`,
-        `repeats ${network}.endpoints[${twin}]'s name or URL`,
+        `${list}[${index}]`,
+        `repeats ${list}[${twin}]'s name or URL`,
       );
     }
   }
+}
+
+/**
+ * Reads the providers of a network's past.
+ *
+ * @param entry - The network, as the file gives it.
+ * @param network - The network's key, for the message.
+ * @param limits - What an endpoint allows that gives no limits.
+ * @returns The providers, in failover order.
+ * @throws {ConfigError} When one is listed twice, or each needs a key.
+ *   The app would then have no past to read until a key is set.
+ */
+function historyEndpointsOf(
+  entry: NetworkRpcFile,
+  network: string,
+  limits: RateLimits,
+): ReadonlyArray<HistoryEndpointConfig> {
+  const list = `${network}.historyEndpoints`;
+  const read = entry.historyEndpoints.map((listed) => ({
+    name: listed.name,
+    url: listed.http ?? listed.httpTemplate ?? "",
+    keyPage: listed.keyPage ?? null,
+    limits:
+      listed.rateLimits === undefined
+        ? limits
+        : rateLimitsOf(listed.rateLimits),
+  }));
+  requireDistinct(read, list);
+  if (read.every(({ keyPage }) => keyPage !== null)) {
+    throw invalidValue(
+      "rpc.json",
+      list,
+      "must hold an endpoint that needs no key",
+    );
+  }
+  return read;
 }
 
 /**
@@ -309,19 +416,22 @@ export function loadRpcSettings(
   }
   /*- The schema checked every key but the shared ones as a network. */
   const entry = root[network] as NetworkRpcFile;
-  requireDistinct(entry.endpoints, network);
   const limits = rateLimitsOf(entry.rateLimits);
+  const endpoints = entry.endpoints.map((listed) => ({
+    name: listed.name,
+    url: listed.http,
+    limits:
+      listed.rateLimits === undefined
+        ? limits
+        : rateLimitsOf(listed.rateLimits),
+    unservedMethods: new Set(listed.unservedMethods ?? []),
+  }));
+  requireDistinct(endpoints, `${network}.endpoints`);
   return {
     network,
-    endpoints: entry.endpoints.map((listed) => ({
-      name: listed.name,
-      url: listed.http,
-      limits:
-        listed.rateLimits === undefined
-          ? limits
-          : rateLimitsOf(listed.rateLimits),
-      unservedMethods: new Set(listed.unservedMethods ?? []),
-    })),
+    endpoints,
+    historyEndpoints: historyEndpointsOf(entry, network, limits),
+    limits,
     heavyMethods: new Set(root.heavyMethods),
     failover: root.failover,
     requests: root.requests,

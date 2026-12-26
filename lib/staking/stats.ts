@@ -75,7 +75,9 @@ export interface StatsData {
   readonly stakerSizes: ReadonlyMap<Address, string>;
   /** How many stakers there are of each Sea Creature size. */
   readonly sizes: ReadonlyArray<SizeCount>;
-  /** When the read ended, in milliseconds since 1970. */
+  /** When the read began, in milliseconds since 1970. */
+  readonly beganAt: number;
+  /** When it ended. */
   readonly readAt: number;
 }
 
@@ -206,6 +208,12 @@ export interface StatsView {
    * the pool's past has not been read.
    */
   readonly activity: PoolActivity | null;
+  /**
+   * Whether that count is still to be brought up to date with these
+   * figures. The pool's past comes from other endpoints, and can take
+   * longer. The page then asks again sooner.
+   */
+  readonly activityBehind: boolean;
   /** Every open stake, oldest first, for the pool's timeline. */
   readonly timeline: ReadonlyArray<PoolSpanView>;
 }
@@ -296,6 +304,7 @@ export async function readStats(
   creatures: SeaCreatures,
   now: () => number,
 ): Promise<StatsData> {
+  const beganAt = now();
   const [snapshot, receiptRead, tokenRead] = await Promise.all([
     readSnapshot(chain, settings, shape, null),
     chain.programAccounts(settings.program, {
@@ -334,6 +343,7 @@ export async function readStats(
       labels: options.labels,
     }),
     sizes: sizeCounts(stakerSizes),
+    beganAt,
     readAt: now(),
   };
 }
@@ -584,6 +594,7 @@ export function statsViewOf(
       neighbors: options.neighbors,
     },
     activity,
+    activityBehind: activity === null || activity.readAt < data.beganAt,
     timeline: poolTimelineOf(snapshot, receipts),
   };
 }

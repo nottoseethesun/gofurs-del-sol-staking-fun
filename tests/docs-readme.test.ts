@@ -1,9 +1,9 @@
 /**
  * Tests that the README (`README.md`) holds what a newcomer needs,
- * and that it agrees with the files it speaks of: its banner image,
- * its Install section and the Prerequisites that section leads to,
- * its table of the settings files, and the address it says the app
- * opens at.
+ * and that it agrees with the files it speaks of: its banner image and
+ * the scene under it, its Install section and the Prerequisites that
+ * section leads to, its table of the settings files, and the address
+ * it says the app opens at.
  *
  * `docs-markdown.test.ts` holds the README's table of contents and
  * its links to the rules every document keeps. Nothing is written.
@@ -26,6 +26,9 @@ import {
 
 /** The README. */
 const README = "README.md";
+
+/** The section that tells the banner's scene, by its heading. */
+const SCENE = "Dusk on the Row";
 
 /** The image the README opens with. */
 const BANNER = "assets/images/banner-image.jpg";
@@ -122,6 +125,23 @@ describe("the README's opening", () => {
 
   test("the banner's file is in the repository", () => {
     assert.equal(docsPathKind(BANNER), "file");
+  });
+
+  test("the scene shows its first paragraph, and folds the rest away until a reader asks for it", () => {
+    const text = docsText(README);
+    const scene = docsSection(text, sectionNamed(text, SCENE)).trim();
+    const [first, opening, next] = scene.split("\n\n");
+    assert.match(first ?? "", /^It is evening in Monterey\b.*\.$/);
+    /*- `open` would unfold it, whatever its value. The empty lines after
+        the summary and before the end have GitHub read what is inside
+        as Markdown. */
+    assert.equal(
+      opening,
+      "<details>\n<summary>. . . Discover more about this scene</summary>",
+    );
+    assert.match(next ?? "", /^The burrow is the safe choice\b/);
+    assert.ok(scene.endsWith("January 1945)._\n\n</details>"));
+    assert.equal(scene.match(/<\/?(?:details|summary)\b/g)?.length, 4);
   });
 });
 

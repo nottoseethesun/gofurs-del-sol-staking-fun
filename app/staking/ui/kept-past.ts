@@ -8,44 +8,71 @@
  * that were connected (`lib/staking/kept-past.ts`).
  *
  * - **Handed over before each read.** Before the page asks for the
- *   Stats figures or for a wallet's stakes over time, it hands the
- *   app what it kept. The app takes it where it holds nothing yet, as
- *   after it was started again, and then lists only what is newer.
+ *   Stats figures, for a wallet's stakes over time or for a calendar
+ *   file, it hands the app what it kept. The app takes what reaches
+ *   further than what it holds, as after it was started again, and
+ *   then lists only what is newer.
  * - **Kept only once a read is over.** When a read of the past has
  *   ended, the page asks the app what is worth keeping, and writes
  *   it. Nothing is written part of the way through a read.
  * - **The app's to check, not the page's.** The page reads of a kept
- *   past only whose it is and when it was read. The app checks the
- *   rest each time it is handed back. A stored value of any other
- *   shape counts as nothing kept, and the next write replaces it.
+ *   past only what it is of, how far each part reaches, and when it
+ *   was read. The app checks the rest each time it is handed back. A
+ *   stored value of any other shape counts as nothing kept, and the
+ *   next write replaces it.
  * - **Small, by a budget.** The pasts of a set number of wallets are
  *   kept, the most recently seen first, and all of it within a set
  *   number of characters (`history.json`). What does not fit is let
  *   go, the wallet seen longest ago first. An app set to keep nothing
  *   removes what an earlier visit kept.
+ * - **Nothing kept is lost to a poorer reading.** What the app gives is
+ *   joined with what the storage holds, part by part: the one that
+ *   reaches further stays (`lib/staking/kept-join.ts`). So a reading
+ *   that a provider could not answer whole takes nothing away.
  * - **Another tab's writes are kept.** The storage is read again just
- *   before each write, and of two readings of one past the later one
- *   stays.
+ *   before each write, and joined in the same way.
  * - **Deleted in one tab, deleted for all.** Once the person deletes
- *   what is kept, the page writes nothing more until it is opened
- *   again. A page hears of a deletion made in another tab, and then
- *   does the same.
+ *   what is kept, the page writes nothing more. A page hears of a
+ *   deletion made in another tab, and then does the same. The
+ *   browser's news of it can come a moment late. So a page that had a
+ *   kept past, and finds none when it reads the storage again, takes
+ *   it for deleted.
+ * - **Taken back when a write crossed a deletion.** Until the news
+ *   comes, a browser can also show the page the value that was
+ *   deleted, and the page can write in that moment. So as it hears of
+ *   a deletion, the page removes what the storage holds, if that is
+ *   its own last write. What another page wrote is not its to remove.
+ * - **Stopped for one page only.** That a page stopped is held in its
+ *   memory, and never in the storage. So it ends with the page: once
+ *   reloaded or opened again, the page keeps the past as before.
  * - **Never needed.** With the storage full, switched off or emptied,
  *   the page works as before. The past is then read from the network.
+ * - **Never silent.** What was found, handed over, stored and deleted
+ *   is in the page's log, tagged `[stored]`, and so is what failed.
+ *
+ * `spec/stored-history.pml` checks the rules of writing, deleting and
+ * stopping in every order of events, in two tabs at once.
  *
  * @module
  */
 import { API_PATHS, type KeptBody } from "../../../lib/staking/api-paths.ts";
+import {
+  LAST_MOMENT,
+  further,
+  laterOf,
+  type Reaching,
+} from "../../../lib/staking/kept-join.ts";
 import type {
   HistoryView,
   KeptTakenView,
   KeptView,
 } from "../../../lib/staking/view-types.ts";
-import { getJson, isAbort, postJson } from "../../../lib/ui/api.ts";
+import { getJson, isAbort, logFailed, postJson } from "../../../lib/ui/api.ts";
 import type {
   BrowserStore,
   StoreOutcome,
 } from "../../../lib/ui/browser-store.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
 
 /** The key the kept past stands under in the browser's storage. */
 export const KEPT_KEY = "gofurs-del-sol-staking:past";
@@ -98,7 +125,8 @@ export interface KeptFacts {
   readonly outcome: StoreOutcome | null;
   /**
    * Whether what was kept has been deleted since the page was opened,
-   * in this tab or in another, so that the page writes nothing more.
+   * in this tab or elsewhere in this browser, so that the page writes
+   * nothing more.
    */
   readonly deleted: boolean;
 }
@@ -137,8 +165,8 @@ export interface PastKeeper {
   readonly facts: () => KeptFacts;
   /**
    * Deletes everything this browser keeps of the past. Nothing more
-   * is written from then on, until the page is opened again:
-   * otherwise the next read that ended would put it all back.
+   * is written from then on, until the page is reloaded or opened
+   * again: otherwise the next read that ended would put it all back.
    */
   readonly forget: () => StoreOutcome;
 }
@@ -161,6 +189,9 @@ export interface PastKeeperDeps {
 /** A store that keeps nothing. */
 const EMPTY: KeptStore = { pool: null, wallets: [] };
 
+/** What the log says of a page that stores nothing more. */
+const STOPPED = "this page stores nothing more until it is opened again";
+
 /** The keys of a store. A value with any other key is not one. */
 const STORE_KEYS: ReadonlySet<string> = new Set(["pool", "wallets"]);
 
@@ -182,7 +213,16 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
  * @returns Whether it may be.
  */
 function isKept(value: unknown): value is Kept {
-  return isRecord(value) && Number.isSafeInteger(value["at"]);
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { at } = value;
+  return (
+    typeof at === "number" &&
+    Number.isSafeInteger(at) &&
+    at >= 0 &&
+    at <= LAST_MOMENT
+  );
 }
 
 /**
@@ -221,6 +261,39 @@ export function storeOf(value: unknown): KeptStore {
 }
 
 /**
+ * Tells whether a store keeps nothing.
+ *
+ * @param store - The store.
+ * @returns Whether it keeps neither the pool's past nor a wallet's.
+ */
+function isEmpty(store: KeptStore): boolean {
+  return store.pool === null && store.wallets.length === 0;
+}
+
+/**
+ * Says what a store holds, for the log.
+ *
+ * @param store - The store.
+ * @returns Such as `the pool's past as of 2026-12-26T12:00:00.000Z, the
+ *   pasts of 2 wallets, 5625 characters`; `nothing` for an empty one.
+ */
+function storedText(store: KeptStore): string {
+  if (isEmpty(store)) {
+    return "nothing";
+  }
+  const { pool, wallets } = store;
+  const ofPool =
+    pool === null
+      ? "no past of the pool"
+      : `the pool's past as of ${new Date(pool.at).toISOString()}`;
+  const ofWallets =
+    wallets.length === 1
+      ? "the past of 1 wallet"
+      : `the pasts of ${wallets.length} wallets`;
+  return `${ofPool}, ${ofWallets}, ${JSON.stringify(store).length} characters`;
+}
+
+/**
  * Finds a wallet's kept past.
  *
  * @param store - The store.
@@ -234,15 +307,129 @@ export function walletIn(
   return store.wallets.find((kept) => kept.wallet === wallet) ?? null;
 }
 
+/** What says which pool a kept past is of. */
+const OF_POOL: ReadonlyArray<string> = ["genesis", "stakePool"];
+
+/** What says which wallet's past it is, and what counts its payments. */
+const OF_WALLET: ReadonlyArray<string> = [
+  "genesis",
+  "stakePool",
+  "rewardVaults",
+  "wallet",
+];
+
 /**
- * Tells whether a reading is later than the one kept.
+ * Tells whether two kept pasts are of the same thing.
  *
- * @param read - The reading.
- * @param kept - What is kept; `null` when nothing is.
- * @returns Whether it is.
+ * @param one - A kept past.
+ * @param other - Another.
+ * @param keys - What says what they are of.
+ * @returns Whether they agree in all of it.
  */
-function isLater(read: Kept, kept: Kept | null): boolean {
-  return kept === null || read.at > kept.at;
+function isAlike(one: Kept, other: Kept, keys: ReadonlyArray<string>): boolean {
+  return keys.every(
+    (key) => JSON.stringify(one[key]) === JSON.stringify(other[key]),
+  );
+}
+
+/**
+ * Tells whether a value says how far it reaches.
+ *
+ * @param value - Any value.
+ * @returns Whether it does, as a part of a kept past.
+ */
+function isReaching(value: unknown): value is Reaching {
+  if (!isRecord(value) || !isRecord(value["edge"])) {
+    return false;
+  }
+  const { slot, signatures } = value["edge"];
+  return Number.isSafeInteger(slot) && Array.isArray(signatures);
+}
+
+/** The part of a wallet's kept past that one stake number has. */
+type KeptPart = Reaching & {
+  /** The stake number. */
+  readonly number: number;
+};
+
+/**
+ * Tells whether a value may be a stake number's kept part.
+ *
+ * @param value - Any value.
+ * @returns Whether it may be.
+ */
+function isKeptPart(value: unknown): value is KeptPart {
+  return (
+    isReaching(value) && "number" in value && Number.isSafeInteger(value.number)
+  );
+}
+
+/**
+ * Lists the parts of a wallet's kept past.
+ *
+ * @param kept - The wallet's past; `null` when none is kept.
+ * @returns The part of each stake number. A list with a part of any
+ *   other shape counts as none.
+ */
+function partsOf(kept: Kept | null): ReadonlyArray<KeptPart> {
+  const numbers: unknown = kept?.["numbers"];
+  return Array.isArray(numbers) && numbers.every(isKeptPart) ? numbers : [];
+}
+
+/**
+ * Joins the pool's past as the app gives it with the stored one.
+ *
+ * @param given - What the app gives.
+ * @param stored - What is stored; `null` when nothing is.
+ * @param now - The present moment, in ms since 1970.
+ * @returns The one that reaches further, as of the later of the two.
+ */
+function joinedPool(given: Kept, stored: Kept | null, now: number): Kept {
+  if (
+    stored === null ||
+    !isAlike(given, stored, OF_POOL) ||
+    !isReaching(given) ||
+    !isReaching(stored)
+  ) {
+    return given;
+  }
+  const stays = further<Kept & Reaching>(given, stored) ?? given;
+  return { ...stays, at: laterOf(given.at, stored.at, now) };
+}
+
+/**
+ * Joins a wallet's past as the app gives it with the stored one.
+ *
+ * @param given - What the app gives.
+ * @param stored - What is stored; `null` when nothing is.
+ * @param now - The present moment, in ms since 1970.
+ * @returns For each stake number the part that reaches further, in
+ *   rising order of the numbers, as of the later of the two.
+ */
+function joinedWallet(
+  given: KeptOfWallet,
+  stored: KeptOfWallet | null,
+  now: number,
+): KeptOfWallet {
+  const held =
+    stored !== null && isAlike(given, stored, OF_WALLET) ? stored : null;
+  const parts = new Map(partsOf(given).map((item) => [item.number, item]));
+  /*- The given part comes first, so it stays where both reach as far. */
+  for (const item of partsOf(held)) {
+    parts.set(
+      item.number,
+      further(parts.get(item.number) ?? item, item) ?? item,
+    );
+  }
+  return held === null
+    ? given
+    : {
+        ...given,
+        at: laterOf(given.at, held.at, now),
+        numbers: [...parts.values()].sort(
+          (one, other) => one.number - other.number,
+        ),
+      };
 }
 
 /**
@@ -290,25 +477,29 @@ export function fitted(store: KeptStore, characters: number): KeptStore {
  * @param stored - What the storage holds now.
  * @param view - What the app gives to keep.
  * @param limits - How much may be kept.
- * @returns The store to write, within the limits. Of two readings of
- *   one past, the later stays.
+ * @param now - The present moment, in ms since 1970.
+ * @returns The store to write, within the limits. Two readings of one
+ *   past are joined, and the wallet the app gives stands first.
  */
 export function merged(
   stored: KeptStore,
   view: KeptView,
   limits: KeptLimits,
+  now: number,
 ): KeptStore {
-  const pool = isKept(view.pool) && isLater(view.pool, stored.pool);
-  const wallet =
-    isKeptOfWallet(view.wallet) &&
-    isLater(view.wallet, walletIn(stored, view.wallet.wallet));
   const next: KeptStore = {
-    pool: pool && isKept(view.pool) ? view.pool : stored.pool,
+    pool: isKept(view.pool)
+      ? joinedPool(view.pool, stored.pool, now)
+      : stored.pool,
     wallets: stored.wallets.slice(0, Math.max(0, limits.wallets)),
   };
   return fitted(
-    wallet && isKeptOfWallet(view.wallet)
-      ? withWallet(next, view.wallet, limits.wallets)
+    isKeptOfWallet(view.wallet)
+      ? withWallet(
+          next,
+          joinedWallet(view.wallet, walletIn(stored, view.wallet.wallet), now),
+          limits.wallets,
+        )
       : next,
     limits.characters,
   );
@@ -327,11 +518,18 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
   const available = deps.available && limits.characters > 0;
   if (deps.available && !available) {
     store.clear();
+    pageLog.info("[stored] the app is set to store nothing in this browser");
   }
   /*- What the storage held when it was last read or written. */
   let held = available ? storeOf(store.read()) : EMPTY;
+  if (available) {
+    pageLog.info(`[stored] found in this browser: ${storedText(held)}`);
+  }
+  /*- What this page wrote last; `null` when it wrote nothing. */
+  let written: KeptStore | null = null;
   let allowed = false;
-  /*- Whether what was kept was deleted, in this tab or in another. */
+  /*- Whether what was kept was deleted, in this tab or elsewhere in
+      this browser. It is never stored, so it ends with the page. */
   let deleted = false;
   let outcome: StoreOutcome | null = null;
 
@@ -340,9 +538,35 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
     allowed = false;
     deleted = true;
   };
+  /*- The browser's news that another page deleted what was kept. A
+      write of this page's may have crossed that deletion. */
+  const hearDeletion = (): void => {
+    if (
+      written !== null &&
+      JSON.stringify(store.read()) === JSON.stringify(written)
+    ) {
+      store.clear();
+      pageLog.info("[stored] this page's write crossed a deletion: removed");
+    }
+    pageLog.info(`[stored] deleted by another page; ${STOPPED}`);
+    stopKeeping();
+  };
   if (available) {
-    store.onCleared(stopKeeping);
+    store.onCleared(hearDeletion);
   }
+
+  /*- Reads the storage again. Where something was kept and nothing is
+      there now, it was deleted, and the browser's news of that may
+      still be on its way. */
+  const readAgain = (): void => {
+    const stored = store.read();
+    if (stored === null && !isEmpty(held)) {
+      pageLog.info(`[stored] found deleted; ${STOPPED}`);
+      stopKeeping();
+      return;
+    }
+    held = storeOf(stored);
+  };
 
   /*- Writes the store, with fewer wallets while the browser has no
       room for it. */
@@ -356,6 +580,11 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
     }
     if (ended === "kept") {
       held = cut;
+      written = cut;
+      pageLog.info(`[stored] stored: ${storedText(cut)}`);
+    } else {
+      const why = ended === "full" ? "no room is left" : "it was refused";
+      pageLog.warn(`[stored] nothing more was stored: ${why}`);
     }
     /*- A write that went through with less still had no room for
         all of it, and the person is told so. */
@@ -367,10 +596,7 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
     available,
     poolAt: held.pool === null ? null : held.pool.at,
     wallets: held.wallets.length,
-    characters:
-      held.pool === null && held.wallets.length === 0
-        ? 0
-        : JSON.stringify(held).length,
+    characters: isEmpty(held) ? 0 : JSON.stringify(held).length,
     limits,
     outcome,
     deleted,
@@ -383,22 +609,21 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
           ? API_PATHS.kept
           : `${API_PATHS.kept}?wallet=${encodeURIComponent(wallet)}`,
       );
+      /*- One step with no wait in it: the storage is read, added to
+          and written. So what another tab wrote meanwhile is kept. */
+      readAgain();
       /*- The person may have deleted what was kept meanwhile. */
       if (!allowed) {
         return;
       }
-      /*- One step with no wait in it: the storage is read, added to
-          and written. So what another tab wrote meanwhile is kept. */
-      const stored = storeOf(store.read());
-      const next = merged(stored, view, limits);
-      if (JSON.stringify(next) === JSON.stringify(stored)) {
-        held = stored;
-        return;
+      const next = merged(held, view, limits, Date.now());
+      if (JSON.stringify(next) !== JSON.stringify(held)) {
+        write(next);
       }
-      write(next);
-    } catch {
+    } catch (error) {
       /*- Nothing is kept this time. The next read that ends tries
           again. */
+      logFailed("[stored] nothing was stored this time", error);
     }
   };
 
@@ -414,6 +639,12 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
         ...(past === null ? {} : { walletPast: past }),
       };
       try {
+        pageLog.verbose(
+          `[stored] handed to the app: ${storedText({
+            pool: held.pool,
+            wallets: past === null ? [] : [past],
+          })}`,
+        );
         const taken = await postJson<KeptTakenView>(
           API_PATHS.kept,
           body,
@@ -424,6 +655,7 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
         if (isAbort(error)) {
           throw error;
         }
+        logFailed("[stored] the app did not take what is stored", error);
         return null;
       }
     },
@@ -438,13 +670,16 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
       allowed = !deleted;
     },
     facts: () => {
-      /*- Another tab may have written since. */
-      held = available ? storeOf(store.read()) : EMPTY;
+      /*- Another tab may have written, or deleted, since. */
+      if (available) {
+        readAgain();
+      }
       return factsOf();
     },
     forget: () => {
       const ended = store.clear();
       if (ended === "kept") {
+        pageLog.info(`[stored] deleted by the person; ${STOPPED}`);
         stopKeeping();
       }
       return ended;

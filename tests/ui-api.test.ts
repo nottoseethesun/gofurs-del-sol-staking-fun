@@ -7,7 +7,8 @@
  * the server's own sentence when it sent one, and a plain one when
  * the app could not be reached or its answer could not be read. A
  * call the page ended itself is not a failure, and is handed on as
- * the abort it is.
+ * the abort it is. Each call is one small step in the page's log, with
+ * no word of what a person may have typed.
  *
  * No request leaves this process. A stand-in takes the place of
  * `fetch` for the length of one call, and answers with a response of
@@ -16,15 +17,17 @@
  * @module
  */
 import assert from "node:assert/strict";
-import { afterEach, describe, mock, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import {
   ApiError,
   NOT_ANSWERING,
   getJson,
   isAbort,
+  logFailed,
   postJson,
   readJson,
 } from "../lib/ui/api.ts";
+import { pageLogged, type PageLine } from "./helpers/page-log.ts";
 
 /** One request the page sent. */
 interface Sent {
@@ -148,9 +151,28 @@ async function apiErrorOf(call: Promise<unknown>): Promise<ApiError> {
   return error;
 }
 
+/** What the page logged in the test under way. */
+let lines: ReadonlyArray<PageLine> = [];
+
+beforeEach(() => {
+  lines = pageLogged();
+});
+
 afterEach(() => {
   mock.restoreAll();
 });
+
+/**
+ * Lists what the page logged, without how long each call took.
+ *
+ * @returns Each line's level and text.
+ */
+function logged(): Array<readonly [string, string]> {
+  return lines.map(({ level, line }) => [
+    level,
+    line.replace(/, \d+ ms: /, ", <ms>: "),
+  ]);
+}
 
 describe("ApiError", () => {
   test("is an error with a message for the person and the answer's status", () => {
@@ -159,6 +181,12 @@ describe("ApiError", () => {
     assert.equal(error.name, "ApiError");
     assert.equal(error.message, "The pool takes no new stakes now.");
     assert.equal(error.status, 409);
+    assert.equal(error.cause, undefined);
+  });
+
+  test("has the error behind it as its cause, where there is one", () => {
+    const cause = new TypeError("fetch failed");
+    assert.equal(new ApiError(NOT_ANSWERING, 0, { cause }).cause, cause);
   });
 });
 
@@ -240,6 +268,8 @@ describe("readJson", () => {
     const error = await apiErrorOf(readJson(new Response(broken)));
     assert.match(error.message, UNREADABLE);
     assert.equal(error.status, 200);
+    assert.ok(error.cause instanceof TypeError);
+    assert.equal(error.cause.message, "terminated");
   });
 
   test("hands on the abort when the page ends the call while the answer is read", async () => {
@@ -294,10 +324,12 @@ describe("getJson", () => {
       const error = await apiErrorOf(getJson("/api/pool"));
       assert.equal(
         error.message,
-        "The app on this computer is not answering. Check that it is still running in its terminal window, then try again.",
+        "The app on this computer is not answering. Check that the window it runs in is still open, and start the app again if it is not. Then try again.",
       );
       assert.equal(error.message, NOT_ANSWERING);
       assert.equal(error.status, 0);
+      assert.ok(error.cause instanceof TypeError);
+      assert.equal(error.cause.message, "fetch failed");
     });
   });
 
@@ -317,6 +349,81 @@ describe("getJson", () => {
       assert.equal(isAbort(error), true);
       assert.ok(!(error instanceof ApiError));
     });
+  });
+});
+
+describe("a call, in the page's log", () => {
+  test("is one small step: its method, its path, how long it took, and the status", async () => {
+    await served(answering(200, {}), async () => {
+      await getJson("/api/app");
+      await postJson("/api/kept", { pool: null });
+    });
+    assert.deepEqual(logged(), [
+      ["debug", "[api] GET /api/app, <ms>: 200"],
+      ["debug", "[api] POST /api/kept, <ms>: 200"],
+    ]);
+  });
+
+  test("is logged without its query, which a person may have typed", async () => {
+    await served(answering(200, {}), async () => {
+      await getJson("/api/stats?wallet=a%20seed%20phrase&fresh=1");
+    });
+    assert.deepEqual(logged(), [["debug", "[api] GET /api/stats, <ms>: 200"]]);
+  });
+
+  test("never holds what was sent", async () => {
+    await served(answering(400, { error: "Refused." }), async () => {
+      await failureOf(postJson("/api/history-providers/key", { key: "typed" }));
+    });
+    assert.deepEqual(logged(), [
+      ["debug", "[api] POST /api/history-providers/key, <ms>: 400, Refused."],
+    ]);
+  });
+
+  test("says why, when the app did not answer", async () => {
+    await served(unreachable(), async () => {
+      await failureOf(getJson("/api/app"));
+    });
+    assert.deepEqual(logged(), [
+      [
+        "debug",
+        `[api] GET /api/app, <ms>: ${NOT_ANSWERING.slice(0, -1)}: fetch failed`,
+      ],
+    ]);
+  });
+
+  test("says so, when the page ended it", async () => {
+    const controller = new AbortController();
+    await served(silent(), async () => {
+      const reading = getJson("/api/overview", controller.signal);
+      controller.abort();
+      await failureOf(reading);
+    });
+    assert.deepEqual(logged(), [
+      ["debug", "[api] GET /api/overview, <ms>: the page ended it"],
+    ]);
+  });
+});
+
+describe("logFailed", () => {
+  test("warns of the app's refusal, and of its silence, with no stack", () => {
+    logFailed("[tx] not prepared", new ApiError("Nothing to claim.", 409));
+    logFailed(
+      "[tx] not prepared",
+      new ApiError("No answer.", 0, { cause: new TypeError("fetch failed") }),
+    );
+    assert.deepEqual(logged(), [
+      ["warn", "[tx] WARN not prepared: Nothing to claim."],
+      ["warn", "[tx] WARN not prepared: No answer: fetch failed"],
+    ]);
+  });
+
+  test("logs anything else as an error, with its stack: a fault of the page's", () => {
+    logFailed("[stats] not drawn", new TypeError("no such field"));
+    const [first, second] = (lines[0]?.line ?? "").split("\n");
+    assert.equal(lines[0]?.level, "error");
+    assert.equal(first, "[stats] ERROR not drawn: no such field");
+    assert.equal(second, "    TypeError: no such field");
   });
 });
 

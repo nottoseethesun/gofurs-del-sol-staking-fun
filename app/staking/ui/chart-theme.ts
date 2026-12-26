@@ -29,6 +29,8 @@ export interface ChartTheme {
   readonly text: string;
   /** A tooltip's leading line, and a number on a dark square. */
   readonly ink: string;
+  /** A value in US dollars. */
+  readonly usd: string;
   /** A tooltip's ground, and a number on a light square. */
   readonly dark: string;
   /** What a chart's marks lie on. */
@@ -85,7 +87,9 @@ interface TooltipFont {
 /**
  * How every tooltip looks. A tooltip has three parts: what is pointed
  * at, then its value, then what else is known of it. The value leads:
- * it alone is bold, in the strongest ink.
+ * it alone is bold, in the strongest ink. The two timelines of stakes
+ * have a value in US dollars too, bold in a color of its own
+ * (`timeline-chart.ts`).
  */
 export interface TooltipLook {
   readonly backgroundColor: string;
@@ -152,6 +156,7 @@ export function readTheme(): ChartTheme {
     grid: read("--gofurs-chart-grid"),
     text: read("--gofurs-chart-text"),
     ink: read("--gofurs-text"),
+    usd: read("--gofurs-usd"),
     dark: read("--gofurs-page"),
     surface: read("--gofurs-chart-surface"),
     heatNone: read("--gofurs-heat-none"),

@@ -12,7 +12,8 @@
  * of its own on the right.
  *
  * No reward is projected: the staking program schedules none
- * (`stake-facts.ts`).
+ * (`stake-facts.ts`). What a stake is worth in US dollars is said at
+ * today's prices, whatever its days are (`stake-worth.ts`).
  *
  * Pointing at any part of a stake lights the whole stake and shows its
  * tooltip. A click on it, or the stake's button under the chart, shows
@@ -30,7 +31,7 @@
  * @module
  */
 import { Chart } from "chart.js";
-import type { ChartConfiguration, Plugin, TooltipItem } from "chart.js";
+import type { ChartConfiguration, Plugin } from "chart.js";
 import type { MatrixDataPoint } from "chartjs-chart-matrix";
 import type {
   PoolView,
@@ -54,8 +55,8 @@ import {
   tipOf,
   type DrawnStakes,
   type PaidKnown,
-  type StakeTip,
 } from "./stake-facts.ts";
+import { WORTH_NOTE } from "./stake-worth.ts";
 import {
   FLAG_ROOM,
   OTHER_AXIS,
@@ -63,10 +64,13 @@ import {
   fitAxes,
   timelineAxes,
   timelineKey,
+  tipWriter,
   todayMarks,
   type Bar,
   type Frame,
   type MatrixSet,
+  type TimelineTip,
+  type TipItem,
 } from "./timeline-chart.ts";
 import {
   barPieces,
@@ -78,7 +82,7 @@ import {
   type Span,
 } from "./timeline-layout.ts";
 import { amountWords, type AmountWords } from "./timeline-rewards.ts";
-import { wholeTokens } from "./usd.ts";
+import { wholeTokens, type Prices } from "./usd.ts";
 
 /** What the timeline uses from the rest of the page. */
 export interface StakeTimelineDeps {
@@ -102,6 +106,8 @@ export interface StakeTimelineData {
   readonly stakes: ReadonlyArray<StakeSpanView>;
   /** The chain's clock, in milliseconds since 1970. */
   readonly now: number;
+  /** Today's prices. */
+  readonly prices: Prices;
 }
 
 /** The timeline of a wallet's stakes. */
@@ -167,20 +173,18 @@ const PAID_NOTES: Readonly<Record<PaidKnown, string>> = {
   all: "",
   some:
     "What some of the stakes were paid is not read yet: of those, the " +
-    "chart shows only what they may claim now.",
+    "chart shows only what the open ones may claim now.",
   none:
     "What the stakes were paid is not read yet, so the chart shows " +
     "only what they may claim now.",
 };
 
 /**
- * What a stake's tooltip says of how to see the stake in full, in
- * lines short enough for the tooltip of a narrow chart.
+ * What a stake's tooltip says of how to see the stake in full. It is
+ * one short line: a tooltip can be no larger than the chart, which is
+ * low, and narrow on a phone.
  */
-const CHOOSE_HINT: ReadonlyArray<string> = [
-  "Click or tap to see it in full,",
-  "under the chart",
-];
+const CHOOSE_HINT = "Click or tap for more, below";
 
 /** What the chart says for a wallet that never staked. */
 const NO_STAKES = "This wallet has made no stake.";
@@ -199,6 +203,7 @@ export function noteOf(drawn: DrawnStakes): string {
       ? []
       : [`A pin at a bar's end is the ${symbol} its stake earned.`]),
     PAID_NOTES[paidKnown(drawn)],
+    WORTH_NOTE,
   ]
     .filter((sentence) => sentence !== "")
     .join(" ");
@@ -260,7 +265,7 @@ export function barsOf(shown: Shown): Array<Bar> {
  * @returns What the chart shows.
  */
 export function shownOf(data: StakeTimelineData, marks: TokenMarks): Shown {
-  const drawn = drawnStakes(data.pool, data.stakes, data.now);
+  const drawn = drawnStakes(data.pool, data.stakes, data.now, data.prices);
   const spans = spansOf(drawn);
   const otherDecimals = drawn.places.otherToken?.decimals ?? 0;
   return {
@@ -269,7 +274,9 @@ export function shownOf(data: StakeTimelineData, marks: TokenMarks): Shown {
     pieces: barPieces(spans),
     pins: pinsOf(
       spans,
-      drawn.stakes.map((facts) => wholeTokens(facts.other, otherDecimals)),
+      drawn.stakes.map((facts) =>
+        wholeTokens(facts.other ?? 0n, otherDecimals),
+      ),
     ),
     words: amountWords(marks, data.pool, drawn.places),
   };
@@ -298,6 +305,31 @@ export function frameOf(shown: Shown): Frame {
         ? null
         : { title: `${symbol} ${earnedWord(drawn)}`, top: tallest.height },
   };
+}
+
+/** What the button of one stake says, under the chart. */
+export interface StakeButton {
+  /** The stake, told from every other. */
+  readonly key: string;
+  /** Its name. */
+  readonly name: string;
+  /** Whether the button adds that the stake is unstaked. */
+  readonly ended: boolean;
+}
+
+/**
+ * Lists what the stakes' buttons say. The buttons are made anew only
+ * when this has changed.
+ *
+ * @param drawn - The stakes of a draw.
+ * @returns A button for each stake, in the stakes' order.
+ */
+export function buttonsOf(drawn: DrawnStakes): Array<StakeButton> {
+  return drawn.stakes.map((facts) => ({
+    key: keyOf(facts.stake),
+    name: facts.name,
+    ended: facts.state === "unstaked",
+  }));
 }
 
 /**
@@ -360,8 +392,8 @@ export function createStakeTimeline(deps: StakeTimelineDeps): StakeTimeline {
   /*- The place of the stake whose button has the focus; `null` when
       none has. Its bar is lit like one that is pointed at. */
   let focused: number | null = null;
-  /*- The stakes' buttons, and the stakes they were made for, as text.
-      Buttons whose stakes are the same are left alone. */
+  /*- The stakes' buttons, and what they say, as text. Buttons that say
+      the same are left alone. */
   let buttons: ReadonlyArray<HTMLButtonElement> = [];
   let listed = "";
 
@@ -434,7 +466,7 @@ export function createStakeTimeline(deps: StakeTimelineDeps): StakeTimeline {
     detail.show(
       shown === null || facts === undefined
         ? null
-        : detailOf(facts, shown.drawn.pool, info.tokenText),
+        : detailOf(facts, shown.drawn, info.tokenText),
     );
   };
   /*- Chooses a stake, or lets go of the one chosen when it is chosen
@@ -454,7 +486,7 @@ export function createStakeTimeline(deps: StakeTimelineDeps): StakeTimeline {
     const mark = set < PIN_SETS ? shown.pins[at] : shown.pieces[at];
     return mark?.span ?? null;
   };
-  const tipAt = (item: TooltipItem<"matrix"> | undefined): StakeTip | null => {
+  const tipAt = (item: TipItem | undefined): TimelineTip | null => {
     const stake = stakeOf(item?.datasetIndex, item?.dataIndex);
     const facts = stake === null ? undefined : shown?.drawn.stakes[stake];
     if (shown === null || facts === undefined) {
@@ -463,7 +495,7 @@ export function createStakeTimeline(deps: StakeTimelineDeps): StakeTimeline {
     const tip = tipOf(facts, shown.drawn, shown.words);
     return stake === chosen
       ? tip
-      : { ...tip, more: [...tip.more, ...CHOOSE_HINT] };
+      : { ...tip, more: [...tip.more, CHOOSE_HINT] };
   };
   /*- Chart.js keeps the mark the pointer is on. After each event it
       has handled, this lights the whole stake of that mark, and puts
@@ -508,11 +540,7 @@ export function createStakeTimeline(deps: StakeTimelineDeps): StakeTimeline {
         tooltip: {
           ...tooltipLook(theme),
           filter: (_item, at) => at === 0,
-          callbacks: {
-            title: (items) => [...(tipAt(items[0])?.title ?? [])],
-            label: (item) => tipAt(item)?.lead ?? "",
-            footer: (items) => [...(tipAt(items[0])?.more ?? [])],
-          },
+          callbacks: tipWriter(theme, tipAt),
         },
       },
       scales: timelineAxes(theme, info.tokenText),
@@ -528,8 +556,9 @@ export function createStakeTimeline(deps: StakeTimelineDeps): StakeTimeline {
     focused = stake;
     chart.update("none");
   };
-  const listButtons = (stakes: DrawnStakes["stakes"]): void => {
-    const text = stakes.map((facts) => keyOf(facts.stake)).join(" ");
+  const listButtons = (drawn: DrawnStakes): void => {
+    const wanted = buttonsOf(drawn);
+    const text = JSON.stringify(wanted);
     if (text === listed) {
       return;
     }
@@ -537,18 +566,15 @@ export function createStakeTimeline(deps: StakeTimelineDeps): StakeTimeline {
     /*- A person who stands on a stake's button stays on that stake:
         its button among those made here takes the focus. */
     const stays = focused;
-    buttons = stakes.map((facts, at) => {
+    buttons = wanted.map(({ name, ended }, at) => {
       const button = cloneTemplate(
         "gofurs-timeline-stake-template",
         HTMLButtonElement,
       );
-      part(button, "name", HTMLSpanElement).textContent = facts.name;
+      part(button, "name", HTMLSpanElement).textContent = name;
       /*- The button's own markup says that a stake is unstaked. Every
           other place that names a stake has its state beside it. */
-      setVisible(
-        part(button, "ended", HTMLSpanElement),
-        facts.state === "unstaked",
-      );
+      setVisible(part(button, "ended", HTMLSpanElement), ended);
       button.addEventListener("click", () => {
         choose(at);
         chart.update("none");
@@ -601,7 +627,7 @@ export function createStakeTimeline(deps: StakeTimelineDeps): StakeTimeline {
       figure.setEmpty(stakes.length === 0 ? NO_STAKES : null);
       figure.setLegend(keyItems(next, info.tokenText));
       figure.setTable(tableOf(next.drawn, next.words, info, TITLE));
-      listButtons(stakes);
+      listButtons(next.drawn);
       setVisible(choices, stakes.length > 0);
       showChosen();
     },

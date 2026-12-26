@@ -1,16 +1,17 @@
 /**
  * Entry point for `npm run test:folders-kept`, which `npm run check`
  * runs in place of `npm run test`. It runs the tests, held to leave
- * `config/` as they found it. See CLAUDE.md, "Testing".
+ * `config/` as they found it. See docs/claude/CLAUDE-TESTING.md,
+ * "Production File Protection".
  *
  * A test that writes one of the paths can fail another test reading it.
  * A moment's write is enough. Outside the gate, such a test would also
  * leave the owner's own overrides changed. A reading of the tests'
  * sources cannot see every way a test can write. So this command
  * compares what the paths hold before the tests and after them
- * (`snapshot.ts`). The tests run through `npm run test`, the one
- * place that says how. The paths kept, the help and the exit codes are
- * in `cli.ts`.
+ * (`snapshot.ts`). The tests run through `npm run test:coverage`, which
+ * also fails when they run too little of the code. The paths kept, the
+ * help and the exit codes are in `cli.ts`.
  *
  * @module
  */
@@ -18,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { writeLine } from "../../lib/log/log-line.ts";
 import { folderReader } from "../../lib/storage/repository-files.ts";
-import { EXIT, KEPT, buildCommand } from "./cli.ts";
+import { EXIT, KEPT, TESTS, buildCommand } from "./cli.ts";
 import { changes, snapshot } from "./snapshot.ts";
 
 /** The repository's root directory. */
@@ -33,7 +34,7 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 function check(): number {
   const reader = folderReader(ROOT);
   const before = KEPT.map(({ path, skip }) => snapshot(path, skip, reader));
-  const tests = spawnSync("npm", ["run", "test"], {
+  const tests = spawnSync("npm", ["run", TESTS], {
     cwd: ROOT,
     stdio: "inherit",
   });
@@ -47,7 +48,8 @@ function check(): number {
     changed.length === 0
       ? "[folders-kept] config/ holds what it held before the tests"
       : "[folders-kept] the tests changed what no test may: a test points " +
-          "the code at a temp folder of its own instead (CLAUDE.md, Testing)",
+          "the code at a temp folder of its own instead " +
+          "(docs/claude/CLAUDE-TESTING.md)",
   );
   if (tests.error !== undefined || tests.status !== 0) {
     return EXIT.failed;

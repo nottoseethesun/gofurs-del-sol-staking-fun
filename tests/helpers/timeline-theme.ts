@@ -33,6 +33,7 @@ export function chartTheme(
     grid: "grid",
     text: "text",
     ink: "ink",
+    usd: "usd",
     dark: "dark",
     surface: "surface",
     heatNone: "heat-none",

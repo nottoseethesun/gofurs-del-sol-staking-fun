@@ -27,7 +27,9 @@ import { isLogoAddress } from "../lib/token-logo/saved-logo.ts";
 const EXPECTED: ReadonlyArray<readonly [string, string, string]> = [
   ["/", "index.html", "text/html; charset=utf-8"],
   ["/app.js", "app.js", "text/javascript; charset=utf-8"],
+  ["/apple-touch-icon.png", "apple-touch-icon.png", "image/png"],
   ["/disclosure.html", "disclosure.html", "text/html; charset=utf-8"],
+  ["/favicon.ico", "favicon.ico", "image/x-icon"],
   ["/favicon.svg", "favicon.svg", "image/svg+xml"],
   ["/styles.css", "styles.css", "text/css; charset=utf-8"],
   ["/token-logo.png", "token-logo.png", "image/png"],
@@ -45,7 +47,7 @@ function textOf(bytes: Uint8Array): string {
 }
 
 describe("the addresses the app serves", () => {
-  test("are these seven and no other, each with its own file and type", () => {
+  test("are these nine and no other, each with its own file and type", () => {
     const served = [...SERVED.entries()]
       .map(([address, { file, type }]) => [address, file, type] as const)
       .sort(([one], [other]) => (one < other ? -1 : 1));
@@ -85,9 +87,15 @@ describe("the page's files", () => {
     }
   });
 
-  test("the stylesheet and the icon are read from the app's own folder", async () => {
+  test("the stylesheet and the icon's files are read from the app's own folder", async () => {
     const files = appFiles();
-    assert.ok((await files.read("styles.css")).length > 0);
+    for (const name of [
+      "styles.css",
+      "favicon.ico",
+      "apple-touch-icon.png",
+    ] as const) {
+      assert.ok((await files.read(name)).length > 0, name);
+    }
     assert.match(textOf(await files.read("favicon.svg")), /^<svg[\s>]/);
   });
 

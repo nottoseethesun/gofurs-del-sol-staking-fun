@@ -1,4 +1,4 @@
-# Gofurs del Sol Staking
+# Gofurs del Sol Staking Fun
 
 ![Dusk on the Row
 It is evening in Monterey, and the canneries have shut down for the night. The light is on in Lee Chong's grocery. In the vacant lot next door, weeds have grown up through a scatter of rusted pipe, and among them a gopher stands half out of his burrow.
@@ -14,6 +14,9 @@ Imagined scene based on Chapter 31 of Cannery Row by John Steinbeck (New York: T
 ## Dusk on the Row
 
 It is evening in Monterey, and the canneries have shut down for the night. The light is on in Lee Chong's grocery. In the vacant lot next door, weeds have grown up through a scatter of rusted pipe, and among them a gopher stands half out of his burrow.
+
+<details>
+<summary>. . . Discover more about this scene</summary>
 
 The burrow is the safe choice, and he built it well. The soil is firm, so the walls hold. The chambers are as dry and square as a bank vault, and the seed is stacked in even rows. At the entrance, a weathered sign promises that if the burrow ever caves in, his seed will be replaced, count for count. No cat hunts here, and no one sets traps. On the storeroom wall he has scratched a tally for each season, and the tally has never fallen.
 
@@ -33,12 +36,14 @@ The gopher's dilemma is that of anyone choosing between traditional finance and 
 
 _Imagined scene based on Chapter 31 of_ Cannery Row _by John Steinbeck (New York: The Viking Press, January 1945)._
 
+</details>
+
 ## Overview
 
 [![CI](https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/actions/workflows/ci.yml?query=branch%3Amain)
 [![Security Audit](https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/actions/workflows/security-audit.yml/badge.svg?branch=main)](https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/actions/workflows/security-audit.yml?query=branch%3Amain)
 
-Gofurs del Sol Staking is a web page for the staking pool of the
+Gofurs del Sol Staking Fun is a self-hosted Web app for the staking pool of the
 [Gofurs del Sol](https://solscan.io/token/4xnxNjLkeVoJEAUFjj5xTvkdTLGYHtrdyyXThGDFhwmr)
 token (`$gofurs`) on Solana. You run it on your own computer, and open it
 in your own browser. With it you can:
@@ -54,9 +59,9 @@ in your own browser. With it you can:
 - **Read the pool's Stats**: what is staked and for how long, when it
   unlocks, the largest stakers, and two heat maps of the largest holders.
 
-It is self-custodial and self-hosted. Your wallet stays in your browser's
-wallet extension, which shows you each transaction and signs it itself.
-The app never sees a key. It listens on your own computer only, charges no
+It is self-custodial. Your wallet stays in your browser's wallet extension,
+which shows you each transaction and signs it itself. The app never sees a
+key. It listens on your own computer only, charges no
 fee, and keeps no account of you. Every part of the page explains itself:
 a circle-i beside each figure and each choice opens what it means, and the
 [User Manual](#user-manual) covers the rest.
@@ -76,13 +81,18 @@ It runs only as a download: there is no hosted copy.
   - [From npm (Recommended)](#from-npm-recommended)
   - [From Source](#from-source)
 - [Run](#run)
+  - [Commandline](#commandline)
 - [Update](#update)
 - [Uninstall](#uninstall)
 - [Configure](#configure)
+- [Troubleshooting](#troubleshooting)
+  - [Where the Logs Are](#where-the-logs-are)
+  - [No Icon on the Desktop](#no-icon-on-the-desktop)
 - [User Manual](#user-manual)
 - [How It Works](#how-it-works)
 - [Develop](#develop)
   - [The Gate](#the-gate)
+  - [The Install Test](#the-install-test)
   - [The Concurrency Models](#the-concurrency-models)
   - [Releases](#releases)
 - [License](#license)
@@ -232,21 +242,26 @@ The install ends by building the app: it bundles the page, and it fetches
 the coin's logo, which the page shows in front of each `$gofurs` amount.
 The logo comes from the address in `config/defaults/token-logo.json`. If
 it cannot be fetched, the install still succeeds, and the page writes
-`$gofurs` instead.
+`$gofurs` instead. Then it puts an icon on your desktop that starts the
+app.
 
 `--allow-scripts` is what lets that build run. npm 12 and newer run no
 package's build step unless told that they may, and the option names
 this app alone. Without it the app still installs and runs: the page
-comes built in the package, and it writes `$gofurs` where the logo would
-be. An older npm runs the build without being asked, and only warns that
-it does not know the option.
+comes built in the package, it writes `$gofurs` where the logo would be,
+and no icon is made. npm may also warn that `esbuild`, a package the app
+uses, has an install script of its own. The app does not need that
+script, so there is nothing to do.
 
 Then [run](#run) it.
 
 ### From Source
 
 This way suits anyone who wants to read or change the code. It needs
-`git`, and Linux or macOS (on Windows, use WSL).
+Linux or macOS (on Windows, use WSL), and `git`. If `git --version` says
+the command is not found, get it first: with `sudo apt install -y git` on
+Debian and Ubuntu, `sudo dnf install -y git` on Fedora and Red Hat, and
+`brew install git` on macOS. Then:
 
 ```bash
 git clone https://github.com/nottoseethesun/gofurs-del-sol-staking-fun.git
@@ -256,106 +271,177 @@ npm run build    # the build step by itself: the page, and the coin's logo
 npm start        # serves the app
 ```
 
-`npm install` runs the build once it is done, so the second command is
+`npm install` runs the build once it is done, so `npm run build` is
 there for later: run it after you change the page's code or a setting, or
 to fetch the coin's logo again.
 
+An install from source puts no icon on your desktop by itself. This
+command makes one, which starts the app from this folder:
+
+```bash
+npm run desktop-icon
+```
+
 ## Run
 
-Installed from npm:
+**Open the icon** "Gofurs del Sol Staking Fun" on your desktop. The
+install put it there, and on Linux in the applications menu as well. A
+window opens in which the app runs, and the app's page opens in your
+default browser.
+
+The icon opens the page whether or not the app runs already. One copy of
+the app runs at a time: if it runs already, the icon opens that copy's
+page once more, and starts no second one.
+
+If your wallet is in another browser, open the same address there:
+<http://127.0.0.1:4747>, unless you [configure](#configure) another port.
+Read the Disclosure, acknowledge it, and connect your wallet.
+
+**To stop the app**, close its window. A transaction that is already on
+its way still lands or expires on the network by itself; your wallet's
+history shows which.
+
+Some Linux desktops open a new icon only once you have allowed it to
+start a program: right-click the icon, then choose _Allow Launching_.
+
+### Commandline
+
+The app starts from a terminal too. Installed from npm:
 
 ```bash
 gofurs-del-sol-staking-fun
 ```
 
-From source, in the project's folder:
+Alternatively, if you are instead working from a git checkout (e.g.,
+from source), then from the project's top-level directory:
 
 ```bash
 npm start
 ```
 
-The app prints the address to open, which is <http://127.0.0.1:4747>
-unless you [configure](#configure) another port. Open it in the browser
-that has your wallet. Read the Disclosure, acknowledge it, and connect
-your wallet.
+The app prints the address to open. Open it in the browser that has your
+wallet. **Ctrl+C** in the terminal stops the app, and so does closing the
+terminal.
 
-**Ctrl+C** in the terminal stops the app. A transaction that is already on
-its way still lands or expires on the network by itself; your wallet's
-history shows which.
+Started while it runs already, the app starts no second copy. It says at
+which address it runs, notes that in [its log](#where-the-logs-are), and
+ends.
 
-| Option                 | What it does                                              |
-| ---------------------- | --------------------------------------------------------- |
-| `--port <number>`      | Listens on this port instead of the configured one.       |
-| `--overrides <folder>` | Reads your [setting overrides](#configure) from a folder. |
-| `--help`               | Lists the options.                                        |
-| `--version`            | Prints the app's version.                                 |
+| Option                           | What it does                                                                                         |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `--open`                         | Opens the page in your default browser, as the icon does.                                            |
+| `--port <number>`                | Listens on this port instead of the configured one.                                                  |
+| `--overrides <folder>`           | Reads your [setting overrides](#configure) from a folder.                                            |
+| `--data <folder>`                | Keeps all that the app writes in this folder, instead of [the usual ones](#uninstall).               |
+| `--log-file [path]`              | Keeps the log in this file, and the error log beside it, instead of [as usual](#where-the-logs-are). |
+| `--delete-pre-existing-log-file` | Deletes the log of the earlier runs, once the app runs.                                              |
+| `-v`, `--verbose`                | Logs each small step too, such as a request.                                                         |
+| `--help`                         | Lists the options.                                                                                   |
+| `--version`                      | Prints the app's version.                                                                            |
 
 From source, options go after `--`, as in `npm start -- --port 5050`.
 
+A second copy can run beside the first in one case: when `--data` gives it
+a folder of its own, and `--port` a port of its own.
+
 ## Update
 
-Installed from npm, install again. It replaces the app and builds it
-anew:
+In the app, _Help_, then _Check for Updates_, says whether a newer version
+is out. The app never updates itself. Stop it before you update it.
+
+Installed from npm, install again. It replaces the app, builds it anew,
+and puts its icon back on your desktop. On macOS and Windows:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest
 ```
 
-From source:
+On Linux:
+
+```bash
+sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest
+```
+
+From source, in the project's top-level directory:
 
 ```bash
 git pull
 npm install
 ```
 
-The app keeps nothing on disk between runs but your setting overrides, and
-an update leaves those alone. Its page keeps one thing in your browser: a
-part of the network's public past, stored for faster loading (see
-_Stored History_ in the User Manual). A newer version that stores it in
-another form passes over what an older one stored, and reads the past from
-the network once more.
+An update leaves alone what is yours: your setting overrides, what you set
+in the app's own menu, and the logs. The app's page also keeps one thing in
+your browser: a part of the network's public past, stored for faster
+loading (see _Stored History_ in the User Manual). A newer version that
+stores it in another form passes over what an older one stored, and reads
+the past from the network once more.
 
 ## Uninstall
 
-Installed from npm:
+Installed from npm. On macOS and Windows:
 
 ```bash
 npm uninstall --global gofurs-del-sol-staking-fun
 ```
 
+On Linux:
+
+```bash
+sudo npm uninstall --global gofurs-del-sol-staking-fun
+```
+
 From source, delete the project's folder.
 
-Either way, the history that the page stored in your browser stays there.
-Delete it first under _Settings_, then _Stored History_, or afterward in
-the browser's own settings, under the data of the site `127.0.0.1`.
+Only the app itself is removed by that. What is left is for you to delete:
+
+- **The icon** on your desktop. On Linux there is a second one, in the
+  applications menu:
+  `~/.local/share/applications/Gofurs del Sol Staking Fun.desktop`.
+- **The app's data folder.** It holds what you set in the app's own menu
+  (`settings.json`), which can include your key to an rpc service. It also
+  holds a note that the app runs (`running.json`), while it does. It is
+  `~/.local/share/gofurs-del-sol-staking-fun/` on Linux,
+  `~/Library/Application Support/gofurs-del-sol-staking-fun/` on macOS, and
+  `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Data\` on Windows.
+- **The logs**: [Where the Logs Are](#where-the-logs-are) gives their
+  folder.
+- **The history that the page stored in your browser.** Delete it before
+  you uninstall, under _Settings_, then _Stored History_, or afterward in
+  the browser's own settings, under the data of the site `127.0.0.1`.
 
 ## Configure
 
-The app works as installed. Every setting is in a JSON file under
-`config/defaults/`, one file for each concern, and each file's `_about`
-says what its settings mean:
+The app works as installed. Two things are set in the app itself, in its
+_Settings_ menu: the services it reads the network's past from (_History
+Providers_), and how often it asks for the prices in US dollars.
 
-| File                | What it sets                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `server.json`       | The port the app listens on. The host is always this computer.                          |
-| `rpc.json`          | The Solana rpc endpoints, in failover order, and their pacing.                          |
-| `staking.json`      | The staking pool, its tokens, the Buy link, and the burn addresses.                     |
-| `chains.json`       | The networks, and how a wallet and the price service name them.                         |
-| `explorers.json`    | The block explorer the page links to.                                                   |
-| `transactions.json` | How a transaction is budgeted, sent and followed.                                       |
-| `page.json`         | How often the page reads the pool again, the lock-ups it offers, and how long it waits. |
-| `prices.json`       | How US dollar prices are asked for, and how old a price may be.                         |
-| `history.json`      | How far back the past is read, and how much of it the page stores in the browser.       |
-| `stats.json`        | How the Stats section is cut, how many wallets it lists, and how long it is kept.       |
-| `calendar.json`     | When a calendar reminder is set before a stake unlocks.                                 |
-| `token-logo.json`   | Where the coin's logo is fetched from, and the text used without it.                    |
-| `spin.json`         | How much memory the concurrency checks may use.                                         |
+Every other setting is in a JSON file under `config/defaults/`, one file
+for each concern, and each file's `_about` says what its settings mean:
+
+| File                | What it sets                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| `server.json`       | The port the app listens on. The host is always this computer.                           |
+| `rpc.json`          | The Solana rpc endpoints and the history providers, in failover order, and their pacing. |
+| `staking.json`      | The staking pool, its tokens, the Buy link, and the burn addresses.                      |
+| `chains.json`       | The networks, and how a wallet and the price service name them.                          |
+| `explorers.json`    | The block explorer the page links to.                                                    |
+| `transactions.json` | How a transaction is budgeted, sent and followed.                                        |
+| `page.json`         | How often the page reads the pool again, the lock-ups it offers, and how long it waits.  |
+| `prices.json`       | How US dollar prices are asked for, and how old a price may be.                          |
+| `history.json`      | How far back the past is read, and how much of it the page stores in the browser.        |
+| `stats.json`        | How the Stats section is cut, how many wallets it lists, and how long it is kept.        |
+| `calendar.json`     | When a calendar reminder is set before a stake unlocks.                                  |
+| `token-logo.json`   | Where the coin's logo is fetched from, and the text used without it.                     |
+| `logging.json`      | Whether the log is kept in a file, the two logs' names, and how large each may grow.     |
+| `updates.json`      | Where the app looks for a newer version of itself.                                       |
+| `spin.json`         | How much memory the concurrency checks may use.                                          |
 
 Never edit a default. To change a setting, write a file of the same name
 that holds only what you change. Where it goes depends on the install:
 
 - **Installed from npm:** in a folder of your own, named when you start
-  the app: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`.
+  the app: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`. The
+  icon names no folder, so start the app from a terminal to use it.
 - **From source:** in `config/overrides/`, which git ignores.
 
 For example, to use an rpc endpoint of your own first, with the public
@@ -373,7 +459,17 @@ ones behind it, write `rpc.json` in that folder:
       { "name": "My endpoint", "http": "https://example.invalid/my-api-key" },
       {
         "name": "Solana Foundation public rpc",
-        "http": "https://api.mainnet-beta.solana.com"
+        "http": "https://api.mainnet.solana.com"
+      },
+      {
+        "name": "PublicNode",
+        "http": "https://solana-rpc.publicnode.com",
+        "unservedMethods": ["getProgramAccounts", "getTokenLargestAccounts"]
+      },
+      {
+        "name": "Pocket Network",
+        "http": "https://solana.api.pocket.network",
+        "unservedMethods": ["getProgramAccounts", "getTokenLargestAccounts"]
       }
     ]
   }
@@ -385,6 +481,59 @@ an endpoint that serves `getProgramAccounts`. Many free endpoints refuse
 it. [config/README.md](config/README.md) has the rules for merging, and
 every setting.
 
+## Troubleshooting
+
+The app says what is wrong in a sentence, on its page or in its window. The
+User Manual's
+[Troubleshooting](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#troubleshooting)
+covers each such sentence, and what to do about it.
+
+### Where the Logs Are
+
+The app's server keeps two logs on your computer. The icon and the command
+`gofurs-del-sol-staking-fun` start the same app, so the logs are the same
+two files for both:
+
+| System  | The regular log                                                                | The error log                                             |
+| ------- | ------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| Linux   | `~/.local/state/gofurs-del-sol-staking-fun/gofurs-del-sol-staking-fun.log`     | `~/.local/state/gofurs-del-sol-staking-fun/error.log`     |
+| macOS   | `~/Library/Logs/gofurs-del-sol-staking-fun/gofurs-del-sol-staking-fun.log`     | `~/Library/Logs/gofurs-del-sol-staking-fun/error.log`     |
+| Windows | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Log\gofurs-del-sol-staking-fun.log` | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Log\error.log` |
+
+Started from source, by `npm start` or by a checkout's own icon, the app
+keeps them in the project's folder: `logs/gofurs-del-sol-staking-fun.log`
+and `logs/error.log`.
+
+- **The regular log** has every line that the app writes in its window,
+  each with its time. Every start adds to it. At 5 MB it is renamed, with
+  `.old` in its name, and a new one is begun.
+- **The error log** has the errors alone: why a start failed, and what went
+  wrong in a way the app was not made for, with the place in the code. A
+  start that succeeds takes out the errors of the earlier runs. While
+  nothing has gone wrong, there is no such file.
+
+The first lines that the app writes at each start name both files, whole.
+Read a log before you send it to anyone: it names the wallets you connected
+and what you staked with them. It never holds a key.
+
+The page has a log of its own, in your browser's console. The User Manual
+says
+[how to open it](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#trouble-page-log).
+
+### No Icon on the Desktop
+
+These are the usual reasons:
+
+- The install ran without `--allow-scripts`. [Install](#install) again,
+  with it.
+- Your account has no desktop folder, as on a server. Start the app from
+  the [commandline](#commandline).
+- You installed from source. `npm run desktop-icon` makes an icon.
+
+npm shows nothing of what an app's build step says. To see it, install
+again with `--foreground-scripts` added to the command: one of its lines,
+which begins `[icon]`, says where the icon went, or why there is none.
+
 ## User Manual
 
 The User Manual explains every part of the page, and how staking works:
@@ -395,8 +544,8 @@ message means. Two of its sections answer most questions:
   covers the share rate, which does not ratchet: the same lock-up gives the
   same shares for the same tokens at any time. It also covers penalties,
   of which the staking program has none.
-- **Frequently Asked Questions** gives short answers on staking, fees and
-  penalties, each with a link to the full account.
+- **Frequently Asked Questions (FAQ)** gives short answers on staking,
+  fees and penalties, each with a link to the full account.
 
 The manual's account of how staking works, and the figures the app shows,
 are a best effort. They have not been audited, and their accuracy cannot
@@ -459,12 +608,26 @@ workflows. Install both with Homebrew:
 brew install zizmor actionlint
 ```
 
+### The Install Test
+
+```bash
+npm run test-install
+```
+
+It installs the app as this README says, on a computer that has nothing
+but stock Ubuntu: once from npm, and once from source with `git clone`,
+each time in a brand-new [LXD](https://canonical.com/lxd) container. It
+types this README's own commands there, and checks that the app, its icon,
+its page and its logs work. It needs LXD, the internet and a few minutes.
+It is no part of the gate. GitHub runs it on every pull request.
+
 ### The Concurrency Models
 
 The parts of the app where two things can happen at once are each checked
 by a model in [spec/](spec/README.md), with the
 [Spin](https://spinroot.com) model checker: a transaction's life, the
-kept reads, the page's requests, and rpc failover.
+kept reads, the page's requests, the history stored in the browser, and
+rpc failover.
 
 ```bash
 npm run check -- --spin-run

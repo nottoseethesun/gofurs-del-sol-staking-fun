@@ -30,10 +30,11 @@ import {
 } from "node:http";
 import { Readable } from "node:stream";
 import type { ServerSettings } from "../config/settings.ts";
-import { messageOf } from "../error-message.ts";
+import { hasCode, messageOf } from "../error-message.ts";
+import type { Log } from "../log/log.ts";
 import { UserError } from "../user-error.ts";
 import { authorityOf } from "./authority.ts";
-import { json } from "./respond.ts";
+import { UNEXPECTED, json } from "./respond.ts";
 
 /** Who sent a request, as the connection says. */
 export interface ClientInfo {
@@ -113,7 +114,7 @@ export async function writeResponse(
   res.end(new Uint8Array(await response.arrayBuffer()));
 }
 
-/** A port taken, its server answering "starting" until given its handler. */
+/** A port taken, its server waiting for the app's handler. */
 export interface Reserved {
   /** The listening server. */
   readonly server: Server;
@@ -121,36 +122,53 @@ export interface Reserved {
   readonly serve: (handler: Handler) => void;
 }
 
+/** Another program has the port that a server was to listen on. */
+export class AddressInUseError extends UserError {
+  override readonly name: string = "AddressInUseError";
+}
+
 /** What the server says of a request it could not read. */
 const NOT_READ = "That request could not be read.";
 
-/** What the server says when it could not write its answer. */
-const NOT_ANSWERED = "Something went wrong; the server log has details.";
+/**
+ * Names a request in the log. What follows its path is left out, as
+ * `page-handler.ts` says why.
+ *
+ * @param req - Node's request.
+ * @returns Its method and its path.
+ */
+function nameOf(req: IncomingMessage): string {
+  const [path = ""] = (req.url ?? "").split("?", 1);
+  return `${req.method} ${path}`;
+}
 
-/** What a reserved port answers until its app is ready. */
+/** What a reserved port answers until its app is ready, when not told. */
 const STARTING: Handler = async () =>
   json(503, { error: "This app is still starting: try again in a moment." });
 
 /**
  * Takes an app's port before the app changes anything, and resolves
- * once the server listens. Until {@link Reserved.serve} gives it its
- * handler, every request is answered 503, "starting". No readiness
- * check takes that for ready. So a second copy of an app stops at once
- * on the port in use. That is a copy started by hand while the first
- * runs. It has changed nothing.
+ * once the server listens. So of two copies of an app, only one gets
+ * past this point. The other has changed nothing.
  *
  * @param listen - The address and port, from config.
  * @param log - Where a request that could not be answered is logged.
+ * @param meanwhile - What answers until {@link Reserved.serve} gives the
+ *   server its handler. When omitted, every request is answered 503,
+ *   "starting", which no readiness check takes for ready.
  * @returns The server, and how to give it its handler.
- * @throws {UserError} When it cannot listen, as on an address in use,
- *   naming the address.
+ * @throws {AddressInUseError} When another program has the port, naming
+ *   the address.
+ * @throws {UserError} When it cannot listen for any other reason,
+ *   naming the address too.
  */
 export async function reserve(
   listen: ServerSettings,
-  log: (line: string) => void,
+  log: Log,
+  meanwhile: Handler = STARTING,
 ): Promise<Reserved> {
   const base = `http://${authorityOf(listen)}`;
-  let handler = STARTING;
+  let handler = meanwhile;
   const server: Server = createServer();
   /*- An answer written once the server has stopped listening is the
       last on its connection, and says so. Node then closes the
@@ -183,25 +201,30 @@ export async function reserve(
     try {
       request = toRequest(req, base, gone.signal);
     } catch (error) {
-      log(`[http] refused ${req.method} ${req.url}: ${String(error)}`);
+      log.warn(`[http] refused ${nameOf(req)}: ${String(error)}`);
       answerBy(res, 400, NOT_READ);
       return;
     }
     handler(request, { address: req.socket.remoteAddress ?? "" })
       .then((response) => write(response, res))
       .catch((error: unknown) => {
-        log(
-          `[http] could not answer ${req.method} ${req.url}: ${String(error)}`,
+        log.error(
+          `[http] could not answer ${nameOf(req)}: ${messageOf(error)}`,
+          error,
         );
-        answerBy(res, 500, NOT_ANSWERED);
+        answerBy(res, 500, UNEXPECTED);
       });
   };
   server.on("request", listener);
   await new Promise<void>((resolve, reject) => {
-    const refused = (error: Error) =>
+    const refused = (error: Error) => {
+      const said = `Cannot listen on ${base}: ${messageOf(error)}.`;
       reject(
-        new UserError(`Cannot listen on ${base}: ${messageOf(error)}.`, 500),
+        hasCode(error, "EADDRINUSE")
+          ? new AddressInUseError(said, 500)
+          : new UserError(said, 500),
       );
+    };
     server.once("error", refused);
     server.listen(listen.port, listen.host, () => {
       server.off("error", refused);
@@ -229,7 +252,7 @@ export async function reserve(
 export async function serve(
   handler: Handler,
   listen: ServerSettings,
-  log: (line: string) => void,
+  log: Log,
 ): Promise<Server> {
   const reserved = await reserve(listen, log);
   reserved.serve(handler);

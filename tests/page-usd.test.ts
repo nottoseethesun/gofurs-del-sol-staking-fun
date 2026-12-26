@@ -17,7 +17,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   priceText,
+  pricedTokens,
   pricesText,
+  samePrices,
   usdText,
   wholeTokens,
   worthOf,
@@ -25,6 +27,7 @@ import {
   type Prices,
 } from "../app/staking/ui/usd.ts";
 import { pageToken } from "./helpers/page-views.ts";
+import { cents, gofurs, poolOf, sol } from "./helpers/timeline-stakes.ts";
 
 /** The staked token of the tests: six decimal places. */
 const GOFURS = pageToken("GOFURS", 6, 1);
@@ -200,6 +203,48 @@ describe("worthText", () => {
     };
     assert.equal(worthText(holdings, gofursOnly), "---");
     assert.equal(worthText(holdings, {}), "---");
+  });
+});
+
+describe("pricedTokens", () => {
+  test("lists the staked token first, then each other reward token", () => {
+    assert.deepEqual(pricedTokens(poolOf([sol(), cents()])), [
+      gofurs(),
+      sol(),
+      cents(),
+    ]);
+  });
+
+  test("lists a token once, however many of the pool's reward vaults pay it", () => {
+    assert.deepEqual(pricedTokens(poolOf([gofurs(), sol(), gofurs(), sol()])), [
+      gofurs(),
+      sol(),
+    ]);
+    assert.deepEqual(pricedTokens(poolOf([])), [gofurs()]);
+  });
+});
+
+describe("samePrices", () => {
+  test("two reads that give every token one price are the same, whenever each was read", () => {
+    const later: Prices = {
+      [GOFURS.mint]: { usd: 2.5, at: READ_AT + 600_000, source: "Another" },
+      [SOL.mint]: { usd: 100, at: READ_AT + 600_000, source: "Another" },
+    };
+    assert.equal(samePrices(pricesOf(2.5, 100), later), true);
+    assert.equal(samePrices({}, {}), true);
+  });
+
+  test("a price that moved makes them differ", () => {
+    assert.equal(samePrices(pricesOf(2.5, 100), pricesOf(2.5, 101)), false);
+  });
+
+  test("a price that only one read has makes them differ, whichever read it is", () => {
+    const gofursOnly: Prices = {
+      [GOFURS.mint]: { usd: 2.5, at: READ_AT, source: "First Source" },
+    };
+    assert.equal(samePrices(pricesOf(2.5, 100), gofursOnly), false);
+    assert.equal(samePrices(gofursOnly, pricesOf(2.5, 100)), false);
+    assert.equal(samePrices({}, gofursOnly), false);
   });
 });
 

@@ -106,8 +106,8 @@ describe("createRpcDecider: a method an endpoint answers it cannot serve", () =>
     assert.equal(timesOf(fake("a"), "getSlot").length, 2);
     assert.equal(timesOf(fake("b"), "getSlot").length, 1);
     assert.deepEqual(decider.status().endpoints, [
-      { name: "a", primary: true, state: "in use" },
-      { name: "b", primary: false, state: "standby" },
+      { name: "a", primary: true, state: "in use", why: null },
+      { name: "b", primary: false, state: "standby", why: null },
     ]);
     assert.deepEqual(linesWith(lines, "failed (attempt"), []);
   });
@@ -286,8 +286,8 @@ describe("createRpcDecider: a fault on an endpoint asked in another's place", ()
     await drive(decider.rpc.getBalance(ACCOUNT).send());
     /*- One failure and one answer: half of its requests failed. */
     assert.deepEqual(decider.status().endpoints, [
-      { name: "a", primary: true, state: "in use" },
-      { name: "b", primary: false, state: "failing" },
+      { name: "a", primary: true, state: "in use", why: null },
+      { name: "b", primary: false, state: "failing", why: null },
     ]);
   });
 });

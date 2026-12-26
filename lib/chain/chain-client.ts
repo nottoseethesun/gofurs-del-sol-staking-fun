@@ -14,8 +14,10 @@
  * @module
  */
 import {
+  SOLANA_ERROR__JSON_RPC__SERVER_ERROR_FILTER_TRANSACTION_NOT_FOUND as UNKNOWN,
   address as toAddress,
   getBase64Encoder,
+  isSolanaError,
   signature as toSignature,
   type Address,
   type Base64EncodedWireTransaction,
@@ -134,11 +136,24 @@ export interface SignatureInfo {
 /** The most transactions one read of an address's past lists. */
 export const SIGNATURES_PER_READ = 1000;
 
+/**
+ * The fewest one read lists while the list goes on. It need not be as
+ * many as were asked for: a node that is moving its newest
+ * transactions to its long-term store finds some in both, and leaves
+ * those out. A provider of the chain's past must list this many at a
+ * time (`lib/rpc/health.ts`). So a read that lists fewer has come to
+ * the end.
+ */
+export const FEWEST_PER_READ = SIGNATURES_PER_READ / 2;
+
 /** Which part of an address's past a read lists. */
 export interface SignatureRange {
   /** Lists only transactions older than this one; `null` for no bound. */
   readonly before: string | null;
-  /** Lists only transactions newer than this one; `null` for no bound. */
+  /**
+   * Lists only transactions newer than this one; `null` for no bound.
+   * An endpoint that has no record of it lists older ones too.
+   */
   readonly until: string | null;
 }
 
@@ -168,7 +183,8 @@ export interface ChainClient {
   ) => Promise<ReadonlyArray<SignatureInfo>>;
   /**
    * A past transaction: its calls, and the token transfers each made;
-   * `null` when the endpoint has no record of it.
+   * `null` when the endpoint has no record of it, or none of what it
+   * did.
    */
   readonly transaction: (
     signature: string,
@@ -313,14 +329,24 @@ export function chainClientFromRpc(
       };
     },
     signatures: async (address, { before, until }, signal) => {
-      const listed = await rpc
-        .getSignaturesForAddress(address, {
-          ...confirmed(),
-          limit: SIGNATURES_PER_READ,
-          ...(before === null ? {} : { before: toSignature(before) }),
-          ...(until === null ? {} : { until: toSignature(until) }),
-        })
-        .send({ abortSignal: signal });
+      const list = async (stop: string | null) =>
+        rpc
+          .getSignaturesForAddress(address, {
+            ...confirmed(),
+            limit: SIGNATURES_PER_READ,
+            ...(before === null ? {} : { before: toSignature(before) }),
+            ...(stop === null ? {} : { until: toSignature(stop) }),
+          })
+          .send({ abortSignal: signal });
+      /*- A node that has no record of the place to stop may answer with
+          an error, and no list. The reader tells by the slots where to
+          stop, so the node is asked again, for a list with no stop. */
+      const listed = await list(until).catch(async (error: unknown) => {
+        if (until === null || !isSolanaError(error, UNKNOWN)) {
+          throw error;
+        }
+        return list(null);
+      });
       return listed.map((entry) => ({
         signature: entry.signature,
         slot: entry.slot,

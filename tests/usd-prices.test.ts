@@ -23,6 +23,7 @@ import {
   type UsdPrices,
 } from "../lib/prices/usd-prices.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { logInto, noLog } from "./helpers/base-log.ts";
 import {
   CLOCK_START,
   fakeClock,
@@ -41,6 +42,9 @@ const CACHE_MS = 90_000;
 
 /** The token priced. */
 const MINT = dummyAddress(60);
+
+/** The token priced, as the log names it. */
+const NAMED = `GOFURS (${MINT})`;
 
 /** A second token priced. */
 const OTHER = dummyAddress(61);
@@ -89,6 +93,8 @@ interface Keeper {
   readonly clock: FakeClock;
   /** Every line it logged, in order. */
   readonly logs: Array<string>;
+  /** Those of them that tell of trouble. */
+  readonly trouble: Array<string>;
   /** Reads the prices, then waits for the round that started, if any. */
   readonly read: () => Promise<Readonly<Record<string, UsdPrice>>>;
 }
@@ -106,19 +112,20 @@ function keeper(
 ): Keeper {
   const clock = fakeClock();
   const logs: Array<string> = [];
+  const trouble: Array<string> = [];
   const prices = createUsdPrices({
     mints,
     sources: sources.map(({ source }) => source),
-    cacheMs: CACHE_MS,
-    log: (line) => {
-      logs.push(line);
-    },
+    cacheMs: () => CACHE_MS,
+    symbolOf: (mint) => (mint === MINT ? "GOFURS" : "another"),
+    log: logInto(logs, trouble),
     now: clock.clock.now,
   });
   return {
     prices,
     clock,
     logs,
+    trouble,
     read: async () => {
       const known = prices.known();
       await prices.settled();
@@ -196,8 +203,9 @@ describe("createUsdPrices: what is known", () => {
     const prices = createUsdPrices({
       mints: [MINT],
       sources: [service.source],
-      cacheMs: 12 * HOUR,
-      log: () => undefined,
+      cacheMs: () => 12 * HOUR,
+      symbolOf: () => "GOFURS",
+      log: noLog(),
     });
     prices.known();
     await prices.settled();
@@ -212,11 +220,11 @@ describe("createUsdPrices: sources that give no price", () => {
   test("the first source with a price ends the asking for that token", async () => {
     const first = fakeSource("First service", async () => 0.01);
     const second = fakeSource("Second service", async () => 0.99);
-    const { read, prices, logs } = keeper([first, second]);
+    const { read, prices, trouble } = keeper([first, second]);
     await read();
     assert.deepEqual(prices.known(), { [MINT]: priced(0.01, "First service") });
     assert.deepEqual(second.asked, []);
-    assert.deepEqual(logs, []);
+    assert.deepEqual(trouble, []);
   });
 
   test("a source that fails falls through to the next, and its failure is said in the log", async () => {
@@ -224,25 +232,27 @@ describe("createUsdPrices: sources that give no price", () => {
       throw new Error("the service answered 500");
     });
     const second = fakeSource("Second service", async () => 0.02);
-    const { read, prices, logs } = keeper([first, second]);
+    const { read, prices, trouble } = keeper([first, second]);
     await read();
     assert.deepEqual(prices.known(), {
       [MINT]: priced(0.02, "Second service"),
     });
-    assert.deepEqual(logs, [
-      `[prices] First service gave no price for ${MINT}: the service answered 500`,
+    assert.deepEqual(trouble, [
+      `[prices] First service gave no price for ${NAMED}: the service answered 500`,
     ]);
   });
 
-  test("a source that has no price for a token falls through to the next, with nothing in the log", async () => {
+  test("a source that has no price for a token falls through to the next, and the log says that it has none", async () => {
     const first = fakeSource("First service", async () => null);
     const second = fakeSource("Second service", async () => 0.02);
-    const { read, prices, logs } = keeper([first, second]);
+    const { read, prices, trouble } = keeper([first, second]);
     await read();
     assert.deepEqual(prices.known(), {
       [MINT]: priced(0.02, "Second service"),
     });
-    assert.deepEqual(logs, []);
+    assert.deepEqual(trouble, [
+      `[prices] First service gave no price for ${NAMED}: it knows of no recent trade`,
+    ]);
   });
 
   test("when every source fails, the token has no price: none is made up", async () => {
@@ -250,13 +260,16 @@ describe("createUsdPrices: sources that give no price", () => {
       throw new Error("the service answered 500");
     });
     const second = fakeSource("Second service", async () => null);
-    const { read, prices, logs } = keeper([first, second]);
+    const { read, prices, trouble } = keeper([first, second]);
     await read();
     assert.deepEqual(prices.known(), {});
     assert.equal(prices.known()[MINT], undefined);
     assert.deepEqual(first.asked, [MINT]);
     assert.deepEqual(second.asked, [MINT]);
-    assert.equal(logs.length, 1);
+    assert.deepEqual(trouble, [
+      `[prices] First service gave no price for ${NAMED}: the service answered 500`,
+      `[prices] Second service gave no price for ${NAMED}: it knows of no recent trade`,
+    ]);
   });
 
   test("a token with no price does not keep another's from being known", async () => {
@@ -266,13 +279,13 @@ describe("createUsdPrices: sources that give no price", () => {
       }
       return 140.5;
     });
-    const { read, prices, logs } = keeper([service], [MINT, OTHER]);
+    const { read, prices, trouble } = keeper([service], [MINT, OTHER]);
     await read();
     assert.deepEqual(prices.known(), {
       [OTHER]: priced(140.5, "A price service"),
     });
-    assert.deepEqual(logs, [
-      `[prices] A price service gave no price for ${MINT}: no pool trades this token`,
+    assert.deepEqual(trouble, [
+      `[prices] A price service gave no price for ${NAMED}: no pool trades this token`,
     ]);
   });
 
@@ -304,19 +317,19 @@ describe("createUsdPrices: sources that give no price", () => {
     const service = fakeSource("A price service", async () => {
       throw new Error(failure);
     });
-    const { read, clock, logs } = keeper([service]);
+    const { read, clock, trouble } = keeper([service]);
     await read();
     await clock.advance(CACHE_MS + 1);
     await read();
-    assert.deepEqual(logs, [
-      `[prices] A price service gave no price for ${MINT}: the service answered 500`,
+    assert.deepEqual(trouble, [
+      `[prices] A price service gave no price for ${NAMED}: the service answered 500`,
     ]);
     failure = "the service gave no answer within 20 seconds";
     await clock.advance(CACHE_MS + 1);
     await read();
-    assert.deepEqual(logs, [
-      `[prices] A price service gave no price for ${MINT}: the service answered 500`,
-      `[prices] A price service gave no price for ${MINT}: the service gave no answer within 20 seconds`,
+    assert.deepEqual(trouble, [
+      `[prices] A price service gave no price for ${NAMED}: the service answered 500`,
+      `[prices] A price service gave no price for ${NAMED}: the service gave no answer within 20 seconds`,
     ]);
     assert.deepEqual(service.asked, [MINT, MINT, MINT]);
   });
@@ -329,18 +342,18 @@ describe("createUsdPrices: sources that give no price", () => {
       }
       return 0.01;
     });
-    const { read, clock, logs } = keeper([service]);
+    const { read, clock, trouble } = keeper([service]);
     await read();
     up = true;
     await clock.advance(CACHE_MS + 1);
     await read();
-    assert.equal(logs.length, 1);
+    assert.equal(trouble.length, 1);
     up = false;
     await clock.advance(CACHE_MS + 1);
     await read();
-    assert.deepEqual(logs, [
-      `[prices] A price service gave no price for ${MINT}: the service answered 500`,
-      `[prices] A price service gave no price for ${MINT}: the service answered 500`,
+    assert.deepEqual(trouble, [
+      `[prices] A price service gave no price for ${NAMED}: the service answered 500`,
+      `[prices] A price service gave no price for ${NAMED}: the service answered 500`,
     ]);
   });
 
@@ -348,10 +361,10 @@ describe("createUsdPrices: sources that give no price", () => {
     const service = fakeSource("A price service", async () =>
       Promise.reject("no answer"),
     );
-    const { read, logs } = keeper([service]);
+    const { read, trouble } = keeper([service]);
     await read();
-    assert.deepEqual(logs, [
-      `[prices] A price service gave no price for ${MINT}: no answer`,
+    assert.deepEqual(trouble, [
+      `[prices] A price service gave no price for ${NAMED}: no answer`,
     ]);
   });
 });

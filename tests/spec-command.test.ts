@@ -105,7 +105,7 @@ describe("the options of npm run spec", () => {
     assert.ok(
       run.stderr.includes(
         "there is no model nope; the models: transaction, cache, pages, " +
-          "rpc-failover",
+          "stored-history, rpc-failover",
       ),
     );
   });

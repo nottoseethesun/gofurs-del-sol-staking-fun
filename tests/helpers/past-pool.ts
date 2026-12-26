@@ -20,6 +20,7 @@ import {
   type PoolHistory,
 } from "../../lib/staking/history.ts";
 import { dummyAddress } from "./addresses.ts";
+import { logInto } from "./base-log.ts";
 import { fakeChain, type FakeChain } from "./fake-chain.ts";
 import { fakeClock, type FakeClock } from "./fake-clock.ts";
 
@@ -37,6 +38,8 @@ export interface PoolKeeper {
   readonly clock: FakeClock;
   /** Every line the keeper logged. */
   readonly logs: Array<string>;
+  /** Those of them that tell of trouble. */
+  readonly trouble: Array<string>;
   /** The range of each list the keeper asked for, in order. */
   readonly ranges: Array<SignatureRange>;
   /**
@@ -61,13 +64,19 @@ export interface KeeperOptions {
    * 1,000, when omitted.
    */
   readonly finalSlot?: bigint;
+  /**
+   * The pool's first transaction, by signature; the last one listed
+   * when omitted.
+   */
+  readonly first?: string;
 }
 
 /**
  * Makes a keeper of a pool's past.
  *
  * @param newestFirst - The pool's past, newest first.
- * @param options - The most pages, and the newest final slot.
+ * @param options - The most pages, the newest final slot, and the
+ *   pool's first transaction.
  * @returns The keeper, and what a test reads and changes.
  */
 export function poolKeeper(
@@ -78,6 +87,7 @@ export function poolKeeper(
   const pool = dummyAddress(2);
   const clock = fakeClock();
   const logs: Array<string> = [];
+  const trouble: Array<string> = [];
   const ranges: Array<SignatureRange> = [];
   const asked: Array<string> = [];
   const put = (past: ReadonlyArray<SignatureInfo>): void => {
@@ -98,17 +108,18 @@ export function poolKeeper(
       },
     },
     stakePool: pool,
+    firstTransaction:
+      options.first ?? newestFirst.at(-1)?.signature ?? "the first",
     maxPages: options.maxPages ?? MAX_PAGES,
     retryMs: RETRY_MS,
-    log: (line) => {
-      logs.push(line);
-    },
+    log: logInto(logs, trouble),
     now: clock.clock.now,
   });
   return {
     chain,
     clock,
     logs,
+    trouble,
     ranges,
     asked,
     history,

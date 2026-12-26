@@ -166,11 +166,23 @@ describe("parseConfigObject", () => {
     }, TypeError);
   });
 
-  test("refuses text that is not JSON, naming the file and why", () => {
-    assert.match(
-      refusalOf(() => parseConfigObject("config/app.json", "{")),
-      /^config\/app\.json is not JSON: \S/,
+  test("refuses text that is not JSON, naming the file and where", () => {
+    assert.equal(
+      refusalOf(() => parseConfigObject("config/app.json", '{\n  "a": 1,\n}')),
+      "config/app.json is not JSON: look at line 3, column 1, or just " +
+        "before it",
     );
+  });
+
+  test("a refusal does not quote the file, which can hold a key", () => {
+    for (const text of [
+      '{"url": "https://rpc.example/a-made-up-key',
+      '{"url": https://rpc.example/a-made-up-key}',
+    ]) {
+      const refusal = refusalOf(() => parseConfigObject("rpc.json", text));
+      assert.match(refusal, /^rpc\.json is not JSON: look at line 1, column /);
+      assert.equal(refusal.includes("made-up"), false, refusal);
+    }
   });
 
   test("refuses JSON that is no object, naming the file", () => {
@@ -248,9 +260,10 @@ describe("loadConfigFile", () => {
 
   test("a default that is not JSON fails loudly, by its path", () => {
     const read = memory({ "defaults/a.json": '{"x":1,}' });
-    assert.match(
+    assert.equal(
       refusalOf(() => loadConfigFile("a.json", read)),
-      /^config\/defaults\/a\.json is not JSON: \S/,
+      "config/defaults/a.json is not JSON: look at line 1, column 8, or " +
+        "just before it",
     );
   });
 
@@ -259,9 +272,10 @@ describe("loadConfigFile", () => {
       "defaults/a.json": '{"x":1}',
       "overrides/a.json": '{"x":2',
     });
-    assert.match(
+    assert.equal(
       refusalOf(() => loadConfigFile("a.json", read)),
-      /^the override of a\.json is not JSON: \S/,
+      "the override of a.json is not JSON: look at line 1, column 7, or " +
+        "just before it",
     );
   });
 

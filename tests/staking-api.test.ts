@@ -90,6 +90,13 @@ describe("the API's paths", () => {
       historyProgress: "/api/history/progress",
       kept: "/api/kept",
       rpc: "/api/rpc-endpoints",
+      providers: "/api/history-providers",
+      addProvider: "/api/history-providers/add",
+      providerKey: "/api/history-providers/key",
+      firstProvider: "/api/history-providers/first",
+      removeProvider: "/api/history-providers/remove",
+      priceFrequency: "/api/price-frequency",
+      updates: "/api/updates",
     });
   });
 

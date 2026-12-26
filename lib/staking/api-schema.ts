@@ -11,8 +11,12 @@ import {
 } from "ajv/dist/2020.js";
 import { validBody } from "../http/schema-body.ts";
 import type {
+  AddProviderBody,
   KeptBody,
   PreviewBody,
+  PriceFrequencyBody,
+  ProviderBody,
+  ProviderKeyBody,
   SignedBody,
   StakeActionBody,
   StakeBody,
@@ -103,6 +107,47 @@ const KEPT_SCHEMA: JSONSchemaType<KeptBody> = {
   additionalProperties: false,
 };
 
+/** A provider's name: a file's, or a host with a port and a number. */
+const PROVIDER_NAME = { type: "string", minLength: 1, maxLength: 300 } as const;
+
+/**
+ * What a person typed or pasted: an address or a key. It is read apart
+ * (`lib/rpc/provider-list.ts`), and refused in words that help.
+ */
+const TYPED = { type: "string", maxLength: 4_096 } as const;
+
+/** The schema of a provider of the chain's past to add. */
+const ADD_PROVIDER_SCHEMA: JSONSchemaType<AddProviderBody> = {
+  type: "object",
+  properties: { address: TYPED },
+  required: ["address"],
+  additionalProperties: false,
+};
+
+/** The schema of the person's key to a provider. */
+const PROVIDER_KEY_SCHEMA: JSONSchemaType<ProviderKeyBody> = {
+  type: "object",
+  properties: { name: PROVIDER_NAME, key: TYPED },
+  required: ["name", "key"],
+  additionalProperties: false,
+};
+
+/** The schema of a provider in the list. */
+const PROVIDER_SCHEMA: JSONSchemaType<ProviderBody> = {
+  type: "object",
+  properties: { name: PROVIDER_NAME },
+  required: ["name"],
+  additionalProperties: false,
+};
+
+/** The schema of how often the prices are to be asked for. */
+const PRICE_FREQUENCY_SCHEMA: JSONSchemaType<PriceFrequencyBody> = {
+  type: "object",
+  properties: { minutes: { type: "integer", minimum: 1, maximum: 1_440 } },
+  required: ["minutes"],
+  additionalProperties: false,
+};
+
 /** Checks each request's body. */
 export interface ApiBodies {
   /** A stake being considered. */
@@ -115,6 +160,14 @@ export interface ApiBodies {
   readonly signed: (body: unknown) => SignedBody;
   /** What a browser kept of the chain's past. */
   readonly kept: (body: unknown) => KeptBody;
+  /** A provider of the chain's past to add. */
+  readonly addProvider: (body: unknown) => AddProviderBody;
+  /** The person's key to a provider. */
+  readonly providerKey: (body: unknown) => ProviderKeyBody;
+  /** A provider in the list. */
+  readonly provider: (body: unknown) => ProviderBody;
+  /** How often the prices are to be asked for. */
+  readonly priceFrequency: (body: unknown) => PriceFrequencyBody;
 }
 
 /**
@@ -135,5 +188,9 @@ export function apiBodies(): ApiBodies {
     action: checker(ajv.compile(ACTION_SCHEMA)),
     signed: checker(ajv.compile(SIGNED_SCHEMA)),
     kept: checker(ajv.compile(KEPT_SCHEMA)),
+    addProvider: checker(ajv.compile(ADD_PROVIDER_SCHEMA)),
+    providerKey: checker(ajv.compile(PROVIDER_KEY_SCHEMA)),
+    provider: checker(ajv.compile(PROVIDER_SCHEMA)),
+    priceFrequency: checker(ajv.compile(PRICE_FREQUENCY_SCHEMA)),
   };
 }

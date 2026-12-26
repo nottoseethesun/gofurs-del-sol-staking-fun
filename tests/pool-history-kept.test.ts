@@ -25,6 +25,7 @@ import {
   type PoolPast,
 } from "../lib/staking/history.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { noLog } from "./helpers/base-log.ts";
 import { CLOCK_START, settle } from "./helpers/fake-clock.ts";
 import { RETRY_MS, poolKeeper } from "./helpers/past-pool.ts";
 import { listedAt as at, listedRun } from "./helpers/past-slots.ts";
@@ -131,9 +132,10 @@ describe("createPoolHistory: what is final", () => {
         signatures: () => Promise.resolve(FIVE),
       },
       stakePool: dummyAddress(2),
+      firstTransaction: "a",
       maxPages: 3,
       retryMs: RETRY_MS,
-      log: () => undefined,
+      log: noLog(),
       now: () => CLOCK_START,
     });
     await history.catchUp();
@@ -153,6 +155,36 @@ describe("createPoolHistory: what is final", () => {
     });
   });
 
+  test("a transaction that shows up later in a slot already listed is counted, wherever in the slot it is listed", async () => {
+    const at5000 = (signature: string) =>
+      at(5_000n, signature, utc(2026, 10, 3));
+    const old = [at(2_000n, "old", utc(2026, 10, 1))];
+    const first = at5000("first");
+    for (const whole of [
+      [at5000("second"), first],
+      [first, at5000("second")],
+    ]) {
+      const keeper = poolKeeper([first, ...old], { finalSlot: 2_500n });
+      const { history } = keeper;
+      await history.catchUp();
+      /*- An endpoint told of the slot before it had the whole of it. */
+      keeper.put([...whole, ...old]);
+      await history.catchUp();
+      assert.deepEqual(history.activity()?.days, [
+        { day: "2026-10-01", transactions: 1 },
+        { day: "2026-10-03", transactions: 2 },
+      ]);
+      keeper.makeFinal(5_500n);
+      await history.catchUp();
+      /*- As the endpoint lists them, so that the next list stops at
+          the first of them. */
+      assert.deepEqual(history.kept()?.edge, {
+        slot: 5_000n,
+        signatures: whole.map(({ signature }) => signature),
+      });
+    }
+  });
+
   test("what the network made final while the lists were read is not kept by that reading", async () => {
     let finalSlot = 1_500n;
     const reader: HistoryReader = {
@@ -160,15 +192,16 @@ describe("createPoolHistory: what is final", () => {
       signatures: (_address, range) => {
         /*- The network goes on while the list is read. */
         finalSlot = 2_500n;
-        return Promise.resolve(range.until === null ? FIVE.slice(2) : []);
+        return Promise.resolve(FIVE.slice(2, range.until === "a" ? 4 : 5));
       },
     };
     const history = createPoolHistory({
       chain: reader,
       stakePool: dummyAddress(2),
+      firstTransaction: "a",
       maxPages: 3,
       retryMs: RETRY_MS,
-      log: () => undefined,
+      log: noLog(),
       now: () => CLOCK_START,
     });
     await history.catchUp();
@@ -194,14 +227,11 @@ describe("createPoolHistory: what is final", () => {
     assert.equal(history.kept(), null);
   });
 
-  test("nothing is kept while no transaction is final, nor of a pool with none", async () => {
-    const young = poolKeeper(FIVE.slice(0, 2), { finalSlot: 2_500n });
-    await young.history.catchUp();
-    assert.equal(young.history.activity()?.complete, true);
-    assert.equal(young.history.kept(), null);
-    const empty = poolKeeper([], { finalSlot: 2_500n });
-    await empty.history.catchUp();
-    assert.equal(empty.history.kept(), null);
+  test("nothing is kept while no transaction is final", async () => {
+    const { history } = poolKeeper(FIVE.slice(0, 2), { finalSlot: 2_500n });
+    await history.catchUp();
+    assert.equal(history.activity()?.complete, true);
+    assert.equal(history.kept(), null);
   });
 
   test("a failed transaction is taken, and not counted", async () => {
@@ -221,17 +251,26 @@ describe("createPoolHistory: what is final", () => {
     });
   });
 
-  test("a pool whose first transaction has no time is kept with no opening time", async () => {
-    const { history } = poolKeeper(
-      [at(2_000n, "b", utc(2026, 10, 2)), at(1_000n, "a", null)],
-      { finalSlot: 2_500n },
-    );
+  test("nothing is kept while the pool's first transaction has no time, and all of it once a reading gives it", async () => {
+    const b = at(2_000n, "b", utc(2026, 10, 2));
+    const { history, put } = poolKeeper([b, at(1_000n, "a", null)], {
+      finalSlot: 2_500n,
+    });
     await history.catchUp();
     assert.equal(history.openedAt(), null);
+    assert.deepEqual(history.activity()?.days, [
+      { day: "2026-10-02", transactions: 1 },
+    ]);
+    assert.equal(history.kept(), null);
+    put([b, at(1_000n, "a", utc(2026, 10, 1))]);
+    await history.catchUp();
     assert.deepEqual(history.kept(), {
       edge: { slot: 2_000n, signatures: ["b"] },
-      openedAt: null,
-      days: [{ day: "2026-10-02", transactions: 1 }],
+      openedAt: utc(2026, 10, 1),
+      days: [
+        { day: "2026-10-01", transactions: 1 },
+        { day: "2026-10-02", transactions: 1 },
+      ],
       readAt: CLOCK_START,
     });
   });
@@ -352,24 +391,58 @@ describe("createPoolHistory: a past kept elsewhere", () => {
     });
   });
 
-  test("a kept past is not taken once the keeper has read the pool's past itself", async () => {
-    const { history } = poolKeeper(FIVE.slice(4), { finalSlot: 2_500n });
+  test("a kept past that reaches no further than what the keeper read itself is not taken", async () => {
+    const { history } = poolKeeper(FIVE, { finalSlot: 2_500n });
     await history.catchUp();
-    assert.equal(history.seed(PAST), false);
-    assert.deepEqual(history.kept(), {
-      edge: { slot: 1_000n, signatures: ["a"] },
-      openedAt: utc(2026, 10, 1),
-      days: [{ day: "2026-10-01", transactions: 1 }],
-      readAt: CLOCK_START,
-    });
+    const read = history.kept();
+    assert.deepEqual(read?.edge, { slot: 2_000n, signatures: ["c", "b"] });
+    for (const edge of [
+      { slot: 2_000n, signatures: ["s", "t"] },
+      { slot: 2_000n, signatures: ["s"] },
+      { slot: 1_999n, signatures: ["s", "t", "u"] },
+    ]) {
+      assert.equal(history.seed({ ...PAST, edge }), false);
+    }
+    assert.deepEqual(history.kept(), read);
+    assert.deepEqual(history.activity()?.days, FIVE_DAYS);
   });
 
-  test("a kept past is not taken once the keeper has read a pool with no transaction", async () => {
-    const { history } = poolKeeper([]);
+  test("a kept past that reaches further than what the keeper holds is taken, and the next reading adds what is newer", async () => {
+    const keeper = poolKeeper(FIVE, { finalSlot: 2_500n });
+    const { history, ranges } = keeper;
     await history.catchUp();
-    assert.equal(history.seed(PAST), false);
-    assert.deepEqual(history.activity()?.days, []);
-    assert.equal(history.openedAt(), null);
+    /*- Another page's copy, made by a later reading: `d` was final. */
+    const later: PoolPast = {
+      edge: { slot: 4_000n, signatures: ["d"] },
+      openedAt: utc(2026, 10, 1),
+      days: FIVE_DAYS.slice(0, 2),
+      readAt: CLOCK_START,
+    };
+    assert.equal(history.seed(later), true);
+    assert.deepEqual(history.kept(), later);
+    await history.catchUp();
+    assert.deepEqual(ranges.at(-1), { before: null, until: "d" });
+    assert.deepEqual(history.activity()?.days, FIVE_DAYS);
+  });
+
+  test("a kept past is taken in place of a reading that did not reach the pool's first transaction", async () => {
+    const { history } = poolKeeper(
+      listedRun(SIGNATURES_PER_READ + 1, "tx", 5_000n, utc(2026, 10, 5)),
+      { maxPages: 1, finalSlot: 9_000n },
+    );
+    await history.catchUp();
+    assert.equal(history.activity()?.complete, false);
+    assert.equal(history.seed(PAST), true);
+    assert.deepEqual(history.kept(), PAST);
+    assert.equal(history.activity()?.complete, true);
+  });
+
+  test("a kept past that was read at a moment still to come, by a clock that was wrong, is taken as of now", () => {
+    const { history } = poolKeeper([]);
+    const readAt = CLOCK_START + 400 * DAY_MS;
+    assert.equal(history.seed({ ...PAST, readAt }), true);
+    assert.equal(history.kept()?.readAt, CLOCK_START);
+    assert.equal(history.activity()?.to, "2026-10-07");
   });
 
   test("a kept past is not taken while a reading is under way", async () => {
@@ -383,11 +456,10 @@ describe("createPoolHistory: a past kept elsewhere", () => {
     assert.equal(history.openedAt(), utc(2026, 10, 1));
   });
 
-  test("a kept past is taken once: a second does not take its place", () => {
+  test("a kept past is taken once: the same one handed over again changes nothing", () => {
     const { history } = poolKeeper([]);
     assert.equal(history.seed(PAST), true);
-    const later = { slot: 9_000n, signatures: ["later"] };
-    assert.equal(history.seed({ ...PAST, edge: later, days: [] }), false);
+    assert.equal(history.seed({ ...PAST, days: [] }), false);
     assert.deepEqual(history.kept(), PAST);
   });
 
@@ -423,9 +495,9 @@ describe("createPoolHistory: a past kept elsewhere", () => {
     assert.deepEqual(ranges, [{ before: null, until: "s" }]);
   });
 
-  test("a kept past is not taken after a reading that failed part of the way", async () => {
-    const { history, chain } = poolKeeper(
-      listedRun(SIGNATURES_PER_READ + 1, "tx", 5_000n, utc(2026, 10, 1)),
+  test("a kept past is taken after a reading that failed part of the way, of which nothing was counted", async () => {
+    const { history, chain, ranges } = poolKeeper(
+      listedRun(SIGNATURES_PER_READ + 1, "tx", 5_000n, utc(2026, 10, 5)),
       { finalSlot: 9_000n },
     );
     let lists = 0;
@@ -436,11 +508,12 @@ describe("createPoolHistory: a past kept elsewhere", () => {
         : null;
     };
     await history.catchUp();
-    assert.equal(history.seed(PAST), false);
-    /*- The reading goes on, and counts what it listed itself. */
+    assert.equal(history.seed(PAST), true);
     await history.catchUp();
+    assert.deepEqual(ranges.at(-2), { before: null, until: "s" });
     assert.deepEqual(history.activity()?.days, [
-      { day: "2026-10-01", transactions: 1_001 },
+      ...PAST.days,
+      { day: "2026-10-05", transactions: 1_001 },
     ]);
   });
 });
@@ -475,16 +548,16 @@ describe("createPoolHistory: when the past is read", () => {
     await history.catchUp();
     await history.catchUp();
     /*- The same failure twice, said once. */
-    assert.deepEqual(keeper.logs, [
+    assert.deepEqual(keeper.trouble, [
       "[history] could not read the pool's past: the pool has more than " +
         "2 pages of transactions newer than the ones counted (`pages` in " +
         "history.json)",
     ]);
     assert.deepEqual(keeper.ranges.slice(1), [
       { before: null, until: "a" },
-      { before: "new-999", until: "a" },
+      { before: "new-998", until: "a" },
       { before: null, until: "a" },
-      { before: "new-999", until: "a" },
+      { before: "new-998", until: "a" },
     ]);
     /*- The map and what is kept are as the first reading left them. */
     assert.deepEqual(history.activity(), {

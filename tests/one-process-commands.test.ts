@@ -1,18 +1,20 @@
 /**
  * Tests of how `package.json`'s scripts start the programs that shut
  * down in order on Ctrl+C. Those are the programs whose entry point
- * reaches `lib/shutdown.ts`: the app's server, and `npm run spec`. Each
- * is started by `node` itself, with tsx loaded into it, so the program
- * is one process. The `tsx` command would put its launcher in front: a
- * second process, which passes each signal on. It can pass on a Ctrl+C
- * the program already has, and the program would take that for the
- * second, and quit at once.
+ * reaches `lib/shutdown.ts`: the app's server, `npm run spec` and
+ * `npm run test-install`. Each is started by `node` itself, with tsx
+ * loaded into it, so the program is one process. The `tsx` command would
+ * put its launcher in front: a second process, which can end before the
+ * program does.
  *
- * npm passes a Ctrl+C on too, to the shell it runs the script with. So
- * `.npmrc` names dash, which keeps that copy from the program.
+ * npm runs a script in a shell, and passes each signal on to it. Some
+ * shells end on a SIGTERM and leave the program running, with no window
+ * and no one to stop it. So each script says `exec`: the shell hands the
+ * program its own process, and what is sent to npm reaches the program.
+ * The program takes npm's copy of a Ctrl+C for the one that it has.
  *
- * The tests read `package.json`, `.npmrc` and the entry points from
- * this repository as text. They load no entry point, and start nothing.
+ * The tests read `package.json` and the entry points from this
+ * repository as text. They load no entry point, and start nothing.
  *
  * @module
  */
@@ -23,6 +25,7 @@ import { scriptRuns } from "../scripts/unused-modules/entries.ts";
 import { reachedFrom, type WalkDeps } from "../scripts/unused-modules/walk.ts";
 import {
   npmScripts,
+  repositoryList,
   repositoryRoot,
   repositoryText,
 } from "./helpers/scripts-repository.ts";
@@ -115,25 +118,18 @@ describe("the npm scripts", () => {
   test("start every program that shuts down in order with node itself, as one process", () => {
     const { byNode, throughTheLauncher } = startsOf(npmScripts(), repository());
     assert.deepEqual(throughTheLauncher, []);
-    assert.deepEqual(
-      byNode.filter(({ script }) => script === "start" || script === "spec"),
-      [
-        { script: "start", file: "app/staking/server/index.ts" },
-        { script: "spec", file: "scripts/spec/index.ts" },
-      ],
-    );
+    assert.deepEqual(byNode, [
+      { script: "start", file: "app/staking/server/index.ts" },
+      { script: "test-install", file: "scripts/test-install/index.ts" },
+      { script: "spec", file: "scripts/spec/index.ts" },
+    ]);
   });
 
-  test("start each such program as node --import tsx, then its file", () => {
+  test("have the shell hand each such program its own process, so that what is sent to npm reaches it", () => {
     const scripts = npmScripts();
     const { byNode } = startsOf(scripts, repository());
-    assert.ok(byNode.length >= 2);
     for (const { script, file } of byNode) {
-      const line = scripts[script] ?? "";
-      assert.ok(
-        line.includes(`node --import tsx ${file}`),
-        `npm run ${script} is "${line}"`,
-      );
+      assert.equal(scripts[script], `exec node --import tsx ${file}`, script);
     }
   });
 
@@ -141,7 +137,7 @@ describe("the npm scripts", () => {
     const scripts: Scripts = {
       "through-the-launcher": "tsx app/staking/server/index.ts",
       "after-a-build": "npm run build && tsx scripts/spec/index.ts --model x",
-      "by-node": "node --import tsx scripts/spec/index.ts",
+      "by-node": "exec node --import tsx scripts/spec/index.ts",
       "runs-to-its-end": "tsx scripts/unused-modules/index.ts",
       "no-such-file": "tsx scripts/no-such-tool/index.ts",
       "no-file-at-all": "eslint --max-warnings 0 .",
@@ -180,16 +176,12 @@ describe("the npm scripts", () => {
     );
   });
 
-  test("run in dash, which stays between npm and the program, on every system", () => {
-    const settings = repositoryText(".npmrc")
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(
-        (line) => line !== "" && !line.startsWith(";") && !line.startsWith("#"),
-      );
-    assert.deepEqual(
-      settings.filter((line) => line.startsWith("script-shell")),
-      ["script-shell=/bin/dash"],
+  test("run in the shell each system has: naming one would stop them all where it is missing", () => {
+    const naming = repositoryList().filter(
+      (file) =>
+        file.endsWith(".npmrc") &&
+        repositoryText(file).includes("script-shell"),
     );
+    assert.deepEqual(naming, []);
   });
 });

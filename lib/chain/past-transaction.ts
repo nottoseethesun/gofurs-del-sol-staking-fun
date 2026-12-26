@@ -17,6 +17,10 @@
  * transfers that are its own are those listed after it at a greater
  * depth, up to the next instruction as shallow as the call.
  *
+ * An endpoint can hold a transaction, and not what running it did. Such
+ * a record would tell of a claim that paid nothing, or hide one that
+ * worked. So it is no answer: the transaction counts as not found.
+ *
  * It is a pure function of what the endpoint sent, so tests pass
  * transactions saved from the chain.
  *
@@ -48,7 +52,10 @@ export interface ListedTransaction {
   readonly meta: {
     /** Why it failed; `null` when it did not. */
     readonly err: unknown;
-    /** The instructions its programs made, by the instruction that caused them. */
+    /**
+     * The instructions its programs made, by the instruction that
+     * caused them; `null` when the endpoint kept no record of them.
+     */
     readonly innerInstructions?: ReadonlyArray<{
       readonly index: number;
       readonly instructions: ReadonlyArray<ListedInstruction>;
@@ -227,25 +234,31 @@ function callsOf(
  *
  * @param signature - The transaction's signature.
  * @param listed - The transaction, as the endpoint listed it.
- * @returns The transaction, as far as the app reads one.
+ * @returns The transaction, as far as the app reads one; `null` when
+ *   the endpoint does not say what running it did: whether it failed,
+ *   or, of one that worked, which instructions its programs made.
  */
 export function pastTransaction(
   signature: string,
   listed: ListedTransaction,
-): PastTransaction {
+): PastTransaction | null {
+  const { meta } = listed;
+  if (meta === null) {
+    return null;
+  }
+  const failed = meta.err !== null;
+  const made = meta.innerInstructions ?? null;
+  if (!failed && made === null) {
+    return null;
+  }
   const inner = new Map(
-    (listed.meta?.innerInstructions ?? []).map((group) => [
-      group.index,
-      group.instructions,
-    ]),
+    (made ?? []).map((group) => [group.index, group.instructions]),
   );
   return {
     signature,
     slot: listed.slot,
     blockTime: listed.blockTime,
-    /*- With no record of what running it did, it cannot be told to
-        have worked. */
-    failed: listed.meta === null || listed.meta.err !== null,
+    failed,
     calls: listed.transaction.message.instructions.flatMap((instruction, at) =>
       callsOf(instruction, inner.get(at) ?? []),
     ),

@@ -16,12 +16,13 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { getAddressDecoder } from "@solana/kit";
+import { getAddressDecoder, isSignature } from "@solana/kit";
 import {
   MAX_RECEIPT_SLOTS,
   loadStakingSettings,
 } from "../lib/config/staking-settings.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { dummySignature } from "./helpers/chain-signing.ts";
 import {
   assertWholeBounds,
   onlyFile,
@@ -52,6 +53,7 @@ function stakingFile(): Readonly<Record<string, unknown>> {
     stakePool: dummyAddress(10),
     mint: dummyAddress(11),
     wrappedSolMint: dummyAddress(12),
+    firstTransactions: [dummySignature(1), dummySignature(2)],
     buy: { label: "Buy it", url: "https://swap.example/?out={address}" },
     tokens: {
       [dummyAddress(11)]: { symbol: "TEST", name: "Test Token" },
@@ -133,6 +135,13 @@ describe("loadStakingSettings, on the shipped file", () => {
     });
   });
 
+  test("ships the pool's first two transactions, by which a provider of the past is told", () => {
+    const [oldest, second] = loadStakingSettings(shipped).firstTransactions;
+    assert.equal(isSignature(oldest), true);
+    assert.equal(isSignature(second), true);
+    assert.notEqual(oldest, second);
+  });
+
   test("ships one burn address, 64 stake slots, and names for two well-known holders", () => {
     const settings = loadStakingSettings(shipped);
     assert.equal(settings.burnAddresses.length, 1);
@@ -163,6 +172,7 @@ describe("loadStakingSettings, on a file of the tests' own", () => {
       stakePool: dummyAddress(10),
       mint: dummyAddress(11),
       wrappedSolMint: dummyAddress(12),
+      firstTransactions: [dummySignature(1), dummySignature(2)],
       buy: {
         label: "Buy it",
         url: `https://swap.example/?out=${dummyAddress(11)}`,
@@ -327,6 +337,27 @@ describe("loadStakingSettings refuses", () => {
     assert.equal(
       stakingRefusal({ holderLabels: { nope: "A market" } }),
       'config staking.json: "holderLabels.nope" must be base58, 32 bytes: nope',
+    );
+  });
+
+  test("first transactions that are not two, or not two different ones, or no signatures", () => {
+    const [one, two, three] = [1, 2, 3].map(dummySignature);
+    const KEY = 'config staking.json: "firstTransactions';
+    assert.equal(
+      stakingRefusal({ firstTransactions: [one] }),
+      `${KEY}" holds 1 entry; 2 are needed`,
+    );
+    assert.equal(
+      stakingRefusal({ firstTransactions: [one, two, three] }),
+      `${KEY}" holds 3 entries; 2 are needed`,
+    );
+    assert.equal(
+      stakingRefusal({ firstTransactions: [one, one] }),
+      `${KEY}[1]" repeats firstTransactions[0]: ${one}`,
+    );
+    assert.equal(
+      stakingRefusal({ firstTransactions: [one, dummyAddress(2)] }),
+      `${KEY}[1]" must be a transaction's signature: base58, 64 bytes: ${dummyAddress(2)}`,
     );
   });
 

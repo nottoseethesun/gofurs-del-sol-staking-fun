@@ -14,6 +14,7 @@ import { createPageHandler } from "../lib/http/page-handler.ts";
 import { rpcRoutes } from "../lib/http/rpc-routes.ts";
 import type { RpcStatus } from "../lib/rpc/rpc-decider.ts";
 import { API_PATHS } from "../lib/staking/api-paths.ts";
+import { noLog } from "./helpers/base-log.ts";
 import {
   LISTEN,
   SHARED_HEADERS,
@@ -37,7 +38,7 @@ function handlerOver(status: () => RpcStatus): Handler {
       throw new Error("no page file is served here");
     },
     routes: rpcRoutes({ status }),
-    log: () => {},
+    log: noLog(),
   });
 }
 
@@ -67,8 +68,8 @@ describe("the rpc route", () => {
       current: "first",
       holdRemainingMs: 0,
       endpoints: [
-        { name: "first", primary: true, state: "in use" },
-        { name: "second", primary: false, state: "standby" },
+        { name: "first", primary: true, state: "in use", why: null },
+        { name: "second", primary: false, state: "standby", why: null },
       ],
     });
   });
@@ -79,8 +80,8 @@ describe("the rpc route", () => {
       current: "second",
       holdRemainingMs: 1_500,
       endpoints: [
-        { name: "first", primary: true, state: "down" },
-        { name: "second", primary: false, state: "in use" },
+        { name: "first", primary: true, state: "down", why: "no answer" },
+        { name: "second", primary: false, state: "in use", why: null },
       ],
     };
     const statuses = [sampleRpcStatus(), failedOver];

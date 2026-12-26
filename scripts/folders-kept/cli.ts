@@ -16,7 +16,7 @@ export const EXIT = {
   ok: 0,
   /** Bad arguments. */
   usage: 1,
-  /** A test failed. */
+  /** A test failed, or the tests ran too little of the code. */
   failed: 2,
   /** The tests passed, but changed a kept path; each change is named. */
   changed: 3,
@@ -36,18 +36,22 @@ export interface KeptPath {
  */
 export const KEPT: ReadonlyArray<KeptPath> = [{ path: "config", skip: [] }];
 
+/** The npm script that runs the tests. */
+export const TESTS = "test:coverage";
+
 /** Text shown after the generated help. */
 const HELP_AFTER = `
-Runs the tests, npm run test, then compares what config/ held before
-them with what it holds after. A test points the code at a temp folder
-of its own, and never writes config/, even to put it back: such a write
-fails the run, naming each file made, removed or written.
+Runs the tests, npm run ${TESTS}, then compares what config/ held
+before them with what it holds after. A test points the code at a temp
+folder of its own, and never writes config/, even to put it back: such a
+write fails the run, naming each file made, removed or written.
 
 Run it through npm, alone or as part of npm run check:
   npm run test:folders-kept
 
 Exit codes: 0 the tests passed and changed nothing kept, 1 bad
-arguments, 2 a test failed, 3 the tests passed but changed what is kept.`;
+arguments, 2 a test failed or the tests ran too little of the code, 3 the
+tests passed but changed what is kept.`;
 
 /**
  * Declares the command. It takes no arguments.

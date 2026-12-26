@@ -22,6 +22,8 @@ import {
   reserve,
   type Handler,
 } from "../../lib/http/node-adapter.ts";
+import { logInto } from "./base-log.ts";
+import type { Log } from "../../lib/log/log.ts";
 
 /** A server of a test's own, listening. */
 export interface Listening {
@@ -61,13 +63,11 @@ export function portOf(server: Server): number {
  * @returns What the work returned.
  */
 export async function withServer<T>(
-  handlerFor: (listen: ServerSettings, log: (line: string) => void) => Handler,
+  handlerFor: (listen: ServerSettings, log: Log) => Handler,
   use: (at: Listening) => Promise<T>,
 ): Promise<T> {
   const lines: Array<string> = [];
-  const log = (line: string): void => {
-    lines.push(line);
-  };
+  const log = logInto(lines);
   const taken = await reserve({ host: "127.0.0.1", port: 0 }, log);
   try {
     const listen = { host: "127.0.0.1", port: portOf(taken.server) };

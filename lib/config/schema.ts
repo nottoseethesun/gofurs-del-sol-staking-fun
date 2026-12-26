@@ -13,7 +13,8 @@
  * (`load.ts`). An object's schema names every key it takes and refuses
  * any other. So a misspelled key in an override is not ignored. It
  * stops the app or tool. The formats are checked by code: an address
- * by kit's `isAddress`, a url by `URL`.
+ * by kit's `isAddress`, a signature by its `isSignature`, a url by
+ * `URL`.
  *
  * A value a schema refuses stops the app or tool at startup with a
  * {@link ConfigError}. The error names the file and the key, worded for
@@ -24,7 +25,7 @@
  *
  * @module
  */
-import { isAddress } from "@solana/kit";
+import { isAddress, isSignature } from "@solana/kit";
 import { Ajv2020, type ErrorObject, type SchemaObject } from "ajv/dist/2020.js";
 import {
   ConfigError,
@@ -45,6 +46,9 @@ export const ADDRESS_SLOT = "{address}";
 
 /** Where a transaction's signature goes in an explorer's url template. */
 export const SIGNATURE_SLOT = "{signature}";
+
+/** Where a person's key goes in the url of an rpc service that needs one. */
+export const KEY_SLOT = "{key}";
 
 /**
  * Tells whether a string is an https url.
@@ -67,20 +71,57 @@ function isUrlTemplate(value: string, slot: string): boolean {
   return value.split(slot).length === 2 && isHttpsUrl(value.replace(slot, "x"));
 }
 
-/** Each format config uses: how it is checked, and how a message names it. */
-const FORMATS: Readonly<
-  Record<
-    string,
-    { readonly check: (value: string) => boolean; readonly words: string }
-  >
-> = {
+/** A format of a string in a config file. */
+interface Format {
+  /** Tells whether a string has the format. */
+  readonly check: (value: string) => boolean;
+  /** How a message names it. */
+  readonly words: string;
+  /**
+   * Whether the string can hold a person's key. A message then says
+   * what is wrong with it, and never repeats it.
+   */
+  readonly secret?: boolean;
+}
+
+/** What a key to an rpc service looks like. */
+const PROVIDER_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
+
+/**
+ * Tells whether a text looks like a key to an rpc service: 8 to 64
+ * letters, digits, dashes and underscores. A seed phrase does not, and
+ * neither does a wallet's secret key, which is longer.
+ *
+ * @param text - The text.
+ * @returns Whether it may be such a key.
+ */
+export function isProviderKey(text: string): boolean {
+  return PROVIDER_KEY_PATTERN.test(text);
+}
+
+/** Each format config uses. */
+const FORMATS: Readonly<Record<string, Format>> = {
   "solana-address": {
     check: (value) => isAddress(value),
     words: "base58, 32 bytes",
   },
+  "solana-signature": {
+    check: (value) => isSignature(value),
+    words: "a transaction's signature: base58, 64 bytes",
+  },
   "https-url": {
     check: (value) => isHttpsUrl(value) && !value.includes("{"),
     words: "an https URL, without a slot",
+  },
+  "endpoint-url": {
+    check: (value) => isHttpsUrl(value) && !value.includes("{"),
+    words: "an https URL, without a slot",
+    secret: true,
+  },
+  "provider-key": {
+    check: isProviderKey,
+    words: "a key of 8 to 64 letters, digits, dashes and underscores",
+    secret: true,
   },
   "address-url-template": {
     check: (value) => isUrlTemplate(value, ADDRESS_SLOT),
@@ -89,6 +130,10 @@ const FORMATS: Readonly<
   "signature-url-template": {
     check: (value) => isUrlTemplate(value, SIGNATURE_SLOT),
     words: `an https URL holding ${SIGNATURE_SLOT} exactly once`,
+  },
+  "key-url-template": {
+    check: (value) => isUrlTemplate(value, KEY_SLOT),
+    words: `an https URL holding ${KEY_SLOT} exactly once`,
   },
 };
 
@@ -101,8 +146,26 @@ export const ADDRESS: SchemaObject = {
   format: "solana-address",
 };
 
+/** A transaction's signature, which is also the transaction's name. */
+export const SIGNATURE: SchemaObject = {
+  type: "string",
+  format: "solana-signature",
+};
+
 /** An https url, without a slot. */
 export const HTTPS_URL: SchemaObject = { type: "string", format: "https-url" };
+
+/** An rpc endpoint's https url. It can hold a key, so no message shows it. */
+export const ENDPOINT_URL: SchemaObject = {
+  type: "string",
+  format: "endpoint-url",
+};
+
+/** A person's key to an rpc service. No message shows it. */
+export const PROVIDER_KEY: SchemaObject = {
+  type: "string",
+  format: "provider-key",
+};
 
 /** An explorer's page for an address: an https url with `{address}`. */
 export const ADDRESS_URL_TEMPLATE: SchemaObject = {
@@ -114,6 +177,12 @@ export const ADDRESS_URL_TEMPLATE: SchemaObject = {
 export const SIGNATURE_URL_TEMPLATE: SchemaObject = {
   type: "string",
   format: "signature-url-template",
+};
+
+/** An rpc service that needs a key: an https url with `{key}`. */
+export const KEY_URL_TEMPLATE: SchemaObject = {
+  type: "string",
+  format: "key-url-template",
 };
 
 /** `true` or `false`. */
@@ -236,6 +305,20 @@ function shown(value: unknown): string {
 }
 
 /**
+ * Says what a string's format needs, with the string as it was given,
+ * unless that can hold a key.
+ *
+ * @param format - The format.
+ * @param value - The value, as given.
+ * @returns Such as `base58, 32 bytes: abc`.
+ */
+function formatNeeds(format: Format, value: unknown): string {
+  return format.secret === true
+    ? format.words
+    : `${format.words}: ${shown(value)}`;
+}
+
+/**
  * Writes a bound as a person reads it, in full: `0.000000001`, never
  * `1e-9`.
  *
@@ -253,8 +336,7 @@ function plain(bound: unknown): string {
 
 /**
  * Says what a value of a type must be. When the value's schema has a
- * format, that is what the format needs. The value as given goes with
- * that.
+ * format, that is what the format needs.
  *
  * @param schema - The value's schema.
  * @param value - The value, as given.
@@ -264,7 +346,7 @@ function kindOf(schema: SchemaObject, value: unknown): string {
   const format =
     typeof schema.format === "string" ? FORMATS[schema.format] : undefined;
   if (format !== undefined) {
-    return `${format.words}: ${shown(value)}`;
+    return formatNeeds(format, value);
   }
   if (schema.type === "integer") {
     return `a whole number from ${String(schema.minimum)} to ${String(schema.maximum)}`;
@@ -348,7 +430,9 @@ function boundsOf(schema: SchemaObject): string {
   const min = typeof schema.minItems === "number" ? schema.minItems : null;
   const max = typeof schema.maxItems === "number" ? schema.maxItems : null;
   if (min !== null && max !== null) {
-    return `from ${min} to ${max} are allowed`;
+    return min === max
+      ? `${min} are needed`
+      : `from ${min} to ${max} are allowed`;
   }
   return max !== null
     ? `at most ${max} are allowed`
@@ -370,15 +454,20 @@ function detailOf(
   schema: SchemaObject,
 ): string {
   switch (error.keyword) {
-    case "format":
-      return `must be ${FORMATS[String(params.format)]?.words ?? String(params.format)}: ${shown(error.data)}`;
+    case "format": {
+      const name = String(params.format);
+      const format = FORMATS[name] ?? { check: () => true, words: name };
+      return `must be ${formatNeeds(format, error.data)}`;
+    }
     case "enum":
       return `must be one of: ${(params.allowedValues as ReadonlyArray<unknown>).join(", ")}`;
     case "const":
       return `must be ${JSON.stringify(params.allowedValue)}`;
     case "minItems":
-    case "maxItems":
-      return `holds ${Array.isArray(error.data) ? error.data.length : 0} entries; ${boundsOf(schema)}`;
+    case "maxItems": {
+      const held = Array.isArray(error.data) ? error.data.length : 0;
+      return `holds ${held} ${held === 1 ? "entry" : "entries"}; ${boundsOf(schema)}`;
+    }
     case "pattern":
       return `must be ${String(schema.description ?? `like ${String(params.pattern)}`)}: ${shown(error.data)}`;
     default:

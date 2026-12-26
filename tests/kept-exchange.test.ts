@@ -5,10 +5,11 @@
  * - **Taken from a browser.** What the page hands over is checked
  *   against the stored shape, and against the network, the pool, the
  *   wallet and the pool's reward vaults. What fits is given to the
- *   keeper of that past, which takes it only where it holds nothing.
- *   What does not fit is passed over with one line in the log, and is
- *   never an error. The answer is the wallet's stakes over time from
- *   what is held, with no read of the wallet's past.
+ *   keeper of that past, which takes it where it reaches further than
+ *   what the keeper holds. What does not fit is passed over with one
+ *   line in the log, and is never an error. The answer is the wallet's
+ *   stakes over time from what is held, with no read of the wallet's
+ *   past.
  * - **Given to a browser.** The stored shape of what the keepers hold.
  *
  * The keepers of the pasts are stand-ins that note what they were
@@ -32,6 +33,7 @@ import { walletAddress } from "../lib/staking/service.ts";
 import type { HistoryView } from "../lib/staking/view-types.ts";
 import type { WalletPast } from "../lib/staking/wallet-history.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { logInto } from "./helpers/base-log.ts";
 import {
   SAMPLE_READ_AT,
   SAMPLE_READ_TEXT,
@@ -108,8 +110,9 @@ interface Bench {
 
 /**
  * Builds an exchange over stand-ins. The keeper of the wallets' pasts
- * takes a past only for a wallet of which it holds nothing, as the
- * app's own does.
+ * takes a past only for a wallet of which it holds nothing. That stands
+ * in for the app's own rule, which has tests of its own
+ * (`wallet-pasts-join.test.ts`).
  *
  * @param snapshot - What a read of the pool gives; the model pool when
  *   omitted.
@@ -155,9 +158,7 @@ function bench(snapshot: PoolSnapshot = modelSnapshot()): Bench {
       return view;
     },
     walletAddress,
-    log: (line) => {
-      logs.push(line);
-    },
+    log: logInto(logs),
   });
   return { exchange, history, held, offered, read, told, logs };
 }
@@ -280,7 +281,7 @@ describe("a wallet's past, handed over", () => {
     assert.deepEqual(at.logs, []);
   });
 
-  test("with a past held already, one handed over is not taken: the answer is told from what is held, and nothing is logged", async () => {
+  test("one the keeper does not take leaves the answer to what is held, and nothing is logged", async () => {
     const at = bench();
     const { wallet } = model();
     const own = await ownRead();

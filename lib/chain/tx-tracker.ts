@@ -9,7 +9,9 @@
  * - `sending`: signed. It is checked, then sent until the chain
  *   settles it (`follow.ts`).
  * - `landed`, `failed`, `expired`: what the chain said became of it.
- * - `declined`: the person said no in the wallet.
+ * - `declined`: it was turned down before it was signed: the person
+ *   said no in the wallet or canceled it on the page, or the page
+ *   dropped it because another wallet was connected.
  * - `replaced`: another transaction was prepared for the wallet before
  *   this one was signed.
  *
@@ -36,6 +38,9 @@
  * and the wait are one step, so no change is missed between two asks
  * (`spec/pages.pml`).
  *
+ * Each step is said in the log, with what the transaction is and for
+ * which wallet. The log is no record the app reads.
+ *
  * Nothing here is kept on disk. A transaction in flight when the app
  * stops is still settled by the chain, where the wallet's own history
  * shows it.
@@ -44,6 +49,8 @@
  */
 import { randomUUID } from "node:crypto";
 import type { Address } from "@solana/kit";
+import type { Log } from "../log/log.ts";
+import type { DescribeTx } from "../staking/log-lines.ts";
 import type { TxKind, TxSummary } from "../staking/plan.ts";
 import type { ChainFailure } from "../staking/program-errors.ts";
 import { UserError } from "../user-error.ts";
@@ -123,8 +130,10 @@ export interface TrackerDeps {
   readonly settings: TrackerSettings;
   /** Explains a failure, given the failed instruction's program. */
   readonly explain: (failure: ChainFailure, program: string | null) => string;
-  /** Writes one line to the log. */
-  readonly log: (line: string) => void;
+  /** Says what a transaction is, for the log. */
+  readonly describe: DescribeTx;
+  /** The log. */
+  readonly log: Log;
   /** The time and the waits; tests pass their own. */
   readonly clock?: FollowClock;
   /** Names a new transaction; tests pass their own. */
@@ -158,7 +167,7 @@ export interface TxTracker {
    *   waiting for its signature, or the bytes are not what was prepared.
    */
   readonly signed: (id: string, bytes: Uint8Array) => TxView;
-  /** Records that the person declined it in the wallet. */
+  /** Records that it was turned down, unsigned. */
   readonly declined: (id: string) => TxView;
   /**
    * The transaction's state, once it is past the version given.
@@ -189,10 +198,16 @@ const STATUS: Readonly<Record<TxState, string>> = {
   expired:
     "The transaction ran out of time before the network took it. " +
     "Nothing was changed, and it can no longer land. You can try again.",
-  declined: "You declined the transaction in your wallet. Nothing was sent.",
+  declined:
+    "The transaction was canceled before it was signed. Nothing was sent.",
   replaced:
     "A newer transaction was prepared in this one's place. Nothing was sent.",
 };
+
+/** What a landed transaction says once it is watched no longer. */
+const UNWATCHED =
+  "Landed, in a confirmed block. The app has stopped watching for the " +
+  "network to make the block final. The block explorer shows whether it is.";
 
 /** What to say while the network cannot be reached. */
 const UNREACHABLE =
@@ -328,6 +343,20 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
   const latestOf = new Map<string, Entry>();
   const stopping = new AbortController();
 
+  /**
+   * A line for the log: what became of a transaction, and which it is.
+   */
+  const lineOf = (entry: Entry, what: string, more = ""): string => {
+    const name =
+      entry.signed === null
+        ? `id= ${entry.id}`
+        : `signature= ${entry.signed.signature}`;
+    return (
+      `[tx] ${what}: ${deps.describe(entry.summary, entry.wallet)}, ` +
+      `${name}${more}`
+    );
+  };
+
   /** Records a change, and tells everyone who waits for one. */
   const changed = (entry: Entry): void => {
     entry.version += 1;
@@ -390,9 +419,17 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
       if (entry.reachable !== reachable) {
         entry.reachable = reachable;
         entry.problem = reachable ? null : UNREACHABLE;
+        if (reachable) {
+          deps.log.info(lineOf(entry, "the network can be reached again"));
+        }
         changed(entry);
       }
       return;
+    }
+    if (news.step === "sent") {
+      const { info, verbose } = deps.log;
+      const write = news.sends === 1 ? info : verbose;
+      write(lineOf(entry, "sent to the network", `, sends= ${news.sends}`));
     }
     const sent = entry.sent || news.step === "sent" || news.step === "seen";
     const status = progressStatus(news) ?? entry.status;
@@ -417,10 +454,15 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
     for (const tell of settledListeners) {
       tell(entry.wallet);
     }
-    deps.log(
-      `[tx] ${entry.summary.kind} ${entry.signed?.signature ?? entry.id}: ` +
-        `${outcome.state}${entry.problem === null ? "" : `: ${entry.problem}`}`,
-    );
+    if (outcome.state === "landed") {
+      const line = lineOf(entry, "landed", `, final= ${entry.finalized}`);
+      deps.log.info(line);
+    } else {
+      const why = entry.problem === null ? "" : `: ${entry.problem}`;
+      deps.log.warn(
+        lineOf(entry, outcome.state, `, sent= ${entry.sent}${why}`),
+      );
+    }
     changed(entry);
   };
 
@@ -445,14 +487,20 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
         finalized: () => {
           entry.finalized = true;
           entry.status = statusOf({ state: "landed", finalized: true });
+          deps.log.info(lineOf(entry, "landed, and its block is final"));
           changed(entry);
         },
       },
     ).then(() => {
       /*- The follower has ended: unless the app is stopping, nothing
-          about the transaction changes again. */
+          about the transaction changes again. A landed one whose block
+          was not seen to be final by then says so. */
       if (!stopping.signal.aborted && !entry.done) {
         entry.done = entry.state !== "sending";
+        if (entry.state === "landed" && !entry.finalized) {
+          entry.status = UNWATCHED;
+          deps.log.info(lineOf(entry, "landed, and watched no longer"));
+        }
         changed(entry);
       }
     });
@@ -466,6 +514,7 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
       }
       if (current?.state === "awaiting-signature") {
         finish(current, "replaced", STATUS.replaced);
+        deps.log.info(lineOf(current, "never signed, as a newer one is made"));
       }
       const now = clock.now();
       const entry: Entry = {
@@ -489,6 +538,13 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
       entries.set(entry.id, entry);
       latestOf.set(wallet, entry);
       prune();
+      deps.log.info(
+        lineOf(
+          entry,
+          "prepared for the wallet to sign",
+          `, network fee at most ${built.feeLamports} lamports`,
+        ),
+      );
       return viewOf(entry);
     },
     inFlight: (wallet) => latestOf.get(wallet)?.state === "sending",
@@ -516,6 +572,7 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
       entry.signed = signed;
       entry.state = "sending";
       entry.status = STATUS.sending;
+      deps.log.info(lineOf(entry, "signed", `, id= ${entry.id}`));
       changed(entry);
       start(entry, signed);
       return viewOf(entry);
@@ -524,6 +581,7 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
       const entry = need(id);
       if (entry.state === "awaiting-signature") {
         finish(entry, "declined", STATUS.declined);
+        deps.log.info(lineOf(entry, "canceled before it was signed"));
       }
       return viewOf(entry);
     },

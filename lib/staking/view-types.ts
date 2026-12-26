@@ -120,7 +120,11 @@ export interface StakeView {
   readonly depositedAt: number;
   /** When its lock-up ends. */
   readonly unlocksAt: number;
-  /** Whether it can be unstaked now, by the chain's clock. */
+  /**
+   * Whether its lock-up has ended, by the chain's clock. A stake whose
+   * lock-up runs can be unstaked too while the pool allows early
+   * withdrawals (`PoolView.flags`).
+   */
   readonly unlocked: boolean;
   /** The staking tokens unstaking it burns. */
   readonly stakeTokens: string;
@@ -256,8 +260,8 @@ export interface StakeSpanView {
   readonly shares: string | null;
   /**
    * What it has been paid from each reward vault, in the pool's order:
-   * every claim, and its unstake. `null` when its past transactions
-   * could not be read.
+   * every claim, and its unstake. `null` when its past transactions, or
+   * its unstake among them, were not read.
    */
   readonly paid: ReadonlyArray<string> | null;
   /**

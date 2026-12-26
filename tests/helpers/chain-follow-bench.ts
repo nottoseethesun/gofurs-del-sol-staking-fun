@@ -23,6 +23,7 @@ import type {
 import type { QueueClock } from "../../lib/rpc/request-queue.ts";
 import type { ChainFailure } from "../../lib/staking/program-errors.ts";
 import { dummyAddress } from "./addresses.ts";
+import { logInto } from "./base-log.ts";
 import { dummySignature } from "./chain-signing.ts";
 import { fakeChain, type FakeChain } from "./fake-chain.ts";
 import { fakeClock, settle } from "./fake-clock.ts";
@@ -168,7 +169,7 @@ export function followBench(options: FollowBenchOptions = {}): FollowBench {
     chain: options.client?.(chain.client) ?? chain.client,
     settings: { ...FOLLOW_SETTINGS, ...options.settings },
     explain: options.explain ?? explained,
-    log: (line) => lines.push(line),
+    log: logInto(lines),
     clock: followClock(clock),
     stop: stop.signal,
     progress: (step) => news.push(step),

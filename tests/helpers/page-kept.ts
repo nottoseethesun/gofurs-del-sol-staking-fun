@@ -4,16 +4,17 @@
  * pool's past, a wallet's past, and a browser's store on no page.
  *
  * A made-up past has the whole shape the app gives to keep
- * (`lib/staking/kept-past.ts`), though the page reads of it only whose
- * it is and when it was read. Every address is a dummy one
- * (`addresses.ts`).
+ * (`lib/staking/kept-past.ts`), though the page reads of it only what
+ * it is of, how far each part reaches, and when it was read. One that
+ * was read later reaches further, by a slot for each millisecond. Every
+ * address is a dummy one (`addresses.ts`).
  *
  * The store stands in for the page's one value in the browser's local
  * storage (`lib/ui/browser-store.ts`). It holds the value as JSON
  * text, as the browser does. So what the page reads back is a copy,
  * and never the object it wrote. A test looks into it, writes to it
- * and empties it as another tab of the page would, and says how each
- * write ends.
+ * and empties it as another tab of the page would, with the browser's
+ * news of that at once, later or never, and says how each write ends.
  *
  * A keeping is the page's own (`createPastKeeper`), built over such a
  * store. A stand-in answers for the app (`page-requests.ts`).
@@ -60,6 +61,16 @@ export interface MadeUpStore {
    * that is told.
    */
   readonly emptyElsewhere: () => void;
+  /**
+   * Empties it, as another tab of the page would, while the browser's
+   * news of that is still on its way: nobody is told.
+   */
+  readonly emptyUnheard: () => void;
+  /**
+   * Tells whoever listens that another tab emptied it, and leaves in
+   * it what it holds: the news of an emptying that came before that.
+   */
+  readonly hearEmptied: () => void;
   /** Each write the page asked for, in order, with how it ended. */
   readonly writes: ReadonlyArray<StoreWrite>;
   /** How many times the page asked for it to be emptied. */
@@ -104,7 +115,8 @@ export function keptPool(
     genesis: "made-up-genesis-hash",
     stakePool: dummyAddress(40),
     at,
-    edge: { slot: 500, signatures: ["made-up-pool-signature"] },
+    edge: { slot: 500 + at, signatures: ["made-up-pool-signature"] },
+    opened: 1_728_000_000,
     from: 20_000,
     counts,
   };
@@ -128,7 +140,7 @@ export function keptWallet(n: number, at: number): KeptWallet & KeptOfWallet {
     numbers: [
       {
         number: 0,
-        edge: { slot: 400 + n, signatures: ["made-up-receipt-signature"] },
+        edge: { slot: 400 + at, signatures: ["made-up-receipt-signature"] },
         stakes: [
           {
             amount: "1500000000",
@@ -182,6 +194,11 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
     options.held === undefined ? null : JSON.stringify(options.held);
   let clears = 0;
   const listeners: Array<() => void> = [];
+  const hearEmptied = (): void => {
+    listeners.forEach((heard) => {
+      heard();
+    });
+  };
   const parsed = (): unknown => {
     const value: unknown = text === null ? null : JSON.parse(text);
     return value;
@@ -218,28 +235,30 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
     },
     emptyElsewhere: () => {
       text = null;
-      listeners.forEach((heard) => {
-        heard();
-      });
+      hearEmptied();
     },
+    emptyUnheard: () => {
+      text = null;
+    },
+    hearEmptied,
     writes,
     clears: () => clears,
   };
 }
 
 /**
- * Builds a keeping of the past over a made-up store, in a browser
- * that lets the page store, with {@link ROOMY_LIMITS}.
+ * Builds a keeping of the past over a store a test already has, as a
+ * page does each time it is opened: in a browser that lets the page
+ * store, with {@link ROOMY_LIMITS}.
  *
- * @param options - What the store holds, and how its writes end.
+ * @param browser - The store.
  * @param changes - What the keeping uses, where a test sets it.
  * @returns The keeping, its store, and what it told of its writes.
  */
-export function madeUpKeeping(
-  options: MadeUpStoreOptions = {},
+export function keepingOver(
+  browser: MadeUpStore,
   changes: Partial<Pick<PastKeeperDeps, "available" | "limits">> = {},
 ): MadeUpKeeping {
-  const browser = madeUpStore(options);
   const told: Array<StoreOutcome> = [];
   const keeper = createPastKeeper({
     store: browser.store,
@@ -251,6 +270,21 @@ export function madeUpKeeping(
     ...changes,
   });
   return { keeper, browser, told };
+}
+
+/**
+ * Builds a keeping of the past over a made-up store of its own, as
+ * {@link keepingOver} does over one a test has.
+ *
+ * @param options - What the store holds, and how its writes end.
+ * @param changes - What the keeping uses, where a test sets it.
+ * @returns The keeping, its store, and what it told of its writes.
+ */
+export function madeUpKeeping(
+  options: MadeUpStoreOptions = {},
+  changes: Partial<Pick<PastKeeperDeps, "available" | "limits">> = {},
+): MadeUpKeeping {
+  return keepingOver(madeUpStore(options), changes);
 }
 
 /**

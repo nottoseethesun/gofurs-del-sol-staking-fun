@@ -215,13 +215,14 @@ describe("a stake's view", () => {
     assert.equal(at(unlocksAt + 1n), true);
   });
 
-  test("with the pool's escape hatch on, every stake is unlocked", () => {
+  test("with the pool's escape hatch on, its lock-up still runs to the date it was made for", () => {
+    /*- The pool's view says that the hatch is open. That a stake can be
+        unstaked early does not end its lock-up. */
     const [view] = stakeViews(
       { stakes: [modelStake(0)] },
       { pool: modelPool({ flags: 1 }) },
     );
-    assert.equal(view?.unlocked, true);
-    /*- The end of its lock-up is still the date it was made for. */
+    assert.equal(view?.unlocked, false);
     assert.equal(view?.unlocksAt, 1_811_808_000_000);
   });
 

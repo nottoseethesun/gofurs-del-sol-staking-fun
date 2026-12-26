@@ -1,0 +1,16 @@
+{
+  "_about": [
+    "Where the app looks for a newer version of itself. It looks only",
+    "when a person opens Help, then Check for Updates.",
+    "`latestRelease` is asked for the project's latest release, and",
+    "answers as GitHub's API does. `releasePage` is the page the app",
+    "links to when a newer release is out. `cacheMinutes` is how long an",
+    "answer is kept before GitHub is asked again: it takes 60 questions",
+    "an hour from one internet address. `timeoutSeconds` is how long one",
+    "question may take."
+  ],
+  "latestRelease": "https://api.github.com/repos/nottoseethesun/gofurs-del-sol-staking-fun/releases/latest",
+  "releasePage": "https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/releases/latest",
+  "cacheMinutes": 5,
+  "timeoutSeconds": 10
+}

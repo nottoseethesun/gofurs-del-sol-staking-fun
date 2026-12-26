@@ -480,9 +480,12 @@ describe("the npm scripts that build", () => {
     assert.deepEqual(await stepsOf("build:page"), ["config", "page"]);
   });
 
-  test("an install runs the same build as npm run build", async () => {
-    assert.equal(npmScripts().postinstall, npmScripts().build);
-    assert.deepEqual(await stepsOf("postinstall"), ["config", "page", "logo"]);
+  test("an install runs the same build as npm run build, then makes the desktop icon", () => {
+    const { build, postinstall } = npmScripts();
+    assert.equal(
+      postinstall,
+      `${build} && tsx scripts/desktop-icon/index.ts --install`,
+    );
   });
 
   test("a pack builds the page and the installed command, and fetches nothing", async () => {
@@ -503,7 +506,7 @@ describe("the npm scripts that build", () => {
   test("npm start starts the server and builds nothing", () => {
     assert.equal(
       npmScripts().start,
-      "node --import tsx app/staking/server/index.ts",
+      "exec node --import tsx app/staking/server/index.ts",
     );
   });
 

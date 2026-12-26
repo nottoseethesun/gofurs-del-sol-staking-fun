@@ -1,0 +1,18 @@
+{
+  "_about": [
+    "The app's two logs, which it writes while it runs. An installed app",
+    "keeps them in the folder that the computer's system gives each",
+    "account for logs, and a checkout in logs/. The lines the app writes",
+    "as it starts say where each is.",
+    "`enabled` is whether every line that the app writes in its window is",
+    "also kept in a file, which `file` names. `errorFile` names the file",
+    "that holds the errors alone, each with its stack. It is always",
+    "kept, and is emptied each time the app starts. `maxMegabytes` is the",
+    "most that either file may take. A file that reaches it is renamed,",
+    "with .old in its name, and a new one is begun."
+  ],
+  "enabled": true,
+  "file": "gofurs-del-sol-staking-fun.log",
+  "errorFile": "error.log",
+  "maxMegabytes": 5
+}

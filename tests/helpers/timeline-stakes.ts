@@ -1,7 +1,7 @@
 /**
- * Test helper: a made-up stake pool, made-up stakes, and the page's
- * own writers of amounts, for the tests of the two timelines of
- * stakes. Every address is a dummy one (`addresses.ts`). The staked
+ * Test helper: a made-up stake pool, made-up stakes, made-up prices,
+ * and the page's own writers of amounts, for the tests of the two
+ * timelines of stakes. Every address is a dummy one (`addresses.ts`). The staked
  * token has six decimal places, as GOFURS has, and SOL has nine.
  *
  * A time the page writes has two halves: UTC, and the time zone of the
@@ -21,8 +21,10 @@ import {
   rewardPlaces,
   type AmountWords,
 } from "../../app/staking/ui/timeline-rewards.ts";
+import type { Prices } from "../../app/staking/ui/usd.ts";
 import type {
   PoolView,
+  PriceView,
   StakeSpanView,
   TokenView,
 } from "../../lib/staking/view-types.ts";
@@ -48,6 +50,26 @@ export const LOCAL_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+$/;
 
 /** What stands for a line of local time, once its shape is checked. */
 export const LOCAL_LINE = "· (local time)";
+
+/**
+ * Writes an amount of the staked token as a test expects it.
+ *
+ * @param number - The number.
+ * @returns Such as `$gofurs 1.5`, with a space that does not break.
+ */
+export function staked(number: string): string {
+  return `${STAKED_TEXT}${TIED}${number}`;
+}
+
+/**
+ * Writes an amount of SOL as a test expects it.
+ *
+ * @param number - The number.
+ * @returns Such as `1.5 SOL`, with a space that does not break.
+ */
+export function solOf(number: string): string {
+  return `${number}${TIED}SOL`;
+}
 
 /**
  * Checks a time the page wrote in both zones.
@@ -121,6 +143,28 @@ export function cents(): TokenView {
     name: "A token of two decimal places",
     decimals: 2,
   };
+}
+
+/** When the made-up prices are from: 2026-12-25 11:00 UTC. */
+export const PRICED_AT = Date.UTC(2026, 11, 25, 11);
+
+/** The made-up service the prices are from. */
+export const PRICE_SOURCE = "Made-up Prices";
+
+/**
+ * Makes up today's prices: 2 dollars for one GOFURS, and 100 dollars
+ * for one SOL. So the value of an amount is easy to work out by hand.
+ * The token of {@link cents} has no price.
+ *
+ * @returns The prices, by each token's mint.
+ */
+export function pricesToday(): Prices {
+  const price = (usd: number): PriceView => ({
+    usd,
+    at: PRICED_AT,
+    source: PRICE_SOURCE,
+  });
+  return { [gofurs().mint]: price(2), [sol().mint]: price(100) };
 }
 
 /**
@@ -216,7 +260,7 @@ export function stakeOf(
  */
 export function appInfo(): AppInfo {
   return {
-    name: "Gofurs del Sol Staking",
+    name: "Gofurs del Sol Staking Fun",
     version: "0.0.0",
     network: "Mainnet",
     walletChain: "solana:mainnet",

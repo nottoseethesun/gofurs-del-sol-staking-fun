@@ -1,9 +1,9 @@
 # Overrides
 
 This folder holds one machine's changes to the settings of Gofurs del Sol
-Staking, in a checkout of the source. An override is a JSON file with the name
-of a file in `config/defaults/`, such as `server.json`. It holds only the keys
-that change, and every other key keeps its shipped value.
+Staking Fun, in a checkout of the source. An override is a JSON file with the
+name of a file in `config/defaults/`, such as `server.json`. It holds only the
+keys that change, and every other key keeps its shipped value.
 
 Nothing here is committed. `.gitignore` leaves out every file in this folder
 but this document, since an override may hold an rpc endpoint's URL with an api
@@ -19,7 +19,8 @@ config/overrides/server.json
 The app reads this folder as it starts, unless it was started with
 `--overrides <folder>`, which names another folder in its place. A copy of the
 app installed from npm keeps its overrides in such a folder, because an update
-replaces the installed package whole.
+replaces the installed package whole. Its icon on the desktop names no folder,
+so start it by its command to have them read.
 
 The merge rules, what the app does when a file is wrong, and every setting with
 the values it takes are in [config/README.md](../README.md).

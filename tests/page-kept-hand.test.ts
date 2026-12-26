@@ -3,23 +3,24 @@
  * that its browser kept (`hand` of `createPastKeeper`,
  * `app/staking/ui/kept-past.ts`).
  *
- * Before the page asks for the Stats figures or for a wallet's stakes
- * over time, it hands the app what it kept: the pool's past, and the
- * connected wallet's. The app answers with the wallet's stakes over
- * time as it holds them, with no read of the wallet's past. The app
- * checks what it is handed. The page reads of it only whose it is and
- * when it was read. A hand-over that fails is no trouble: the past is
+ * Before the page asks for the Stats figures, for a wallet's stakes
+ * over time or for a calendar file, it hands the app what it kept: the
+ * pool's past, and the connected wallet's. The app answers with the
+ * wallet's stakes over time as it holds them, with no read of the
+ * wallet's past. The app checks what it is handed: the page passes it
+ * on as it stands. A hand-over that fails is no trouble: the past is
  * then read from the network, so the call gives `null`. It rejects
  * only when the page itself ended it.
  *
  * The browser's storage is a made-up one (`helpers/page-kept.ts`), and
  * a stand-in answers for the app (`helpers/page-requests.ts`). What
- * the keeping writes is tested in `page-kept-keeper.test.ts`.
+ * the keeping writes is tested in `page-kept-keeper.test.ts`, and what
+ * it logs in `page-kept-log.test.ts`.
  *
  * @module
  */
 import assert from "node:assert/strict";
-import { afterEach, describe, mock, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import type { PastKeeperDeps } from "../app/staking/ui/kept-past.ts";
 import type { HistoryView, KeptTakenView } from "../lib/staking/view-types.ts";
 import { isAbort } from "../lib/ui/api.ts";
@@ -32,6 +33,7 @@ import {
   madeUpKeeping,
   type MadeUpKeeping,
 } from "./helpers/page-kept.ts";
+import { pageLogged } from "./helpers/page-log.ts";
 import {
   pageAnswering,
   pageServed,
@@ -90,6 +92,10 @@ function linesAndBodies(
 ): Array<readonly [string, unknown]> {
   return sent.map(({ line, body }) => [line, body]);
 }
+
+beforeEach(() => {
+  pageLogged();
+});
 
 afterEach(() => {
   mock.restoreAll();

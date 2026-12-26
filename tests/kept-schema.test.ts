@@ -238,11 +238,8 @@ describe("a past as the app writes it", () => {
     assert.deepEqual(checker.wallet(wallet), storedWallet());
   });
 
-  test("is taken with a fact left out, or null in its place: when the pool opened, and a stake's end", () => {
+  test("is taken with a stake's end left out, or null in its place", () => {
     const at = places();
-    const unopened = lacking(storedPool(), "opened");
-    assert.deepEqual(at.pool.check(unopened), unopened);
-    assert.equal(taken(at.pool, "opened", null), true);
     const open = lacking(at.stake.object, "to", "end");
     assert.ok(at.stake.check(at.stake.put(open)) !== null);
     assert.ok(

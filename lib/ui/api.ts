@@ -10,18 +10,25 @@
  * Every way a call can fail ends as an {@link ApiError} whose message
  * is a sentence for the person at the page: the server's own sentence
  * when it sent one, and a plain one when the app could not be reached
- * or its answer could not be read.
+ * or its answer could not be read. The error's cause then says why.
+ *
+ * Each call is one `verbose` line of the page's log: its method and its
+ * path, how it ended, and how long it took. A path is logged without its
+ * query, since a person may have typed what is in it.
  *
  * @module
  */
+import { reasonOf } from "../error-message.ts";
+import { pageLog } from "./page-log.ts";
 
 /** The header the server requires on every state-changing request. */
 const ACTION_HEADERS = { "x-gofurs": "1" } as const;
 
 /** What the page says when the app on this computer does not answer. */
 export const NOT_ANSWERING =
-  "The app on this computer is not answering. Check that it is still " +
-  "running in its terminal window, then try again.";
+  "The app on this computer is not answering. Check that the window it " +
+  "runs in is still open, and start the app again if it is not. Then try " +
+  "again.";
 
 /** A failed call, with a message for the person at the page. */
 export class ApiError extends Error {
@@ -30,12 +37,14 @@ export class ApiError extends Error {
   /**
    * @param message - The message, worded for the person at the page.
    * @param status - The answer's HTTP status; 0 when there was none.
+   * @param options - The error's cause, where another error led to it.
    */
   constructor(
     message: string,
     readonly status: number,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
   }
 }
 
@@ -48,6 +57,25 @@ export class ApiError extends Error {
  */
 export function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === "AbortError";
+}
+
+/**
+ * Logs that what the page asked of the app did not come about.
+ *
+ * The app's refusal, or its silence, is trouble the page deals with: a
+ * warning. Anything else is a fault in what the page did with a good
+ * answer, so it is an error, and its stack is kept.
+ *
+ * @param line - What did not come about, starting with its tag.
+ * @param error - What was thrown.
+ */
+export function logFailed(line: string, error: unknown): void {
+  const said = `${line}: ${reasonOf(error)}`;
+  if (error instanceof ApiError) {
+    pageLog.warn(said);
+  } else {
+    pageLog.error(said, error);
+  }
 }
 
 /**
@@ -73,6 +101,7 @@ export async function readJson<T>(response: Response): Promise<T> {
       `The app sent an answer the page could not read (status ` +
         `${response.status}). Reload the page and try again.`,
       response.status,
+      { cause: error },
     );
   }
   if (!response.ok) {
@@ -102,7 +131,50 @@ async function send(path: string, init: RequestInit): Promise<Response> {
     if (isAbort(error)) {
       throw error;
     }
-    throw new ApiError(NOT_ANSWERING, 0);
+    throw new ApiError(NOT_ANSWERING, 0, { cause: error });
+  }
+}
+
+/**
+ * Says how a call ended, for the log.
+ *
+ * @param error - What it threw.
+ * @returns The words.
+ */
+function endedText(error: unknown): string {
+  if (isAbort(error)) {
+    return "the page ended it";
+  }
+  const status =
+    error instanceof ApiError && error.status !== 0 ? `${error.status}, ` : "";
+  return `${status}${reasonOf(error)}`;
+}
+
+/**
+ * Makes one call: sends it, reads its answer, and logs how it ended.
+ *
+ * @param path - The API path.
+ * @param init - The request.
+ * @returns The parsed body.
+ * @throws {ApiError} When the call fails in any way but an abort.
+ */
+async function call<T>(path: string, init: RequestInit): Promise<T> {
+  const from = performance.now();
+  const [bare = path] = path.split("?", 1);
+  const log = (ended: string): void => {
+    const ms = Math.round(performance.now() - from);
+    pageLog.verbose(
+      `[api] ${init.method ?? "GET"} ${bare}, ${ms} ms: ${ended}`,
+    );
+  };
+  try {
+    const response = await send(path, init);
+    const body = await readJson<T>(response);
+    log(String(response.status));
+    return body;
+  } catch (error) {
+    log(endedText(error));
+    throw error;
   }
 }
 
@@ -118,7 +190,7 @@ export async function getJson<T>(
   path: string,
   signal?: AbortSignal,
 ): Promise<T> {
-  return readJson<T>(await send(path, signal === undefined ? {} : { signal }));
+  return call<T>(path, signal === undefined ? {} : { signal });
 }
 
 /**
@@ -135,12 +207,10 @@ export async function postJson<T>(
   body: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  return readJson<T>(
-    await send(path, {
-      method: "POST",
-      headers: { ...ACTION_HEADERS, "content-type": "application/json" },
-      body: JSON.stringify(body),
-      ...(signal === undefined ? {} : { signal }),
-    }),
-  );
+  return call<T>(path, {
+    method: "POST",
+    headers: { ...ACTION_HEADERS, "content-type": "application/json" },
+    body: JSON.stringify(body),
+    ...(signal === undefined ? {} : { signal }),
+  });
 }

@@ -36,6 +36,10 @@ const UNREACHABLE =
 /** What a landed transaction says before its block is final. */
 const LANDED = "Landed. Waiting for the network to make it final.";
 
+/** What it says when the watch ended before its block was final. */
+const UNWATCHED =
+  "Landed, in a confirmed block. The app has stopped watching for the network to make the block final. The block explorer shows whether it is.";
+
 /** What a landed transaction says once its block is final. */
 const FINAL = "Done: the transaction landed, and its block is final.";
 
@@ -248,7 +252,26 @@ describe("createTxTracker: a transaction that landed", () => {
       changedAt: CLOCK_START + 100,
     });
     assert.equal(bench.tracker.inFlight(bench.wallet.address), false);
-    assert.deepEqual(bench.lines, [`[tx] stake ${sending.signature}: landed`]);
+  });
+
+  test("is told in the log step by step: prepared, signed, sent, landed, final", async (t) => {
+    const bench = await trackerBench(t);
+    const sending = await bench.send();
+    bench.chainSays(sending, "confirmed");
+    await bench.advance(300);
+    bench.chainSays(sending, "finalized");
+    await bench.advance(100);
+    const what = `stake for ${bench.wallet.address}`;
+    const signed = `${what}, signature= ${sending.signature}`;
+    assert.deepEqual(bench.lines, [
+      `[tx] prepared for the wallet to sign: ${what}, id= ${sending.id}, ` +
+        "network fee at most 5015 lamports",
+      `[tx] signed: ${signed}, id= ${sending.id}`,
+      `[tx] sent to the network: ${signed}, sends= 1`,
+      `[tx] landed: ${signed}, final= false`,
+      `[tx] landed, and its block is final: ${signed}`,
+    ]);
+    assert.deepEqual(bench.trouble, []);
   });
 
   test("is done once its block is final", async (t) => {
@@ -263,8 +286,6 @@ describe("createTxTracker: a transaction that landed", () => {
       [view.state, view.finalized, view.done, view.status, view.changedAt],
       ["landed", true, true, FINAL, CLOCK_START + 400],
     );
-    /*- It landed once: the log says so once. */
-    assert.equal(bench.lines.length, 1);
   });
 
   test("in a block already final is done at once", async (t) => {
@@ -279,18 +300,25 @@ describe("createTxTracker: a transaction that landed", () => {
     );
   });
 
-  test("is done, and not final, when the watch for a final block runs out", async (t) => {
+  test("is done, and says that it is watched no longer, when the watch for a final block runs out", async (t) => {
     const bench = await trackerBench(t);
     const sending = await bench.send();
     bench.chainSays(sending, "confirmed");
     /*- Landed at 100 milliseconds, and watched for a second more. */
     await bench.advance(1_099);
-    assert.equal(latest(bench).done, false);
+    const watched = latest(bench);
+    assert.deepEqual([watched.done, watched.status], [false, LANDED]);
     await bench.advance(1);
     const view = latest(bench);
     assert.deepEqual(
-      [view.state, view.finalized, view.done],
-      ["landed", false, true],
+      [view.state, view.finalized, view.done, view.status],
+      ["landed", false, true, UNWATCHED],
+    );
+    assert.equal(view.version, watched.version + 1);
+    assert.equal(
+      bench.lines.at(-1),
+      `[tx] landed, and watched no longer: stake for ` +
+        `${bench.wallet.address}, signature= ${sending.signature}`,
     );
     const asked = bench.chain.asked.length;
     await bench.advance(5_000);
@@ -319,8 +347,9 @@ describe("createTxTracker: a transaction that failed", () => {
         problem,
       ],
     );
-    assert.deepEqual(bench.lines, [
-      `[tx] unstake ${sending.signature}: failed: ${problem}`,
+    assert.deepEqual(bench.trouble, [
+      `[tx] failed: unstake for ${bench.wallet.address}, signature= ` +
+        `${sending.signature}, sent= true: ${problem}`,
     ]);
     assert.equal(bench.tracker.inFlight(bench.wallet.address), false);
   });
@@ -392,7 +421,10 @@ describe("createTxTracker: a transaction that expired", () => {
         null,
       ],
     );
-    assert.deepEqual(bench.lines, [`[tx] stake ${sending.signature}: expired`]);
+    assert.deepEqual(bench.trouble, [
+      `[tx] expired: stake for ${bench.wallet.address}, signature= ` +
+        `${sending.signature}, sent= true`,
+    ]);
     assert.equal(bench.tracker.inFlight(bench.wallet.address), false);
   });
 

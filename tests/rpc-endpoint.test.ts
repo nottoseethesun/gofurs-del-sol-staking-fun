@@ -1,9 +1,9 @@
 /**
  * Tests for an rpc endpoint as the rpc decider holds it
  * (`lib/rpc/endpoint.ts`). An endpoint's id is a hash of its URL, so
- * the URL, which can carry a key, is in no map and no message. Its
- * pacing comes from its own limits. Its transport is built with the
- * configured time limit.
+ * the URL, which can carry a key, is in no map and no message, not even
+ * where the endpoint's own answer repeats it. Its pacing comes from its
+ * own limits. Its transport is built with the configured time limit.
  *
  * @module
  */
@@ -82,16 +82,53 @@ describe("endpointFrom", () => {
     assert.notEqual(other.id, made.id);
   });
 
-  test("builds its transport for its url, with the configured time limit", () => {
+  test("builds its transport for its url, with the configured time limit, and sends through it", async () => {
     const built: Array<{ readonly url: string; readonly timeoutMs: number }> =
       [];
-    const attempt = async (): Promise<unknown> => "answered";
+    const sent: Array<ReadonlyArray<unknown>> = [];
+    const answer = { jsonrpc: "2.0", id: 1n, result: 7n };
     const made = endpointFrom(config("keyed", KEYED), REQUESTS, (url, ms) => {
       built.push({ url, timeoutMs: ms });
-      return attempt;
+      return async (...given) => {
+        sent.push(given);
+        return answer;
+      };
     });
     assert.deepEqual(built, [{ url: KEYED, timeoutMs: 8_000 }]);
-    assert.equal(made.attempt, attempt);
+    const { signal } = new AbortController();
+    assert.equal(await made.attempt("a request", signal), answer);
+    assert.deepEqual(sent, [["a request", signal]]);
+  });
+
+  test("takes its key out of what an answer says is wrong, and changes no other answer", async () => {
+    const answers: Array<unknown> = [];
+    const made = endpointFrom(
+      config("keyed", KEYED),
+      REQUESTS,
+      () => async () => answers.shift(),
+    );
+    const refusal = (message: string): unknown => ({
+      jsonrpc: "2.0",
+      id: 1n,
+      error: { code: -32052n, message, data: { plan: "free" } },
+    });
+    answers.push(refusal("API key the-secret-key may not do this"));
+    assert.deepEqual(
+      await made.attempt("a request", undefined),
+      refusal("API key keyed may not do this"),
+    );
+    for (const answer of [
+      refusal("the plan does not allow this"),
+      { error: "the-secret-key" },
+      { error: { code: 1n, message: 5n } },
+      { result: { note: "the-secret-key" } },
+      { error: null, result: "x" },
+      null,
+      "text",
+    ]) {
+      answers.push(answer);
+      assert.equal(await made.attempt("a request", undefined), answer);
+    }
   });
 
   test("paces by its own limits, the configured margin under them", () => {

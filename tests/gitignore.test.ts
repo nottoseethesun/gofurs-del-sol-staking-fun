@@ -110,7 +110,6 @@ const KEPT_OUT: Readonly<Record<string, ReadonlyArray<string>>> = {
 /** Files of the project, which are never ignored. */
 const KEPT_IN: ReadonlyArray<string> = [
   ".gitignore",
-  ".npmrc",
   ".githooks/pre-push",
   ".github/workflows/ci.yml",
   "CLAUDE.md",

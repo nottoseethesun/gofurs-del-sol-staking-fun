@@ -29,6 +29,9 @@ const FLAGS_WITH_A_VALUE: ReadonlySet<string> = new Set([
   "-r",
 ]);
 
+/** The word by which the shell hands a command its own process. */
+const EXEC = /^exec\s+/;
+
 /** The files a runner can start. */
 const RUNNABLE = /\.(?:ts|js|mts|mjs)$/;
 
@@ -65,9 +68,10 @@ function firstPlainWord(words: ReadonlyArray<string>): string | undefined {
 
 /**
  * Finds the files an npm script runs with tsx or node, each with its
- * runner. It reads each command of the script. The file is the first
- * word after the runner and its flags. That word counts only when it
- * names one runnable file. A glob, as the test runner's, names none.
+ * runner. It reads each command of the script, also one that the shell
+ * hands its own process to (`exec`). The file is the first word after
+ * the runner and its flags. That word counts only when it names one
+ * runnable file. A glob, as the test runner's, names none.
  *
  * @param script - An npm script's command line.
  * @returns Each file, as written, with the runner that starts it.
@@ -77,6 +81,7 @@ export function scriptRuns(script: string): Array<ScriptRun> {
   for (const command of script.split(/&&|\|\||;|\|/)) {
     const words = command
       .trim()
+      .replace(EXEC, "")
       .split(/\s+/)
       .map((word) => word.replace(QUOTES, ""));
     const runner = words[0] ?? "";

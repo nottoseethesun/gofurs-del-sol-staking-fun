@@ -31,6 +31,7 @@ import {
   type RpcDecider,
 } from "../../lib/rpc/rpc-decider.ts";
 import { dummyAddress } from "./addresses.ts";
+import { logInto } from "./base-log.ts";
 import { fakeClock, settleAll } from "./fake-clock.ts";
 
 /** The network the fixture's decider serves: no shipped one. */
@@ -71,6 +72,14 @@ export interface FakeEndpoint {
   readonly seen: Array<{ readonly payload: Payload; readonly atMs: number }>;
 }
 
+/** Fake endpoints that share one clock. */
+export interface FakeEndpoints {
+  /** Builds the attempts of an endpoint, for a decider. */
+  readonly attemptFor: AttemptFactory;
+  /** Finds a fake endpoint by its name. */
+  readonly fake: (name: string) => FakeEndpoint;
+}
+
 /** The settings a test may set in place of the fixture's own. */
 export interface SettingsOptions {
   /** Failover settings to use in place of the fixture's own. */
@@ -87,6 +96,8 @@ export interface DeciderOptions extends SettingsOptions {
   readonly unserved?: ReadonlyMap<string, ReadonlyArray<string>>;
   /** The limits every endpoint publishes; none when omitted. */
   readonly limits?: RateLimits;
+  /** The highest slot seen at other endpoints; none when omitted. */
+  readonly seenElsewhere?: bigint;
 }
 
 /** A decider over fake endpoints, on a fake clock. */
@@ -246,10 +257,104 @@ export function settingsOver(
   return {
     network: NETWORK,
     endpoints,
+    historyEndpoints: [],
+    limits: UNLIMITED,
     heavyMethods: new Set(["sendTransaction", "simulateTransaction"]),
     failover: { ...FAILOVER, ...options.failover },
     requests: { ...REQUESTS, ...options.requests },
     health: { maxSlotLag: 50 },
+  };
+}
+
+/**
+ * Makes an endpoint's settings, as a decider takes them. Its URL
+ * carries a key.
+ *
+ * @param name - The endpoint's name.
+ * @param limits - What it allows; anything when omitted.
+ * @param unserved - The methods it does not serve; none when omitted.
+ * @returns The settings.
+ */
+export function endpointNamed(
+  name: string,
+  limits: RateLimits = UNLIMITED,
+  unserved: ReadonlyArray<string> = [],
+): EndpointConfig {
+  return {
+    name,
+    url: `https://${name}.example/v1/key-${name}`,
+    limits,
+    unservedMethods: new Set(unserved),
+  };
+}
+
+/**
+ * Waits for a fake answer as a transport does: the caller's abort ends
+ * the wait.
+ *
+ * @param answer - The answer, or a promise of it.
+ * @param signal - The caller's signal, if it gave one.
+ * @returns The answer.
+ */
+async function orAborted(
+  answer: unknown,
+  signal: AbortSignal | undefined,
+): Promise<unknown> {
+  signal?.throwIfAborted();
+  if (signal === undefined || !(answer instanceof Promise)) {
+    return answer;
+  }
+  return new Promise((resolve, reject) => {
+    signal.addEventListener("abort", () => {
+      reject(signal.reason);
+    });
+    answer.then(resolve, reject);
+  });
+}
+
+/**
+ * Makes fake endpoints, one for each URL a decider asks for. Two
+ * deciders that ask for the same URL reach the same one.
+ *
+ * @param clock - The clock their slots move with.
+ * @returns The endpoints.
+ */
+export function fakeEndpoints(clock: QueueClock): FakeEndpoints {
+  const start = clock.now();
+  const fakes = new Map<string, FakeEndpoint>();
+  return {
+    attemptFor: (url) => {
+      const name = new URL(url).hostname.split(".")[0] ?? url;
+      const fake: FakeEndpoint = fakes.get(name) ?? {
+        down: false,
+        handle: null,
+        slot: null,
+        seen: [],
+      };
+      fakes.set(name, fake);
+      return async (raw, signal) => {
+        const payload = raw as Payload;
+        fake.seen.push({ payload, atMs: clock.now() });
+        if (fake.down) {
+          throw new TypeError("fetch failed", {
+            cause: new Error(`connect ECONNREFUSED ${url}`),
+          });
+        }
+        const custom = fake.handle?.(payload);
+        const moved = BigInt(Math.floor((clock.now() - start) / SLOT_MS));
+        return orAborted(
+          custom === undefined
+            ? healthy(payload, fake.slot ?? FIRST_SLOT + moved)
+            : custom,
+          signal,
+        );
+      };
+    },
+    fake: (name) => {
+      const found = fakes.get(name);
+      assert.ok(found !== undefined, `no fake endpoint is named ${name}`);
+      return found;
+    },
   };
 }
 
@@ -262,54 +367,22 @@ export function settingsOver(
  */
 export function deciderFixture(options: DeciderOptions = {}): DeciderFixture {
   const { clock, advance } = fakeClock();
-  const start = clock.now();
-  const fakes = new Map<string, FakeEndpoint>();
+  const { attemptFor, fake } = fakeEndpoints(clock);
   const lines: Array<string> = [];
-  const attemptFor: AttemptFactory = (url) => {
-    const fake: FakeEndpoint = {
-      down: false,
-      handle: null,
-      slot: null,
-      seen: [],
-    };
-    fakes.set(new URL(url).hostname.split(".")[0] ?? url, fake);
-    return async (raw) => {
-      const payload = raw as Payload;
-      fake.seen.push({ payload, atMs: clock.now() });
-      if (fake.down) {
-        throw new TypeError("fetch failed", {
-          cause: new Error(`connect ECONNREFUSED ${url}`),
-        });
-      }
-      const custom = fake.handle?.(payload);
-      const moved = BigInt(Math.floor((clock.now() - start) / SLOT_MS));
-      return custom === undefined
-        ? healthy(payload, fake.slot ?? FIRST_SLOT + moved)
-        : custom;
-    };
-  };
-  const limits = options.limits ?? UNLIMITED;
   const settings = settingsOver(
-    (options.names ?? ["a", "b"]).map((name) => ({
-      name,
-      url: `https://${name}.example/v1/key-${name}`,
-      limits,
-      unservedMethods: new Set(options.unserved?.get(name) ?? []),
-    })),
+    (options.names ?? ["a", "b"]).map((name) =>
+      endpointNamed(name, options.limits, options.unserved?.get(name)),
+    ),
     options,
   );
   const decider = createRpcDecider({
     settings,
     genesisHash: genesisHash(),
-    log: (line) => lines.push(line),
+    seenElsewhere: () => options.seenElsewhere ?? 0n,
+    log: logInto(lines),
     clock,
     attemptFor,
   });
-  const fake = (name: string): FakeEndpoint => {
-    const found = fakes.get(name);
-    assert.ok(found !== undefined, `no fake endpoint is named ${name}`);
-    return found;
-  };
   /*- What can run before the clock moves runs first. So each request
       is sent at the time it was given its turn. When the steps do not
       settle the request, the test fails, rather than hang. */

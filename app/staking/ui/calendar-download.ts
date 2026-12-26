@@ -4,11 +4,14 @@
  * Three buttons offer the same dates in three formats: iCalendar,
  * which most calendars import, and the tables Google Calendar and
  * Outlook import. The server writes the file
- * (`lib/staking/calendar.ts`), with
- * one entry for each open stake and a reminder a day before it
- * unlocks. The page hands it to the browser to save. The times in the
- * two tables are written in the browser's time zone, which the page
- * names in its request.
+ * (`lib/staking/calendar.ts`), with one entry for each open stake and a
+ * reminder a day before it unlocks. The page hands it to the browser to
+ * save. The times in the two tables are written in the browser's time
+ * zone, which the page names in its request.
+ *
+ * An entry names the transaction that made its stake, which only the
+ * wallet's past tells. So a file asked for while that past is read for
+ * the first time waits for it, and the status says so.
  *
  * @module
  */
@@ -21,9 +24,16 @@ import type { CalendarFileView } from "../../../lib/staking/view-types.ts";
 import { ApiError, getJson } from "../../../lib/ui/api.ts";
 import { byId } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
+import type { PastKeeper } from "./kept-past.ts";
 
 /** How long the browser is given to start saving, in milliseconds. */
 const SAVE_MS = 60_000;
+
+/** What the status says while the file is made. */
+const MAKING =
+  "Making the calendar file. It names the transaction that made each " +
+  "stake, so it waits while this wallet's past is still being read.";
 
 /** What the status says when the file could not be made. */
 const FAILED =
@@ -31,8 +41,10 @@ const FAILED =
   "affected; try again in a moment.";
 
 /** One request for a file. */
-interface Ask {
+export interface CalendarAsk {
+  /** The wallet whose stakes the file is of. */
   readonly wallet: string;
+  /** The file's format. */
   readonly format: CalendarFormat;
 }
 
@@ -60,11 +72,44 @@ export function savedText(file: CalendarFileView): string {
 }
 
 /**
+ * Asks the app for a calendar file.
+ *
+ * What this browser kept of the past is handed over first, as before
+ * each read of the past. So an app that was started again meanwhile
+ * reads only what is newer.
+ *
+ * @param keeper - The keeping of the chain's past in this browser.
+ * @param ask - The wallet, and the file's format.
+ * @param signal - Ends the call early.
+ * @returns The file.
+ */
+export async function askForFile(
+  keeper: Pick<PastKeeper, "hand">,
+  ask: CalendarAsk,
+  signal: AbortSignal,
+): Promise<CalendarFileView> {
+  await keeper.hand(ask.wallet, signal);
+  const query = new URLSearchParams({
+    wallet: ask.wallet,
+    format: ask.format,
+    zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  });
+  return getJson<CalendarFileView>(
+    `${API_PATHS.calendar}?${query.toString()}`,
+    signal,
+  );
+}
+
+/**
  * Makes the three calendar buttons work.
  *
  * @param wallet - The connected wallet's address; `null` when none is.
+ * @param keeper - The keeping of the chain's past in this browser.
  */
-export function setUpCalendar(wallet: () => string | null): void {
+export function setUpCalendar(
+  wallet: () => string | null,
+  keeper: Pick<PastKeeper, "hand">,
+): void {
   const group = byId("gofurs-calendar", HTMLDivElement);
   const status = byId("gofurs-calendar-status", HTMLParagraphElement);
   const link = byId("gofurs-calendar-link", HTMLAnchorElement);
@@ -92,19 +137,15 @@ export function setUpCalendar(wallet: () => string | null): void {
     }, SAVE_MS);
   };
 
-  const reader = latest<Ask, CalendarFileView>({
-    load: (ask, signal) => {
-      const query = new URLSearchParams({
-        wallet: ask.wallet,
-        format: ask.format,
-        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      });
-      return getJson<CalendarFileView>(
-        `${API_PATHS.calendar}?${query.toString()}`,
-        signal,
-      );
-    },
+  const reader = latest<CalendarAsk, CalendarFileView>({
+    tag: "calendar",
+    what: "a calendar file",
+    load: (ask, signal) => askForFile(keeper, ask, signal),
     draw: (file) => {
+      pageLog.info(
+        `[calendar] made ${file.filename}: stakes= ${file.stakes}, ` +
+          `without their transaction= ${file.withoutTransaction}`,
+      );
       setBusy(false);
       save(file);
       status.textContent = savedText(file);
@@ -128,7 +169,7 @@ export function setUpCalendar(wallet: () => string | null): void {
         return;
       }
       setBusy(true);
-      status.textContent = "Making the calendar file…";
+      status.textContent = MAKING;
       void reader.ask({ wallet: address, format });
     });
   }

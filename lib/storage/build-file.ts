@@ -23,6 +23,7 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
+import { hasCode } from "../error-message.ts";
 
 /** What a built file is: one to read, or a program to run as well. */
 export type BuiltKind = "file" | "program";
@@ -43,7 +44,7 @@ const BUILT_MODES: Readonly<Record<BuiltKind, number>> = {
  * @returns `true` for `ENOENT`.
  */
 export function isMissing(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
+  return hasCode(error, "ENOENT");
 }
 
 /**

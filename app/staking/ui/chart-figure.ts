@@ -44,6 +44,11 @@ export interface Column {
   readonly heading: string;
   /** Whether it holds numbers, which line up from their end. */
   readonly numeric: boolean;
+  /**
+   * Whether it holds values in US dollars, which have a color of their
+   * own. A column that does not say so holds none.
+   */
+  readonly usd?: boolean;
 }
 
 /** A row of a table. */
@@ -169,7 +174,9 @@ function bodyRow(row: Row, columns: ReadonlyArray<Column>): Element {
       HTMLTableCellElement,
     );
     box.replaceChildren(...cellContent(cell));
-    box.classList.toggle("gofurs-number", columns[at + 1]?.numeric === true);
+    const column = columns[at + 1];
+    box.classList.toggle("gofurs-number", column?.numeric === true);
+    box.classList.toggle("gofurs-usd", column?.usd === true);
     line.append(box);
   });
   if (row.marked) {

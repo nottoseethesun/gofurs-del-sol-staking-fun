@@ -35,8 +35,12 @@ import type {
 import { ApiError, getJson } from "../../../lib/ui/api.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
 import { bothTimes, countText } from "./format.ts";
 import type { PastKeeper } from "./kept-past.ts";
+import { historyLine } from "./log-lines.ts";
+import type { Prices } from "./usd.ts";
+import { UNREAD_WORDS, type WalletUnread } from "./wallet-unread.ts";
 
 /** What the timeline draws. */
 export interface TimelineFigures {
@@ -46,6 +50,8 @@ export interface TimelineFigures {
   readonly stakes: ReadonlyArray<StakeSpanView>;
   /** The chain's clock, in milliseconds. */
   readonly now: number;
+  /** Today's prices: every stake is valued at them. */
+  readonly prices: Prices;
 }
 
 /** The timeline's chart, as far as the loader uses it. */
@@ -58,8 +64,13 @@ export interface TimelineChart {
 
 /** The reading of a wallet's stakes over time. */
 export interface HistoryLoader {
-  /** Takes a read of the pool and the wallet. */
-  readonly draw: (pool: PoolView, wallet: WalletView | null) => void;
+  /** Takes a read of the pool, the wallet and the prices. */
+  readonly draw: (pool: PoolView, wallet: WalletView, prices: Prices) => void;
+  /**
+   * Lets go of the wallet whose past is shown, and says in the chart's
+   * place why there are no figures of a wallet.
+   */
+  readonly unread: (why: WalletUnread) => void;
   /**
    * Reads the connected wallet's past again.
    *
@@ -72,24 +83,26 @@ export interface HistoryLoader {
 /** How often the page asks how far the read has got, in milliseconds. */
 const PROGRESS_MS = 1_500;
 
-/** What the chart says with no wallet connected. */
-const NO_WALLET = "Connect a wallet to see its stakes over time.";
+/** What the chart shows while a wallet's past is not known yet. */
+const OPEN_MEANWHILE = "The chart shows the open stakes meanwhile.";
 
 /**
- * What the line says while a wallet's past is read for the first time.
+ * What the line says while a wallet's past is read.
  *
  * @param transactions - How many transactions were read so far.
- * @returns The sentence.
+ * @param isShown - Whether the chart shows an earlier reading of it.
+ * @returns What the read has got to, and what the chart shows while it
+ *   has no past to show.
  */
-export function progressLine(transactions: number): string {
+export function progressLine(transactions: number, isShown: boolean): string {
   const read =
     transactions === 1
       ? "1 transaction"
       : `${countText(transactions)} transactions`;
-  return (
+  const said =
     `Reading this wallet's past stakes from the network: ${read} read ` +
-    "so far. The chart shows the open stakes meanwhile."
-  );
+    "so far.";
+  return isShown ? said : `${said} ${OPEN_MEANWHILE}`;
 }
 
 /**
@@ -157,9 +170,10 @@ function provisional(stake: StakeView): StakeSpanView {
 
 /**
  * A stake the past has as open, once a later read of the wallet no
- * longer has it: it was unstaked since. When is not known until the
- * past is read again, and nothing of it is left to claim. The app's
- * server says the same of such a stake (`lib/staking/history-view.ts`).
+ * longer has it: it was unstaked since. When, and what it was paid as
+ * it ended, is not known until the past is read again, and nothing of
+ * it is left to claim. The app's server says the same of such a stake
+ * (`lib/staking/history-view.ts`).
  *
  * @param span - The stake, as the past has it.
  * @returns The stake, as one that has ended.
@@ -169,7 +183,9 @@ function endedSince(span: StakeSpanView): StakeSpanView {
     ...span,
     open: false,
     endedAt: null,
+    paid: null,
     claimable: span.claimable.map(() => "0"),
+    claims: null,
   };
 }
 
@@ -189,9 +205,9 @@ function endedSince(span: StakeSpanView): StakeSpanView {
  * @returns The stakes, oldest first. An open stake has what it may
  *   claim now. One made since the past was read stands with what it
  *   was paid not yet known. One the past has as open, and the latest
- *   read no longer has, stands as unstaked at a time not known. A past
- *   that was read no earlier than the open stakes is shown as it is:
- *   it has the later word on them.
+ *   read no longer has, stands as unstaked, with the time and what it
+ *   was paid not known. A past that was read no earlier than the open
+ *   stakes is shown as it is: it has the later word on them.
  */
 export function timelineSpans(
   history: HistoryView | null,
@@ -237,8 +253,13 @@ export function createHistoryLoader(
   /*- The wallet whose past is shown, or being read. */
   let address: string | null = null;
   let history: HistoryView | null = null;
-  /*- The latest read of the pool and the wallet's open stakes. */
-  let last: { pool: PoolView; open: ReadonlyArray<StakeView> } | null = null;
+  /*- The latest read of the pool, the wallet's open stakes and the
+      prices. */
+  let last: {
+    readonly pool: PoolView;
+    readonly open: ReadonlyArray<StakeView>;
+    readonly prices: Prices;
+  } | null = null;
   /*- The timer of the next question about the read's progress. */
   let ticking: number | null = null;
   /*- Counts the reads, so that an older read's questions end. */
@@ -253,6 +274,7 @@ export function createHistoryLoader(
         pool: last.pool,
         stakes: timelineSpans(history, last.open, last.pool.chainTime),
         now: last.pool.chainTime,
+        prices: last.prices,
       });
     }
   };
@@ -267,6 +289,8 @@ export function createHistoryLoader(
   };
 
   const progress = latest<string, HistoryProgressView>({
+    tag: "history",
+    what: "how far the read of the wallet's past has got",
     load: (wallet, signal) =>
       getJson<HistoryProgressView>(
         `${API_PATHS.historyProgress}?wallet=${encodeURIComponent(wallet)}`,
@@ -275,7 +299,7 @@ export function createHistoryLoader(
     draw: (view) => {
       /*- While the past as it was kept is shown, its line stays. */
       if (view.reading && !showingKept) {
-        status.textContent = progressLine(view.transactions);
+        status.textContent = progressLine(view.transactions, history !== null);
       }
     },
     /*- A count that could not be read changes nothing: the line keeps
@@ -295,12 +319,15 @@ export function createHistoryLoader(
   };
 
   const reader = latest<{ wallet: string; fresh: boolean }, HistoryView>({
+    tag: "history",
+    what: "the wallet's past stakes",
     load: async (ask, signal) => {
       /*- What this browser kept is handed over first. The app answers
           with the past as it holds it, which is shown while it reads
           what is newer. */
       const held = await keeper.hand(ask.wallet, signal);
       if (held !== null && history === null && ask.wallet === address) {
+        pageLog.info(`${historyLine(held)}, as stored in this browser`);
         history = held;
         showingKept = true;
         status.textContent = keptLine(held.readAt);
@@ -313,6 +340,7 @@ export function createHistoryLoader(
       );
     },
     draw: (view) => {
+      pageLog.info(historyLine(view));
       stopTicking();
       history = view;
       showingKept = false;
@@ -343,8 +371,7 @@ export function createHistoryLoader(
     showingKept = false;
     status.textContent =
       history === null
-        ? "Reading this wallet's past stakes from the network. The chart " +
-          "shows the open stakes meanwhile."
+        ? `Reading this wallet's past stakes from the network. ${OPEN_MEANWHILE}`
         : "Reading this wallet's past stakes from the network again.";
     setVisible(again, false);
     void reader.ask({ wallet: address, fresh });
@@ -354,23 +381,22 @@ export function createHistoryLoader(
   again.addEventListener("click", () => {
     read(true);
   });
-  chart.say(NO_WALLET);
+  chart.say(UNREAD_WORDS.none.timeline);
 
   return {
-    draw: (pool, wallet) => {
-      if (wallet === null) {
-        address = null;
-        history = null;
-        showingKept = false;
-        last = null;
-        reader.cancel();
-        stopTicking();
-        status.textContent = "";
-        setVisible(again, false);
-        chart.say(NO_WALLET);
-        return;
-      }
-      last = { pool, open: wallet.stakes };
+    unread: (why) => {
+      address = null;
+      history = null;
+      showingKept = false;
+      last = null;
+      reader.cancel();
+      stopTicking();
+      status.textContent = "";
+      setVisible(again, false);
+      chart.say(UNREAD_WORDS[why].timeline);
+    },
+    draw: (pool, wallet, prices) => {
+      last = { pool, open: wallet.stakes, prices };
       if (wallet.address !== address) {
         address = wallet.address;
         history = null;

@@ -339,7 +339,7 @@ describe("the network fee of a prepared transaction", () => {
 
   test("when what was paid lately cannot be read, the least is paid and the log says why", async () => {
     const { world, wallet } = await walletWorld();
-    const { service, logs } = serviceHarness(world);
+    const { service, trouble } = serviceHarness(world);
     world.chain.state.failure = (method) =>
       method === "recentFees" ? new Error("no fees today") : null;
     const view = await service.prepareClaim(
@@ -347,7 +347,7 @@ describe("the network fee of a prepared transaction", () => {
       stillWaiting(),
     );
     assert.equal(view.feeLamports, "5006");
-    assert.deepEqual(logs, [
+    assert.deepEqual(trouble, [
       "[tx] the recent priority fees could not be read, so the least is paid: no fees today",
     ]);
   });

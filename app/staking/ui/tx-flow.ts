@@ -24,8 +24,10 @@
  * - **Only the page that prepared it asks unasked.** A transaction the
  *   page merely learns of, from another tab or after a reload, waits
  *   for its Sign button.
- * - **A wallet signs only its own.** When the wallet changes while a
- *   transaction is prepared, that transaction is declined, unsigned.
+ * - **A wallet signs only its own.** An action confirmed for a wallet
+ *   that is no longer the one connected is not prepared. When the
+ *   wallet changes while a transaction is prepared, that transaction is
+ *   declined, unsigned.
  *
  * What the person did in the wallet always reaches the server: an
  * approval is handed over even when the page has moved on, and a
@@ -33,11 +35,14 @@
  * them, and handed over again if the app did not answer. The wallet
  * is never asked to sign the same transaction twice.
  *
+ * Each step is a line of the page's log, tagged `[tx]`, whether it went
+ * well or not. The bytes of a transaction are in none of them.
+ *
  * @module
  */
 import { base64Of, bytesOfBase64 } from "../../../lib/base64.ts";
 import type { TxView } from "../../../lib/chain/tx-tracker.ts";
-import { messageOf } from "../../../lib/error-message.ts";
+import { messageOf, reasonOf } from "../../../lib/error-message.ts";
 import {
   API_PATHS,
   txPath,
@@ -45,8 +50,16 @@ import {
   type StakeActionBody,
   type StakeBody,
 } from "../../../lib/staking/api-paths.ts";
-import { ApiError, getJson, isAbort, postJson } from "../../../lib/ui/api.ts";
+import {
+  ApiError,
+  getJson,
+  isAbort,
+  logFailed,
+  postJson,
+} from "../../../lib/ui/api.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
 import { elide } from "./format.ts";
+import { txLine } from "./log-lines.ts";
 import type { Notices } from "./notices.ts";
 import type { TxLocal } from "./tx-panel.ts";
 import { isRejection, type Wallets } from "./wallets.ts";
@@ -68,8 +81,11 @@ export interface TxFlowDeps {
   readonly focus: () => void;
   /** Asks for the overview again, at once. */
   readonly refresh: () => void;
-  /** Told once a transaction has landed, failed or expired. */
-  readonly settled: (view: TxView) => void;
+  /**
+   * Told once a transaction has landed, failed or expired, and whether
+   * this page prepared it.
+   */
+  readonly settled: (view: TxView, own: boolean) => void;
   /** Told when what holds an action may have changed. */
   readonly heldChanged: () => void;
 }
@@ -127,6 +143,11 @@ const FORGOTTEN =
   "The app no longer remembers the transaction this page was following. " +
   "It may have been restarted. Your stakes above show what the network " +
   "holds.";
+
+/** What the page says when the wallet changed before the request. */
+const WALLET_CHANGED_BEFORE =
+  "The wallet changed while you were asked to confirm, so no transaction " +
+  "was prepared. The header shows the wallet that is connected now.";
 
 /** What the page says when the wallet changed during a request. */
 const WALLET_CHANGED =
@@ -214,6 +235,17 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     return followed?.view.state === "sending" ? ON_ITS_WAY : null;
   };
 
+  /*- Logs a new state of the transaction: with a warning when the
+      network did not take it. */
+  const logState = (view: TxView): void => {
+    const why = view.problem === null ? "" : `: ${view.problem}`;
+    const write =
+      view.state === "failed" || view.state === "expired"
+        ? pageLog.warn
+        : pageLog.info;
+    write(txLine(view, view.state, why));
+  };
+
   const say = (view: TxView): void => {
     if (view.state === "landed") {
       notices.show("good", `Your ${view.summary.kind} landed.`, "tx");
@@ -241,10 +273,11 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     }
     draw();
     if (before.view.state !== view.state) {
+      logState(view);
       deps.heldChanged();
       if (isSettled(view)) {
         say(view);
-        deps.settled(view);
+        deps.settled(view, before.own);
       }
     }
   };
@@ -256,12 +289,27 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     deps.heldChanged();
   };
 
-  /*- Marks whether the app answers the wait for a transaction's news. */
-  const setSilent = (id: string, silent: boolean): void => {
-    if (followed?.view.id === id && followed.silent !== silent) {
-      followed = { ...followed, silent };
-      draw();
+  /*- The app forgot the transaction, as when it was started again. */
+  const forgotten = (view: TxView): void => {
+    pageLog.warn(txLine(view, "the app no longer knows it"));
+    unfollow();
+    notices.show("status", FORGOTTEN, "tx");
+  };
+
+  /*- Marks whether the app answers the wait for a transaction's news:
+      `why` is `null` when it does, and else says why it does not. */
+  const setSilent = (id: string, why: string | null): void => {
+    const silent = why !== null;
+    if (followed?.view.id !== id || followed.silent === silent) {
+      return;
     }
+    followed = { ...followed, silent };
+    if (silent) {
+      pageLog.warn(txLine(followed.view, "no news of it", `: ${why}`));
+    } else {
+      pageLog.info(txLine(followed.view, "the app gives news of it again"));
+    }
+    draw();
   };
 
   /*- Takes a failed wait. Says whether the wait is over: it is when
@@ -272,12 +320,11 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     }
     if (error instanceof ApiError && error.status === 404) {
       if (followed?.view.id === id) {
-        unfollow();
-        notices.show("status", FORGOTTEN, "tx");
+        forgotten(followed.view);
       }
       return true;
     }
-    setSilent(id, true);
+    setSilent(id, reasonOf(error));
     return false;
   };
 
@@ -293,7 +340,7 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       try {
         const path = `${txPath(API_PATHS.transaction, id)}?after=${after}`;
         const view = await getJson<TxView>(path, signal);
-        setSilent(id, false);
+        setSilent(id, null);
         apply(view);
         await pause(view.version > after ? 0 : NO_NEWS_MS, signal);
       } catch (error) {
@@ -309,6 +356,9 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     followed?.watch.abort();
     const controller = new AbortController();
     followed = { view, own, watch: controller, silent: false };
+    pageLog.info(
+      txLine(view, own ? "prepared" : "learned of", `, state= ${view.state}`),
+    );
     draw();
     deps.heldChanged();
     void watch(view.id, controller.signal);
@@ -318,10 +368,14 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     kept.delete(id);
     try {
       apply(await postJson<TxView>(txPath(API_PATHS.declined, id), {}));
-    } catch {
+    } catch (error) {
       /*- Nothing was signed, so nothing can be sent. A transaction the
           app could not be told of stays unsigned until the next one
           takes its place. */
+      logFailed(
+        `[tx] the app was not told that transaction ${id} was declined`,
+        error,
+      );
       draw();
     }
   };
@@ -342,8 +396,14 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     } catch (error) {
       if (error instanceof ApiError && error.status !== 0) {
         kept.delete(id);
+        logFailed(`[tx] the app refused the signed transaction ${id}`, error);
         notices.show("warning", error.message, "sign");
       } else {
+        logFailed(
+          `[tx] the signed transaction ${id} is kept on this page, as the ` +
+            "app could not be given it",
+          error,
+        );
         notices.show("warning", NOT_HANDED, "sign");
       }
     } finally {
@@ -353,13 +413,17 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
   };
 
   /*- What the wallet answered when it did not sign. */
-  const notSigned = async (id: string, error: unknown): Promise<void> => {
+  const notSigned = async (view: TxView, error: unknown): Promise<void> => {
+    const { id } = view;
+    const why = `: ${reasonOf(error)}`;
     prompting.delete(id);
     if (isRejection(error)) {
+      pageLog.info(txLine(view, "turned down in the wallet", why));
       notices.show("status", DECLINED, "sign");
       await decline(id);
       return;
     }
+    pageLog.warn(txLine(view, "the wallet did not sign", why));
     notices.show(
       "warning",
       `Your wallet did not sign: ${messageOf(error)} Nothing was sent. ` +
@@ -375,6 +439,7 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     prompting.delete(id);
     const bytes = base64Of(signed);
     kept.set(id, bytes);
+    pageLog.info(txLine(view, "signed in the wallet"));
     if (followed?.view.id !== id) {
       notices.show(
         "status",
@@ -399,12 +464,13 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       return;
     }
     prompting.add(id);
+    pageLog.info(txLine(view, "the wallet is asked to sign"));
     draw();
     let signed: Uint8Array;
     try {
       signed = await wallets.sign(view.wallet, bytesOfBase64(view.unsigned));
     } catch (error) {
-      await notSigned(id, error);
+      await notSigned(view, error);
       return;
     }
     await wasSigned(view, signed);
@@ -416,15 +482,25 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       if (busy) {
         return;
       }
+      if (body.wallet !== wallets.address()) {
+        pageLog.info(
+          `[tx] none is asked for, at ${path}: the wallet changed while ` +
+            "the person was asked to confirm",
+        );
+        notices.show("status", WALLET_CHANGED_BEFORE, "prepare");
+        return;
+      }
       busy = true;
       deps.preparing(true);
       deps.heldChanged();
       const mine = epoch;
+      pageLog.info(`[tx] the app is asked to prepare one, at ${path}`);
       let view: TxView;
       try {
         view = await postJson<TxView>(path, body);
       } catch (error) {
         busy = false;
+        logFailed(`[tx] the app prepared none, at ${path}`, error);
         deps.preparing(false);
         deps.heldChanged();
         notices.show(
@@ -437,6 +513,9 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       busy = false;
       deps.preparing(false);
       if (mine !== epoch) {
+        pageLog.info(
+          txLine(view, "dropped unsigned, as the wallet changed meanwhile"),
+        );
         deps.heldChanged();
         notices.show("status", WALLET_CHANGED, "prepare");
         await decline(view.id);
@@ -455,8 +534,7 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     learn: (view) => {
       if (view === null) {
         if (followed !== null && !followed.view.done) {
-          unfollow();
-          notices.show("status", FORGOTTEN, "tx");
+          forgotten(followed.view);
         }
         return;
       }
@@ -477,6 +555,7 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     },
     cancel: () => {
       if (followed?.view.state === "awaiting-signature") {
+        pageLog.info(txLine(followed.view, "canceled on the page"));
         void decline(followed.view.id);
       }
     },

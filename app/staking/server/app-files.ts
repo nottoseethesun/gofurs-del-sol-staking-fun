@@ -25,6 +25,11 @@ const UI_FILES = {
   "user-manual.html": new URL("../ui/user-manual.html", import.meta.url),
   "disclosure.html": new URL("../ui/disclosure.html", import.meta.url),
   "favicon.svg": new URL("../ui/favicon.svg", import.meta.url),
+  "favicon.ico": new URL("../ui/favicon.ico", import.meta.url),
+  "apple-touch-icon.png": new URL(
+    "../ui/apple-touch-icon.png",
+    import.meta.url,
+  ),
   "token-logo.png": new URL("../dist/token-logo.png", import.meta.url),
 } as const;
 
@@ -48,6 +53,13 @@ export const SERVED: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
   ["/app.js", { file: "app.js", type: "text/javascript; charset=utf-8" }],
   ["/styles.css", { file: "styles.css", type: "text/css; charset=utf-8" }],
   ["/favicon.svg", { file: "favicon.svg", type: "image/svg+xml" }],
+  /*- A browser asks for this one by itself when what a tab shows names
+      no icon, as an image does. */
+  ["/favicon.ico", { file: "favicon.ico", type: "image/x-icon" }],
+  [
+    "/apple-touch-icon.png",
+    { file: "apple-touch-icon.png", type: "image/png" },
+  ],
   [TOKEN_LOGO_ADDRESS, { file: "token-logo.png", type: "image/png" }],
 ]);
 

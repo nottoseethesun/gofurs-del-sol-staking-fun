@@ -34,7 +34,8 @@ import {
   poolsByLiquidity,
   tokenPools,
 } from "crypto-price-fetchers/dex-prices/geckoterminal";
-import { messageOf } from "../error-message.ts";
+import { reasonOf } from "../error-message.ts";
+import type { Log } from "../log/log.ts";
 
 /** A token's price. */
 export interface UsdPrice {
@@ -198,10 +199,16 @@ export interface UsdPricesDeps {
   readonly mints: ReadonlyArray<string>;
   /** The services, in the order they are asked. */
   readonly sources: ReadonlyArray<PriceSource>;
-  /** How long a price is kept before it is asked for again, in ms. */
-  readonly cacheMs: number;
-  /** Writes one line to the log. */
-  readonly log: (line: string) => void;
+  /**
+   * How long a price is kept before it is asked for again, in ms. It
+   * is asked each time: the person can pick another
+   * (`price-frequency.ts`).
+   */
+  readonly cacheMs: () => number;
+  /** A token's ticker, by its mint, for the log. */
+  readonly symbolOf: (mint: string) => string;
+  /** The log. */
+  readonly log: Log;
   /** The time, in milliseconds; tests pass their own. */
   readonly now?: () => number;
 }
@@ -235,22 +242,36 @@ export function createUsdPrices(deps: UsdPricesDeps): UsdPrices {
   let round: Promise<void> | null = null;
   let stopped = false;
 
+  /** A token, by its ticker and its mint. */
+  const named = (mint: string): string => `${deps.symbolOf(mint)} (${mint})`;
+
+  /** Says that a source gave no price, unless the last line said so. */
+  const tellNone = (source: string, mint: string, why: string): void => {
+    const key = `${source} ${mint}`;
+    if (!stopped && said.get(key) !== why) {
+      said.set(key, why);
+      deps.log.warn(
+        `[prices] ${source} gave no price for ${named(mint)}: ${why}`,
+      );
+    }
+  };
+
   const priceOf = async (mint: string): Promise<void> => {
     for (const source of deps.sources) {
-      const key = `${source.name} ${mint}`;
       try {
         const price = await source.price(mint);
         if (price !== null) {
           kept.set(mint, price);
-          said.delete(key);
+          said.delete(`${source.name} ${mint}`);
+          deps.log.info(
+            `[prices] ${source.name}: ${named(mint)} is $${price.usd}, as ` +
+              `of ${new Date(price.at).toISOString()}`,
+          );
           return;
         }
+        tellNone(source.name, mint, "it knows of no recent trade");
       } catch (error) {
-        const why = messageOf(error);
-        if (!stopped && said.get(key) !== why) {
-          said.set(key, why);
-          deps.log(`[prices] ${source.name} gave no price for ${mint}: ${why}`);
-        }
+        tellNone(source.name, mint, reasonOf(error));
       }
     }
   };
@@ -266,7 +287,7 @@ export function createUsdPrices(deps: UsdPricesDeps): UsdPrices {
 
   return {
     known: () => {
-      if (!stopped && round === null && now() - askedAt >= deps.cacheMs) {
+      if (!stopped && round === null && now() - askedAt >= deps.cacheMs()) {
         askedAt = now();
         round = ask().finally(() => {
           round = null;

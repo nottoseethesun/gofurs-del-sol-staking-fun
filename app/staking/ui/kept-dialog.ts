@@ -6,8 +6,8 @@
  * storage, for faster loading (`kept-past.ts`). The dialog says how
  * much is there, and lets the person delete it. What is deleted is
  * only a copy of what the network holds. Once it is deleted, in this
- * tab or in another, the page stores nothing more until it is opened
- * again, and the dialog says so.
+ * tab or elsewhere in the browser, the page stores nothing more until
+ * it is reloaded or opened again, and the dialog says so.
  *
  * @module
  */
@@ -45,8 +45,9 @@ const STORING =
 
 /** What the dialog says once the stored history was deleted. */
 const DELETED =
-  "The stored history was deleted, in this tab or in another tab of " +
-  "the app. This page stores nothing more until it is opened again.";
+  "The stored history was deleted, in this tab or elsewhere in this " +
+  "browser. This page stores nothing more until it is reloaded or " +
+  "opened again.";
 
 /** What the dialog says after a write the browser had no room for. */
 const WAS_FULL =

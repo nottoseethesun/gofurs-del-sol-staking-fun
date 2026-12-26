@@ -1,5 +1,5 @@
 /*-
- * ESLint v9 flat configuration for Gofurs del Sol Staking.
+ * ESLint v9 flat configuration for Gofurs del Sol Staking Fun.
  *
  * Limits:
  *   - complexity ≤ 17  (cyclomatic complexity per function)
@@ -8,9 +8,10 @@
  *
  * Bans, each with the message that says what to do instead:
  *   - Math.random() (use crypto-grade randomness).
- *   - fetch in page code. Page code sends no request itself, a read
- *     included. Every call goes through one place, lib/ui/api.ts, which
- *     sets the action header.
+ *   - fetch, the browser's storage and the console in page code. Each
+ *     is reached through one module, which PAGE_DOORS names. Page code
+ *     sends no request itself, a read included: every call goes through
+ *     lib/ui/api.ts, which sets the action header.
  *   - The HTML-string sinks, which NO_HTML_SINKS names. A page clones
  *     its rows from templates (lib/ui/template.ts), and fills them
  *     with textContent. So no page has an HTML string to inject,
@@ -117,58 +118,75 @@ const PAGE_API_MESSAGE =
 const PAGE_STORE_MESSAGE =
   "Keep data in the browser through lib/ui/browser-store.ts: it takes the storage from the page's entry point, and handles a storage that is full or switched off.";
 
+/*- The console, used by page code without the page's own log,
+ *  lib/ui/page-log.ts. That module names the app in each line, gives it
+ *  its time and its level, and ends each web address with its host. */
+const PAGE_LOG_MESSAGE =
+  "Log through lib/ui/page-log.ts (pageLog): it names the app in each line, which a browser's console shows among those of every extension, and keeps web addresses short.";
+
 /** Each app's files, and the page code the apps share. */
 const APP_AND_PAGE_FILES = ["app/**/*.{ts,tsx,js,jsx}", "lib/ui/**/*.ts"];
 
 /** An app's server, which is Node code, not page code. */
 const APP_SERVER_FILES = "app/*/server/**";
 
-/** The one module of page code that sends requests. */
-const PAGE_API_FILE = "lib/ui/api.ts";
+/** One module of page code that alone reaches some of the globals. */
+interface PageDoor {
+  /** The module. */
+  readonly file: string;
+  /** The globals it reaches. */
+  readonly globals: ReadonlyArray<string>;
+  /** What other page code is told. */
+  readonly message: string;
+}
 
-/** The one module of page code that reaches the browser's storage. */
-const PAGE_STORE_FILE = "lib/ui/browser-store.ts";
-
-/** The globals that send a request. */
-const REQUEST_GLOBALS = [
-  "fetch",
-  "XMLHttpRequest",
-  "WebSocket",
-  "EventSource",
-].map((name) => ({ name, message: PAGE_API_MESSAGE }));
-
-/** The globals that keep data in the browser. */
-const STORE_GLOBALS = [
-  "localStorage",
-  "sessionStorage",
-  "indexedDB",
-  "caches",
-  "cookieStore",
-].map((name) => ({ name, message: PAGE_STORE_MESSAGE }));
+/** Each such module: what sends requests, keeps data, and logs. */
+const PAGE_DOORS: ReadonlyArray<PageDoor> = [
+  {
+    file: "lib/ui/api.ts",
+    globals: ["fetch", "XMLHttpRequest", "WebSocket", "EventSource"],
+    message: PAGE_API_MESSAGE,
+  },
+  {
+    file: "lib/ui/browser-store.ts",
+    globals: [
+      "localStorage",
+      "sessionStorage",
+      "indexedDB",
+      "caches",
+      "cookieStore",
+    ],
+    message: PAGE_STORE_MESSAGE,
+  },
+  {
+    file: "lib/ui/page-log.ts",
+    globals: ["console"],
+    message: PAGE_LOG_MESSAGE,
+  },
+];
 
 /**
- * Bans globals, and the same names reached through `window`, `self`
- * or `globalThis`.
+ * Bans what page code may reach through a door alone, and the same
+ * names reached through `window`, `self` or `globalThis`.
  *
- * @param globals - Each banned name, with what to use in its place.
+ * @param file - The door the ban is for, which may reach its own
+ *   globals; `null` for all other page code.
  * @returns The rule's entry.
  */
-function bannedGlobals(
-  globals: ReadonlyArray<{ name: string; message: string }>,
-): Linter.RuleEntry {
-  return ["error", { globals: [...globals], checkGlobalObject: true }];
+function bannedOutside(file: string | null): Linter.RuleEntry {
+  const globals = PAGE_DOORS.filter((door) => door.file !== file).flatMap(
+    (door) => door.globals.map((name) => ({ name, message: door.message })),
+  );
+  return ["error", { globals, checkGlobalObject: true }];
 }
 
 /*- Every way to reach the chain without the rpc decider. One way is
  *  building a kit RPC, transport or subscription. Another is using the
- *  packages kit builds them from. Only the decider's own files may. */
+ *  packages kit builds them from. Only the decider's own file may. */
 const RPC_DECIDER_MESSAGE =
   "Reach the chain through the rpc decider (lib/rpc/rpc-decider.ts): its rpc, or connectChain in lib/chain/chain-client.ts. An RPC built anywhere else skips failover, pacing and the hold.";
 
-const RPC_DECIDER_FILES = [
-  "lib/rpc/rpc-decider.ts",
-  "lib/rpc/endpoint-transport.ts",
-];
+const RPC_DECIDER_FILE = "lib/rpc/rpc-decider.ts";
 
 const NO_RPC_OUTSIDE_THE_DECIDER: Linter.RuleEntry = [
   "error",
@@ -308,7 +326,10 @@ export default tseslint.config(
       // Skill: use Array<T>, never T[]
       "@typescript-eslint/array-type": ["error", { default: "generic" }],
       // Console allowed; programs and tests legitimately log
-      "no-console": ["warn", { allow: ["log", "warn", "error", "info"] }],
+      "no-console": [
+        "warn",
+        { allow: ["log", "warn", "error", "info", "debug"] },
+      ],
       // Catch typos / stale paths in import statements
       "n/no-missing-import": [
         "error",
@@ -360,7 +381,7 @@ export default tseslint.config(
 
   // The rpc decider builds the one kit RPC, on its own transport
   {
-    files: RPC_DECIDER_FILES,
+    files: [RPC_DECIDER_FILE],
     rules: { "no-restricted-imports": "off" },
   },
 
@@ -375,30 +396,20 @@ export default tseslint.config(
     },
   },
 
-  /*- Page code reaches its server through lib/ui/api.ts alone. An app's
-   *  server is Node code, and sends requests of its own. */
+  /*- Page code reaches its server, the browser's storage and the
+   *  console through one module each. An app's server is Node code, and
+   *  sends requests of its own. */
   {
     files: APP_AND_PAGE_FILES,
-    ignores: [APP_SERVER_FILES, PAGE_API_FILE, PAGE_STORE_FILE],
-    rules: {
-      "no-restricted-globals": bannedGlobals([
-        ...REQUEST_GLOBALS,
-        ...STORE_GLOBALS,
-      ]),
-    },
+    ignores: [APP_SERVER_FILES, ...PAGE_DOORS.map(({ file }) => file)],
+    rules: { "no-restricted-globals": bannedOutside(null) },
   },
-  /*- Page code keeps data in the browser through
-   *  lib/ui/browser-store.ts alone. Each of the two modules is held
-   *  to the other's ban: one rule's entry for a file replaces
-   *  another's, so each is written out. */
-  {
-    files: [PAGE_API_FILE],
-    rules: { "no-restricted-globals": bannedGlobals(STORE_GLOBALS) },
-  },
-  {
-    files: [PAGE_STORE_FILE],
-    rules: { "no-restricted-globals": bannedGlobals(REQUEST_GLOBALS) },
-  },
+  /*- Each of those modules is held to the others' bans. One rule's
+   *  entry for a file replaces another's, so each has its own. */
+  ...PAGE_DOORS.map(({ file }) => ({
+    files: [file],
+    rules: { "no-restricted-globals": bannedOutside(file) },
+  })),
 
   /*- Page code names no class and no id that starts with a digit. So no
    *  selector needs an escape. An app's server names none at all. */

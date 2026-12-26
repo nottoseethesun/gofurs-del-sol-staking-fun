@@ -1,6 +1,6 @@
 # Configuration
 
-Every setting of Gofurs del Sol Staking is a value in a JSON file under
+Every setting of Gofurs del Sol Staking Fun is a value in a JSON file under
 `config/defaults/`. The files ship with the app, one for each concern, and the
 app works with them as they are. A person changes a setting with an override: a
 file of the same name, in a folder of their own, that holds only what changes.
@@ -15,6 +15,12 @@ change takes effect at the next start. The build (`npm run build`) checks every
 file before it builds the page. `npm run spec`, the check of the concurrency
 models ([spec/README.md](../spec/README.md)), reads `spin.json` alone.
 
+Two things are set in the app itself, under its **Settings** menu: how often
+the prices in US dollars are asked for, and the providers of the chain's past.
+They take effect at once. The app keeps them in a file of its own,
+`settings.json`, which is no part of `config/`
+([What Is Set in the App](#what-is-set-in-the-app)).
+
 ---
 
 ## Table of Contents
@@ -23,11 +29,13 @@ models ([spec/README.md](../spec/README.md)), reads `spin.json` alone.
 - [Overriding a Default](#overriding-a-default)
 - [Merge Rules](#merge-rules)
 - [When a File Is Wrong](#when-a-file-is-wrong)
+- [What Is Set in the App](#what-is-set-in-the-app)
 - [Files](#files)
   - [calendar.json](#calendarjson)
   - [chains.json](#chainsjson)
   - [explorers.json](#explorersjson)
   - [history.json](#historyjson)
+  - [logging.json](#loggingjson)
   - [page.json](#pagejson)
   - [prices.json](#pricesjson)
   - [rpc.json](#rpcjson)
@@ -37,6 +45,7 @@ models ([spec/README.md](../spec/README.md)), reads `spin.json` alone.
   - [stats.json](#statsjson)
   - [token-logo.json](#token-logojson)
   - [transactions.json](#transactionsjson)
+  - [updates.json](#updatesjson)
 
 ---
 
@@ -45,7 +54,7 @@ models ([spec/README.md](../spec/README.md)), reads `spin.json` alone.
 ```text
 config/
   README.md       this document
-  defaults/       the shipped settings: 13 JSON files, which git tracks
+  defaults/       the shipped settings: 15 JSON files, which git tracks
   overrides/      one machine's overrides, in a checkout: git ignores them
     README.md     the one file there that git tracks
 ```
@@ -66,7 +75,8 @@ change. Where it goes depends on how the app was installed:
 - **Installed from npm:** in a folder of the person's own, named when the app
   starts: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`. An update
   replaces the installed package whole, so an override kept inside it would be
-  lost.
+  lost. The icon on the desktop starts the app without options, so start the app
+  from a terminal to use such a folder.
 - **A checkout of the source:** in `config/overrides/`, which the app reads
   when `--overrides` is not given.
 
@@ -97,7 +107,7 @@ first and a public one behind it:
       { "name": "My endpoint", "http": "https://example.invalid/my-api-key" },
       {
         "name": "Solana Foundation public rpc",
-        "http": "https://api.mainnet-beta.solana.com"
+        "http": "https://api.mainnet.solana.com"
       }
     ]
   }
@@ -110,6 +120,10 @@ override, so the network's shipped limits stay, and each endpoint is paced by
 them. An endpoint with limits of its own takes a `rateLimits` beside its
 `name`. The log and the page call an endpoint by its `name`, and never show its
 URL.
+
+These endpoints answer everything but the chain's past. A provider of the past
+needs no override: it is added in the app, under **Settings**, then **History
+Providers**.
 
 ## Merge Rules
 
@@ -142,24 +156,25 @@ key its schema names, but those marked optional under [Files](#files), and no
 other key. Each value must be of its type and within its range. The first
 problem found is the one reported:
 
-| What is wrong                         | The message                                                         |
-| ------------------------------------- | ------------------------------------------------------------------- |
-| A value outside its range or type     | `config server.json: "port" must be a whole number from 1 to 65535` |
-| A key the file does not take          | `config server.json: the file has a key it does not take: prot`     |
-| An override that is not JSON          | `the override of server.json is not JSON: …`                        |
-| An override that is not a JSON object | `the override of server.json must hold a JSON object`               |
-| A default that is not there           | `config/defaults/server.json is missing`                            |
+| What is wrong                         | The message                                                                             |
+| ------------------------------------- | --------------------------------------------------------------------------------------- |
+| A value outside its range or type     | `config server.json: "port" must be a whole number from 1 to 65535`                     |
+| A key the file does not take          | `config server.json: the file has a key it does not take: prot`                         |
+| An override that is not JSON          | `the override of server.json is not JSON: look at line 3, column 14, or just before it` |
+| An override that is not a JSON object | `the override of server.json must hold a JSON object`                                   |
+| A default that is not there           | `config/defaults/server.json is missing`                                                |
 
 A message names a default by its path, and an override as
 `the override of <file>`, since its folder is the person's own choice. A
 value's message names the file and the key, whichever of the two files the
 value came from.
 
-- **The app** loads every file but `spin.json` as it starts
-  (`loadSettingsOrReport` in `lib/config/startup.ts`). At the first problem it
-  writes one line to standard error, after the time in UTC, such as
-  `[staking] config server.json: "port" must be a whole number from 1 to 65535`.
-  It opens no port, asks the network nothing, and exits with code 1.
+- **The app** loads every file but `spin.json` as it starts. At the first
+  problem it writes one line to its window and to its logs, such as
+  `[staking] ERROR config server.json: "port" must be a whole number from 1 to 65535`.
+  It opens no port, asks the network nothing, and exits with code 1. A wrong
+  `logging.json` is told in the window alone, since that file says where the
+  logs are.
 - **The build** checks every JSON file under `config/`, at any depth
   (`checkConfigTree` in `lib/config/file-schemas.ts`), each default with the
   override in `config/overrides/` merged. It logs each problem as
@@ -170,10 +185,29 @@ value came from.
   `config/<path> overrides no file in config/defaults/, so nothing reads it`,
   or `config/<path> has no JSON Schema`.
 
+## What Is Set in the App
+
+The app's **Settings** menu sets two things: the frequency of the prices in US
+dollars, and the providers of the chain's past with their order and the
+person's keys. The app writes them to `settings.json`, in the folder that the
+system gives the account for a program's data, or in `app-data/` in a checkout.
+`--data <folder>` names another folder for one run, for the logs too.
+[The installation notes](../docs/installation-notes.md#what-the-app-writes-while-it-runs)
+name each folder.
+
+- **What it holds comes before `config/`.** What was never set there is taken
+  from `prices.json` and `rpc.json`. A setting that `config/` no longer offers
+  is passed over: a frequency that is no longer among `updateChoices`, or the
+  key to a service that `rpc.json` no longer lists.
+- **It is checked as the files here are.** A `settings.json` that does not fit
+  its schema stops the start, with a line that names the file. To begin anew,
+  delete the file.
+- **It can hold a key,** so only the account that runs the app can read it.
+
 ## Files
 
 `LAYERED_FILE_SCHEMAS` in `lib/config/file-schemas.ts` names the schema of each
-of the 13 files. In the tables below, **Shipped** is the value in
+of the 15 files. In the tables below, **Shipped** is the value in
 `config/defaults/`, and **Allowed** is what the schema takes. A range includes
 both of its ends, and its numbers are whole. Every key is required in the
 merged file unless its row says optional.
@@ -216,15 +250,16 @@ The block explorer the page links to. Each key is a network.
 The reads of the chain's past. They tell when a stake was made, by which
 transaction, and what it has paid.
 
-| Setting               | Meaning                                                                                                                       | Shipped   | Allowed        |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------- | -------------- |
-| `pages`               | The most pages of one account's list of past transactions that are read. A page lists 1,000 transactions                      | `20`      | 1 to 200       |
-| `retrySeconds`        | How long after a read of the pool's past fails it is tried again, in seconds                                                  | `60`      | 5 to 3,600     |
-| `unusedNumbersToStop` | A wallet's stakes are numbered from 0. The search for past stakes stops after this many numbers in a row that were never used | `2`       | 1 to 64        |
-| `cacheMinutes`        | How long a wallet's past is kept before it is read again, in minutes                                                          | `10`      | 1 to 1,440     |
-| `transactionsKept`    | How many past transactions are kept in memory, and the most that one read of a wallet takes                                   | `5000`    | 100 to 100,000 |
-| `browser.wallets`     | How many wallets' pasts the page keeps in its browser's local storage: the wallets seen most recently                         | `20`      | 1 to 1,000     |
-| `browser.characters`  | The most characters all that the page keeps there may take. `0` keeps nothing, and removes what was kept                      | `2000000` | 0 to 4,000,000 |
+| Setting               | Meaning                                                                                                                                                        | Shipped   | Allowed        |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------- |
+| `pages`               | The most pages of one account's list of past transactions that are read. A page lists 1,000 transactions at most                                               | `20`      | 1 to 200       |
+| `retrySeconds`        | How long after a read of the pool's past fails it is tried again, in seconds                                                                                   | `60`      | 5 to 3,600     |
+| `statsWaitSeconds`    | How long the figures of the Stats section wait for that read, in seconds. Past it they are shown without the activity map, which follows once the read is over | `10`      | 1 to 60        |
+| `unusedNumbersToStop` | A wallet's stakes are numbered from 0. The search for past stakes stops after this many numbers in a row that were never used                                  | `2`       | 1 to 64        |
+| `cacheMinutes`        | How long a wallet's past is kept before it is read again, in minutes                                                                                           | `10`      | 1 to 1,440     |
+| `transactionsKept`    | How many past transactions are kept in memory, and the most that one read of a wallet takes                                                                    | `5000`    | 100 to 100,000 |
+| `browser.wallets`     | How many wallets' pasts the page keeps in its browser's local storage: the wallets seen most recently                                                          | `20`      | 1 to 1,000     |
+| `browser.characters`  | The most characters all that the page keeps there may take. `0` keeps nothing, and removes what was kept                                                       | `2000000` | 0 to 4,000,000 |
 
 `browser` is what the page keeps of the chain's past in its browser's
 local storage, so that the next visit reads only what is new. It keeps
@@ -233,6 +268,20 @@ day, and each wallet's past stakes. It never keeps a transaction itself.
 A browser gives one site about five million characters, and a wallet's
 past takes a few thousand. What does not fit is let go, the wallet seen
 longest ago first.
+
+### logging.json
+
+The app's two logs, which it writes while it runs. The folder they are in
+depends on how the app was installed, and the first lines the app writes name
+both. `--log-file [path]` replaces `enabled` and `file` for one run
+([docs/project-commands.md](../docs/project-commands.md)).
+
+| Setting        | Meaning                                                                                                                                                             | Shipped                          | Allowed                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------- |
+| `enabled`      | Whether every line that the app writes in its window is also kept in a file                                                                                         | `true`                           | `true` or `false`                                                                     |
+| `file`         | The name of that file                                                                                                                                               | `gofurs-del-sol-staking-fun.log` | A name without a folder, of at most 100 letters, digits, dots, dashes and underscores |
+| `errorFile`    | The name of the file that holds the errors alone, each with its stack. It is always kept. A start of the app that succeeds takes out the errors of the earlier runs | `error.log`                      | As `file`, and another name                                                           |
+| `maxMegabytes` | The most either file may take, in megabytes. A file that reaches it is renamed, with `.old` in its name, and a new one is begun                                     | `5`                              | 1 to 1,024                                                                            |
 
 ### page.json
 
@@ -246,7 +295,7 @@ How the page and the server keep what is shown current.
 | `walletsKept`            | How many wallets' reads the server keeps at once                                                                                          | `20`                  | 1 to 1,000                                          |
 | `lockupPresetDays`       | The lock-ups the stake form offers at a press, in days. The form shows those the pool allows, and always the pool's shortest and longest  | `[90, 180, 365, 730]` | At most 8 numbers, each from 1 to 36,500, each once |
 | `readDeadlineSeconds`    | How long a request of the page waits for the network, in seconds. Past it, the page is told the network is slow, and asks again by itself | `30`                  | 5 to 600                                            |
-| `historyDeadlineSeconds` | The same limit for the read of a wallet's past stakes, which takes longer                                                                 | `600`                 | 30 to 3,600                                         |
+| `historyDeadlineSeconds` | The same limit for the read of a wallet's past stakes, which takes longer, and for a calendar file, which needs that past                 | `600`                 | 30 to 3,600                                         |
 
 ### prices.json
 
@@ -255,15 +304,16 @@ GeckoTerminal, a price service, without a key, in the background. It asks for
 the newest candle of the token's pools, a candle being a pool's price over one
 span of time.
 
-| Setting           | Meaning                                                                                        | Shipped | Allowed            |
-| ----------------- | ---------------------------------------------------------------------------------------------- | ------- | ------------------ |
-| `cacheSeconds`    | How long a price is kept before it is asked for again, in seconds                              | `600`   | 30 to 86,400       |
-| `poolsConsidered` | How many of the pools GeckoTerminal lists first for a token are looked at                      | `5`     | 1 to 20            |
-| `poolsTried`      | How many of those, deepest first, are asked for a candle                                       | `3`     | 1 to 5             |
-| `minLiquidityUsd` | A pool that holds less than this, in US dollars, is left out                                   | `1000`  | 0 to 1,000,000,000 |
-| `freshMinutes`    | A candle younger than this is taken at once, in minutes                                        | `60`    | 1 to 10,080        |
-| `maxAgeDays`      | Otherwise the newest candle of the pools tried is taken, unless it is older than this, in days | `30`    | 1 to 180           |
-| `timeoutSeconds`  | How long one request may take, in seconds                                                      | `20`    | 1 to 120           |
+| Setting           | Meaning                                                                                          | Shipped       | Allowed                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------ | ------------- | ----------------------------------------------- |
+| `updateMinutes`   | How often the prices are asked for, in minutes, until the person picks another choice in the app | `10`          | 1 to 1,440, and one of `updateChoices`          |
+| `updateChoices`   | The choices the app offers under **Settings**, then **USD price updates**, in minutes            | `[5, 10, 60]` | 1 to 6 numbers, each from 1 to 1,440, each once |
+| `poolsConsidered` | How many of the pools GeckoTerminal lists first for a token are looked at                        | `5`           | 1 to 20                                         |
+| `poolsTried`      | How many of those, deepest first, are asked for a candle                                         | `3`           | 1 to 5                                          |
+| `minLiquidityUsd` | A pool that holds less than this, in US dollars, is left out                                     | `1000`        | 0 to 1,000,000,000                              |
+| `freshMinutes`    | A candle younger than this is taken at once, in minutes                                          | `60`          | 1 to 10,080                                     |
+| `maxAgeDays`      | Otherwise the newest candle of the pools tried is taken, unless it is older than this, in days   | `30`          | 1 to 180                                        |
+| `timeoutSeconds`  | How long one request may take, in seconds                                                        | `20`          | 1 to 120                                        |
 
 ### rpc.json
 
@@ -289,20 +339,33 @@ Every other key is a network. The shipped one is `solana-mainnet`. A cap below
 is so many requests in so many seconds, written
 `{ "windowSeconds": 10, "maxRequests": 40 }`:
 
-| Setting                            | Meaning                                                                                            | Shipped                                                                                                        | Allowed                                                       |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `endpoints`                        | The network's endpoints, in failover order                                                         | `Solana Foundation public rpc`, then `PublicNode`                                                              | 1 to 10 entries, no name or URL twice                         |
-| `endpoints[].name`                 | What the log and the page call the endpoint                                                        | As above                                                                                                       | Text, not empty                                               |
-| `endpoints[].http`                 | The endpoint's URL                                                                                 | `https://api.mainnet-beta.solana.com`, then `https://solana-rpc.publicnode.com`                                | An https URL                                                  |
-| `endpoints[].unservedMethods`      | Optional. The methods the endpoint does not serve. A request for one goes to an endpoint that does | For `PublicNode`: `getProgramAccounts`, `getTokenLargestAccounts`, `getSignaturesForAddress`, `getTransaction` | At most 100 names, each once                                  |
-| `endpoints[].rateLimits`           | Optional. The endpoint's own limits, in place of the network's                                     | None                                                                                                           | As `rateLimits`                                               |
-| `rateLimits.shortBurst`            | The cap over a short window                                                                        | 40 requests in 10 seconds                                                                                      | `windowSeconds` 1 to 86,400, `maxRequests` 1 to 1,000,000,000 |
-| `rateLimits.sustained`             | Optional. A cap over a long window                                                                 | None                                                                                                           | A cap, or `null`                                              |
-| `rateLimits.heavyMethods`          | Optional. The cap on the heavy methods                                                             | 8 requests in 10 seconds                                                                                       | A cap, or `null`                                              |
-| `rateLimits.concurrentConnections` | Optional. The most requests in flight at once                                                      | `8`                                                                                                            | 1 to 1,000, or `null`                                         |
+| Setting                            | Meaning                                                                                                                                                            | Shipped                                                                                                       | Allowed                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `endpoints`                        | The network's endpoints, in failover order. They answer everything but the chain's past                                                                            | `Solana Foundation public rpc`, then `PublicNode`, then `Pocket Network`                                      | 1 to 10 entries, no name or URL twice                                     |
+| `endpoints[].name`                 | What the log and the page call the endpoint                                                                                                                        | As above                                                                                                      | Text, not empty                                                           |
+| `endpoints[].http`                 | The endpoint's URL                                                                                                                                                 | `https://api.mainnet.solana.com`, `https://solana-rpc.publicnode.com` and `https://solana.api.pocket.network` | An https URL                                                              |
+| `endpoints[].unservedMethods`      | Optional. The methods the endpoint does not serve. A request for one goes to an endpoint that does                                                                 | For the second and the third: `getProgramAccounts`, `getTokenLargestAccounts`                                 | At most 100 names, each once                                              |
+| `endpoints[].rateLimits`           | Optional. The endpoint's own limits, in place of the network's                                                                                                     | None                                                                                                          | As `rateLimits`                                                           |
+| `historyEndpoints`                 | The providers of the chain's past, in failover order, until the person changes the list in the app                                                                 | `Solana Foundation public rpc`, then `Helius`, then `Alchemy`                                                 | 1 to 10 entries, no name or URL twice, and one at least that needs no key |
+| `historyEndpoints[].name`          | What the log and the page call the provider                                                                                                                        | As above                                                                                                      | Text, not empty                                                           |
+| `historyEndpoints[].http`          | The URL of a provider that needs no key                                                                                                                            | `https://api.mainnet.solana.com`                                                                              | An https URL                                                              |
+| `historyEndpoints[].httpTemplate`  | In place of `http`: the URL of a provider that needs the person's own key, which goes where `{key}` stands. Until the key is set, the app passes over the provider | For `Helius` and `Alchemy`                                                                                    | An https URL holding `{key}` exactly once                                 |
+| `historyEndpoints[].keyPage`       | With `httpTemplate`: the provider's page on its keys, to which the app links                                                                                       | For `Helius` and `Alchemy`                                                                                    | An https URL                                                              |
+| `historyEndpoints[].rateLimits`    | Optional. The provider's own limits, in place of the network's                                                                                                     | `Helius`: 10 requests a second. `Alchemy`: 7 a second                                                         | As `rateLimits`                                                           |
+| `rateLimits.shortBurst`            | The cap over a short window                                                                                                                                        | 40 requests in 10 seconds                                                                                     | `windowSeconds` 1 to 86,400, `maxRequests` 1 to 1,000,000,000             |
+| `rateLimits.sustained`             | Optional. A cap over a long window                                                                                                                                 | None                                                                                                          | A cap, or `null`                                                          |
+| `rateLimits.heavyMethods`          | Optional. The cap on the heavy methods                                                                                                                             | 8 requests in 10 seconds                                                                                      | A cap, or `null`                                                          |
+| `rateLimits.concurrentConnections` | Optional. The most requests in flight at once                                                                                                                      | `8`                                                                                                           | 1 to 1,000, or `null`                                                     |
 
 The Stats section reads every stake and every holder at once, which needs an
 endpoint that serves `getProgramAccounts`.
+
+A provider of the past is used only once it has shown that it keeps the pool's
+whole past (`firstTransactions` in [staking.json](#stakingjson)), and lists
+500 transactions or more of the 1,000 that the app asks for at a time. The two
+lists are paced apart. So an endpoint that is in both may be asked at twice the
+network's `rateLimits`. No key is ever written into this file: what a person
+sets in the app is kept in `settings.json`.
 
 ### server.json
 
@@ -328,19 +391,20 @@ The staking pool the app serves, and how its tokens are shown.
 [docs/blockchain-contract-info.md](../docs/blockchain-contract-info.md) says
 what each program and account is.
 
-| Setting          | Meaning                                                                             | Shipped                                                       | Allowed                                              |
-| ---------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------- |
-| `network`        | The network's key in `chains.json`, `explorers.json` and `rpc.json`                 | `solana-mainnet`                                              | Text, not empty                                      |
-| `program`        | The staking program                                                                 | `STAKEGztX7S1MUHxcQHieZhELCntb9Ys9BgUbeEtMu1`                 | A Solana address                                     |
-| `stakePool`      | The pool's account. Every other account is read from the pool itself                | `3RW79ZnKub3CNHpnqtCBJVD3oxUU8gpstdXvhbq7QpqP`                | A Solana address                                     |
-| `mint`           | The token the pool must take. The app refuses a pool that takes another             | `4xnxNjLkeVoJEAUFjj5xTvkdTLGYHtrdyyXThGDFhwmr`                | A Solana address                                     |
-| `wrappedSolMint` | The mint whose rewards can be unwrapped to SOL                                      | `So11111111111111111111111111111111111111112`                 | A Solana address                                     |
-| `buy.label`      | The text of the page's link for buying the token                                    | `Buy Gofurs del Sol`                                          | 1 to 40 characters                                   |
-| `buy.url`        | Where that link leads. The token's mint goes where `{address}` stands               | `https://raydium.io/swap/?inputMint=sol&outputMint={address}` | An https URL holding `{address}` exactly once        |
-| `tokens`         | Each mint's `symbol` and `name`, for display                                        | `GOFURS`, `sGOFURS` and `SOL`, each with its name             | By mint: `symbol` 1 to 12 characters, `name` 1 to 60 |
-| `burnAddresses`  | Owners whose holdings of the token count as burned, and are taken out of the supply | One address, which the file names                             | At most 5 Solana addresses, each once                |
-| `receiptSlots`   | How many stake slots are looked up for a wallet                                     | `64`                                                          | 1 to 80                                              |
-| `holderLabels`   | Names for well-known accounts in the holder charts                                  | Two accounts of Raydium, which the file names                 | By address: 1 to 80 characters                       |
+| Setting             | Meaning                                                                                                                                                                                    | Shipped                                                       | Allowed                                              |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ---------------------------------------------------- |
+| `network`           | The network's key in `chains.json`, `explorers.json` and `rpc.json`                                                                                                                        | `solana-mainnet`                                              | Text, not empty                                      |
+| `program`           | The staking program                                                                                                                                                                        | `STAKEGztX7S1MUHxcQHieZhELCntb9Ys9BgUbeEtMu1`                 | A Solana address                                     |
+| `stakePool`         | The pool's account. Every other account is read from the pool itself                                                                                                                       | `3RW79ZnKub3CNHpnqtCBJVD3oxUU8gpstdXvhbq7QpqP`                | A Solana address                                     |
+| `mint`              | The token the pool must take. The app refuses a pool that takes another                                                                                                                    | `4xnxNjLkeVoJEAUFjj5xTvkdTLGYHtrdyyXThGDFhwmr`                | A Solana address                                     |
+| `wrappedSolMint`    | The mint whose rewards can be unwrapped to SOL                                                                                                                                             | `So11111111111111111111111111111111111111112`                 | A Solana address                                     |
+| `firstTransactions` | The pool's first two transactions, oldest first. A provider of the chain's past must list the first with its time, and hold it with what it did. The reading of the pool's past ends there | The two signatures that the file names                        | Two transaction signatures                           |
+| `buy.label`         | The text of the page's link for buying the token                                                                                                                                           | `Buy Gofurs del Sol`                                          | 1 to 40 characters                                   |
+| `buy.url`           | Where that link leads. The token's mint goes where `{address}` stands                                                                                                                      | `https://raydium.io/swap/?inputMint=sol&outputMint={address}` | An https URL holding `{address}` exactly once        |
+| `tokens`            | Each mint's `symbol` and `name`, for display                                                                                                                                               | `GOFURS`, `sGOFURS` and `SOL`, each with its name             | By mint: `symbol` 1 to 12 characters, `name` 1 to 60 |
+| `burnAddresses`     | Owners whose holdings of the token count as burned, and are taken out of the supply                                                                                                        | One address, which the file names                             | At most 5 Solana addresses, each once                |
+| `receiptSlots`      | How many stake slots are looked up for a wallet                                                                                                                                            | `64`                                                          | 1 to 80                                              |
+| `holderLabels`      | Names for well-known accounts in the holder charts                                                                                                                                         | Two accounts of Raydium, which the file names                 | By address: 1 to 80 characters                       |
 
 ### stats.json
 
@@ -387,3 +451,15 @@ How a transaction is budgeted, sent and followed.
 | `finalitySeconds`              | How long a landed transaction is watched until its block is final, in seconds                               | `45`     | 0 to 300                                         |
 | `waitSeconds`                  | How long the page's wait for news is held open, in seconds                                                  | `20`     | 1 to 60                                          |
 | `remembered`                   | How many transactions the app keeps in memory                                                               | `50`     | 1 to 1,000                                       |
+
+### updates.json
+
+Where the app looks for a newer version of itself. It looks only when a person
+opens **Help**, then **Check for Updates**.
+
+| Setting          | Meaning                                                                                 | Shipped                                             | Allowed      |
+| ---------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------ |
+| `latestRelease`  | The address asked for the project's latest release. It must answer as GitHub's API does | The project's, in GitHub's API                      | An https URL |
+| `releasePage`    | The page the app links to when a newer release is out                                   | The project's page of its latest release, on GitHub | An https URL |
+| `cacheMinutes`   | How long an answer is kept before the address is asked again, in minutes                | `5`                                                 | 1 to 1,440   |
+| `timeoutSeconds` | How long one question may take, in seconds                                              | `10`                                                | 1 to 120     |

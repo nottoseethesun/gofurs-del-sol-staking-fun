@@ -2,19 +2,33 @@
   "_about": [
     "The rpc endpoints, per network, in failover order, and how they are",
     "asked. Every request the app makes goes through these settings.",
-    "An endpoint whose url carries an api key belongs in",
-    "config/overrides/rpc.json, which git ignores: copy the network's",
-    "whole entry there and put the keyed endpoint first.",
-    "`unservedMethods` names what an endpoint refuses, so such a request",
-    "goes straight to one that serves it. The Stats section needs an",
-    "endpoint that serves getProgramAccounts.",
-    "An endpoint that keeps only the chain's recent past must list",
-    "getSignaturesForAddress and getTransaction there too: it answers",
-    "them with nothing, and with no error, so the app could not tell.",
+    "`endpoints` answers everything but the chain's past: accounts,",
+    "fees, and the transactions the app sends. An endpoint whose url",
+    "carries an api key belongs in config/overrides/rpc.json, which git",
+    "ignores: copy the network's `endpoints` there and put the keyed one",
+    "first. `unservedMethods` names what an endpoint refuses, so such a",
+    "request goes straight to one that serves it. The Stats section",
+    "needs an endpoint that serves getProgramAccounts.",
+    "`historyEndpoints` answers the reads of the chain's past",
+    "(getSignaturesForAddress and getTransaction). It is a list of its",
+    "own, since few endpoints keep the whole past, and the free ones",
+    "that need no key keep only its last days. One with `httpTemplate`",
+    "needs the person's own key, which goes where the template says",
+    "{key}: until the key is set, the app passes over it. `keyPage` is",
+    "the service's page on its keys. The person sets the keys, adds",
+    "providers and changes their order in the app, under Settings,",
+    "History Providers. No key is ever written here. Before a provider",
+    "is used, the app checks that it keeps the pool's whole past",
+    "(`firstTransactions` in staking.json), and lists enough of it at a",
+    "time.",
+    "`rateLimits` is what an endpoint allows that gives none of its own.",
     "`heavyMethods` are counted against an endpoint's heavy cap too.",
     "The reads of the chain's past are among them: the public endpoint",
     "takes about ten getTransaction requests in ten seconds, and as",
-    "many getSignaturesForAddress, whatever its general limit.",
+    "many getSignaturesForAddress, whatever its general limit. The two",
+    "lists are paced apart: an endpoint in both may be asked at twice",
+    "`rateLimits`, which the public endpoint allows (100 requests in ten",
+    "seconds, 40 of one method).",
     "`failover` says when an endpoint is given up on: the share of",
     "failed requests, judged over a window, and how long the next one is",
     "kept. `requests` paces and retries one request. `health.maxSlotLag`",
@@ -58,17 +72,45 @@
     "endpoints": [
       {
         "name": "Solana Foundation public rpc",
-        "http": "https://api.mainnet-beta.solana.com"
+        "http": "https://api.mainnet.solana.com"
       },
       {
         "name": "PublicNode",
         "http": "https://solana-rpc.publicnode.com",
-        "unservedMethods": [
-          "getProgramAccounts",
-          "getTokenLargestAccounts",
-          "getSignaturesForAddress",
-          "getTransaction"
-        ]
+        "unservedMethods": ["getProgramAccounts", "getTokenLargestAccounts"]
+      },
+      {
+        "name": "Pocket Network",
+        "http": "https://solana.api.pocket.network",
+        "unservedMethods": ["getProgramAccounts", "getTokenLargestAccounts"]
+      }
+    ],
+    "historyEndpoints": [
+      {
+        "name": "Solana Foundation public rpc",
+        "http": "https://api.mainnet.solana.com"
+      },
+      {
+        "name": "Helius",
+        "httpTemplate": "https://mainnet.helius-rpc.com/?api-key={key}",
+        "keyPage": "https://dashboard.helius.dev/api-keys",
+        "rateLimits": {
+          "shortBurst": {
+            "windowSeconds": 1,
+            "maxRequests": 10
+          }
+        }
+      },
+      {
+        "name": "Alchemy",
+        "httpTemplate": "https://solana-mainnet.g.alchemy.com/v2/{key}",
+        "keyPage": "https://dashboard.alchemy.com/",
+        "rateLimits": {
+          "shortBurst": {
+            "windowSeconds": 1,
+            "maxRequests": 7
+          }
+        }
       }
     ]
   }

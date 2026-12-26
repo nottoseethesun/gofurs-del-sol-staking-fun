@@ -20,6 +20,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { apiRoutes } from "../app/staking/server/routes.ts";
+import { settingsRoutes } from "../app/staking/server/settings-routes.ts";
 import { ConfigError } from "../lib/config/load.ts";
 import { loadServerSettings } from "../lib/config/settings.ts";
 import { API_PATHS, txPath } from "../lib/staking/api-paths.ts";
@@ -41,7 +42,9 @@ import { sampleWallet } from "./helpers/server-fakes.ts";
 type Header = readonly [string, string];
 
 /** What the page is told of an error that was not written for it. */
-const GENTLE = "Something went wrong; the server log has details.";
+const GENTLE =
+  "Something went wrong in the app. Its error log says what: the User " +
+  "Manual, under Troubleshooting, says where that is.";
 
 /** What a change is told when it did not come from the app's page. */
 const NOT_THIS_PAGE = "That request did not come from this page.";
@@ -55,6 +58,11 @@ const CHANGES: ReadonlyArray<string> = [
   txPath(API_PATHS.signed, "tx-1"),
   txPath(API_PATHS.declined, "tx-1"),
   API_PATHS.kept,
+  API_PATHS.addProvider,
+  API_PATHS.providerKey,
+  API_PATHS.firstProvider,
+  API_PATHS.removeProvider,
+  API_PATHS.priceFrequency,
 ];
 
 /**
@@ -384,9 +392,10 @@ describe("a change", () => {
 
   test("from a form on another site, which can send neither, is refused on every path that takes one", async () => {
     await withApp({}, async (app) => {
-      const takers = apiRoutes(app.world.deps).filter(
-        (route) => route.method === "POST",
-      );
+      const takers = [
+        ...apiRoutes(app.world.deps),
+        ...settingsRoutes(app.settings.deps),
+      ].filter((route) => route.method === "POST");
       assert.equal(takers.length, CHANGES.length, "every such path is asked");
       const form: ReadonlyArray<Header> = [
         ["Host", hostOf(app)],
@@ -524,7 +533,8 @@ describe("what an error tells the page", () => {
       assert.deepEqual(await unknown.json(), {
         error: "The app has no such transaction.",
       });
-      assert.deepEqual(lines, []);
+      assert.equal(lines.length, 2);
+      assert.equal(lines.join().includes("nobody"), false);
     });
   });
 
@@ -554,15 +564,12 @@ describe("what an error tells the page", () => {
           path,
         );
       }
-      assert.equal(lines.length, 2);
-      assert.match(
-        lines[0] ?? "",
-        /^\[http\] internal error: Error: cannot open \/home\/someone\/app-data\/notes\.json\n\s+at /,
-      );
-      assert.match(
-        lines[1] ?? "",
-        /^\[http\] internal error: TypeError: progress\.numbers is not a function\n\s+at /,
-      );
+      assert.deepEqual(lines, [
+        `[http] GET ${API_PATHS.stats}: an internal error: cannot open ` +
+          "/home/someone/app-data/notes.json",
+        `[http] GET ${API_PATHS.historyProgress}: an internal error: ` +
+          "progress.numbers is not a function",
+      ]);
     });
   });
 });

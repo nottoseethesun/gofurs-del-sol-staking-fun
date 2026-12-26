@@ -333,22 +333,8 @@ describe("createRequestQueue: the hold", () => {
     assert.equal(lifted(), 1);
   });
 
-  test("lift ends a hold at once, and later holds still begin", async () => {
-    const { queue, clock, pendingTimers, lifted } = fixture();
-    queue.hold(3_600_000);
-    const held = track(queue, "a", PACED);
-    await settle();
-    assert.equal(held.granted, false);
-    queue.lift();
-    await settle();
-    assert.equal(held.granted, true);
-    assert.equal(pendingTimers(), 0);
-    assert.equal(lifted(), 0);
-    assert.equal(queue.hold(60_000), clock.now() + 60_000);
-  });
-
-  test("stop ends a hold, and refuses new ones", async () => {
-    const { queue } = fixture();
+  test("stop ends a hold at once, and refuses new ones", async () => {
+    const { queue, pendingTimers, lifted } = fixture();
     queue.hold(3_600_000);
     const held = track(queue, "a", PACED);
     await settle();
@@ -356,6 +342,8 @@ describe("createRequestQueue: the hold", () => {
     queue.stop();
     await settle();
     assert.equal(held.granted, true);
+    assert.equal(pendingTimers(), 0);
+    assert.equal(lifted(), 0);
     assert.equal(queue.hold(60_000), 0);
     assert.equal(queue.holdRemainingMs(), 0);
   });

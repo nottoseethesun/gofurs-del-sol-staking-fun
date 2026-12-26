@@ -15,7 +15,7 @@
  *
  * @module
  */
-import { messageOf } from "../error-message.ts";
+import { reasonOf } from "../error-message.ts";
 import { logoProblem, type LogoLimits } from "./png.ts";
 
 /** Why the logo could not be fetched, as the end of a sentence. */
@@ -110,7 +110,7 @@ export async function fetchLogo(
     throw new LogoError(
       error instanceof Error && error.name === "TimeoutError"
         ? `the address did not answer within ${settings.timeoutMs / 1_000} seconds`
-        : `the address could not be reached (${messageOf(error)})`,
+        : `the address could not be reached (${reasonOf(error)})`,
     );
   }
   const problem = logoProblem(bytes, settings);

@@ -20,6 +20,7 @@ import {
   isLogoAddress,
   tokenMarkGetter,
 } from "../lib/token-logo/saved-logo.ts";
+import { logInto } from "./helpers/base-log.ts";
 import { withTempFolder, type TempFolder } from "./helpers/http-temp-folder.ts";
 import { PNG_HEADER_BYTES, pngBytes } from "./helpers/server-png.ts";
 
@@ -64,9 +65,7 @@ async function markOver(
     address: ADDRESS,
     text,
     limits: LIMITS,
-    log: (line) => {
-      lines.push(line);
-    },
+    log: logInto(lines),
   });
   return { mark, lines, reads: () => reads };
 }

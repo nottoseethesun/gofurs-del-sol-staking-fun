@@ -1,8 +1,13 @@
 /**
  * Tests that the User Manual (`app/staking/ui/user-manual.html`)
- * holds together: its ids and the links to them, its Contents, its
- * Frequently Asked Questions, its account of the staking dynamics, and
- * its links to the rest of the project.
+ * holds together: its ids and the links to them, the link at its top
+ * left, its Contents, its Frequently Asked Questions, its account of
+ * the staking dynamics, its part on sending tokens to the reward
+ * vaults, and its links to the rest of the project.
+ *
+ * What is sent to a wrong address is lost. So the reward vaults the
+ * manual lists are held to those the pool's own account names, as the
+ * chain held it (`tests/fixtures/mainnet-stake-pool.json`).
  *
  * The manual is read as text and never changed. `docs-help-topics.test.ts`
  * holds its help topics to the page that asks for them, and
@@ -12,7 +17,10 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { getTokenDecoder } from "@solana-program/token";
 import { loadServerSettings } from "../lib/config/settings.ts";
+import { loadStakingSettings } from "../lib/config/staking-settings.ts";
+import { decodeStakePool, usedRewardPools } from "../lib/staking/layouts.ts";
 import { shipped } from "./helpers/config.ts";
 import {
   docsPathKind,
@@ -21,6 +29,7 @@ import {
 } from "./helpers/docs-files.ts";
 import { docsHeadings } from "./helpers/docs-markdown.ts";
 import {
+  classesOf,
   descendantsOf,
   partUnder,
   readMarkup,
@@ -29,6 +38,11 @@ import {
   type Markup,
   type MarkupElement,
 } from "./helpers/page-markup.ts";
+import {
+  POOL_LABELS,
+  poolAccount,
+  poolFixture,
+} from "./helpers/pool-fixture.ts";
 
 /** The manual. */
 const MANUAL = "app/staking/ui/user-manual.html";
@@ -44,6 +58,13 @@ const LISTED = /^h[234]$/;
 
 /** A link to a place in the manual, from the manual itself. */
 const PLACE = /^(?:user-manual\.html)?#(.+)$/;
+
+/**
+ * Where a link to the top of a page leads. Browsers know it by this
+ * name, with no element that has it as its id (the HTML Standard,
+ * "top of the document").
+ */
+const TOP = "#top";
 
 /** An address on this computer, with its port. */
 const LOCAL_ADDRESS = /http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+/g;
@@ -67,6 +88,9 @@ const DYNAMICS: ReadonlyArray<string> = [
   "fees-program",
   "fees-each-action",
 ];
+
+/** The part on sending tokens to the reward vaults, by its id. */
+const SENDING = "send-to-reward-vaults";
 
 /**
  * Reads the manual.
@@ -204,12 +228,37 @@ describe("the User Manual's ids and links", () => {
     );
     const places = markup.elements
       .filter((element) => element.name === "a")
-      .filter((link) => PLACE.test(hrefOf(link)));
+      .filter((link) => PLACE.test(hrefOf(link)) && hrefOf(link) !== TOP);
     const dangling = places
       .filter((link) => !ids.has(PLACE.exec(hrefOf(link))?.[1] ?? ""))
       .map((link) => `${hrefOf(link)} (line ${link.line})`);
     assert.deepEqual(dangling, []);
     assert.ok(places.length > 0, "the manual links to no place of its own");
+  });
+
+  test("the color wheel and the app's name, at top left, are one link to the very top of the manual", () => {
+    const markup = manual();
+    const links = markup.elements.filter(
+      (element) => element.name === "a" && hrefOf(element) === TOP,
+    );
+    assert.equal(links.length, 1);
+    const [link] = links;
+    assert.ok(link);
+    assert.deepEqual(
+      descendantsOf(link)
+        .flatMap(classesOf)
+        .filter((name) => /^gofurs-brand-(?:mark|name)$/.test(name)),
+      ["gofurs-brand-mark", "gofurs-brand-name"],
+    );
+    const header = markup.elements.find((element) => element.name === "header");
+    assert.ok(header && descendantsOf(header).includes(link));
+    /*- What a screen reader says of it: the name, and where it leads. */
+    assert.equal(
+      textOf(link),
+      "Gofurs del Sol Staking Fun (to the top of this page)",
+    );
+    /*- An element of that id would take the link to itself instead. */
+    assert.deepEqual(withId(markup, TOP.slice(1)), []);
   });
 });
 
@@ -251,8 +300,10 @@ describe("the User Manual's Contents", () => {
 });
 
 describe("the User Manual's Frequently Asked Questions", () => {
-  test("are a section of their own", () => {
-    assert.equal(headingWith(manual(), "faq").name, "h2");
+  test("are a section of their own, whose heading gives their short name too", () => {
+    const heading = headingWith(manual(), "faq");
+    assert.equal(heading.name, "h2");
+    assert.equal(textOf(heading), "Frequently Asked Questions (FAQ)");
   });
 
   for (const group of FAQ_GROUPS) {
@@ -307,6 +358,109 @@ describe("the User Manual's account of the staking dynamics", () => {
         `"${id}" is not under Staking Mechanics`,
       );
     }
+  });
+});
+
+/**
+ * Reads the pool's reward vaults from its own account, as the chain
+ * held it.
+ *
+ * @returns Each vault as a row of the manual's table has to give it, in
+ *   the pool's order: its name, its token and its address.
+ */
+function rewardVaults(): Array<Array<string>> {
+  const fixture = poolFixture();
+  const { tokens } = loadStakingSettings(shipped);
+  const pool = decodeStakePool(poolAccount(fixture, POOL_LABELS.pool).data);
+  return usedRewardPools(pool).map(({ place }, at) => {
+    const vault = fixture.all.find((one) => one.address === place.rewardVault);
+    assert.ok(vault, `the fixture has no account ${place.rewardVault}`);
+    const { mint } = getTokenDecoder().decode(vault.data);
+    const token = tokens.get(mint);
+    assert.ok(token, `the settings name no token ${mint}`);
+    /*- SOL is the network's own coin. What a vault takes is the token. */
+    const takes = token.symbol === "SOL" ? token.name : token.symbol;
+    return [`Reward vault ${at + 1}`, takes, place.rewardVault];
+  });
+}
+
+describe("the User Manual's part on sending tokens to the reward vaults", () => {
+  test("is in Staking Mechanics, under its own title", () => {
+    const markup = manual();
+    const heading = headingWith(markup, SENDING);
+    assert.ok(headingsUnder(markup, "staking-mechanics").includes(heading));
+    assert.equal(
+      textOf(heading),
+      "Send Tokens to the Gofurs del Sol Reward Vaults",
+    );
+  });
+
+  test("lists the reward vaults of the pool's own account, and gives no other address", () => {
+    const markup = manual();
+    const under = partUnder(markup, headingWith(markup, SENDING));
+    const rows = under
+      .filter((element) => element.name === "tr")
+      .map((row) =>
+        descendantsOf(row).filter((cell) => /^t[hd]$/.test(cell.name)),
+      )
+      .map((cells) => cells.map(textOf));
+    assert.deepEqual(rows, [
+      ["Reward vault", "Takes", "Address"],
+      ...rewardVaults(),
+    ]);
+    assert.deepEqual(
+      under.filter((element) => element.name === "code").map(textOf),
+      rewardVaults().map((row) => row.at(-1)),
+    );
+  });
+
+  test("says before the first address that it is no part of staking, that the sender loses the tokens, and that nothing is claimed of the addresses", () => {
+    const markup = manual();
+    const under = partUnder(markup, headingWith(markup, SENDING));
+    const table = under.findIndex((element) => element.name === "table");
+    const warnings = under
+      .slice(0, table)
+      .filter((element) => classesOf(element).includes("gofurs-callout"));
+    const said = warnings.map(textOf).join(" ");
+    assert.match(said, /not part of staking/);
+    assert.match(said, /you lose the tokens you send/);
+    assert.match(said, /to the pool's stakers, irrevocably/);
+    assert.match(said, /no claim that these addresses are right/);
+    assert.match(said, /or that they work as described/);
+    assert.deepEqual(warnings.flatMap(linksIn).map(hrefOf), [
+      "#rewards-and-sharing",
+      "#accuracy",
+    ]);
+  });
+
+  /** The words that lead to it, by the id of the heading they are under. */
+  const LEADING: ReadonlyArray<readonly [string, string]> = [
+    ["staking-dynamics", "the pool's reward vaults"],
+    ["who-can-change-what", "Send tokens into a reward vault"],
+    ["rewards-and-sharing", "Send Tokens to the Gofurs del Sol Reward Vaults"],
+  ];
+
+  for (const [id, words] of LEADING) {
+    test(`is where "${words}" leads, under ${id}`, () => {
+      const markup = manual();
+      const links = partUnder(markup, headingWith(markup, id)).filter(
+        (element) => hrefOf(element) === `#${SENDING}`,
+      );
+      assert.deepEqual(links.map(textOf), [words]);
+    });
+  }
+
+  test("sends its reader to a part that says a reward cannot be taken back", () => {
+    const markup = manual();
+    const said = partUnder(markup, headingWith(markup, "rewards-and-sharing"))
+      .filter((element) => element.name === "p")
+      .map(textOf)
+      .join(" ");
+    assert.match(
+      said,
+      /Whoever sends tokens to a reward vault gives them to the stakers, irrevocably\./,
+    );
+    assert.match(said, /no step that returns them to the sender/);
   });
 });
 

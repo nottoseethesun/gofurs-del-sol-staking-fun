@@ -1,21 +1,33 @@
 /**
- * The settings of three of the app's features:
+ * The settings of four of the app's features:
  * `config/defaults/prices.json` for prices in US dollars,
  * `config/defaults/calendar.json` for the calendar files of unlock
- * dates, and `config/defaults/history.json` for the reads of the
- * chain's past. Each has this machine's override merged, and is
- * checked and typed.
+ * dates, `config/defaults/history.json` for the reads of the chain's
+ * past, and `config/defaults/updates.json` for the check for a newer
+ * version. Each has this machine's override merged, and is checked and
+ * typed.
  *
  * @module
  */
 import type { SchemaObject } from "ajv/dist/2020.js";
 import type { ReadConfigText } from "./load.ts";
-import { loadChecked, strictObject, whole } from "./schema.ts";
+import {
+  HTTPS_URL,
+  invalidValue,
+  loadChecked,
+  strictObject,
+  whole,
+} from "./schema.ts";
 
 /** How prices in US dollars are asked for and kept. */
 export interface PriceSettings {
-  /** How long a price is kept before it is asked for again, in ms. */
-  readonly cacheMs: number;
+  /**
+   * The minutes from one asking for the prices to the next, until the
+   * person picks others in the app.
+   */
+  readonly updateMinutes: number;
+  /** The minutes the person can pick from. */
+  readonly updateChoices: ReadonlyArray<number>;
   /** How many of the pools listed first are looked at. */
   readonly poolsConsidered: number;
   /** How many pools, deepest first, are asked for a candle. */
@@ -44,6 +56,8 @@ export interface HistorySettings {
   readonly maxPages: number;
   /** How long after a failed read of the pool's past it is tried again. */
   readonly retryMs: number;
+  /** How long the Stats figures wait for a read of the pool's past, in ms. */
+  readonly statsWaitMs: number;
   /** How many never-used stake numbers in a row end the look for more. */
   readonly emptyRun: number;
   /** How long a wallet's past is kept before it is read again, in ms. */
@@ -62,6 +76,18 @@ export interface BrowserKeeping {
   readonly characters: number;
 }
 
+/** Where the app looks for a newer version of itself. */
+export interface UpdateSettings {
+  /** The address that answers with the project's latest release. */
+  readonly latestRelease: string;
+  /** The project's page of its latest release. */
+  readonly releasePage: string;
+  /** How long an answer is kept before it is asked for again, in ms. */
+  readonly cacheMs: number;
+  /** How long one question may take, in ms. */
+  readonly timeoutMs: number;
+}
+
 /**
  * `prices.json`'s schema.
  *
@@ -69,7 +95,14 @@ export interface BrowserKeeping {
  */
 export function pricesFileSchema(): SchemaObject {
   return strictObject({
-    cacheSeconds: whole(30, 86_400),
+    updateMinutes: whole(1, 1_440),
+    updateChoices: {
+      type: "array",
+      items: whole(1, 1_440),
+      minItems: 1,
+      maxItems: 6,
+      uniqueItems: true,
+    },
     poolsConsidered: whole(1, 20),
     poolsTried: whole(1, 5),
     minLiquidityUsd: whole(0, 1_000_000_000),
@@ -100,6 +133,7 @@ export function historyFileSchema(): SchemaObject {
   return strictObject({
     pages: whole(1, 200),
     retrySeconds: whole(5, 3_600),
+    statsWaitSeconds: whole(1, 60),
     unusedNumbersToStop: whole(1, 64),
     cacheMinutes: whole(1, 1_440),
     transactionsKept: whole(100, 100_000),
@@ -111,15 +145,31 @@ export function historyFileSchema(): SchemaObject {
 }
 
 /**
+ * `updates.json`'s schema.
+ *
+ * @returns The schema.
+ */
+export function updatesFileSchema(): SchemaObject {
+  return strictObject({
+    latestRelease: HTTPS_URL,
+    releasePage: HTTPS_URL,
+    cacheMinutes: whole(1, 1_440),
+    timeoutSeconds: whole(1, 120),
+  });
+}
+
+/**
  * Loads the settings for prices in US dollars.
  *
  * @param read - Reads a config file's text.
  * @returns The settings.
- * @throws {ConfigError} When `prices.json` breaks its schema.
+ * @throws {ConfigError} When `prices.json` breaks its schema, or its
+ *   `updateMinutes` is none of its `updateChoices`.
  */
 export function loadPriceSettings(read: ReadConfigText): PriceSettings {
   const file = loadChecked<{
-    readonly cacheSeconds: number;
+    readonly updateMinutes: number;
+    readonly updateChoices: ReadonlyArray<number>;
     readonly poolsConsidered: number;
     readonly poolsTried: number;
     readonly minLiquidityUsd: number;
@@ -127,8 +177,16 @@ export function loadPriceSettings(read: ReadConfigText): PriceSettings {
     readonly maxAgeDays: number;
     readonly timeoutSeconds: number;
   }>("prices.json", pricesFileSchema(), read);
+  if (!file.updateChoices.includes(file.updateMinutes)) {
+    throw invalidValue(
+      "prices.json",
+      "updateMinutes",
+      `must be one of updateChoices: ${file.updateChoices.join(", ")}`,
+    );
+  }
   return {
-    cacheMs: file.cacheSeconds * 1_000,
+    updateMinutes: file.updateMinutes,
+    updateChoices: file.updateChoices,
     poolsConsidered: file.poolsConsidered,
     poolsTried: file.poolsTried,
     minLiquidityUsd: file.minLiquidityUsd,
@@ -167,6 +225,7 @@ export function loadHistorySettings(read: ReadConfigText): HistorySettings {
   const file = loadChecked<{
     readonly pages: number;
     readonly retrySeconds: number;
+    readonly statsWaitSeconds: number;
     readonly unusedNumbersToStop: number;
     readonly cacheMinutes: number;
     readonly transactionsKept: number;
@@ -175,9 +234,32 @@ export function loadHistorySettings(read: ReadConfigText): HistorySettings {
   return {
     maxPages: file.pages,
     retryMs: file.retrySeconds * 1_000,
+    statsWaitMs: file.statsWaitSeconds * 1_000,
     emptyRun: file.unusedNumbersToStop,
     cacheMs: file.cacheMinutes * 60_000,
     transactionsKept: file.transactionsKept,
     browser: file.browser,
+  };
+}
+
+/**
+ * Loads the settings for the check for a newer version.
+ *
+ * @param read - Reads a config file's text.
+ * @returns The settings.
+ * @throws {ConfigError} When `updates.json` breaks its schema.
+ */
+export function loadUpdateSettings(read: ReadConfigText): UpdateSettings {
+  const file = loadChecked<{
+    readonly latestRelease: string;
+    readonly releasePage: string;
+    readonly cacheMinutes: number;
+    readonly timeoutSeconds: number;
+  }>("updates.json", updatesFileSchema(), read);
+  return {
+    latestRelease: file.latestRelease,
+    releasePage: file.releasePage,
+    cacheMs: file.cacheMinutes * 60_000,
+    timeoutMs: file.timeoutSeconds * 1_000,
   };
 }

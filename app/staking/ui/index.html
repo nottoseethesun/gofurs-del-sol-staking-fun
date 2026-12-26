@@ -4,8 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>Gofurs del Sol Staking</title>
+    <title>Gofurs del Sol Staking Fun</title>
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/app.js"></script>
   </head>
@@ -16,7 +18,7 @@
       <div class="gofurs-brand">
         <span class="gofurs-brand-mark" aria-hidden="true"></span>
         <h1 class="gofurs-brand-name">
-          Gofurs del Sol <span class="gofurs-brand-app">Staking</span>
+          Gofurs del Sol <span class="gofurs-brand-app">Staking Fun</span>
         </h1>
       </div>
       <div class="gofurs-header-tools">
@@ -119,6 +121,13 @@
             <button
               type="button"
               class="gofurs-menu-item"
+              id="gofurs-open-updates"
+            >
+              Check for Updates
+            </button>
+            <button
+              type="button"
+              class="gofurs-menu-item"
               id="gofurs-open-about"
             >
               About
@@ -161,6 +170,22 @@
             <button
               type="button"
               class="gofurs-menu-item"
+              id="gofurs-open-providers"
+            >
+              <span>History Providers</span>
+              <span
+                class="gofurs-dot"
+                id="gofurs-providers-dot"
+                aria-hidden="true"
+              ></span>
+              <span
+                class="gofurs-visually-hidden"
+                id="gofurs-providers-dot-text"
+              ></span>
+            </button>
+            <button
+              type="button"
+              class="gofurs-menu-item"
               id="gofurs-open-kept"
             >
               Stored History
@@ -172,6 +197,26 @@
             >
               Disclosure
             </button>
+            <!-- How often the prices are asked for: one choice of a few,
+                 made by the page from what the app offers. -->
+            <div
+              class="gofurs-menu-group gofurs-hidden"
+              id="gofurs-price-updates"
+              role="group"
+              aria-labelledby="gofurs-price-updates-title"
+            >
+              <div class="gofurs-menu-group-head">
+                <span id="gofurs-price-updates-title">USD price updates</span>
+                <button
+                  type="button"
+                  class="gofurs-info"
+                  data-help="price-updates"
+                  aria-label="About how often the USD prices are updated"
+                >
+                  i
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -262,6 +307,9 @@
             </button>
           </div>
         </div>
+
+        <!-- In the place of a connected wallet's figures, until it is read. -->
+        <p class="gofurs-hidden" id="gofurs-wallet-unread"></p>
 
         <div class="gofurs-wallet-full gofurs-hidden" id="gofurs-wallet-full">
           <p class="gofurs-wallet-line">
@@ -1038,7 +1086,7 @@
     </main>
 
     <footer class="gofurs-footer">
-      <p id="gofurs-footer-line">Gofurs del Sol Staking</p>
+      <p id="gofurs-footer-line">Gofurs del Sol Staking Fun</p>
       <p>
         <a href="/user-manual.html" target="_blank" rel="noopener"
           >User Manual</a
@@ -1096,10 +1144,10 @@
       <h1 id="gofurs-exited-title">The app is closed</h1>
       <div class="gofurs-dialog-body">
         <p>
-          Gofurs del Sol Staking stays closed until its Disclosure is
+          Gofurs del Sol Staking Fun stays closed until its Disclosure is
           acknowledged. Nothing was read from your wallet and nothing was sent.
-          You may close this browser tab, and stop the app with Ctrl+C in its
-          terminal window.
+          You may close this browser tab. To stop the app, close the window it
+          runs in, or press Ctrl+C there.
         </p>
       </div>
       <form method="dialog" class="gofurs-dialog-foot">
@@ -1263,6 +1311,97 @@
       </form>
     </dialog>
 
+    <!-- ═══ Settings → History Providers ═══ A click outside does not
+         close it, since it holds fields a person types in. -->
+    <dialog
+      class="gofurs-dialog"
+      id="gofurs-providers"
+      aria-labelledby="gofurs-providers-title"
+      closedby="closerequest"
+    >
+      <div class="gofurs-card-head">
+        <h1 id="gofurs-providers-title">History Providers</h1>
+        <button
+          type="button"
+          class="gofurs-info"
+          data-help="history-providers"
+          aria-label="About the history providers"
+        >
+          i
+        </button>
+      </div>
+      <div class="gofurs-dialog-body">
+        <p class="gofurs-status-line" id="gofurs-providers-gist" role="status">
+          ---
+        </p>
+        <p class="gofurs-hint">
+          The app reads the pool's history, and your wallet's, from the first
+          provider in this list that passes its check. When that one fails, the
+          next one takes over.
+        </p>
+        <ol
+          class="gofurs-address-list"
+          id="gofurs-providers-list"
+          aria-label="The history providers, in the order the app asks them"
+        ></ol>
+        <form class="gofurs-form" id="gofurs-provider-form" novalidate>
+          <div class="gofurs-field">
+            <label for="gofurs-provider-address">Add a provider</label>
+            <div class="gofurs-input-row">
+              <input
+                id="gofurs-provider-address"
+                name="address"
+                type="text"
+                inputmode="url"
+                autocomplete="off"
+                autocapitalize="none"
+                autocorrect="off"
+                spellcheck="false"
+                maxlength="2048"
+                placeholder="https://"
+                aria-describedby="gofurs-provider-hint gofurs-provider-error"
+              />
+              <button
+                type="submit"
+                class="gofurs-button"
+                id="gofurs-provider-add"
+              >
+                Add
+              </button>
+            </div>
+            <p class="gofurs-hint" id="gofurs-provider-hint">
+              The full https address of a Solana rpc service, with your key in
+              it if the service gave you one. The app checks it first, then
+              puts it in front.
+            </p>
+            <p
+              class="gofurs-field-error"
+              id="gofurs-provider-error"
+              role="alert"
+            ></p>
+          </div>
+        </form>
+      </div>
+      <form method="dialog" class="gofurs-dialog-foot">
+        <p class="gofurs-status-line gofurs-dialog-said" role="status">
+          <span
+            class="gofurs-spinner gofurs-hidden"
+            id="gofurs-providers-spinner"
+            aria-hidden="true"
+          ></span>
+          <span id="gofurs-providers-said"></span>
+        </p>
+        <button
+          type="submit"
+          class="gofurs-button gofurs-button-action"
+          value="close"
+          autofocus
+        >
+          Close
+        </button>
+      </form>
+    </dialog>
+
     <!-- ═══ Settings → Stored History ═══ -->
     <dialog
       class="gofurs-dialog"
@@ -1314,7 +1453,65 @@
       </form>
     </dialog>
 
-    <!-- ═══ Help → About ═══ -->
+    <!-- ═══ Help → Check for Updates ═══ -->
+    <dialog
+      class="gofurs-dialog"
+      id="gofurs-updates"
+      aria-labelledby="gofurs-updates-title"
+      closedby="any"
+    >
+      <div class="gofurs-card-head">
+        <h1 id="gofurs-updates-title">Check for Updates</h1>
+        <button
+          type="button"
+          class="gofurs-info"
+          data-help="updates"
+          aria-label="About the check for updates"
+        >
+          i
+        </button>
+      </div>
+      <div class="gofurs-dialog-body">
+        <p class="gofurs-status-line" role="status">
+          <span
+            class="gofurs-spinner gofurs-hidden"
+            id="gofurs-updates-spinner"
+            aria-hidden="true"
+          ></span>
+          <span id="gofurs-updates-said"></span>
+        </p>
+        <div class="gofurs-actions gofurs-hidden" id="gofurs-updates-get">
+          <a
+            class="gofurs-button gofurs-button-action"
+            href="/user-manual.html#update"
+            target="_blank"
+            rel="noopener"
+            >Get the update</a
+          >
+          <a
+            class="gofurs-button"
+            id="gofurs-updates-news"
+            href="/user-manual.html#update"
+            target="_blank"
+            rel="noopener noreferrer"
+            >What is new</a
+          >
+        </div>
+      </div>
+      <form method="dialog" class="gofurs-dialog-foot">
+        <button
+          type="submit"
+          class="gofurs-button gofurs-button-action"
+          value="close"
+          autofocus
+        >
+          Close
+        </button>
+      </form>
+    </dialog>
+
+    <!-- ═══ Help → About ═══ The copyright is the License's own line, and
+         tests/docs-about.test.ts holds the two together. -->
     <dialog
       class="gofurs-dialog"
       id="gofurs-about"
@@ -1323,6 +1520,13 @@
     >
       <h1 id="gofurs-about-title">About</h1>
       <div class="gofurs-dialog-body">
+        <p class="gofurs-brand">
+          <span class="gofurs-brand-mark" aria-hidden="true"></span>
+          <strong class="gofurs-brand-name"
+            >Gofurs del Sol
+            <span class="gofurs-brand-app">Staking Fun</span></strong
+          >
+        </p>
         <p id="gofurs-about-version">---</p>
         <p>
           A page for the Gofurs del Sol staking pool that runs on your own
@@ -1330,12 +1534,39 @@
           transaction for your wallet to sign, and follows it until the network
           has settled it. It charges no fee and keeps no account of you.
         </p>
+        <p id="gofurs-about-copyright">
+          Copyright 2026 Gofurs del Sol Staking Fun Contributors
+        </p>
         <p>
-          It is free, open-source software under the Apache 2.0 License, offered
-          as it is. See Settings, then Disclosure.
+          Free, open-source software under the
+          <a
+            href="https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/blob/main/LICENSE"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Apache License, Version 2.0</a
+          >, offered as it is. See Settings, then Disclosure.
+        </p>
+        <p>
+          <a
+            href="https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/tree/main#gofurs-del-sol-staking-fun"
+            target="_blank"
+            rel="noopener noreferrer"
+            >The project on GitHub</a
+          >
+        </p>
+        <p>
+          <a
+            href="https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/tree/main#gofurs-del-sol-staking-fun"
+            target="_blank"
+            rel="noopener noreferrer"
+            >The vignette, “Dusk on the Row”</a
+          >
         </p>
       </div>
       <form method="dialog" class="gofurs-dialog-foot">
+        <button type="button" class="gofurs-button" id="gofurs-about-updates">
+          Check for Updates
+        </button>
         <button
           type="submit"
           class="gofurs-button gofurs-button-action"
@@ -1532,7 +1763,7 @@
 
     <template id="gofurs-rpc-template">
       <li class="gofurs-address-item">
-        <div class="gofurs-address-head">
+        <div class="gofurs-address-head gofurs-endpoint-head">
           <span class="gofurs-address-label">
             <span class="gofurs-dot" data-part="dot" aria-hidden="true"></span>
             <span data-part="name"></span>
@@ -1541,6 +1772,104 @@
         </div>
         <p class="gofurs-hint" data-part="state"></p>
       </li>
+    </template>
+
+    <!-- A history provider. The row takes the focus when what had it is
+         gone. The page gives the key's field an id of its own. -->
+    <template id="gofurs-provider-template">
+      <li class="gofurs-address-item" tabindex="-1">
+        <div class="gofurs-address-head gofurs-endpoint-head">
+          <span class="gofurs-address-label">
+            <span class="gofurs-dot" data-part="dot" aria-hidden="true"></span>
+            <span data-part="name"></span>
+          </span>
+          <span class="gofurs-tag" data-part="tag"></span>
+        </div>
+        <p class="gofurs-hint" data-part="state"></p>
+        <form
+          class="gofurs-field gofurs-hidden"
+          data-part="key-form"
+          novalidate
+        >
+          <label for="gofurs-provider-key" data-part="key-label"
+            >Your key</label
+          >
+          <div class="gofurs-input-row">
+            <input
+              id="gofurs-provider-key"
+              name="key"
+              type="text"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              maxlength="2048"
+              data-part="key"
+            />
+            <button type="submit" class="gofurs-button" data-part="key-save">
+              <span
+                >Use key<span
+                  class="gofurs-visually-hidden"
+                  data-part="key-what"
+                ></span
+              ></span>
+            </button>
+          </div>
+          <p class="gofurs-hint" data-part="key-hint">
+            Paste the key alone, or the whole address the service shows with the
+            key in it.
+          </p>
+          <p
+            class="gofurs-field-error"
+            data-part="key-error"
+            role="alert"
+          ></p>
+          <a
+            data-part="key-page"
+            href="/user-manual.html"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Get a key</a
+          >
+        </form>
+        <div class="gofurs-actions gofurs-hidden" data-part="actions">
+          <button
+            type="button"
+            class="gofurs-button gofurs-button-quiet"
+            data-part="lead"
+          >
+            <span
+              >Use first<span
+                class="gofurs-visually-hidden"
+                data-part="lead-what"
+              ></span
+            ></span>
+          </button>
+          <button
+            type="button"
+            class="gofurs-button gofurs-button-quiet"
+            data-part="drop"
+          >
+            <span
+              ><span data-part="drop-word">Remove</span
+              ><span
+                class="gofurs-visually-hidden"
+                data-part="drop-what"
+              ></span
+            ></span>
+          </button>
+        </div>
+      </li>
+    </template>
+
+    <!-- One of a few choices in a menu. -->
+    <template id="gofurs-choice-template">
+      <button
+        type="button"
+        class="gofurs-menu-item gofurs-menu-choice"
+        role="menuitemradio"
+        aria-checked="false"
+      ></button>
     </template>
 
     <!-- One of the wallet's open stakes. -->
@@ -1885,6 +2214,7 @@
             <div>
               <dt>Staked</dt>
               <dd data-part="amount">---</dd>
+              <dd class="gofurs-usd" data-part="amount-usd">---</dd>
             </div>
             <div>
               <dt>Lock-up</dt>
@@ -1928,13 +2258,14 @@
             </div>
           </dl>
           <div class="gofurs-timeline-rewards" data-part="rewards"></div>
+          <p class="gofurs-hint" data-part="prices"></p>
           <p class="gofurs-hint">
             Nothing more is scheduled: the pool pays only what is sent to its
             reward vaults.
           </p>
           <p class="gofurs-hint gofurs-hidden" data-part="unread">
-            What this stake was paid is not known: the wallet's past
-            transactions are not read.
+            What this stake was paid is not known: not all of the wallet's past
+            transactions are read.
           </p>
         </div>
       </div>
@@ -1965,14 +2296,17 @@
           <div>
             <dt>Paid so far</dt>
             <dd data-part="paid">---</dd>
+            <dd class="gofurs-usd" data-part="paid-usd">---</dd>
           </div>
           <div>
             <dt>To claim now</dt>
             <dd data-part="claimable">---</dd>
+            <dd class="gofurs-usd" data-part="claimable-usd">---</dd>
           </div>
           <div>
             <dt>Earned in all</dt>
             <dd data-part="earned">---</dd>
+            <dd class="gofurs-usd" data-part="earned-usd">---</dd>
           </div>
         </dl>
       </div>

@@ -208,7 +208,7 @@ describe("a request that gave up waiting", () => {
 describe("a trial run that shows the transaction would fail", () => {
   test("nothing is registered, the person is told why, and the log keeps the chain's own record", async () => {
     const { world, wallet } = await unlockedWorld();
-    const { service, tracker, logs } = serviceHarness(world);
+    const { service, tracker, trouble } = serviceHarness(world);
     /*- The third instruction of the trial is the stake itself: the two
         that set the fee come first. Deposits were switched off after
         the wallet was read. */
@@ -231,9 +231,9 @@ describe("a trial run that shows the transaction would fail", () => {
     );
     assert.deepEqual(tracker.opened, []);
     assert.deepEqual(world.chain.sent, []);
-    const [line, ...others] = logs;
+    const [line, ...others] = trouble;
     assert.deepEqual(others, []);
-    assert.match(line ?? "", /^\[tx\] a trial run failed: /);
+    assert.ok(line?.startsWith(`[tx] a trial run failed, wallet= ${wallet}: `));
     assert.ok(line?.includes('{"InstructionError":[2,{"Custom":6013}]}'));
     assert.ok(line?.includes("Program log: refused"));
   });

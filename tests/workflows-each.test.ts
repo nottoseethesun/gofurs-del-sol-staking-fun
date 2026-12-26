@@ -2,10 +2,11 @@
  * Tests of what each GitHub Actions workflow of this repository does,
  * read as text against what the CI rules promise of it
  * (docs/claude/CLAUDE-CI.md, "What Runs on the Remote"): when it runs,
- * and what it runs. `ci.yml` runs the gate. `security-audit.yml` runs
- * the gate's audits, each as a job of its own. `pages.yml` builds and
- * deploys the site. `publish.yml` stages a release on npm, and no
- * workflow publishes one: the owner approves it.
+ * and what it runs. `ci.yml` runs the gate, and beside it the install
+ * test. `security-audit.yml` runs the gate's audits, each as a job of
+ * its own. `pages.yml` builds and deploys the site. `publish.yml` stages
+ * a release on npm, and no workflow publishes one: the owner approves
+ * it.
  *
  * No workflow is run and nothing is fetched. The rules every workflow
  * keeps are tested in `workflows.test.ts`.
@@ -26,7 +27,7 @@ import {
   triggersOf,
   workflowOf,
 } from "./helpers/scripts-workflows.ts";
-import type { Step } from "./helpers/scripts-workflows.ts";
+import type { Job } from "./helpers/scripts-workflows.ts";
 
 /** The folder the workflows are in. */
 const WORKFLOWS = ".github/workflows/";
@@ -48,6 +49,9 @@ const INSTALL = "npm ci --ignore-scripts";
 
 /** The command that runs the gate without the Spin models. */
 const GATE = "npm run check:ci";
+
+/** The command that installs the app on a new computer. */
+const INSTALL_TEST = "npm run test-install";
 
 /**
  * Reads what starts a workflow.
@@ -91,16 +95,33 @@ describe("ci.yml and security-audit.yml", () => {
     );
   });
 
-  test("run the gate in ci.yml, without the Spin models", () => {
-    const [job, ...more] = workflowOf(CI).jobs;
-    assert.deepEqual(more, []);
+  test("run the gate in ci.yml, without the Spin models, and the install test beside it", () => {
     assert.deepEqual(
-      job?.steps.flatMap(({ commands }) => commands),
-      [INSTALL, GATE],
+      workflowOf(CI).jobs.map(({ id, steps }) => [
+        id,
+        steps.flatMap(({ commands }) => commands),
+      ]),
+      [
+        ["check", [INSTALL, GATE]],
+        ["install-test", [INSTALL, INSTALL_TEST]],
+      ],
     );
     const gate = (npmScripts()["check:ci"] ?? "").split(" ");
     assert.ok(gate.includes("lint") && gate.includes("audit"));
     assert.ok(!gate.some((word) => word.includes("spec")));
+  });
+
+  test("set LXD up before the install test, which cannot run without it", () => {
+    const job = workflowOf(CI).jobs.find(({ id }) => id === "install-test");
+    const steps = job?.steps ?? [];
+    const setUp = steps.findIndex(({ uses }) =>
+      uses.startsWith("canonical/setup-lxd@"),
+    );
+    const tested = steps.findIndex(({ commands }) =>
+      commands.includes(INSTALL_TEST),
+    );
+    assert.ok(setUp >= 0 && setUp < tested);
+    assert.equal(job?.keys.needs, undefined, "it waits for no other job");
   });
 
   test("run the gate's four audits in security-audit.yml, each as a job of its own", () => {
@@ -198,46 +219,75 @@ describe("pages.yml", () => {
 
 describe("publish.yml", () => {
   /**
-   * Reads the steps of the workflow's one job.
+   * Reads one of the workflow's two jobs.
    *
-   * @returns Each step, in order.
+   * @param id - The job.
+   * @returns The job.
    */
-  function steps(): ReadonlyArray<Step> {
-    const [job, ...more] = workflowOf(PUBLISH).jobs;
-    assert.deepEqual(more, []);
-    return job?.steps ?? [];
+  function jobOf(id: "check" | "stage"): Job {
+    const { jobs } = workflowOf(PUBLISH);
+    assert.deepEqual(
+      jobs.map((job) => job.id),
+      ["check", "stage"],
+    );
+    const found = jobs.find((job) => job.id === id);
+    assert.ok(found !== undefined);
+    return found;
+  }
+
+  /**
+   * Lists what a job runs, in order.
+   *
+   * @param job - The job.
+   * @returns The commands of its steps.
+   */
+  function commandsOf({ steps }: Job): Array<string> {
+    return steps.flatMap(({ commands }) => commands);
   }
 
   test("runs when a release is published, and on nothing else", () => {
     assert.deepEqual(startsOf(PUBLISH), { release: ["types: [published]"] });
   });
 
-  test("checks out the release's own tag", () => {
-    const checkouts = steps().filter(({ uses }) =>
-      uses.startsWith("actions/checkout@"),
-    );
-    assert.deepEqual(
-      checkouts.map(({ settings }) => settings.ref),
-      ["${{ github.event.release.tag_name }}"],
-    );
+  test("checks and stages the release's own commit, which its provenance names, and never the tag by name", () => {
+    for (const id of ["check", "stage"] as const) {
+      const checkouts = jobOf(id).steps.filter(({ uses }) =>
+        uses.startsWith("actions/checkout@"),
+      );
+      assert.deepEqual(
+        checkouts.map(({ settings }) => settings.ref),
+        ["${{ github.sha }}"],
+        id,
+      );
+    }
   });
 
-  test("stages the package only after it has installed and the gate has passed", () => {
-    const commands = steps().flatMap((step) => step.commands);
+  test("runs the gate, with the linters it needs, in a job that can ask for no token", () => {
+    const job = jobOf("check");
+    const commands = commandsOf(job);
     const installed = commands.indexOf(INSTALL);
-    const checked = commands.indexOf(GATE);
-    const staged = commands.findIndex((command) =>
-      command.startsWith("npm stage publish"),
-    );
-    assert.ok(installed >= 0 && installed < checked && checked < staged);
+    assert.ok(installed >= 0 && installed < commands.indexOf(GATE));
+    assert.deepEqual(job.permissions, ["contents: read"]);
   });
 
-  test("stages it with its provenance, the public record of what built it", () => {
-    const staging = steps()
-      .flatMap((step) => step.commands)
-      .filter((command) => command.startsWith("npm stage "));
-    assert.equal(staging.length, 1);
-    assert.match(staging[0] ?? "", /^npm stage publish .*--provenance\b/);
+  test("stages the package once the gate has passed, with its provenance, the public record of what built it", () => {
+    const job = jobOf("stage");
+    assert.equal(job.keys.needs, "check");
+    assert.match(
+      commandsOf(job).at(-1) ?? "",
+      /^npm stage publish .*--provenance\b/,
+    );
+  });
+
+  test("runs nothing beside npm's token but the install and the staging", () => {
+    const { steps } = jobOf("stage");
+    assert.deepEqual(
+      steps.map(({ uses, commands }) =>
+        uses === "" ? commands[0]?.split(" --")[0] : uses.split("@")[0],
+      ),
+      ["actions/checkout", "actions/setup-node", "npm ci", "npm stage publish"],
+    );
+    assert.ok(steps.every(({ commands }) => commands.length <= 1));
   });
 });
 

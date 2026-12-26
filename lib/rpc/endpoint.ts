@@ -4,10 +4,13 @@
  * sent. It also covers how its URL is kept out of every message.
  *
  * An endpoint's URL can carry an api key. The endpoint's id is a
- * SHA-256 hash of that URL. So its failure tallies and queue lane
- * follow it however the endpoint list changes. The maps that keep them
- * never hold the URL after the endpoint leaves the list. Logs, errors
- * and the page use its name.
+ * SHA-256 hash of that URL. Its failure tallies and its queue lane are
+ * kept under the id, so no map holds the URL as a key. Logs, errors and
+ * the page use the endpoint's name.
+ *
+ * An endpoint can repeat the key itself, in what it says is wrong. Kit
+ * makes an error of those words, and the error's message can reach the
+ * log. So the key is taken out of them as the answer comes in.
  *
  * @module
  */
@@ -35,7 +38,10 @@ export interface Endpoint {
   readonly pacing: Pacing;
   /** The methods it does not serve, as `rpc.json` names them. */
   readonly unserved: ReadonlySet<string>;
-  /** Sends one request to it. */
+  /**
+   * Sends one request to it. What the answer says is wrong names the
+   * endpoint wherever it held the URL or its key.
+   */
   readonly attempt: Attempt;
   /** Replaces its URL, and any key in it, with its name. */
   readonly redact: (text: string) => string;
@@ -44,8 +50,42 @@ export interface Endpoint {
 /** Builds how one request is sent to a URL; tests pass fakes. */
 export type AttemptFactory = (url: string, timeoutMs: number) => Attempt;
 
-/** The real one: HTTP, through kit's transport. */
+/** The real one: one HTTP request for each attempt. */
 export const HTTP_ATTEMPTS: AttemptFactory = createEndpointTransport;
+
+/**
+ * Takes an endpoint's key out of the words an answer's error holds.
+ *
+ * @param response - The answer, a JSON-RPC envelope or not.
+ * @param clean - Takes the key out of a text.
+ * @returns The answer. It is the one that came unless those words held
+ *   the key.
+ */
+function withoutKey(
+  response: unknown,
+  clean: (text: string) => string,
+): unknown {
+  if (
+    typeof response !== "object" ||
+    response === null ||
+    !("error" in response)
+  ) {
+    return response;
+  }
+  const { error } = response;
+  if (
+    typeof error !== "object" ||
+    error === null ||
+    !("message" in error) ||
+    typeof error.message !== "string"
+  ) {
+    return response;
+  }
+  const message = clean(error.message);
+  return message === error.message
+    ? response
+    : { ...response, error: { ...error, message } };
+}
 
 /**
  * Makes an endpoint from its config.
@@ -60,13 +100,16 @@ export function endpointFrom(
   requests: RequestSettings,
   attemptFor: AttemptFactory,
 ): Endpoint {
+  const send = attemptFor(config.url, requests.timeoutMs);
+  const clean = (text: string): string => redact(text, config.url, config.name);
   return {
     id: createHash("sha256").update(new URL(config.url).href).digest("hex"),
     url: config.url,
     name: config.name,
     pacing: pacingFor(config.limits, requests.pacingMarginPercent),
     unserved: config.unservedMethods,
-    attempt: attemptFor(config.url, requests.timeoutMs),
-    redact: (text) => redact(text, config.url, config.name),
+    attempt: async (payload, signal) =>
+      withoutKey(await send(payload, signal), clean),
+    redact: clean,
   };
 }

@@ -6,8 +6,8 @@
  *
  * The file has two kinds of key. The shared ones say how every network
  * is asked. Every other key is a network, with its endpoints in
- * failover order and the limits they publish. This machine's own
- * overrides are never read.
+ * failover order, the providers of the chain's past in theirs, and the
+ * limits they publish. This machine's own overrides are never read.
  *
  * @module
  */
@@ -64,6 +64,15 @@ const TEST_NETWORK = {
       unservedMethods: ["getProgramAccounts", "getTransaction"],
     },
   ],
+  historyEndpoints: [
+    {
+      name: "keyed",
+      httpTemplate: "https://keyed.example/{key}/rpc",
+      keyPage: "https://keyed.example/keys",
+      rateLimits: { shortBurst: { windowSeconds: 4, maxRequests: 11 } },
+    },
+    { name: "open", http: "https://open.example" },
+  ],
 };
 
 /**
@@ -77,14 +86,15 @@ function withOverride(override: unknown): ReturnType<typeof loadRpcSettings> {
 }
 
 describe("loadRpcSettings, on the shipped file", () => {
-  test("ships two public endpoints, in failover order, under the network's limits", () => {
+  test("ships three public endpoints, in failover order, under the network's limits", () => {
     const { network, endpoints } = loadRpcSettings(MAINNET, shipped);
     assert.equal(network, "solana-mainnet");
     assert.deepEqual(
       endpoints.map((endpoint) => [endpoint.name, endpoint.url]),
       [
-        ["Solana Foundation public rpc", "https://api.mainnet-beta.solana.com"],
+        ["Solana Foundation public rpc", "https://api.mainnet.solana.com"],
         ["PublicNode", "https://solana-rpc.publicnode.com"],
+        ["Pocket Network", "https://solana.api.pocket.network"],
       ],
     );
     for (const endpoint of endpoints) {
@@ -92,20 +102,40 @@ describe("loadRpcSettings, on the shipped file", () => {
     }
   });
 
-  test("ships the methods the second endpoint does not serve, and none for the first", () => {
+  test("ships the methods the later endpoints do not serve, and none for the first", () => {
     const { endpoints } = loadRpcSettings(MAINNET, shipped);
+    const unserved = ["getProgramAccounts", "getTokenLargestAccounts"];
     assert.deepEqual(
       endpoints.map((endpoint) => [...endpoint.unservedMethods]),
+      [[], unserved, unserved],
+    );
+  });
+
+  test("ships three providers of the chain's past: one that needs no key, then two that need the person's own", () => {
+    const { endpoints, historyEndpoints, limits } = loadRpcSettings(
+      MAINNET,
+      shipped,
+    );
+    assert.deepEqual(limits, SHIPPED_LIMITS);
+    const [open, ...keyed] = historyEndpoints;
+    assert.deepEqual(open, {
+      name: endpoints[0]?.name,
+      url: endpoints[0]?.url,
+      keyPage: null,
+      limits: SHIPPED_LIMITS,
+    });
+    assert.deepEqual(
+      keyed.map(({ name, url }) => [name, url]),
       [
-        [],
-        [
-          "getProgramAccounts",
-          "getTokenLargestAccounts",
-          "getSignaturesForAddress",
-          "getTransaction",
-        ],
+        ["Helius", "https://mainnet.helius-rpc.com/?api-key={key}"],
+        ["Alchemy", "https://solana-mainnet.g.alchemy.com/v2/{key}"],
       ],
     );
+    for (const { name, keyPage, limits: own } of keyed) {
+      assert.match(keyPage ?? "", /^https:\/\/dashboard\./, name);
+      assert.equal(own.shortBurst.windowSeconds, 1, name);
+      assert.ok(own.shortBurst.maxRequests <= 10, name);
+    }
   });
 
   test("ships what every network shares: the heavy methods, the failover, the pacing", () => {
@@ -166,6 +196,36 @@ describe("loadRpcSettings, on a file of the tests' own", () => {
           unservedMethods: new Set(["getProgramAccounts", "getTransaction"]),
         },
       ],
+      historyEndpoints: [
+        {
+          name: "keyed",
+          url: "https://keyed.example/{key}/rpc",
+          keyPage: "https://keyed.example/keys",
+          limits: {
+            shortBurst: { windowSeconds: 4, maxRequests: 11 },
+            sustained: null,
+            heavyMethods: null,
+            concurrentConnections: null,
+          },
+        },
+        {
+          name: "open",
+          url: "https://open.example",
+          keyPage: null,
+          limits: {
+            shortBurst: { windowSeconds: 1, maxRequests: 5 },
+            sustained: null,
+            heavyMethods: null,
+            concurrentConnections: null,
+          },
+        },
+      ],
+      limits: {
+        shortBurst: { windowSeconds: 1, maxRequests: 5 },
+        sustained: null,
+        heavyMethods: null,
+        concurrentConnections: null,
+      },
       heavyMethods: new Set(["getProgramAccounts"]),
       failover: SHARED.failover,
       requests: SHARED.requests,
@@ -177,6 +237,7 @@ describe("loadRpcSettings, on a file of the tests' own", () => {
     const other = {
       rateLimits: { shortBurst: { windowSeconds: 3, maxRequests: 7 } },
       endpoints: [{ name: "third", http: "https://three.example" }],
+      historyEndpoints: [{ name: "past", http: "https://past.example" }],
     };
     const read = onlyFile("rpc.json", {
       ...SHARED,
@@ -188,10 +249,14 @@ describe("loadRpcSettings, on a file of the tests' own", () => {
       settings.endpoints.map((endpoint) => endpoint.name),
       ["third"],
     );
+    assert.deepEqual(
+      settings.historyEndpoints.map((endpoint) => endpoint.name),
+      ["past"],
+    );
     assert.deepEqual(settings.failover, SHARED.failover);
   });
 
-  test("refuses a file that lacks a shared key, or a network that lacks its endpoints or limits", () => {
+  test("refuses a file that lacks a shared key, or a network that lacks one of its lists or its limits", () => {
     const { health: _left, ...lacking } = SHARED;
     assert.equal(
       refusalOf(() =>
@@ -202,7 +267,11 @@ describe("loadRpcSettings, on a file of the tests' own", () => {
       ),
       'config rpc.json: "health" is missing',
     );
-    for (const key of ["endpoints", "rateLimits"] as const) {
+    for (const key of [
+      "endpoints",
+      "historyEndpoints",
+      "rateLimits",
+    ] as const) {
       const { [key]: _gone, ...partial } = TEST_NETWORK;
       assert.equal(
         refusalOf(() =>
@@ -230,7 +299,7 @@ describe("loadRpcSettings, with an override", () => {
           { name: "My endpoint", http: "https://example.invalid/my-api-key" },
           {
             name: "Solana Foundation public rpc",
-            http: "https://api.mainnet-beta.solana.com",
+            http: "https://api.mainnet.solana.com",
           },
         ],
       },
@@ -239,8 +308,28 @@ describe("loadRpcSettings, with an override", () => {
       endpoints.map((endpoint) => [endpoint.name, endpoint.url]),
       [
         ["My endpoint", "https://example.invalid/my-api-key"],
-        ["Solana Foundation public rpc", "https://api.mainnet-beta.solana.com"],
+        ["Solana Foundation public rpc", "https://api.mainnet.solana.com"],
       ],
+    );
+  });
+
+  test("an override's providers of the past replace the shipped ones whole, and leave the endpoints as shipped", () => {
+    const settings = withOverride({
+      [MAINNET]: {
+        historyEndpoints: [{ name: "mine", http: "https://mine.example" }],
+      },
+    });
+    assert.deepEqual(settings.historyEndpoints, [
+      {
+        name: "mine",
+        url: "https://mine.example",
+        keyPage: null,
+        limits: SHIPPED_LIMITS,
+      },
+    ]);
+    assert.deepEqual(
+      settings.endpoints,
+      loadRpcSettings(MAINNET, shipped).endpoints,
     );
   });
 
@@ -309,6 +398,6 @@ describe("loadRpcSettings, with an override", () => {
       [MAINNET]: { _endpoints: [], rateLimits: { _sustained: 5 } },
     });
     assert.equal(settings.failover.stickyMinutes, 15);
-    assert.equal(settings.endpoints.length, 2);
+    assert.equal(settings.endpoints.length, 3);
   });
 });

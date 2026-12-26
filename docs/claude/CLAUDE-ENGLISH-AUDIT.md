@@ -19,8 +19,8 @@ The hand-off gives:
   made.
 
 The hand-off comes from audits of the owner's projects. Here, "this
-repo" is Gofurs del Sol Staking: a web app a person runs on their own
-computer, to stake in a Solana staking pool through a browser wallet.
+repo" is Gofurs del Sol Staking Fun: a web app a person runs on their
+own computer, to stake in a Solana staking pool through a browser wallet.
 The examples are this repo's own. Where a rule here is this repo's own,
 it says so.
 
@@ -539,7 +539,8 @@ no reader: a program can run them. This repo runs some of these in
   - `MD024` set to `siblings_only`, so a heading may repeat only under
     different parents;
   - `MD041`, so each file opens with a heading;
-  - `MD033`, so no file holds inline HTML;
+  - `MD033`, so no file holds inline HTML, but for `<details>` with its
+    `<summary>`, which folds a long text away until a reader asks for it;
   - `MD051`, a default, so each link to a heading of the same file finds
     it.
 - A link and anchor check across files. Every link points at a file the

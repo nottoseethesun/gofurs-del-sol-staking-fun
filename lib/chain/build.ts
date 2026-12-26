@@ -34,6 +34,7 @@ import {
   getSetComputeUnitPriceInstruction,
 } from "@solana-program/compute-budget";
 import { messageOf } from "../error-message.ts";
+import type { Log } from "../log/log.ts";
 import { UserError } from "../user-error.ts";
 import type { ChainClient, Lifetime } from "./chain-client.ts";
 import type { ChainFailure } from "../staking/program-errors.ts";
@@ -85,8 +86,8 @@ export interface BuildDeps {
   readonly settings: BuildSettings;
   /** Explains a failure, given the failed instruction's program. */
   readonly explain: (failure: ChainFailure, program: string | null) => string;
-  /** Writes one line to the log. */
-  readonly log: (line: string) => void;
+  /** The log. */
+  readonly log: Log;
 }
 
 /**
@@ -172,7 +173,7 @@ async function unitPrice(
     );
     return paid < least ? least : paid > most ? most : paid;
   } catch (error) {
-    deps.log(
+    deps.log.warn(
       "[tx] the recent priority fees could not be read, so the least " +
         `is paid: ${messageOf(error)}`,
     );
@@ -262,8 +263,8 @@ export async function buildTransaction(
       (failure.instruction === null
         ? null
         : (trial[failure.instruction]?.programAddress ?? null));
-    deps.log(
-      `[tx] a trial run failed: ${JSON.stringify(
+    deps.log.warn(
+      `[tx] a trial run failed, wallet= ${wallet}: ${JSON.stringify(
         run.err,
         (_, value: unknown) =>
           typeof value === "bigint" ? value.toString() : value,

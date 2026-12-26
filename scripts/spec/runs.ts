@@ -106,6 +106,18 @@ export const MODELS: ReadonlyArray<Model> = [
     mutants: MUTANTS.pages,
   },
   {
+    name: "stored-history",
+    runs: [
+      {
+        name: "current design",
+        flags: [],
+        memoryMb: 1_000,
+        knownFailures: [],
+      },
+    ],
+    mutants: MUTANTS["stored-history"],
+  },
+  {
     name: "rpc-failover",
     runs: [
       {

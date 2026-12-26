@@ -29,7 +29,7 @@ import {
   workflowFiles,
   workflows,
 } from "./helpers/scripts-workflows.ts";
-import type { Placed } from "./helpers/scripts-workflows.ts";
+import type { Placed, Step } from "./helpers/scripts-workflows.ts";
 
 /** The folder the workflows are in. */
 const WORKFLOWS = ".github/workflows/";
@@ -46,8 +46,17 @@ const INSTALL = "npm ci --ignore-scripts";
 /** The repository's own action, which installs zizmor and actionlint. */
 const LINTERS = "./.github/actions/install-workflow-linters";
 
-/** A release's name, as the comment beside an action gives it. */
+/**
+ * A release's full name, as the comment beside an action gives it. A
+ * shorter one, such as `v4`, is most often a tag that moves on with each
+ * release.
+ */
 const RELEASE = /^v\d+\.\d+\.\d+$/;
+
+/** Each action whose own release has a shorter name, with that name. */
+const SHORT_RELEASES: ReadonlyMap<string, string> = new Map([
+  ["canonical/setup-lxd", "v1"],
+]);
 
 /**
  * The npm scripts that lint the workflows, each by zizmor or actionlint
@@ -98,6 +107,17 @@ function namesCommit(uses: string): boolean {
     parts.length >= 2 &&
     parts.every((part) => /^[\w.-]+$/.test(part))
   );
+}
+
+/**
+ * Says whether the comment beside an action names one of its releases.
+ *
+ * @param step - The step that uses the action.
+ * @returns Whether it does.
+ */
+function namesRelease({ uses, release }: Step): boolean {
+  const [name = ""] = uses.split("@");
+  return RELEASE.test(release) || SHORT_RELEASES.get(name) === release;
 }
 
 /**
@@ -180,7 +200,7 @@ describe("an action a step uses", () => {
       "each is named by a full commit",
     );
     assert.deepEqual(
-      outside.filter(({ step }) => !RELEASE.test(step.release)).map(shown),
+      outside.filter(({ step }) => !namesRelease(step)).map(shown),
       [],
       "each has its release beside it, as v1.2.3",
     );
@@ -204,9 +224,27 @@ describe("an action a step uses", () => {
     ]) {
       assert.equal(namesCommit(uses), false, uses);
     }
-    assert.equal(RELEASE.test("v4.4.0"), true);
-    for (const release of ["", "v4", "v4.4", "4.4.0", "latest"]) {
-      assert.equal(RELEASE.test(release), false, release);
+    const beside = (name: string, release: string): boolean =>
+      namesRelease({
+        uses: `${name}@${commit}`,
+        release,
+        commands: [],
+        settings: {},
+      });
+    assert.equal(beside("actions/checkout", "v4.4.0"), true);
+    for (const release of ["", "v1", "v4", "v4.4", "4.4.0", "latest"]) {
+      assert.equal(beside("actions/checkout", release), false, release);
+    }
+  });
+
+  test("may have a release of a shorter name only when it is listed, and is used", () => {
+    const used = stepsIn(everyFile()).map(({ step }) => step.uses);
+    for (const [name, release] of SHORT_RELEASES) {
+      assert.doesNotMatch(release, RELEASE);
+      assert.ok(
+        used.some((uses) => uses.startsWith(`${name}@`)),
+        name,
+      );
     }
   });
 

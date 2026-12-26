@@ -23,10 +23,12 @@ import { keptChecker } from "../lib/staking/kept-schema.ts";
 import { createStakingService, walletAddress } from "../lib/staking/service.ts";
 import { UserError } from "../lib/user-error.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { noLog } from "./helpers/base-log.ts";
 import {
   fakeCreatures,
   fakeHistory,
   fakeTracker,
+  pastReadsOf,
   serviceHarness,
   serviceSettings,
 } from "./helpers/service-fakes.ts";
@@ -300,6 +302,7 @@ describe("how long a read is kept", () => {
         the two requests. */
     const service = createStakingService({
       chain: world.chain.client,
+      past: pastReadsOf(world.chain.client),
       settings: { ...serviceSettings(world), overviewCacheMs: 3_600_000 },
       creatures: fakeCreatures().creatures,
       tracker: fakeTracker().tracker,
@@ -307,7 +310,7 @@ describe("how long a read is kept", () => {
       prices: { known: () => ({}) },
       history: fakeHistory().history,
       kept: keptChecker(),
-      log: () => undefined,
+      log: noLog(),
     });
     const first = await service.overview(wallet, false);
     const asked = world.chain.asked.length;
@@ -412,7 +415,10 @@ describe("when the chain does not answer as before", () => {
       amount: "30000000",
     });
     assert.deepEqual(after.wallet?.claimable, ["200000", "1000000000", "0"]);
-    assert.equal(logs.length, 1);
+    assert.deepEqual(
+      logs.filter((line) => line.startsWith("[staking]")),
+      ["[staking] the pool names other accounts than before: read again"],
+    );
   });
 
   test("a failure of the chain reaches the caller as it is, and is not kept", async () => {

@@ -6,9 +6,12 @@
  * this project's.
  *
  * A log call is a call to `console`, or to anything named `log`. So
- * `log(…)`, `deps.log(…)` and `io.log(…)` each count. A call to
- * `writeLine` or `relayLine`, the log module's writers
- * (`lib/log/log-line.ts`), counts too.
+ * `log(…)`, `deps.log(…)` and `io.log(…)` each count. So does a call at
+ * one of the levels of a log (`lib/log/log.ts`), such as
+ * `deps.log.warn(…)`, and one of the page's own log
+ * (`lib/ui/page-log.ts`), such as `pageLog.info(…)`. A call to
+ * `writeLine`, which a tool logs through (`lib/log/log-line.ts`),
+ * counts too.
  *
  * A value is read by its name: an identifier's, or a member's last
  * property. The rule follows a value through the code that passes it
@@ -50,10 +53,17 @@ const SECRET_NAME =
 const CONSTANT_NAME = /^[A-Z][A-Z0-9_]*$/;
 
 /** What a log call is named, besides a call to `console`. */
-const LOG_CALLS: ReadonlySet<string> = new Set([
-  "log",
-  "writeLine",
-  "relayLine",
+const LOG_CALLS: ReadonlySet<string> = new Set(["log", "writeLine"]);
+
+/** What a log with levels is named. */
+const LOGS: ReadonlySet<string> = new Set(["log", "pageLog"]);
+
+/** The levels of such a log, each a call of its own. */
+const LEVELS: ReadonlySet<string> = new Set([
+  "info",
+  "warn",
+  "error",
+  "verbose",
 ]);
 
 /** For each kind of node that passes a value on, the fields holding it. */
@@ -93,12 +103,19 @@ function isLogCall(callee: SyntaxNode): boolean {
     return false;
   }
   const [object] = nodesIn(callee, "object");
-  const owner = object?.type === "Identifier" ? textIn(object, "name") : null;
-  if (owner === "console") {
-    return true;
+  const called = propertyName(callee) ?? "";
+  if (object?.type === "Identifier") {
+    const owner = textIn(object, "name") ?? "";
+    /*- `Math.log` is arithmetic. */
+    return (
+      owner === "console" ||
+      (called === "log" && owner !== "Math") ||
+      (LEVELS.has(called) && LOGS.has(owner))
+    );
   }
-  /*- `Math.log` is arithmetic. */
-  return owner !== "Math" && propertyName(callee) === "log";
+  const owner =
+    object?.type === "MemberExpression" ? (propertyName(object) ?? "") : "";
+  return called === "log" || (LEVELS.has(called) && LOGS.has(owner));
 }
 
 /**

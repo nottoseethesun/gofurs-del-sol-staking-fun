@@ -76,7 +76,7 @@ const NOT_OWN =
  * @returns Each step's state, in the steps' order.
  */
 export function stepStates(
-  view: Pick<TxView, "state" | "sent" | "finalized">,
+  view: Pick<TxView, "state" | "sent" | "finalized" | "done">,
 ): ReadonlyArray<StepState> {
   /*- How many steps are done, and what the next one is. */
   const reached = (done: number, next: StepState): ReadonlyArray<StepState> =>
@@ -86,7 +86,10 @@ export function stepStates(
   const states: Readonly<Record<TxState, ReadonlyArray<StepState>>> = {
     "awaiting-signature": reached(1, "current"),
     sending: reached(view.sent ? 3 : 2, "current"),
-    landed: view.finalized ? reached(5, "todo") : reached(4, "current"),
+    /*- A landed one that is watched no longer waits for nothing. */
+    landed: view.finalized
+      ? reached(5, "todo")
+      : reached(4, view.done ? "todo" : "current"),
     failed: reached(view.sent ? 3 : 2, "stopped"),
     expired: reached(view.sent ? 3 : 2, "stopped"),
     declined: reached(1, "stopped"),
