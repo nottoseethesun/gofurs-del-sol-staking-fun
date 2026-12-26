@@ -12,8 +12,15 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { ownSettingsOf, type OwnSettings } from "../lib/config/own-settings.ts";
+import {
+  LONGEST_ADDRESS,
+  LONGEST_NAME,
+  MAX_ENDPOINTS,
+} from "../lib/config/provider-shape.ts";
 import { MAX_JSON_BYTES } from "../lib/http/body.ts";
 import { API_PATHS, txPath } from "../lib/staking/api-paths.ts";
+import { WITH_OWN_BYTES } from "../lib/staking/api-schema.ts";
 import {
   HOST,
   ORIGIN,
@@ -51,6 +58,23 @@ function stakeBody(changes: Readonly<Record<string, unknown>> = {}): unknown {
  */
 function actionBody(changes: Readonly<Record<string, unknown>> = {}): unknown {
   return { wallet: sampleWallet(), nonce: 3, unwrap: false, ...changes };
+}
+
+/**
+ * Writes the most a person can set: a full list of providers, each with
+ * the longest name and the longest address there may be.
+ *
+ * @returns What their browser keeps.
+ */
+function mostSettings(): OwnSettings {
+  const start = "https://rpc.mine.example/";
+  return {
+    usdPriceMinutes: 1_440,
+    historyProviders: Array.from({ length: MAX_ENDPOINTS }, (_, at) => ({
+      name: `${at}`.padEnd(LONGEST_NAME, "n"),
+      url: `${start}${at}`.padEnd(LONGEST_ADDRESS, "a"),
+    })),
+  };
 }
 
 /**
@@ -155,6 +179,80 @@ describe("a body that fits", () => {
     assert.deepEqual(world.calls, [
       { name: "signed", args: ["tx-9", new Uint8Array(1_275)] },
     ]);
+  });
+});
+
+describe("a body that brings along what a person set", () => {
+  test("has room for the most a person can set, beside all else it says", async () => {
+    const world = apiWorld();
+    const own = mostSettings();
+    assert.deepEqual(ownSettingsOf(own), own, "the client would keep it");
+    const response = await world.handler(
+      pageChange(API_PATHS.stats, { wallet: "x".repeat(4_096), own }),
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(world.calls, [
+      { name: "stats", args: ["x".repeat(4_096), false, own] },
+    ]);
+  });
+
+  test("is refused with 413 one byte past its own limit, which is above the limit of any other", async () => {
+    const world = apiWorld();
+    const text = JSON.stringify({ own: { usdPriceMinutes: 5 } });
+    const over = await world.handler(
+      pagePost(API_PATHS.overview, text.padEnd(WITH_OWN_BYTES + 1, " ")),
+    );
+    assert.equal(over.status, 413);
+    assert.deepEqual(world.calls, []);
+    const atMost = await world.handler(
+      pagePost(API_PATHS.overview, text.padEnd(WITH_OWN_BYTES, " ")),
+    );
+    assert.equal(atMost.status, 200);
+    assert.ok(WITH_OWN_BYTES > MAX_JSON_BYTES);
+  });
+
+  test("is refused when what it brings is not what the app's own client keeps, and no part of it is repeated", async () => {
+    const world = apiWorld();
+    const secret = "a-made-up-key";
+    const refused: ReadonlyArray<readonly [unknown, string]> = [
+      [null, '"own" must be object.'],
+      [[], '"own" must be object.'],
+      [{ usdPriceMinutes: 0 }, '"own/usdPriceMinutes" must be >= 1.'],
+      [{ usdPriceMinutes: 2.5 }, '"own/usdPriceMinutes" must be integer.'],
+      [
+        { theme: "light" },
+        'The request has a field it does not take: "theme".',
+      ],
+      [
+        { historyProviders: [{ url: "https://rpc.mine.example/" }] },
+        'The request needs "name".',
+      ],
+      [
+        { historyProviders: [{ name: "One", key: `${secret} ` }] },
+        '"own/historyProviders/0/key" must be a key to an rpc service.',
+      ],
+      [
+        {
+          historyProviders: [
+            {
+              name: "One",
+              url: "https://rpc.mine.example/",
+              key: secret,
+            },
+          ],
+        },
+        '"own/historyProviders/0" must NOT be valid.',
+      ],
+    ];
+    for (const [own, sentence] of refused) {
+      const response = await world.handler(
+        pageChange(API_PATHS.overview, { own }),
+      );
+      assert.equal(response.status, 400, sentence);
+      assert.equal(await errorOf(response), sentence);
+    }
+    assert.deepEqual(world.calls, []);
+    assert.equal(world.lines.join().includes(secret), false);
   });
 });
 

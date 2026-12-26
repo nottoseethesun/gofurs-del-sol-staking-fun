@@ -1,12 +1,13 @@
 # Test Details
 
-Gofurs del Sol Staking Fun is a self-hosted web app for the staking pool of
-the token Gofurs del Sol (GOFURS), on Solana mainnet. A person runs it on
-their own computer: a server written in TypeScript serves one page to that
-person's browser, and a browser wallet signs each transaction. This document
-describes how the project checks its own code: the gate, the linters and the
-formatter, the tests, the concurrency models, the install test, and what a
-person still checks by hand.
+Gofurs del Sol Staking Fun is a web app for the staking pool of the token
+Gofurs del Sol (GOFURS), on Solana mainnet. It is easily either self-hosted, or
+alternatively, hosted on the Internet as a public app. A server written in
+TypeScript merely serves the same exact content to each web browser that opens
+the app, and a browser wallet signs each transaction. This document describes
+how the project checks its own code: the gate, the linters and the formatter,
+the tests, the concurrency models, the install test, and what a person still
+checks by hand.
 
 Five names recur. The chain is Solana mainnet. An rpc endpoint is an outside
 party's server that answers questions about the chain and takes transactions

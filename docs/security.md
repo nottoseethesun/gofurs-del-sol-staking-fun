@@ -1,11 +1,12 @@
 # Security Reference
 
-Gofurs del Sol Staking Fun is a self-hosted web app for the staking pool of
-the token Gofurs del Sol (GOFURS), on Solana mainnet. A person runs it on
-their own computer: a server written in TypeScript serves one page to that
-person's browser, and a browser wallet signs each transaction. This document
-lists the app's security controls. For each one it says what the control
-protects, which code holds it, and which check keeps it in place.
+Gofurs del Sol Staking Fun is a web app for the staking pool of the token
+Gofurs del Sol (GOFURS), on Solana mainnet. It is easily either self-hosted, or
+alternatively, hosted on the Internet as a public app. A server written in
+TypeScript merely serves the same exact content to each web browser that opens
+the app, and a browser wallet signs each transaction. This document lists the
+app's security controls. For each one it says what the control protects, which
+code holds it, and which check keeps it in place.
 
 Three terms recur. The gate is `npm run check`, the one command that runs this
 project's lint passes, type check, tests and audits
@@ -36,6 +37,7 @@ named here are described in [docs/architecture.md](architecture.md).
 - [Filesystem Safety](#filesystem-safety)
 - [The Files the App Keeps](#the-files-the-app-keeps)
 - [The Browser's Storage](#the-browsers-storage)
+- [Hosting the App for Others](#hosting-the-app-for-others)
 - [Third-Party Links and Data](#third-party-links-and-data)
 - [Supply Chain & Dependencies](#supply-chain--dependencies)
 - [Runtime Hardening](#runtime-hardening)
@@ -76,38 +78,40 @@ wallet shows.
 
 ## Summary of Primary Controls
 
-| Control                                                                                            | What it protects                                                                                                  | Where                                                                                                                  | Kept by                                                                                                        |
-| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| The app takes no key, and the repository holds none                                                | The person's keys stay in the wallet                                                                              | `app/staking/ui/wallets.ts`                                                                                            | `npm run audit:keys`, `npm run audit:secrets`                                                                  |
-| The server listens on this computer only                                                           | No other computer reaches the server                                                                              | The schema of `server.json`, in `lib/config/settings.ts`                                                               | `tests/config-settings.test.ts`                                                                                |
-| The checks of `Host`, of the method, and of `Origin` with `x-gofurs: 1`                            | No page of another website reads from the server, or changes anything through it                                  | `lib/http/guard.ts`                                                                                                    | `tests/http-guard.test.ts`, `tests/server-security.test.ts`                                                    |
-| The Content Security Policy and the response headers                                               | The page runs its own script only, and is never framed                                                            | `lib/http/respond.ts`                                                                                                  | `tests/http-respond.test.ts`, `tests/server-pages.test.ts`                                                     |
-| A trial run before the wallet is asked                                                             | The person is asked to sign only what would succeed                                                               | `lib/chain/build.ts`                                                                                                   | `tests/chain-build.test.ts`                                                                                    |
-| The check of the signed transaction                                                                | The server sends only what it prepared, paid by the wallet it prepared it for                                     | `lib/chain/signed.ts`                                                                                                  | `tests/chain-signed.test.ts`                                                                                   |
-| One transaction on its way for a wallet, and one follower for each                                 | Nothing is sent twice                                                                                             | `lib/chain/tx-tracker.ts`, `lib/chain/follow.ts`                                                                       | `tests/chain-tx-tracker.test.ts`, and `spec/transaction.pml` through `npm run spec`                            |
-| A compute budget and a bounded price on every transaction                                          | A transaction's fee has a ceiling                                                                                 | `lib/chain/build.ts`                                                                                                   | `tests/chain-build.test.ts`                                                                                    |
-| A JSON Schema for every settings file and every request body                                       | No unchecked value reaches the code                                                                               | `lib/config/`, `lib/staking/api-schema.ts`                                                                             | `tests/config-schema.test.ts`, `tests/staking-api.test.ts`                                                     |
-| No HTML from strings, and one module that sends the page's requests                                | Text from the chain or from a service never runs as markup                                                        | `lib/ui/template.ts`, `lib/ui/api.ts`                                                                                  | `npm run lint:js`, `tests/lint-config-bans.test.ts`, `tests/lint-page-doors.test.ts`                           |
-| Every rpc call through the Rpc Decider                                                             | The app reads and sends on the configured network only                                                            | `lib/rpc/`                                                                                                             | `npm run lint:js`, `tests/rpc-health.test.ts`                                                                  |
-| One module reaches the browser's storage, and what it holds is checked each time it is handed back | Only the chain's final, public past is kept in the browser, and a changed value there never reaches a transaction | `lib/ui/browser-store.ts`, `app/staking/ui/kept-past.ts`, `lib/staking/kept-schema.ts`, `lib/staking/kept-exchange.ts` | `npm run lint:js`, `tests/lint-page-doors.test.ts`, `tests/kept-schema.test.ts`, `tests/kept-exchange.test.ts` |
-| No request names a path                                                                            | A request cannot read or write a file of the person's                                                             | `app/staking/server/app-files.ts`                                                                                      | `npm run audit:security`, `tests/server-pages.test.ts`                                                         |
-| The files the running app keeps are for its own account alone                                      | No other account of the computer reads the person's log, or their key to a service                                | `lib/storage/owner-only.ts`, `lib/storage/data-file.ts`, `lib/log/log-file.ts`                                         | `tests/data-file.test.ts`, `tests/log-file.test.ts`, `tests/run-record.test.ts`                                |
-| No log, no error and no answer holds a key, or an address that can carry one                       | A log can be sent to someone who helps, and gives no key away                                                     | `lib/log/log.ts`, `lib/http/page-handler.ts`, `lib/rpc/history-providers.ts`                                           | `npm run audit:security`, `tests/log.test.ts`, `tests/server-settings-routes.test.ts`                          |
-| Audited dependencies and checked workflows                                                         | What an install brings in, and what GitHub runs                                                                   | `package.json`, `.github/workflows/`                                                                                   | `npm run audit:npm`, `npm run lint:github-actions`, `tests/workflows.test.ts`                                  |
-| The tests leave the settings as they found them                                                    | A person's overrides outlast a run of the tests                                                                   | `scripts/folders-kept/`                                                                                                | `npm run test:folders-kept`                                                                                    |
+| Control                                                                                                                                      | What it protects                                                                               | Where                                                                                            | Kept by                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| The app takes no key, and the repository holds none                                                                                          | The person's keys stay in the wallet                                                           | `app/staking/ui/wallets.ts`                                                                      | `npm run audit:keys`, `npm run audit:secrets`                                                                  |
+| The server listens on its own computer only                                                                                                  | No other computer reaches the server, but through a web server that its host puts in front     | The schema of `server.json`, in `lib/config/settings.ts`                                         | `tests/config-settings.test.ts`                                                                                |
+| The checks of `Host`, of the method, and of `Origin` with `x-gofurs: 1`                                                                      | No page of another website reads from the server, or changes anything through it               | `lib/http/guard.ts`                                                                              | `tests/http-guard.test.ts`, `tests/server-security.test.ts`                                                    |
+| The Content Security Policy and the response headers                                                                                         | The page runs its own script only, and is never framed                                         | `lib/http/respond.ts`                                                                            | `tests/http-respond.test.ts`, `tests/server-pages.test.ts`                                                     |
+| A trial run before the wallet is asked                                                                                                       | The person is asked to sign only what would succeed                                            | `lib/chain/build.ts`                                                                             | `tests/chain-build.test.ts`                                                                                    |
+| The check of the signed transaction                                                                                                          | The server sends only what it prepared, paid by the wallet it prepared it for                  | `lib/chain/signed.ts`                                                                            | `tests/chain-signed.test.ts`                                                                                   |
+| One transaction on its way for a wallet, and one follower for each                                                                           | Nothing is sent twice                                                                          | `lib/chain/tx-tracker.ts`, `lib/chain/follow.ts`                                                 | `tests/chain-tx-tracker.test.ts`, and `spec/transaction.pml` through `npm run spec`                            |
+| A compute budget and a bounded price on every transaction                                                                                    | A transaction's fee has a ceiling                                                              | `lib/chain/build.ts`                                                                             | `tests/chain-build.test.ts`                                                                                    |
+| A JSON Schema for every settings file and every request body                                                                                 | No unchecked value reaches the code                                                            | `lib/config/`, `lib/staking/api-schema.ts`                                                       | `tests/config-schema.test.ts`, `tests/staking-api.test.ts`                                                     |
+| No HTML from strings, and one module that sends the page's requests                                                                          | Text from the chain or from a service never runs as markup                                     | `lib/ui/template.ts`, `lib/ui/api.ts`                                                            | `npm run lint:js`, `tests/lint-config-bans.test.ts`, `tests/lint-page-doors.test.ts`                           |
+| Every rpc call through the Rpc Decider                                                                                                       | The app reads and sends on the configured network only                                         | `lib/rpc/`                                                                                       | `npm run lint:js`, `tests/rpc-health.test.ts`                                                                  |
+| The server keeps nothing of a person's                                                                                                       | What a person sets, a key to a service among it, is in their own browser, and in no one else's | `lib/config/own-settings.ts`, `app/staking/ui/local-settings.ts`, `lib/rpc/history-providers.ts` | `tests/own-settings.test.ts`, `tests/page-local-settings.test.ts`, `tests/server-settings-routes.test.ts`      |
+| The settings that every client gets are picked by name                                                                                       | An address in an override that holds the host's key is in no page                              | `lib/config/client-settings.ts`                                                                  | `tests/client-settings.test.ts`, `tests/settings-block.test.ts`                                                |
+| One module reaches the browser's storage, and what it holds is checked each time it is handed back                                           | A changed value there never reaches a transaction                                              | `lib/ui/browser-store.ts`, `lib/staking/kept-schema.ts`, `lib/staking/kept-exchange.ts`          | `npm run lint:js`, `tests/lint-page-doors.test.ts`, `tests/kept-schema.test.ts`, `tests/kept-exchange.test.ts` |
+| No request names a path                                                                                                                      | A request cannot read or write a file of the person's                                          | `app/staking/server/app-files.ts`                                                                | `npm run audit:security`, `tests/server-pages.test.ts`                                                         |
+| The files the running app keeps are for its own account alone                                                                                | No other account of the computer reads the log, which names wallets                            | `lib/storage/owner-only.ts`, `lib/storage/run-record.ts`, `lib/log/log-file.ts`                  | `tests/log-file.test.ts`, `tests/run-record.test.ts`                                                           |
+| No log and no error holds a key, or an address that can carry one. An answer holds the person's own list alone, for the browser that sent it | A log can be sent to someone who helps, and gives no key away                                  | `lib/log/log.ts`, `lib/http/page-handler.ts`, `lib/rpc/history-providers.ts`                     | `npm run audit:security`, `tests/log.test.ts`, `tests/server-settings-routes.test.ts`                          |
+| Audited dependencies and checked workflows                                                                                                   | What an install brings in, and what GitHub runs                                                | `package.json`, `.github/workflows/`                                                             | `npm run audit:npm`, `npm run lint:github-actions`, `tests/workflows.test.ts`                                  |
+| The tests leave the settings as they found them                                                                                              | A person's overrides outlast a run of the tests                                                | `scripts/folders-kept/`                                                                          | `npm run test:folders-kept`                                                                                    |
 
 ## Network
 
-The server is an HTTP server on the person's own computer. `checkSender` in
+The server is an HTTP server that answers its own computer alone. `checkSender` in
 `lib/http/guard.ts` checks who sent each request, before a file is served or a
 route is tried. These checks, the body's size and the body's JSON Schema all
 come before the chain is read, so a refusal costs no rpc call.
 
-| Check                                  | A request is refused when                                                                                                                                                                          | The answer                                                                          | What it stops                                                                                                                                                                                                             |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The `Host` check                       | Its `Host` header is not `<host>:<port>`, `127.0.0.1:<port>` or `localhost:<port>`                                                                                                                 | 421, `This server answers only on this machine.`                                    | DNS rebinding: a website points its own domain name at `127.0.0.1`, so that its page's requests arrive at a local server. Such a request still carries the website's name in `Host`                                       |
-| GET and POST only                      | Its method is any other: GET reads, and POST changes. A TRACE is refused sooner: it cannot be held as a `Request`, so `lib/http/node-adapter.ts` answers it 400, `That request could not be read.` | 405, `This server does not answer that method.`, with the header `allow: GET, POST` | A request that reaches a route by a method the checks were not written for                                                                                                                                                |
-| A change comes from the app's own page | It is a POST whose `Origin` header is not `http://` followed by one of those three values, or which lacks the header `x-gofurs: 1`                                                                 | 403, `That request did not come from this page.`                                    | A change asked for by a page of another origin. A browser lets such a page send a header like `x-gofurs` only once the server has allowed it, in answer to a CORS preflight request, and this server sends no CORS header |
+| Check                                | A request is refused when                                                                                                                                                                                                                                | The answer                                                                          | What it stops                                                                                                                                                                                                             |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The `Host` check                     | Its `Host` header is not `<host>:<port>`, `127.0.0.1:<port>` or `localhost:<port>`                                                                                                                                                                       | 421, `This server answers only on this machine.`                                    | DNS rebinding: a website points its own domain name at `127.0.0.1`, so that its page's requests arrive at a local server. Such a request still carries the website's name in `Host`                                       |
+| GET and POST only                    | Its method is any other. GET reads. POST changes something, or brings along what the person set in the app. A TRACE is refused sooner: it cannot be held as a `Request`, so `lib/http/node-adapter.ts` answers it 400, `That request could not be read.` | 405, `This server does not answer that method.`, with the header `allow: GET, POST` | A request that reaches a route by a method the checks were not written for                                                                                                                                                |
+| A POST comes from the app's own page | It is a POST whose `Origin` header is not `http://` followed by one of those three values, or which lacks the header `x-gofurs: 1`                                                                                                                       | 403, `That request did not come from this page.`                                    | A change asked for by a page of another origin. A browser lets such a page send a header like `x-gofurs` only once the server has allowed it, in answer to a CORS preflight request, and this server sends no CORS header |
 
 - **Loopback only.** A loopback address is one that only programs on the same
   computer can reach. The server listens on `host` and `port` of
@@ -133,7 +137,10 @@ come before the chain is read, so a refusal costs no rpc call.
 
   The page loads script, styles and images from the server alone, and sends
   requests to the server alone. No page shows it in a frame. The policy admits
-  no inline script and no inline style, and the pages hold none.
+  no inline script and no inline style, and the pages hold none. The app's HTML
+  has one block of JSON, the settings the client starts with: a browser reads
+  it as text and never runs it, and no value in it can end it early
+  (`lib/config/settings-block.ts`).
 
 - **The other headers.** Every response carries these five, set by `secured` in
   the same module:
@@ -287,7 +294,8 @@ authority on a stake.
   error. A wrong file, checked with its override merged in, stops the app
   before it opens a port, and stops the build before anything is built
   ([config/README.md](../config/README.md)).
-- **Request bodies.** A POST body is at most 16 KiB, measured before and while
+- **Request bodies.** A POST body is at most 16 KiB, and at most 56 KiB where it
+  brings along what the person set in the app. It is measured before and while
   it is read: a longer one is answered 413, `That upload is too large.`
   (`lib/http/body.ts`). It must be JSON, or the answer is 400,
   `The request is not JSON.` Then it is checked against its schema in
@@ -296,32 +304,35 @@ authority on a stake.
   repeats the value sent. A transaction's id in a path is 1 to 64 letters,
   digits and hyphens (`lib/http/id-path.ts`).
 
-  | Field           | What it must be                                                                                                                                                                     |
-  | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `wallet`        | Text of 32 to 44 characters, which must then pass `isAddress` of `@solana/kit`. Otherwise: 400, `That is not a Solana wallet address.`                                              |
-  | `amount`        | Text of 1 to 20 digits: the amount in the token's smallest unit                                                                                                                     |
-  | `lockupSeconds` | A whole number from 1 to 10,000,000,000                                                                                                                                             |
-  | `nonce`         | A whole number from 0 to 10,000: the stake's number                                                                                                                                 |
-  | `unwrap`        | `true` or `false`                                                                                                                                                                   |
-  | `transaction`   | Text of 4 to 1,700 characters of base64: the signed bytes, which are 1,232 bytes at most                                                                                            |
-  | `address`       | A provider of the chain's past to add: at most 4,096 characters, which must then read as an https address                                                                           |
-  | `key`           | A key to such a provider: at most 4,096 characters, which must then read as 8 to 64 letters, digits, dashes and underscores, or as the provider's own address with such a key in it |
-  | `name`          | Text of 1 to 300 characters: a provider in the list                                                                                                                                 |
-  | `minutes`       | A whole number from 1 to 1,440, which must then be one of the choices offered                                                                                                       |
+  | Field           | What it must be                                                                                                                                                                                                                                                                                                     |
+  | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `wallet`        | Text of 32 to 44 characters, which must then pass `isAddress` of `@solana/kit`. Otherwise: 400, `That is not a Solana wallet address.`                                                                                                                                                                              |
+  | `amount`        | Text of 1 to 20 digits: the amount in the token's smallest unit                                                                                                                                                                                                                                                     |
+  | `lockupSeconds` | A whole number from 1 to 10,000,000,000                                                                                                                                                                                                                                                                             |
+  | `nonce`         | A whole number from 0 to 10,000: the stake's number                                                                                                                                                                                                                                                                 |
+  | `unwrap`        | `true` or `false`                                                                                                                                                                                                                                                                                                   |
+  | `transaction`   | Text of 4 to 1,700 characters of base64: the signed bytes, which are 1,232 bytes at most                                                                                                                                                                                                                            |
+  | `address`       | A provider of the chain's past to add: at most 4,096 characters, which must then read as an https address                                                                                                                                                                                                           |
+  | `key`           | A key to such a provider: at most 4,096 characters, which must then read as 8 to 64 letters, digits, dashes and underscores, or as the provider's own address with such a key in it                                                                                                                                 |
+  | `name`          | Text of 1 to 300 characters: a provider in the list                                                                                                                                                                                                                                                                 |
+  | `own`           | What the person set in the app, as their browser keeps it: how often prices are updated, a whole number of minutes from 1 to 1,440, and at most ten providers of the chain's past, each with its name, and an https address of at most 2,048 characters or a key of 8 to 64 letters, digits, dashes and underscores |
 
 - **A provider of the chain's past.** What a person adds under Settings,
   History Providers is used only once it has passed its check: an https
   address, the configured network, a healthy state, a recent slot, and the
-  pool's past back to its first transaction. A wallet's secret key is no
+  pool's past back to its first transaction. Every list that a browser sends
+  along is checked in the same way before the past is read through it. An
+  answer that sends the server on to another address is not followed: it counts
+  as a failure (`lib/rpc/endpoint-transport.ts`). A wallet's secret key is no
   provider's key by its
   length, so one pasted there by mistake is refused at the field, with the
   sentence `Never type a wallet's secret key or seed phrase anywhere in this app.`
   No refusal repeats what was typed.
 
 - **What the browser hands back.** The page hands the server what its browser
-  kept of the chain's past (`POST /api/kept`). That one body may be longer: as
-  long as the page may keep, and 16 KiB more, which is 2,000,000 characters and
-  16 KiB as shipped (`browser.characters`, in `history.json`). It is checked as
+  kept of the chain's past (`POST /api/kept/hand`). That one body may be longer:
+  as long as the page may keep, and 56 KiB more, which is 2,000,000 characters
+  and 56 KiB as shipped (`browser.characters`, in `history.json`). It is checked as
   a request body, and then each kept past in it is checked against a closed
   schema of its own (`lib/staking/kept-schema.ts`), which holds every address,
   signature and amount to its form and limits the length of every list. A kept
@@ -343,7 +354,8 @@ bodies, `tests/kept-schema.test.ts`, `tests/kept-past.test.ts` and
 `tests/server-routes-kept.test.ts` what the browser hands back, and
 `tests/format-amount.test.ts` the amounts. `tests/provider-list.test.ts`,
 `tests/history-providers.test.ts` and `tests/server-settings-routes.test.ts`
-cover what a person sets in the app. `npm run typecheck` runs
+cover what a person sets in the app, and `tests/own-settings.test.ts` that the
+page and the server read it alike. `npm run typecheck` runs
 TypeScript's compiler with `strict`, which keeps a `bigint` and a `number`
 apart.
 
@@ -397,19 +409,19 @@ person who starts the app chooses them: `--overrides <folder>`,
 - **What the running app reads.** The settings, from `config/defaults/` and
   from the overrides folder, by names that must match `^[a-z0-9_-]+\.json$`, so
   no path leaves those two folders (`lib/config/read-config.ts`). The page's
-  files and the saved logo, from fixed places. What a person set in the app,
-  and the record of the copy that runs, from its data folder. And its own code,
-  with its dependencies' code. It never reads its own logs.
-- **What writes a file.** The running app writes four files of its own, and
+  files and the saved logo, from fixed places. The record of the copy that runs,
+  from the account's data folder. And its own code, with its dependencies'
+  code. It never reads its own logs.
+- **What writes a file.** The running app writes three files of its own, and
   none into the folder it is installed in. Only the build writes there:
 
-  | Program                                                      | Where it writes                                                                                                                                                                                                                                                                                                                                                                                                     |
-  | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | The running app                                              | Into its data folder and its log folder, which the system gives the account for a program's own use ([The Files the App Keeps](#the-files-the-app-keeps)). A transaction is remembered in memory only (`remembered`, 50 as shipped). The page sets no cookie. It keeps one value in the browser's local storage, which is the browser's to write and not the app's ([The Browser's Storage](#the-browsers-storage)) |
-  | The build, `npm run build`                                   | Into `app/staking/dist/` and nowhere else: `main.js`, `index.html`, `token-logo.png`, and `launcher.js` when the package is packed. Each write goes to a temporary file beside its place and is then renamed, so a running app never reads half a file (`lib/storage/build-file.ts`)                                                                                                                                |
-  | An install for the whole account, and `npm run desktop-icon` | The app's icon: onto the person's desktop, on Linux also into their applications menu, and on macOS a small program file into the app's data folder. On Linux the install runs through `sudo`, as root. Root writes into no folder of a person's: a second process makes the icon, as the person who typed the command, and is handed none of root's paths (`lib/desktop-icon/owner.ts`)                            |
-  | `npm run build:pages`, a development command                 | Into `_site/`                                                                                                                                                                                                                                                                                                                                                                                                       |
-  | `npm run spec`, a development command                        | Into folders of its own under the system's temp directory, and into `logs/spec-report.txt`                                                                                                                                                                                                                                                                                                                          |
+  | Program                                                      | Where it writes                                                                                                                                                                                                                                                                                                                                                                                                      |
+  | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | The running app                                              | Into its data folder and its log folder, which the system gives the account for a program's own use ([The Files the App Keeps](#the-files-the-app-keeps)). A transaction is remembered in memory only (`remembered`, 50 as shipped). The page sets no cookie. It keeps two values in the browser's local storage, which is the browser's to write and not the app's ([The Browser's Storage](#the-browsers-storage)) |
+  | The build, `npm run build`                                   | Into `app/staking/dist/` and nowhere else: `main.js`, `index.html`, `token-logo.png`, and `launcher.js` when the package is packed. Each write goes to a temporary file beside its place and is then renamed, so a running app never reads half a file (`lib/storage/build-file.ts`)                                                                                                                                 |
+  | An install for the whole account, and `npm run desktop-icon` | The app's icon: onto the person's desktop, on Linux also into their applications menu, and on macOS a small program file into the app's data folder. On Linux the install runs through `sudo`, as root. Root writes into no folder of a person's: a second process makes the icon, as the person who typed the command, and is handed none of root's paths (`lib/desktop-icon/owner.ts`)                             |
+  | `npm run build:pages`, a development command                 | Into `_site/`                                                                                                                                                                                                                                                                                                                                                                                                        |
+  | `npm run spec`, a development command                        | Into folders of its own under the system's temp directory, and into `logs/spec-report.txt`                                                                                                                                                                                                                                                                                                                           |
 
 - **The served-file list.** The server gives a file for nine addresses, from a
   fixed map: `SERVED` in `app/staking/server/app-files.ts`. A request's path is
@@ -437,22 +449,16 @@ in it can end its quotes and add a command.
 
 ## The Files the App Keeps
 
-The app writes four files while it runs. An installed app writes them where the
-system keeps a program's data and logs for the account that runs it, and a
-checkout in its own `app-data/` and `logs/`
+The app writes three files while it runs. An installed app writes them where
+the system keeps a program's data and logs for the account that runs it. A
+checkout keeps its logs in its own `logs/`
 ([installation notes](installation-notes.md#what-the-app-writes-while-it-runs)
 name each folder). Each is made with a mode that lets only that account read
 it, and so is a folder the app makes for it (`lib/storage/owner-only.ts`).
 Windows has no such modes: a file there has the rights of the folder it is in,
-which is the person's own.
+which is the person's own. What a person sets in the app is in none of them:
+their browser keeps it ([The Browser's Storage](#the-browsers-storage)).
 
-- **`settings.json`, what a person set.** How often the prices are asked for,
-  and the providers of the chain's past, with the person's key to one that
-  needs a key. Such a key is to a service that reads the chain. It is no
-  wallet's key, and moves nothing. It is kept as plain text, since the app must
-  be able to use it by itself. The app sends it to that service alone. No
-  answer of the server holds a key, or the address of a provider that was
-  added: the page shows a provider by its name, and says whether it has a key.
 - **`running.json`, the copy that runs.** Its process, the address it listens
   on, and since when. The app removes the record as it stops. A record is never
   believed by itself. The address in it must be one of this computer's own, or
@@ -479,20 +485,52 @@ What no log ever holds is a key, or an address that can carry one:
 - **The page's log,** in the browser's console, keeps to the same rules, and
   has no line with what a person typed or with a transaction's bytes.
 
-**Kept by:** `tests/data-file.test.ts`, `tests/log-file.test.ts` and
-`tests/run-record.test.ts` cover the modes, and what a damaged or a changed
-file does. `tests/saved-settings.test.ts` and
-`tests/server-settings-routes.test.ts` hold every message and every answer to
-no key and no address. `tests/log.test.ts` covers the cut of an address, and
+**Kept by:** `tests/log-file.test.ts` and `tests/run-record.test.ts` cover the
+modes, and what a damaged or a changed file does.
+`tests/server-settings-routes.test.ts` and `tests/history-providers.test.ts`
+hold every message, and what the page shows, to no key and no address.
+`tests/log.test.ts` covers the cut of an address, and
 `tests/no-secret-logging.test.ts` the lint rule, which `npm run audit:security`
 runs over every file.
 
 ## The Browser's Storage
 
-For faster loading, the page keeps one value in the browser's local storage,
-under the key `gofurs-del-sol-staking:past`. It is a copy of the final part of
-the chain's past, as the app worked it out
-([The Kept Past](architecture.md#the-kept-past)).
+The page keeps two values in the browser's local storage, each only once there
+is something to keep:
+
+- **What the person set in the app**, under the key
+  `gofurs-del-sol-staking:settings`: how often prices are updated, and their
+  list of history providers, with their keys to those that need one.
+- **The final part of the chain's past**, under the key
+  `gofurs-del-sol-staking:past`, for faster loading: a copy of what the app
+  worked out from it ([The Kept Past](architecture.md#the-kept-past)).
+
+A browser keeps a store for each address, whatever program answers there. So
+the two are read by whoever can use the browser's profile, and by a page that
+another program serves at the app's address, `http://127.0.0.1:4747` as
+shipped, while the app is not running. No other website reads them, and the
+page's Content Security Policy lets no script run there but the app's own.
+
+What the person set:
+
+- **Why not a cookie.** A browser sends the cookies of `127.0.0.1` along to
+  every program that listens on that computer, whatever its port. A key would
+  go to each of them. Local storage is sent to no one by itself.
+- **Where it goes.** The page sends it to the app's server, in the body of each
+  request whose answer goes by it, and never in an address, which can end up in
+  a log on the way. The server uses it for that answer, sends a key on to its
+  own provider alone, and writes none of it down. The list of providers stays
+  in its memory while it is in use.
+- **What a key is.** One to a service that reads the chain. It is no wallet's
+  key, and moves nothing. It is stored as plain text, since the page must be
+  able to use it by itself.
+- **Checked twice.** The page checks the stored value as it reads it, and takes
+  one of any other shape for nothing set (`lib/config/own-settings.ts`). The
+  server checks it again in each request.
+- **Cleared at a press.** Settings, Clear Local Settings removes it, in every
+  tab at once: a tab reads the storage each time it uses a setting.
+
+The final part of the past:
 
 - **What it holds.** The stake pool's transactions counted by day, and when the
   pool opened. And for the wallets connected most recently, 20 as shipped
@@ -500,19 +538,12 @@ the chain's past, as the app worked it out
   amount, its lock-up, when it was made and unstaked, the two transactions that
   did so, and what it was paid. All of it is public on the chain. It holds no
   key, no seed phrase, no setting and no price.
-- **What it tells.** Which wallets were connected in this browser. Anyone who
-  can use the browser's profile can read that there. So can a page that
-  another program serves at the app's address, `http://127.0.0.1:4747` as
-  shipped, while the app is not running: a browser keeps a store for each
-  address, whatever program answers there.
+- **What it tells.** Which wallets were connected in this browser.
 - **How much.** All of it takes at most `browser.characters` characters,
   2,000,000 as shipped, and a wallet's past takes a few thousand. What does not
   fit is let go, the wallet seen longest ago first. With `characters` at 0 the
-  page stores nothing, and removes what an earlier visit stored.
-- **One module.** `lib/ui/browser-store.ts` is the only page code that reaches
-  the browser's storage. It takes the storage from the page's entry point, and
-  answers every way a read or a write can fail. What is kept is decided in one
-  place, `app/staking/ui/kept-past.ts`.
+  page stores nothing of the past, and removes what an earlier visit stored.
+  The server then takes none from a browser either.
 - **Never trusted.** The server checks what it is handed each time: its shape,
   and the network, the pool, the wallet and the reward vaults it was read of.
   It does not check it against the chain again, which would be the read that
@@ -530,6 +561,14 @@ the chain's past, as the app worked it out
   hears of the deletion, it removes what it stored last.
 - **The stop is never stored.** Each page holds in its memory that it stopped,
   so the stop ends when its tab is reloaded or closed.
+
+Of both:
+
+- **One module.** `lib/ui/browser-store.ts` is the only page code that reaches
+  the browser's storage. It takes the storage from the page's entry point, and
+  answers every way a read or a write can fail. What is kept is decided in two
+  places alone, `app/staking/ui/local-settings.ts` and
+  `app/staking/ui/kept-past.ts`.
 - **Safari's notice.** Safari deletes what a site has stored once seven days of
   use have passed without a click, a tap or a key press on the site, and tells
   neither the person nor the page. So in Safari alone, at each visit, the page
@@ -543,7 +582,9 @@ the chain's past, as the app worked it out
 `indexedDB`, `caches` and `cookieStore` in page code outside
 `lib/ui/browser-store.ts`, and `tests/lint-page-doors.test.ts` holds that ban.
 `tests/ui-browser-store.test.ts` covers each way the storage can fail, and
-what the page hears of another tab. `tests/page-kept-past.test.ts`,
+what the page hears of another tab. `tests/page-local-settings.test.ts` and
+`tests/own-settings.test.ts` cover what the person set, and that no line of the
+page's log has a key or an address of it. `tests/page-kept-past.test.ts`,
 `tests/page-kept-keeper.test.ts` and `tests/page-kept-hand.test.ts` cover what
 is kept, when, and what is handed to the app, and
 `tests/page-kept-facts.test.ts` that a deletion stops the writing, and for how
@@ -552,6 +593,55 @@ and `spec/stored-history.pml` checks the rules of writing, deleting and stopping
 in two tabs, in every order of events. `tests/ui-browser.test.ts` covers which
 browsers see the notice, and `tests/kept-schema.test.ts`,
 `tests/kept-past.test.ts` and `tests/kept-exchange.test.ts` the server's checks.
+
+## Hosting the App for Others
+
+One server merely serves the same exact content to every client, however many
+there are ([One Server, Any Number of Clients](architecture.md#one-server-any-number-of-clients)).
+It has no account, no session and no cookie to steal, and no one's settings to
+give away. So the app can be hosted on the Internet as a public app. The
+README's [Hosting](../README.md#hosting) says how. A public copy differs from
+one on a person's own computer in these ways:
+
+- **The way in.** The server still answers its own computer only. A web server
+  of the host's own stands in front, speaks HTTPS with the visitors, and passes
+  each request on under the app's own address. It writes the app's address in
+  the place of its own in `Host`, and in an `Origin` that is its own. The
+  `Origin` of any other website stays as it is, and the app refuses it. So a
+  page of another website can still change nothing. HTTPS also covers what a
+  request brings along, a key to a history provider among it.
+- **The visitors trust the host.** The host's server sees each visitor's wallet
+  address, each transaction, and each key to a history provider. Its log names
+  the wallets. And a host could serve a changed app. The visitor's last check
+  is the wallet's own window, as always.
+- **Only a wallet's owner can stake, claim or unstake with it.** Nothing
+  happens on the chain before the owner approves it in their own wallet, in
+  their own browser. No one else can do that through a public copy.
+- **Anyone can ask.** The checks of `Host`, `Origin` and `x-gofurs` hold a
+  browser's pages, and no other program. So anyone can ask a public copy for
+  any wallet's figures, which are public on the chain. A program can also ask
+  it to prepare a transaction for a wallet that is not its own. That moves
+  nothing. The owner, with their wallet connected, is then shown a transaction
+  they did not ask for, waiting for their signature. Cancel ends it.
+- **An address of a visitor's choice.** A visitor can add a history provider by
+  its address, and the host's server is what asks it. The address must be an
+  https one, and an answer that sends the server on elsewhere is not followed.
+  What the visitor learns is whether an rpc service answers there, and why it
+  cannot be used if not. A host keeps the server off its private networks all
+  the same: the README's example does.
+- **A past of a visitor's making.** The server cannot tell a made-up past that
+  fits from a true one, and what one browser hands over is shown to others. No
+  transaction is built from it. A host sets `characters` to 0, under `browser`
+  in `history.json`, and the server takes none.
+- **No limit for each visitor.** The Rpc Decider paces what the app asks of each
+  rpc endpoint, so many visitors make the app slow, and do not get it shut out.
+  The app does not count what one visitor asks for. A web server or a service
+  in front can.
+
+**Kept by:** `tests/http-guard.test.ts` covers a request with another website's
+`Origin`, `tests/rpc-endpoint-transport.test.ts` an answer that sends the server
+on, and `tests/kept-exchange.test.ts` that nothing is taken where `characters`
+is 0. The web server in front is the host's own, and no test here covers it.
 
 ## Third-Party Links and Data
 
@@ -563,18 +653,20 @@ browsers see the notice, and `tests/kept-schema.test.ts`,
 | The coin's logo | A checked image, never code. The build fetches the coin's logo from `url` in `config/defaults/token-logo.json`, within 20 seconds and 256 kilobytes, as shipped. It accepts a PNG only, told by the file's first bytes and never by its name, of at most 1,024 pixels a side (`lib/token-logo/png.ts`). An SVG is not accepted, since an SVG can carry script. The server checks the saved file again when it starts. A logo that fails is left out, and the page writes `$gofurs`                            |
 
 The project runs no server of its own, so the app reports nothing to the
-project or to its owner. What each outside party learns
-([docs/infra.md](infra.md) describes each service):
+project or to its owner. What each other party learns
+([docs/infra.md](infra.md) describes each service). The computer meant is the
+one the app's server runs on:
 
-| Who                                                                                        | What they learn                                                                                                                                       | When                                                      |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| The rpc endpoint in use                                                                    | The computer's IP address, the accounts the app reads, a connected wallet's among them, and each signed transaction                                   | While the app runs                                        |
-| The provider of the chain's past in use                                                    | The IP address, the stake pool, the accounts of a connected wallet's stakes, the transactions read, and the person's key where the provider needs one | When the Stats section or a wallet's past stakes are read |
-| GeckoTerminal                                                                              | The IP address, and the addresses of the two tokens priced. No wallet's address                                                                       | While the app runs                                        |
-| The logo's host                                                                            | The IP address, and the token's mint                                                                                                                  | Once for each build                                       |
-| GitHub                                                                                     | The IP address. The request says nothing of the person, and does not name the version that runs                                                       | When the person opens _Check for Updates_                 |
-| The block explorer, the site of the Buy link, and the page where a provider gives its keys | What a browser sends to any site, and the address or the transaction an explorer's link names                                                         | When the person follows a link                            |
-| The browser wallet                                                                         | Each transaction it is asked to sign                                                                                                                  | When the person signs                                     |
+| Who                                                                                        | What they learn                                                                                                                                                  | When                                                      |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Whoever hosts the app, where that is not the person                                        | The person's IP address, their wallet's address, each transaction, and each key to a history provider that they set                                              | While the app is open                                     |
+| The rpc endpoint in use                                                                    | The computer's IP address, the accounts the app reads, a connected wallet's among them, and each signed transaction                                              | While the app runs                                        |
+| The provider of the chain's past in use                                                    | The computer's IP address, the stake pool, the accounts of a connected wallet's stakes, the transactions read, and the person's key where the provider needs one | When the Stats section or a wallet's past stakes are read |
+| GeckoTerminal                                                                              | The computer's IP address, and the addresses of the two tokens priced. No wallet's address                                                                       | While the app runs                                        |
+| The logo's host                                                                            | The computer's IP address, and the token's mint                                                                                                                  | Once for each build                                       |
+| GitHub                                                                                     | The computer's IP address. The request says nothing of the person, and does not name the version that runs                                                       | When a person opens _Check for Updates_                   |
+| The block explorer, the site of the Buy link, and the page where a provider gives its keys | What a browser sends to any site, and the address or the transaction an explorer's link names                                                                    | When the person follows a link                            |
+| The browser wallet                                                                         | Each transaction it is asked to sign                                                                                                                             | When the person signs                                     |
 
 **Kept by:** `tests/page-markup.test.ts` fails a link that opens a new tab that
 could reach back into the page, and `tests/page-links.test.ts` covers the
@@ -613,16 +705,16 @@ as text.
 
 ## Runtime Hardening
 
-| Control                      | What the app does                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Where                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Graceful shutdown            | The first Ctrl+C, a SIGTERM, or a closed window starts an orderly shutdown. The app answers the page's waits for news. It ends its waits on the rpc endpoints, on the providers of the past, and on the services for prices and updates. It stops listening, waits until the requests in flight are answered and what a person set is saved, and logs each step. A second Ctrl+C quits at once. A transaction on its way when the app stops is still settled by the chain | `lib/shutdown.ts`                                                                        |
-| Request deadlines            | A request that reads the chain waits `readDeadlineSeconds` at most. The read of a wallet's past stakes, and a calendar file, which needs that past, wait `historyDeadlineSeconds`: 30 and 600 seconds as shipped, in `config/defaults/page.json`. Past its deadline a request is answered 503 with a sentence the page shows. A transaction still being prepared then is not registered, so none is left waiting for a signature that nobody asked for                    | `lib/http/deadline.ts`                                                                   |
-| Body size limits             | 16 KiB for a request's body, and 1,232 bytes for a signed transaction. The one body that hands back what the browser kept of the past may take 16 KiB more than the page may keep: 2,000,000 characters as shipped, `browser.characters` in `history.json`                                                                                                                                                                                                                | `lib/http/body.ts`, `lib/chain/signed.ts`                                                |
-| One copy at a time           | A start looks for a copy that runs, by its record and by the port. When there is one, the start says so in the log and ends, and leaves that copy as it is. So two copies never write over each other's settings. The port is taken before the chain is asked for anything. Until the app is ready it serves its page, and answers a request of the API 503, `The app is still starting. The page goes on by itself once it is ready.`                                    | `lib/launcher/one-copy.ts`, `lib/http/node-adapter.ts`, `app/staking/server/starting.ts` |
-| Uncaught errors              | An error that nothing caught is written to the log and to the error log with its stack, and then ends the app with exit code 1. One in the page goes to the browser's console, and the page tells the person                                                                                                                                                                                                                                                              | `lib/log/crash-watch.ts`, `lib/ui/uncaught.ts`                                           |
-| Endpoint names, never URLs   | An rpc endpoint's URL can carry an api key. The log, every error, the page and the route `/api/rpc-endpoints` name an endpoint by its `name`. `redact` replaces the URL, and a key in it, by the name in every failure the Rpc Decider logs, and in what an endpoint's own answer says is wrong. The decider's maps are keyed by a SHA-256 hash of the URL                                                                                                                | `lib/rpc/endpoint-transport.ts`, `lib/rpc/endpoint.ts`                                   |
-| What an error tells the page | An error written for a person reaches the page as its own sentence. Any other is logged with its stack, and answered 500, `Something went wrong in the app. Its error log says what: the User Manual, under Troubleshooting, says where that is.` So no stack trace reaches the page                                                                                                                                                                                      | `lib/http/respond.ts`                                                                    |
-| One retry                    | The Rpc Decider is the only code that asks a failed rpc call again. It paces requests under each endpoint's limits, and holds every request for a pause when all endpoints fail                                                                                                                                                                                                                                                                                           | `lib/rpc/rpc-decider.ts`                                                                 |
+| Control                      | What the app does                                                                                                                                                                                                                                                                                                                                                                                                                                              | Where                                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Graceful shutdown            | The first Ctrl+C, a SIGTERM, or a closed window starts an orderly shutdown. The app answers the page's waits for news. It ends its waits on the rpc endpoints, on the providers of the past, and on the services for prices and updates. It stops listening, waits until the requests in flight are answered, and logs each step. A second Ctrl+C quits at once. A transaction on its way when the app stops is still settled by the chain                     | `lib/shutdown.ts`                                                                        |
+| Request deadlines            | A request that reads the chain waits `readDeadlineSeconds` at most. The read of a wallet's past stakes, and a calendar file, which needs that past, wait `historyDeadlineSeconds`: 30 and 600 seconds as shipped, in `config/defaults/page.json`. Past its deadline a request is answered 503 with a sentence the page shows. A transaction still being prepared then is not registered, so none is left waiting for a signature that nobody asked for         | `lib/http/deadline.ts`                                                                   |
+| Body size limits             | 16 KiB for a request's body, 56 KiB for one that brings along what the person set, and 1,232 bytes for a signed transaction. The one body that hands back what the browser kept of the past may take 56 KiB more than the page may keep: 2,000,000 characters as shipped, `browser.characters` in `history.json`                                                                                                                                               | `lib/http/body.ts`, `lib/chain/signed.ts`                                                |
+| One copy at a time           | A start looks for a copy that runs, by its record and by the port. When there is one, the start says so in the log and ends, and leaves that copy as it is. So two copies never write into one log, or ask the same endpoints twice over. The port is taken before the chain is asked for anything. Until the app is ready it serves its page, and answers a request of the API 503, `The app is still starting. The page goes on by itself once it is ready.` | `lib/launcher/one-copy.ts`, `lib/http/node-adapter.ts`, `app/staking/server/starting.ts` |
+| Uncaught errors              | An error that nothing caught is written to the log and to the error log with its stack, and then ends the app with exit code 1. One in the page goes to the browser's console, and the page tells the person                                                                                                                                                                                                                                                   | `lib/log/crash-watch.ts`, `lib/ui/uncaught.ts`                                           |
+| Endpoint names, never URLs   | An rpc endpoint's URL can carry an api key. The log, every error, the page and the route `/api/rpc-endpoints` name an endpoint by its `name`. `redact` replaces the URL, and a key in it, by the name in every failure the Rpc Decider logs, and in what an endpoint's own answer says is wrong. The decider's maps are keyed by a SHA-256 hash of the URL                                                                                                     | `lib/rpc/endpoint-transport.ts`, `lib/rpc/endpoint.ts`                                   |
+| What an error tells the page | An error written for a person reaches the page as its own sentence. Any other is logged with its stack, and answered 500, `Something went wrong in the app. Its error log says what: the User Manual, under Troubleshooting, says where that is.` So no stack trace reaches the page                                                                                                                                                                           | `lib/http/respond.ts`                                                                    |
+| One retry                    | The Rpc Decider is the only code that asks a failed rpc call again. It paces requests under each endpoint's limits, and holds every request for a pause when all endpoints fail                                                                                                                                                                                                                                                                                | `lib/rpc/rpc-decider.ts`                                                                 |
 
 **Kept by:** `tests/shutdown.test.ts`, `tests/server-routes-deadlines.test.ts`,
 `tests/http-body.test.ts`, `tests/http-node-adapter.test.ts`,
@@ -668,11 +760,11 @@ and with 2 when one failed.
 
 ## What the App Does Not Protect Against
 
-| What                                                           | Why the app cannot stop it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | What still holds                                                                                                                                                                                    |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A compromised wallet extension or browser                      | The wallet holds the keys, and the browser shows the page. An extension that signs something other than what it shows, or a browser that alters the page, is outside what the app can check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | The server refuses signed bytes that lack what the app planned. It cannot refuse instructions that a wallet added                                                                                   |
-| A malicious rpc endpoint, such as one a person adds themselves | An endpoint in an override of `rpc.json`, and a provider added under Settings, History Providers, must have an https address, and must answer the configured genesis hash, a healthy state and a recent slot. A provider of the past must hold the pool's first transaction too. One that sends the app on to another address is not followed there. Nothing more is checked: the app does not verify an endpoint's answers, and it relies on the shipped endpoints, which are outside parties' services, in the same way. A dishonest endpoint can show false balances, stakes and rewards, can say that a trial run passed when the transaction would fail, and can drop a transaction. A dishonest provider of the past can show false past stakes, and no more | It cannot alter a signed transaction: a changed byte makes the signature false, and the chain refuses it                                                                                            |
-| The staking program itself                                     | The app calls the SPL Token Staking program of Mithraic Labs, and does not own it. The program's upgrade authority can replace its code, and the replacement could do anything with what the pool's vaults hold. No public record proves that the deployed program was built from the published source ([Who Controls What](blockchain-contract-info.md#who-controls-what))                                                                                                                                                                                                                                                                                                                                                                                        | Nothing the app can add: every staker relies on that authority                                                                                                                                      |
-| The linked buy site                                            | The site behind the Buy button is another party's, and the app has no part in what happens there                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | The app warns before it opens the site                                                                                                                                                              |
-| A changed value in the browser's storage                       | Anyone who can use the browser's profile can change what the page stored there. So can a page that another program serves at the app's address while the app is not running. The server checks the value's shape, and that it is of this network, pool and wallet. It does not check it against the chain again                                                                                                                                                                                                                                                                                                                                                                                                                                                    | The value only draws the past. No transaction, balance, open stake or reward comes from it. Deleting it under Settings, Stored History, and starting the app again, reads the past from the network |
-| Other programs on the same computer                            | The checks of `Host`, `Origin` and `x-gofurs` hold a browser's pages. A program running under the person's own account can send the server any request with any header: it can have a transaction prepared, or have one that waits for its signature replaced or declined. It can also read and change the files the app keeps, a key to a service among them                                                                                                                                                                                                                                                                                                                                                                                                      | It cannot sign a transaction                                                                                                                                                                        |
+| What                                                           | Why the app cannot stop it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | What still holds                                                                                                                                                                                       |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A compromised wallet extension or browser                      | The wallet holds the keys, and the browser shows the page. An extension that signs something other than what it shows, or a browser that alters the page, is outside what the app can check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | The server refuses signed bytes that lack what the app planned. It cannot refuse instructions that a wallet added                                                                                      |
+| A malicious rpc endpoint, such as one a person adds themselves | An endpoint in an override of `rpc.json`, and a provider added under Settings, History Providers, must have an https address, and must answer the configured genesis hash, a healthy state and a recent slot. A provider of the past must hold the pool's first transaction too. One that sends the app on to another address is not followed there. Nothing more is checked: the app does not verify an endpoint's answers, and it relies on the shipped endpoints, which are outside parties' services, in the same way. A dishonest endpoint can show false balances, stakes and rewards, can say that a trial run passed when the transaction would fail, and can drop a transaction. A dishonest provider of the past can show false past stakes, and no more | It cannot alter a signed transaction: a changed byte makes the signature false, and the chain refuses it                                                                                               |
+| The staking program itself                                     | The app calls the SPL Token Staking program of Mithraic Labs, and does not own it. The program's upgrade authority can replace its code, and the replacement could do anything with what the pool's vaults hold. No public record proves that the deployed program was built from the published source ([Who Controls What](blockchain-contract-info.md#who-controls-what))                                                                                                                                                                                                                                                                                                                                                                                        | Nothing the app can add: every staker relies on that authority                                                                                                                                         |
+| The linked buy site                                            | The site behind the Buy button is another party's, and the app has no part in what happens there                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | The app warns before it opens the site                                                                                                                                                                 |
+| A changed value in the browser's storage                       | Anyone who can use the browser's profile can change what the page stored there. So can a page that another program serves at the app's address while the app is not running. The server checks each value's shape, and of the past that it is of this network, pool and wallet. It does not check the past against the chain again, and a provider that someone put into the list passes if it answers as one                                                                                                                                                                                                                                                                                                                                                      | Neither value reaches a transaction, a balance, an open stake or a reward. The past, and a provider of it, only draw the past. Settings, Stored History and Settings, Clear Local Settings remove them |
+| Other programs on the same computer                            | The checks of `Host`, `Origin` and `x-gofurs` hold a browser's pages. A program running under the person's own account can send the server any request with any header: it can have a transaction prepared, or have one that waits for its signature replaced or declined. It can also read and change the files of the person's browser, a key to a history provider among them                                                                                                                                                                                                                                                                                                                                                                                   | It cannot sign a transaction                                                                                                                                                                           |

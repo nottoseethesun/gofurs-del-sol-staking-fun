@@ -3,9 +3,9 @@
  * (`app/staking/server/routes.ts`): each read and each prepare is held
  * to the read deadline, and what needs a wallet's past to a longer one
  * of its own: the past itself, and a calendar file, which names the
- * transactions found in it. Past its deadline a request is answered 503 with a
- * sentence the page can show, and a prepare is told that its request
- * gave up.
+ * transactions found in it. Past its deadline a request is answered 503
+ * with a sentence the client can show, and a prepare is told that its
+ * request gave up.
  *
  * The staking service is a fake that never answers, or answers a few
  * milliseconds late (`tests/helpers/server-fakes.ts`). The waits are
@@ -49,7 +49,20 @@ function pause(ms: number): Promise<void> {
 }
 
 /**
- * Writes each request that prepares a transaction, as the page sends
+ * Writes the request for a calendar file, as the client sends it.
+ *
+ * @returns The request.
+ */
+function calendarAsk(): Request {
+  return pageChange(API_PATHS.calendar, {
+    wallet: sampleWallet(),
+    format: "ics",
+    zone: "UTC",
+  });
+}
+
+/**
+ * Writes each request that prepares a transaction, as the client sends
  * it.
  *
  * @returns The requests: a stake, a claim and an unstake.
@@ -71,7 +84,10 @@ function prepares(): Array<Request> {
 describe("the sentences for a slow network", () => {
   test("say what happened, and what the person need not or should do", () => {
     assert.match(SLOW_READ, /^The network is slow to answer/);
-    assert.match(SLOW_READ, /the page asks again by itself\.$/);
+    assert.match(
+      SLOW_READ,
+      /The app keeps trying, and asks again by itself\.$/,
+    );
     assert.match(SLOW_PREPARE, /^The network is slow to answer/);
     assert.match(SLOW_PREPARE, /Nothing was signed or sent\./);
     assert.match(SLOW_PREPARE, /Try again in a moment\.$/);
@@ -96,10 +112,10 @@ describe("a read the network does not answer in time", () => {
     /*- The last hands over what a browser kept: the app reads the
         wallet's open stakes before it answers. */
     const reads = [
-      pageRead(`${API_PATHS.overview}?wallet=${sampleWallet()}`),
+      pageChange(API_PATHS.overview, { wallet: sampleWallet() }),
       pageChange(API_PATHS.preview, { amount: "5", lockupSeconds: 90 }),
-      pageRead(API_PATHS.stats),
-      pageChange(API_PATHS.kept, { wallet: sampleWallet() }),
+      pageChange(API_PATHS.stats, {}),
+      pageChange(API_PATHS.handKept, { wallet: sampleWallet() }),
     ];
     for (const request of reads) {
       const response = await world.handler(request);
@@ -130,7 +146,7 @@ describe("a read the network does not answer in time", () => {
         },
       },
     });
-    const response = await world.handler(pageRead(API_PATHS.overview));
+    const response = await world.handler(pageChange(API_PATHS.overview, {}));
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), world.views.overview);
   });
@@ -199,13 +215,13 @@ describe("the read of a wallet's past", () => {
       historyDeadlineMs: SHORT_MS,
       service: { history: never, calendar: never },
     });
-    for (const path of [
-      `${API_PATHS.history}?wallet=${sampleWallet()}`,
-      `${API_PATHS.calendar}?wallet=${sampleWallet()}&format=ics`,
+    for (const request of [
+      pageChange(API_PATHS.history, { wallet: sampleWallet() }),
+      calendarAsk(),
     ]) {
-      const response = await world.handler(pageRead(path));
-      assert.equal(response.status, 503, path);
-      assert.equal(await errorOf(response), SLOW_HISTORY, path);
+      const response = await world.handler(request);
+      assert.equal(response.status, 503, request.url);
+      assert.equal(await errorOf(response), SLOW_HISTORY, request.url);
     }
   });
 
@@ -219,9 +235,7 @@ describe("the read of a wallet's past", () => {
         },
       },
     });
-    const response = await world.handler(
-      pageRead(`${API_PATHS.calendar}?wallet=${sampleWallet()}&format=ics`),
-    );
+    const response = await world.handler(calendarAsk());
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), world.views.calendar);
   });
@@ -237,7 +251,7 @@ describe("the read of a wallet's past", () => {
       },
     });
     const response = await world.handler(
-      pageRead(`${API_PATHS.history}?wallet=${sampleWallet()}`),
+      pageChange(API_PATHS.history, { wallet: sampleWallet() }),
     );
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), world.views.history);

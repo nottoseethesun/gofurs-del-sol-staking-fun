@@ -1,17 +1,17 @@
 /**
  * Tests of the app's API routes (`app/staking/server/routes.ts`): each
- * path the page knows is answered, each read hands the staking service
- * what the query names, each route about a transaction hands the
- * tracker the id in the path, and whatever the service or the tracker
- * refuses reaches the page as its sentence.
+ * path the client knows is answered, each read hands the staking service
+ * what its body names, with what the person set, each route about a
+ * transaction hands the tracker the id in the path, and whatever the
+ * service or the tracker refuses reaches the client as its sentence.
  *
  * The service and the tracker are fakes (`tests/helpers/server-fakes.ts`).
- * The routes are asked through the app's handler, as the page asks
+ * The routes are asked through the app's handler, as the client asks
  * them. Request bodies are tested in `server-routes-bodies.test.ts`,
  * the deadlines in `server-routes-deadlines.test.ts`, the routes about
  * a transaction in `server-routes-transactions.test.ts`, the two routes
  * of the kept past in `server-routes-kept.test.ts`, and the routes of
- * the Settings menu in `server-settings-routes.test.ts`.
+ * the history providers in `server-settings-routes.test.ts`.
  *
  * @module
  */
@@ -31,37 +31,62 @@ import {
   errorOf,
   pageChange,
   pageRead,
-  statusesOf,
 } from "./helpers/http-requests.ts";
 import {
   apiWorld,
   sampleInfo,
+  sampleOwnSettings,
   sampleRpcStatus,
   sampleWallet,
   type ApiWorld,
 } from "./helpers/server-fakes.ts";
 import { settingsWorld } from "./helpers/server-settings.ts";
 
-/** What the page is told of an error that was not written for it. */
+/**
+ * Text as long as an address, which the check of a request's body lets
+ * through, and which is no address: base58 has no hyphen.
+ */
+const NO_ADDRESS = "not-a-wallet-but-as-long-as-one-is";
+
+/** What the client is told of an error that was not written for it. */
 const GENTLE =
   "Something went wrong in the app. Its error log says what: the User " +
   "Manual, under Troubleshooting, says where that is.";
 
 /**
- * Writes a request for each path of the API, as the page sends it.
- * Every path must have one, or this does not compile. The path of the
- * kept past takes two requests: this one hands the kept past over.
+ * Asks a path several times, each time with another body.
+ *
+ * @param handler - The handler.
+ * @param path - The path.
+ * @param bodies - Each request's body.
+ * @returns Each answer's status, in order.
+ */
+async function statusesFor(
+  handler: Handler,
+  path: string,
+  bodies: ReadonlyArray<unknown>,
+): Promise<ReadonlyArray<number>> {
+  const statuses: Array<number> = [];
+  for (const body of bodies) {
+    statuses.push((await handler(pageChange(path, body))).status);
+  }
+  return statuses;
+}
+
+/**
+ * Writes a request for each path of the API, as the client sends it.
+ * Every path must have one, or this does not compile.
  *
  * @param wallet - The wallet the requests name.
  * @returns The requests, by the path's name.
  */
-function asThePageAsks(
+function asTheClientAsks(
   wallet: string,
 ): Record<keyof typeof API_PATHS, Request> {
   const stake = { amount: "1500000", lockupSeconds: 7_776_000 };
   return {
     app: pageRead(API_PATHS.app),
-    overview: pageRead(`${API_PATHS.overview}?wallet=${wallet}`),
+    overview: pageChange(API_PATHS.overview, { wallet, fresh: false }),
     preview: pageChange(API_PATHS.preview, stake),
     stake: pageChange(API_PATHS.stake, { ...stake, wallet, nonce: 3 }),
     claim: pageChange(API_PATHS.claim, { wallet, nonce: 3, unwrap: false }),
@@ -71,15 +96,18 @@ function asThePageAsks(
       transaction: "AQID",
     }),
     declined: pageChange(txPath(API_PATHS.declined, "tx-1"), {}),
-    stats: pageRead(`${API_PATHS.stats}?wallet=${wallet}`),
-    calendar: pageRead(
-      `${API_PATHS.calendar}?wallet=${wallet}&format=ics&zone=UTC`,
-    ),
-    history: pageRead(`${API_PATHS.history}?wallet=${wallet}`),
-    historyProgress: pageRead(`${API_PATHS.historyProgress}?wallet=${wallet}`),
-    kept: pageChange(API_PATHS.kept, { wallet }),
+    stats: pageChange(API_PATHS.stats, { wallet, fresh: false }),
+    calendar: pageChange(API_PATHS.calendar, {
+      wallet,
+      format: "ics",
+      zone: "UTC",
+    }),
+    history: pageChange(API_PATHS.history, { wallet, fresh: false }),
+    historyProgress: pageChange(API_PATHS.historyProgress, { wallet }),
+    handKept: pageChange(API_PATHS.handKept, { wallet }),
+    takeKept: pageChange(API_PATHS.takeKept, { wallet }),
     rpc: pageRead(API_PATHS.rpc),
-    providers: pageRead(API_PATHS.providers),
+    providers: pageChange(API_PATHS.providers, {}),
     addProvider: pageChange(API_PATHS.addProvider, {
       address: "https://rpc.mine.example",
     }),
@@ -89,14 +117,13 @@ function asThePageAsks(
     }),
     firstProvider: pageChange(API_PATHS.firstProvider, { name: "One" }),
     removeProvider: pageChange(API_PATHS.removeProvider, { name: "One" }),
-    priceFrequency: pageRead(API_PATHS.priceFrequency),
     updates: pageRead(API_PATHS.updates),
   };
 }
 
 /**
- * Puts the API's routes, the rpc route and the routes of the Settings
- * menu behind one handler, as the app does.
+ * Puts the API's routes, the rpc route and the routes of the history
+ * providers behind one handler, as the app does.
  *
  * @param world - The fakes the API's routes reach.
  * @returns The handler.
@@ -118,11 +145,11 @@ function wholeApi(world: ApiWorld): Handler {
 }
 
 describe("the API's paths", () => {
-  test("every path the page knows is answered, in JSON, with the shared headers", async () => {
+  test("every path the client knows is answered, in JSON, with the shared headers", async () => {
     const world = apiWorld();
     const handler = wholeApi(world);
     for (const [name, request] of Object.entries(
-      asThePageAsks(sampleWallet()),
+      asTheClientAsks(sampleWallet()),
     )) {
       const response = await handler(request);
       assert.equal(response.status, 200, name);
@@ -151,6 +178,7 @@ describe("the API's paths", () => {
         "history",
         "historyProgress",
         "handKept",
+        "takeKept",
         "updates",
       ],
     );
@@ -162,7 +190,9 @@ describe("the API's paths", () => {
       pageRead(API_PATHS.stake),
       pageRead(API_PATHS.preview),
       pageRead(txPath(API_PATHS.signed, "tx-1")),
-      pageChange(API_PATHS.overview, {}),
+      pageRead(API_PATHS.overview),
+      pageRead(API_PATHS.stats),
+      pageRead(API_PATHS.takeKept),
       pageChange(API_PATHS.app, {}),
       pageChange(txPath(API_PATHS.transaction, "tx-1"), {}),
     ];
@@ -175,45 +205,34 @@ describe("the API's paths", () => {
   });
 });
 
-describe("what the page needs once", () => {
-  test("is given whole: names, the network, the explorer, the token's mark, the buy link, the refresh times, the lock-up presets and how much of the past a browser keeps", async () => {
+describe("the running app", () => {
+  test("says its name, its version and the coin's mark, and none of its settings", async () => {
     const world = apiWorld();
     const response = await world.handler(pageRead(API_PATHS.app));
     assert.equal(response.status, 200);
     const info: unknown = await response.json();
     assert.deepEqual(info, sampleInfo());
     assert.deepEqual(Object.keys(info).sort(), [
-      "buy",
-      "explorer",
-      "keptPast",
-      "lockupPresetDays",
       "name",
-      "network",
-      "previewDelayMs",
-      "refreshMs",
-      "statsRefreshMs",
       "tokenMark",
-      "tokenText",
       "version",
-      "walletChain",
-      "wrappedSolMint",
     ]);
     assert.deepEqual(world.calls, [], "nothing is read from the network");
   });
 });
 
 describe("the reads", () => {
-  test("the overview reads the pool alone, or with the wallet the query names, and afresh when asked", async () => {
+  test("the overview reads the pool alone, or with the wallet the body names, and afresh when asked", async () => {
     const world = apiWorld();
     const wallet = sampleWallet();
-    const first = await world.handler(pageRead(API_PATHS.overview));
+    const first = await world.handler(pageChange(API_PATHS.overview, {}));
     assert.equal(first.status, 200);
     assert.deepEqual(await first.json(), world.views.overview);
     assert.deepEqual(
-      await statusesOf(world.handler, [
-        `${API_PATHS.overview}?wallet=`,
-        `${API_PATHS.overview}?wallet=${wallet}`,
-        `${API_PATHS.overview}?wallet=${wallet}&fresh=1`,
+      await statusesFor(world.handler, API_PATHS.overview, [
+        { fresh: false },
+        { wallet, fresh: false },
+        { wallet, fresh: true },
       ]),
       [200, 200, 200],
     );
@@ -225,51 +244,81 @@ describe("the reads", () => {
     ]);
   });
 
-  test("the stats are read with the wallet to find, or with none", async () => {
+  test("the stats are read with the wallet to find, as the person typed it, or with none", async () => {
     const world = apiWorld();
     const wallet = sampleWallet();
-    const first = await world.handler(pageRead(API_PATHS.stats));
+    const first = await world.handler(pageChange(API_PATHS.stats, {}));
     assert.deepEqual(await first.json(), world.views.stats);
     assert.deepEqual(
-      await statusesOf(world.handler, [
-        `${API_PATHS.stats}?wallet=${wallet}`,
-        `${API_PATHS.stats}?wallet=not%20a%20wallet&fresh=1`,
+      await statusesFor(world.handler, API_PATHS.stats, [
+        { wallet: "", fresh: false },
+        { wallet, fresh: false },
+        { wallet: "not a wallet", fresh: true },
       ]),
-      [200, 200],
+      [200, 200, 200],
     );
     assert.deepEqual(world.calls, [
+      { name: "stats", args: ["", false] },
       { name: "stats", args: ["", false] },
       { name: "stats", args: [wallet, false] },
       { name: "stats", args: ["not a wallet", true] },
     ]);
   });
 
-  test("a wallet's past is read for the wallet the query names, afresh when asked", async () => {
+  test("a wallet's past is read for the wallet the body names, afresh when asked", async () => {
     const world = apiWorld();
     const wallet = sampleWallet();
     const first = await world.handler(
-      pageRead(`${API_PATHS.history}?wallet=${wallet}`),
+      pageChange(API_PATHS.history, { wallet }),
     );
     assert.deepEqual(await first.json(), world.views.history);
     assert.deepEqual(
-      await statusesOf(world.handler, [
-        `${API_PATHS.history}?wallet=${wallet}&fresh=1`,
-        API_PATHS.history,
+      await statusesFor(world.handler, API_PATHS.history, [
+        { wallet, fresh: true },
       ]),
-      [200, 200],
+      [200],
     );
     assert.deepEqual(world.calls, [
       { name: "history", args: [wallet, false] },
       { name: "history", args: [wallet, true] },
-      { name: "history", args: ["", false] },
     ]);
+  });
+
+  test("what the person set goes to the service with each read that goes by it, and nothing of it is logged", async () => {
+    const world = apiWorld();
+    const wallet = sampleWallet();
+    const own = sampleOwnSettings();
+    const reads: ReadonlyArray<
+      readonly [path: string, body: object, args: ReadonlyArray<unknown>]
+    > = [
+      [API_PATHS.overview, { wallet }, [wallet, false, own]],
+      [API_PATHS.stats, { wallet }, [wallet, false, own]],
+      [API_PATHS.history, { wallet }, [wallet, false, own]],
+      [API_PATHS.historyProgress, { wallet }, [wallet, own]],
+      [API_PATHS.takeKept, { wallet }, [wallet, own]],
+      [
+        API_PATHS.calendar,
+        { wallet, format: "ics", zone: "UTC" },
+        [wallet, "ics", "UTC", own],
+      ],
+    ];
+    for (const [path, body] of reads) {
+      const response = await world.handler(pageChange(path, { ...body, own }));
+      assert.equal(response.status, 200, path);
+      assert.equal((await response.text()).includes("made-up-key"), false);
+    }
+    assert.deepEqual(
+      world.calls.map(({ args }) => args),
+      reads.map(([, , args]) => args),
+    );
+    assert.equal(world.lines.join().includes("made-up-key"), false);
   });
 
   test("how far the read of a wallet's past has got is answered at once", async () => {
     const world = apiWorld();
     const wallet = sampleWallet();
     const response = await world.handler(
-      pageRead(`${API_PATHS.historyProgress}?wallet=${wallet}`),
+      pageChange(API_PATHS.historyProgress, { wallet }),
     );
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), {
@@ -297,7 +346,7 @@ describe("the check for a newer release", () => {
     assert.deepEqual(world.calls, [{ name: "updates", args: [] }]);
   });
 
-  test("that could not be made reaches the page as its sentence, and the log once", async () => {
+  test("that could not be made reaches the client as its sentence, and the log once", async () => {
     const sentence = "GitHub could not be asked for the latest release.";
     const world = apiWorld({
       updates: {
@@ -319,16 +368,19 @@ describe("the calendar file", () => {
   test("is written in each format the app has, for the wallet and the time zone named", async () => {
     const world = apiWorld();
     const wallet = sampleWallet();
-    const path = `${API_PATHS.calendar}?wallet=${wallet}`;
     const first = await world.handler(
-      pageRead(`${path}&format=ics&zone=America%2FChicago`),
+      pageChange(API_PATHS.calendar, {
+        wallet,
+        format: "ics",
+        zone: "America/Chicago",
+      }),
     );
     assert.equal(first.status, 200);
     assert.deepEqual(await first.json(), world.views.calendar);
     assert.deepEqual(
-      await statusesOf(world.handler, [
-        `${path}&format=google-csv`,
-        `${path}&format=outlook-csv&zone=${"Z".repeat(64)}`,
+      await statusesFor(world.handler, API_PATHS.calendar, [
+        { wallet, format: "google-csv", zone: "UTC" },
+        { wallet, format: "outlook-csv", zone: "Z".repeat(64) },
       ]),
       [200, 200],
     );
@@ -339,39 +391,43 @@ describe("the calendar file", () => {
     ]);
   });
 
-  test("is refused with the formats to choose from, when the format is missing or unknown", async () => {
+  test("is refused when the format is missing or unknown, or the time zone's name longer than any zone's", async () => {
     const world = apiWorld();
-    const path = `${API_PATHS.calendar}?wallet=${sampleWallet()}`;
-    for (const query of ["", "&format=", "&format=pdf", "&format=ICS"]) {
-      const response = await world.handler(pageRead(`${path}${query}`));
-      assert.equal(response.status, 400, query);
-      assert.equal(
-        await errorOf(response),
-        "format must be one of: ics, google-csv, outlook-csv.",
+    const wallet = sampleWallet();
+    const refused: ReadonlyArray<readonly [object, string]> = [
+      [{ wallet, zone: "UTC" }, 'The request needs "format".'],
+      [{ wallet, format: "ics" }, 'The request needs "zone".'],
+      ...["", "pdf", "ICS"].map(
+        (format) =>
+          [
+            { wallet, format, zone: "UTC" },
+            '"format" must be equal to one of the allowed values.',
+          ] as const,
+      ),
+      [
+        { wallet, format: "ics", zone: "Z".repeat(65) },
+        '"zone" must NOT have more than 64 characters.',
+      ],
+    ];
+    for (const [body, sentence] of refused) {
+      const response = await world.handler(
+        pageChange(API_PATHS.calendar, body),
       );
+      assert.equal(response.status, 400, sentence);
+      assert.equal(await errorOf(response), sentence);
     }
-    assert.deepEqual(world.calls, []);
-  });
-
-  test("is refused when the time zone's name is longer than any zone's", async () => {
-    const world = apiWorld();
-    const response = await world.handler(
-      pageRead(`${API_PATHS.calendar}?format=ics&zone=${"Z".repeat(65)}`),
-    );
-    assert.equal(response.status, 400);
-    assert.equal(await errorOf(response), "zone must be a time zone's name.");
     assert.deepEqual(world.calls, []);
   });
 });
 
 describe("what the service or the tracker refuses", () => {
-  test("reaches the page as its own sentence and status, and the log has the same", async () => {
+  test("reaches the client as its own sentence and status, and the log has the same", async () => {
     const world = apiWorld({
       service: {
         overview: async () => {
           throw new UserError("That is not a Solana wallet address.", 400);
         },
-        historyProgress: () => {
+        historyProgress: async () => {
           throw new UserError("That is not a Solana wallet address.", 400);
         },
       },
@@ -386,12 +442,12 @@ describe("what the service or the tracker refuses", () => {
     });
     const asked: ReadonlyArray<readonly [Request, number, string]> = [
       [
-        pageRead(`${API_PATHS.overview}?wallet=nobody`),
+        pageChange(API_PATHS.overview, { wallet: NO_ADDRESS }),
         400,
         "That is not a Solana wallet address.",
       ],
       [
-        pageRead(`${API_PATHS.historyProgress}?wallet=nobody`),
+        pageChange(API_PATHS.historyProgress, { wallet: NO_ADDRESS }),
         400,
         "That is not a Solana wallet address.",
       ],
@@ -421,7 +477,7 @@ describe("what the service or the tracker refuses", () => {
     );
   });
 
-  test("a fault of the service's own reaches the page as one plain sentence, and the log keeps the rest", async () => {
+  test("a fault of the service's own reaches the client as one plain sentence, and the log keeps the rest", async () => {
     const world = apiWorld({
       service: {
         stats: async () => {
@@ -429,13 +485,13 @@ describe("what the service or the tracker refuses", () => {
         },
       },
     });
-    const response = await world.handler(pageRead(API_PATHS.stats));
+    const response = await world.handler(pageChange(API_PATHS.stats, {}));
     assert.equal(response.status, 500);
     const text = await response.text();
     assert.equal(text, JSON.stringify({ error: GENTLE }));
     assert.equal(text.includes("pool.bin"), false);
     assert.deepEqual(world.lines, [
-      `[http] GET ${API_PATHS.stats}: an internal error: cannot open ` +
+      `[http] POST ${API_PATHS.stats}: an internal error: cannot open ` +
         "/srv/app/pool.bin",
     ]);
   });

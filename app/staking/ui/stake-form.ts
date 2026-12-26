@@ -35,7 +35,7 @@ import { ApiError, postJson } from "../../../lib/ui/api.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { cloneTemplate } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import {
   DAY_SECONDS,
   bothTimes,
@@ -72,7 +72,7 @@ export interface StakeRequest {
 /** What the form uses from the rest of the page. */
 export interface StakeFormDeps {
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** Says something once to a screen reader. */

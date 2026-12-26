@@ -30,9 +30,9 @@ import type {
   PoolView,
   StakeSpanView,
 } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
 import type { TableView } from "./chart-figure.ts";
 import { stakesText } from "./chart-words.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { MISSING, bothTimes, elide, utcAndLocal } from "./format.ts";
 import { addressPage } from "./links.ts";
 import {
@@ -430,7 +430,7 @@ const EARNED_IN_USD: Readonly<Record<PaidKnown, string>> = {
 export function tableOf(
   drawn: DrawnStakes,
   words: AmountWords,
-  info: AppInfo,
+  info: ClientInfo,
   title: string,
 ): TableView {
   const { places, prices } = drawn;

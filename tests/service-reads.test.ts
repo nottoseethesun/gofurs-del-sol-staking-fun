@@ -28,6 +28,7 @@ import {
   fakeCreatures,
   fakeHistory,
   fakeTracker,
+  oneList,
   pastReadsOf,
   serviceHarness,
   serviceSettings,
@@ -156,9 +157,9 @@ describe("walletAddress", () => {
     );
     await assert.rejects(service.history(wallet, false), NOT_A_WALLET);
     await assert.rejects(service.calendar(wallet, "ics", "UTC"), NOT_A_WALLET);
-    assert.throws(() => service.historyProgress(wallet), NOT_A_WALLET);
+    await assert.rejects(service.historyProgress(wallet), NOT_A_WALLET);
     await assert.rejects(service.handKept({ wallet }), NOT_A_WALLET);
-    assert.throws(() => service.kept(wallet), NOT_A_WALLET);
+    await assert.rejects(service.takeKept(wallet), NOT_A_WALLET);
     assert.deepEqual(world.chain.asked, []);
   });
 });
@@ -281,7 +282,7 @@ describe("how long a read is kept", () => {
     assert.deepEqual(askedSince(world, asked), []);
   });
 
-  test("the page's parts that ask together share one read", async () => {
+  test("the client's parts that ask together share one read", async () => {
     const { world, wallet } = await walletWorld();
     const { service } = serviceHarness(world);
     await service.overview(null, false);
@@ -302,13 +303,13 @@ describe("how long a read is kept", () => {
         the two requests. */
     const service = createStakingService({
       chain: world.chain.client,
-      past: pastReadsOf(world.chain.client),
+      lists: oneList(pastReadsOf(world.chain.client)),
+      poolHistoryOf: () => fakeHistory().history,
       settings: { ...serviceSettings(world), overviewCacheMs: 3_600_000 },
       creatures: fakeCreatures().creatures,
       tracker: fakeTracker().tracker,
       explain: failureExplainer(world.pool.program),
       prices: { known: () => ({}) },
-      history: fakeHistory().history,
       kept: keptChecker(),
       log: noLog(),
     });

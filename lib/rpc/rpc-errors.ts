@@ -44,6 +44,22 @@ export class RpcStoppedError extends UserError {
 }
 
 /**
+ * The list of the past's providers that a read went through is no longer
+ * in use: the person changed it, or many other lists were used since
+ * (`lib/chain/past-lists.ts`).
+ */
+export class PastListEndedError extends UserError {
+  override readonly name = "PastListEndedError";
+  constructor() {
+    super(
+      "This read of the chain's past was ended, since its list of history " +
+        "providers is no longer in use. Try it again.",
+      503,
+    );
+  }
+}
+
+/**
  * No endpoint that is in use serves the method a request asked for. A
  * public endpoint often refuses the methods that list accounts.
  * `rpc.json` names what each endpoint does not serve, and an endpoint

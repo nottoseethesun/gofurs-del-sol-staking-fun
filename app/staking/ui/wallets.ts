@@ -43,7 +43,7 @@ import { messageOf, reasonOf } from "../../../lib/error-message.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import type { Copier } from "./copy.ts";
 import { askDialog } from "./dialogs.ts";
 import { elide } from "./format.ts";
@@ -69,7 +69,7 @@ interface Connected {
 /** What the wallets use from the rest of the page. */
 export interface WalletsDeps {
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** The page's notices. */
   readonly notices: Notices;
   /** Copies a text to the clipboard. */

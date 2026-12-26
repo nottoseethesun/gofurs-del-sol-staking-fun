@@ -33,10 +33,10 @@ import type { MatrixDataPoint } from "chartjs-chart-matrix";
 import type { PoolSpanView } from "../../../lib/staking/pool-timeline.ts";
 import type { StatsView } from "../../../lib/staking/stats.ts";
 import type { PoolView } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
 import { createFigure, type TableView } from "./chart-figure.ts";
 import { tooltipLook, type ChartTheme } from "./chart-theme.ts";
 import { stakesText } from "./chart-words.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { bothTimes, countText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
 import { timeLines } from "./stake-facts.ts";
@@ -83,7 +83,7 @@ export interface PoolTimelineDeps {
   /** Where the timeline's figure goes. */
   readonly host: Element;
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** The charts' colors and font. */

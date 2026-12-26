@@ -33,7 +33,7 @@ import {
   type KeptStore,
 } from "../../app/staking/ui/kept-past.ts";
 import { messageOf } from "../../lib/error-message.ts";
-import type { KeptBody } from "../../lib/staking/api-paths.ts";
+import type { HandKeptBody } from "../../lib/staking/api-paths.ts";
 import { apiBodies } from "../../lib/staking/api-schema.ts";
 import {
   createPoolHistory,
@@ -114,7 +114,7 @@ interface App {
 interface Bench {
   readonly chain: MadeUpChain;
   readonly checker: KeptChecker;
-  readonly body: (sent: unknown) => KeptBody;
+  readonly body: (sent: unknown) => HandKeptBody;
   /** The time of the visit under way, in ms since 1970. */
   readonly clock: { now: number };
   /** Each transaction any run has read. */
@@ -182,6 +182,7 @@ function start(bench: Bench): App {
   });
   const exchange = createKeptExchange({
     checker,
+    takes: true,
     of: { genesisHash: genesis(), stakePool: AT.stakePool },
     stakePool: AT.stakePool,
     history,
@@ -499,7 +500,7 @@ export async function visitsOf(
   const bench: Bench = {
     chain,
     checker: keptChecker(),
-    body: apiBodies().kept,
+    body: apiBodies().handKept,
     clock: { now: 1_800_000_000_000 },
     everRead: new Set(),
   };

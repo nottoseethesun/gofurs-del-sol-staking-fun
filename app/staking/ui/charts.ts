@@ -43,7 +43,6 @@ import { MatrixController, MatrixElement } from "chartjs-chart-matrix";
 import Annotation from "chartjs-plugin-annotation";
 import type { StatsView } from "../../../lib/staking/stats.ts";
 import type { TokenView } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
 import {
   BAR_CHARTS,
   type Bar,
@@ -60,6 +59,7 @@ import {
   type ChartTheme,
 } from "./chart-theme.ts";
 import { wordsFor } from "./chart-words.ts";
+import type { ClientInfo } from "./client-info.ts";
 import type { TokenMarks } from "./marks.ts";
 import { createWeightChart } from "./weight-chart.ts";
 
@@ -68,7 +68,7 @@ export interface ChartsDeps {
   /** Where the charts' figures go. */
   readonly host: Element;
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** Opens the help topic of a key. */

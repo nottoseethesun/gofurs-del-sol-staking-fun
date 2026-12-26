@@ -39,9 +39,9 @@ import type {
 } from "../../../lib/staking/view-types.ts";
 import { setVisible } from "../../../lib/ui/dom.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
 import { createFigure } from "./chart-figure.ts";
 import { tooltipLook, type ChartTheme } from "./chart-theme.ts";
+import type { ClientInfo } from "./client-info.ts";
 import type { TokenMarks } from "./marks.ts";
 import { createStakeDetail, detailOf } from "./stake-detail.ts";
 import {
@@ -89,7 +89,7 @@ export interface StakeTimelineDeps {
   /** Where the timeline's figure goes. */
   readonly host: Element;
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** The charts' colors and font. */

@@ -6,7 +6,7 @@
  *
  * The section reads its figures from the server (`API_PATHS.stats`),
  * when it is asked to and then by itself, once in every
- * `AppInfo.statsRefreshMs` while the page is in view. One timer waits
+ * `ClientInfo.statsRefreshMs` while the page is in view. One timer waits
  * for the next read, and each read sets it again. A read that comes
  * due while the page is out of view waits until the page is seen. Only
  * the answer to the latest read is drawn (`lib/ui/latest.ts`).
@@ -31,22 +31,22 @@
  * @module
  */
 import { formatAmount, formatShare } from "../../../lib/format-amount.ts";
-import { API_PATHS } from "../../../lib/staking/api-paths.ts";
+import { API_PATHS, type StatsBody } from "../../../lib/staking/api-paths.ts";
 import type { StatsView } from "../../../lib/staking/stats.ts";
 import type {
   PoolView,
   TokenView,
   WalletView,
 } from "../../../lib/staking/view-types.ts";
-import { ApiError, getJson } from "../../../lib/ui/api.ts";
+import { ApiError, postJson } from "../../../lib/ui/api.ts";
 import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
 import { createActivityMap } from "./activity-map.ts";
 import { readTheme } from "./chart-theme.ts";
 import { createCharts } from "./charts.ts";
+import type { ClientInfo } from "./client-info.ts";
 import {
   MISSING,
   bothTimes,
@@ -57,6 +57,7 @@ import {
 } from "./format.ts";
 import { createHeatmaps } from "./heatmaps.ts";
 import type { PastKeeper } from "./kept-past.ts";
+import type { LocalSettings } from "./local-settings.ts";
 import { statsLine } from "./log-lines.ts";
 import type { Piece, TokenMarks } from "./marks.ts";
 import { createPoolTimeline } from "./pool-timeline.ts";
@@ -65,10 +66,12 @@ import { samePrices, type Prices } from "./usd.ts";
 import { createWalletSearch } from "./wallet-search.ts";
 import { UNREAD_WORDS, type WalletUnread } from "./wallet-unread.ts";
 
-/** What the Stats section uses from the rest of the page. */
+/** What the Stats section uses from the rest of the client. */
 export interface StatsPanelDeps {
-  /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  /** What the client knows from the start. */
+  readonly info: ClientInfo;
+  /** What the person set in this browser. */
+  readonly settings: Pick<LocalSettings, "along">;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** Opens the help topic of a key, as a circled "i" does. */
@@ -149,20 +152,6 @@ const WAITING_FOR_POOL = "Waiting for the pool…";
 
 /** What stands in each chart's place when the first read failed. */
 const NO_FIGURES = "No figures yet.";
-
-/**
- * Builds the address of a read.
- *
- * @param ask - What the read asks for.
- * @returns The path, with its query.
- */
-function pathOf(ask: Ask): string {
-  const query = new URLSearchParams({ wallet: ask.wallet });
-  if (ask.fresh) {
-    query.set("fresh", "1");
-  }
-  return `${API_PATHS.stats}?${query.toString()}`;
-}
 
 /**
  * Tells whether two tokens are written the same way.
@@ -456,7 +445,8 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
       /*- What this browser kept of the pool's past is handed over
           first, so that the app lists only what is newer. */
       await deps.keeper.hand(null, signal);
-      return getJson<StatsView>(pathOf(ask), signal);
+      const body: StatsBody = { ...ask, ...deps.settings.along() };
+      return postJson<StatsView>(API_PATHS.stats, body, signal);
     },
     draw: (next) => {
       pageLog.info(statsLine(next));

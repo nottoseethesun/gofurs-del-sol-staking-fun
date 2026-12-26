@@ -23,7 +23,11 @@
  *
  * @module
  */
-import { API_PATHS } from "../../../lib/staking/api-paths.ts";
+import {
+  API_PATHS,
+  type HistoryBody,
+  type ProgressBody,
+} from "../../../lib/staking/api-paths.ts";
 import type {
   HistoryProgressView,
   HistoryView,
@@ -32,12 +36,13 @@ import type {
   StakeView,
   WalletView,
 } from "../../../lib/staking/view-types.ts";
-import { ApiError, getJson } from "../../../lib/ui/api.ts";
+import { ApiError, postJson } from "../../../lib/ui/api.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { bothTimes, countText } from "./format.ts";
 import type { PastKeeper } from "./kept-past.ts";
+import type { LocalSettings } from "./local-settings.ts";
 import { historyLine } from "./log-lines.ts";
 import type { Prices } from "./usd.ts";
 import { UNREAD_WORDS, type WalletUnread } from "./wallet-unread.ts";
@@ -242,11 +247,13 @@ export function timelineSpans(
  *
  * @param chart - The timeline's chart.
  * @param keeper - The keeping of the chain's past in this browser.
+ * @param settings - What the person set in this browser.
  * @returns The reading.
  */
 export function createHistoryLoader(
   chart: TimelineChart,
   keeper: Pick<PastKeeper, "hand" | "keep">,
+  settings: Pick<LocalSettings, "along">,
 ): HistoryLoader {
   const status = byId("gofurs-timeline-status", HTMLParagraphElement);
   const again = byId("gofurs-timeline-retry", HTMLButtonElement);
@@ -291,11 +298,14 @@ export function createHistoryLoader(
   const progress = latest<string, HistoryProgressView>({
     tag: "history",
     what: "how far the read of the wallet's past has got",
-    load: (wallet, signal) =>
-      getJson<HistoryProgressView>(
-        `${API_PATHS.historyProgress}?wallet=${encodeURIComponent(wallet)}`,
+    load: (wallet, signal) => {
+      const body: ProgressBody = { wallet, ...settings.along() };
+      return postJson<HistoryProgressView>(
+        API_PATHS.historyProgress,
+        body,
         signal,
-      ),
+      );
+    },
     draw: (view) => {
       /*- While the past as it was kept is shown, its line stays. */
       if (view.reading && !showingKept) {
@@ -333,11 +343,8 @@ export function createHistoryLoader(
         status.textContent = keptLine(held.readAt);
         drawChart();
       }
-      return getJson<HistoryView>(
-        `${API_PATHS.history}?wallet=${encodeURIComponent(ask.wallet)}` +
-          (ask.fresh ? "&fresh=1" : ""),
-        signal,
-      );
+      const body: HistoryBody = { ...ask, ...settings.along() };
+      return postJson<HistoryView>(API_PATHS.history, body, signal);
     },
     draw: (view) => {
       pageLog.info(historyLine(view));

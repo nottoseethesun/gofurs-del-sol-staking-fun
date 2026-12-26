@@ -20,11 +20,15 @@
  * nothing kept. It is not checked against the chain again. So it is
  * used only to show the past, and never to build a transaction.
  *
+ * An app whose settings have browsers keep nothing (`history.json`)
+ * takes nothing from them either. So where several people use one copy
+ * of the app, no one's browser can tell the others a false past.
+ *
  * @module
  */
 import type { Address } from "@solana/kit";
 import type { Log } from "../log/log.ts";
-import type { KeptBody } from "./api-paths.ts";
+import type { HandKeptBody } from "./api-paths.ts";
 import type { PoolHistory } from "./history.ts";
 import {
   keptPoolOf,
@@ -43,6 +47,8 @@ import { pastOfKept, type WalletPasts } from "./wallet-pasts.ts";
 export interface KeptExchangeDeps {
   /** Checks what a browser hands over against the stored shape. */
   readonly checker: KeptChecker;
+  /** Whether anything a browser hands over is taken. */
+  readonly takes: boolean;
   /** Which pool, on which network, a kept past must be of. */
   readonly of: KeptOf;
   /** The stake pool. */
@@ -76,7 +82,7 @@ export interface KeptExchange {
    * @returns The wallet's stakes over time as the app holds them now,
    *   with no read of the wallet's past; `null` when it holds none.
    */
-  readonly take: (handed: KeptBody) => Promise<KeptTakenView>;
+  readonly take: (handed: HandKeptBody) => Promise<KeptTakenView>;
   /**
    * Gives what is worth keeping.
    *
@@ -159,17 +165,15 @@ export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
     take: async (handed) => {
       /*- The check of a body lets `null` stand for a part left out. */
       const wallet = handed.wallet ?? null;
-      if ((handed.pool ?? null) !== null) {
-        takePool(handed.pool);
+      const { pool = null, walletPast = null } = deps.takes ? handed : {};
+      if (pool !== null) {
+        takePool(pool);
       }
       return {
         history:
           wallet === null
             ? null
-            : await takeWallet(
-                deps.walletAddress(wallet),
-                handed.walletPast ?? null,
-              ),
+            : await takeWallet(deps.walletAddress(wallet), walletPast),
       };
     },
     give: (wallet) => {

@@ -10,7 +10,8 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { MAX_ENDPOINTS, loadRpcSettings } from "../lib/config/rpc-settings.ts";
+import { LONGEST_NAME, MAX_ENDPOINTS } from "../lib/config/provider-shape.ts";
+import { loadRpcSettings } from "../lib/config/rpc-settings.ts";
 import {
   assertWholeBounds,
   refusalOf,
@@ -317,6 +318,22 @@ describe("loadRpcSettings refuses, among the providers of the chain's past", () 
 
   /** The list's key, as a refusal names it. */
   const LIST = 'config rpc.json: "solana-mainnet.historyEndpoints';
+
+  test("a name longer than a person's own list can hold", () => {
+    const named = (length: number): ReadonlyArray<unknown> => [
+      { ...open, name: "n".repeat(length) },
+      { ...keyed, name: "k".repeat(length) },
+    ];
+    assert.equal(
+      withOverride({
+        [MAINNET]: { historyEndpoints: named(LONGEST_NAME) },
+      }).historyEndpoints.length,
+      2,
+    );
+    assert.ok(
+      historyRefusal(named(LONGEST_NAME + 1)).startsWith(`${LIST}[0].name"`),
+    );
+  });
 
   test("a list in which each one needs a key: the app would have no past to read", () => {
     assert.equal(

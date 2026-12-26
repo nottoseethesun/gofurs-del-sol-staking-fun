@@ -2,34 +2,35 @@
  * The providers of the chain's past, as a person sees and changes them
  * in the app's Settings: History Providers.
  *
- * The list itself is composed in `provider-list.ts`. This module makes
- * its changes: it checks a provider that is new or has a new key, saves
- * the list, and puts it in force (`lib/chain/past-chain.ts`).
+ * The list is the person's own, and their browser keeps it
+ * (`lib/config/own-settings.ts`). It comes along with each request, and
+ * nothing of it is kept here. This module shows how its providers stand,
+ * and makes its changes: it works out the new list (`provider-list.ts`),
+ * checks a provider that is new or has a new key, and hands the new list
+ * back for the browser to keep.
  *
  * - **A provider is checked before it is added**, and so is a key. One
  *   that cannot be used is refused, with the reason, and nothing is
  *   changed. Moving a provider to the front, or taking one out, is done
  *   without a check: the list's providers are checked in the
- *   background then, and the page shows how each one stands.
+ *   background then, and the person sees how each one stands.
  * - **A check takes only so long.** Past its limit it is ended, and the
  *   provider is refused.
- * - **A list is saved before it is put in force.** When it cannot be
- *   saved, the list before it stays.
- * - **One change at a time.** Each starts from the list the one before
- *   it left (`lib/one-at-a-time.ts`).
+ * - **The new list takes over at once.** The list before it is let go,
+ *   so a provider that was taken out is asked nothing more
+ *   (`lib/chain/past-lists.ts`).
  *
- * The page gets each provider's name, and never its address or its
- * key: either can let another person use the service.
+ * A view has each provider's name, and never its address or its key:
+ * either can let another person use the service. Only the list that is
+ * handed back for keeping holds them, to the browser that sent them.
  *
  * @module
  */
+import type { OwnProvider } from "../config/own-settings.ts";
 import type { EndpointConfig } from "../config/rpc-settings.ts";
-import type { SavedProvider } from "../config/saved-settings.ts";
-import { oneAtATime } from "../one-at-a-time.ts";
 import { UserError } from "../user-error.ts";
 import {
   composeProviders,
-  endpointsOf,
   keyInAddress,
   newProvider,
   providerNamed,
@@ -47,9 +48,9 @@ import type { RpcStatus } from "./rpc-decider.ts";
 import { RpcStoppedError } from "./rpc-errors.ts";
 import type { EndpointStatus } from "./selection.ts";
 
-/** A provider, as the page shows it. */
+/** A provider, as the person sees it. */
 export interface HistoryProviderView {
-  /** Its name, by which the page asks for a change of it. */
+  /** Its name, by which a change of it is asked for. */
   readonly name: string;
   /** Where it comes from, and whether it needs a key. */
   readonly kind: ProviderKind;
@@ -64,7 +65,7 @@ export interface HistoryProviderView {
   readonly why: string | null;
 }
 
-/** The providers of the chain's past, as the page shows them. */
+/** The providers of the chain's past, as the person sees them. */
 export interface HistoryProvidersView {
   /** Each provider, in the order they are asked. */
   readonly providers: ReadonlyArray<HistoryProviderView>;
@@ -72,10 +73,24 @@ export interface HistoryProvidersView {
   readonly holdRemainingMs: number;
 }
 
-/** The list of the providers of the chain's past, and its changes. */
+/** What came of a change of the list. */
+export interface ProvidersChange {
+  /**
+   * The person's list from now on, for their browser to keep. It can
+   * hold addresses and keys.
+   */
+  readonly own: ReadonlyArray<OwnProvider>;
+  /** That list, as the person sees it. */
+  readonly view: HistoryProvidersView;
+}
+
+/** A person's list of the providers of the chain's past. */
+type OwnList = ReadonlyArray<OwnProvider>;
+
+/** The providers of the chain's past, and the changes of a list. */
 export interface HistoryProviders {
-  /** The list, and how each provider stands. */
-  readonly view: () => HistoryProvidersView;
+  /** A person's list, and how each provider stands. */
+  readonly view: (own: OwnList) => HistoryProvidersView;
   /**
    * Puts a provider in front, by its address: a new one once it has
    * passed its check, and one that is listed already in its new place.
@@ -84,43 +99,41 @@ export interface HistoryProviders {
    *
    * @throws {UserError} When it is refused; nothing is changed then.
    */
-  readonly add: (address: string) => Promise<HistoryProvidersView>;
+  readonly add: (own: OwnList, address: string) => Promise<ProvidersChange>;
   /**
    * Sets the person's key to a service that needs one, once the
    * service has passed its check with it. The service keeps its place.
    *
    * @throws {UserError} When it is refused; nothing is changed then.
    */
-  readonly setKey: (name: string, key: string) => Promise<HistoryProvidersView>;
+  readonly setKey: (
+    own: OwnList,
+    name: string,
+    key: string,
+  ) => Promise<ProvidersChange>;
   /** Moves a listed provider to the front. */
-  readonly useFirst: (name: string) => Promise<HistoryProvidersView>;
+  readonly useFirst: (own: OwnList, name: string) => Promise<ProvidersChange>;
   /**
    * Takes out a provider the person added, or the key of a service
    * that needs one.
    */
-  readonly remove: (name: string) => Promise<HistoryProvidersView>;
-  /** Resolves once every change asked for so far has ended. */
-  readonly idle: () => Promise<void>;
+  readonly remove: (own: OwnList, name: string) => Promise<ProvidersChange>;
 }
 
-/** What the list's changes use. */
+/** What the view and the changes use. */
 export interface HistoryProvidersDeps {
   /** What `rpc.json` says of the providers. */
   readonly settings: ProviderSettings;
-  /** What the person set before. */
-  readonly saved: ReadonlyArray<SavedProvider>;
-  /** Saves what the person set. */
-  readonly save: (providers: ReadonlyArray<SavedProvider>) => Promise<void>;
   /** How long the check of one provider may take, in milliseconds. */
   readonly checkMs: number;
-  /** The reads the list is for (`lib/chain/past-chain.ts`). */
-  readonly past: {
+  /** The lists that are read through (`lib/chain/past-lists.ts`). */
+  readonly lists: {
+    readonly status: (own: OwnList) => RpcStatus;
+    readonly replaced: (before: OwnList, after: OwnList) => void;
     readonly check: (
       endpoint: EndpointConfig,
       gaveUp: AbortSignal,
     ) => Promise<void>;
-    readonly use: (endpoints: ReadonlyArray<EndpointConfig>) => void;
-    readonly status: () => RpcStatus;
   };
 }
 
@@ -132,7 +145,7 @@ const REFUSED = 422;
  *
  * @param provider - The provider.
  * @param endpoints - The state of each provider that lacks nothing.
- * @returns What the page shows of it.
+ * @returns What the person sees of it.
  */
 function viewOf(
   provider: Provider,
@@ -173,34 +186,78 @@ function serviceOf(
   return null;
 }
 
+/** A change, worked out but not made yet. */
+interface Planned {
+  /** The person's list with it. */
+  readonly own: OwnList;
+  /** The provider that must pass its check first; `null` for none. */
+  readonly toCheck: string | null;
+}
+
 /**
- * Opens the list of the providers of the chain's past.
+ * Works out the list with a provider added in front.
  *
- * @param deps - The shipped providers, what the person set, and the
- *   reads the list is for, which already go by that list.
- * @returns The list and its changes.
+ * @param providers - The list as it is.
+ * @param address - The provider's address.
+ * @param settings - The services, as `rpc.json` lists them.
+ * @returns The change.
+ * @throws {UserError} When the list is full.
+ */
+function plannedAdd(
+  providers: ReadonlyArray<Provider>,
+  address: URL,
+  settings: ProviderSettings,
+): Planned {
+  const service = serviceOf(address, settings);
+  if (service !== null) {
+    if (!providers.some(({ name }) => name === service.name)) {
+      requireRoom(providers);
+    }
+    const keyed = composeProviders(
+      withKey(providers, service.name, service.key),
+      settings,
+    );
+    return { own: withFirst(keyed, service.name), toCheck: service.name };
+  }
+  const listed = providers.find(
+    ({ endpoint }) =>
+      endpoint !== null && new URL(endpoint.url).href === address.href,
+  );
+  if (listed !== undefined) {
+    return { own: withFirst(providers, listed.name), toCheck: listed.name };
+  }
+  const added = newProvider(providers, address);
+  return {
+    own: [added, ...providers.map(({ own }) => own)],
+    toCheck: added.name,
+  };
+}
+
+/**
+ * Builds the view and the changes of the providers of the chain's past.
+ *
+ * @param deps - The shipped providers, and the lists that are read
+ *   through.
+ * @returns The view and the changes. They hold no list themselves.
  */
 export function createHistoryProviders(
   deps: HistoryProvidersDeps,
 ): HistoryProviders {
-  const { settings, past } = deps;
-  const queue = oneAtATime();
-  let list = composeProviders(deps.saved, settings);
+  const { settings, lists } = deps;
 
-  const view = (): HistoryProvidersView => {
-    const { endpoints, holdRemainingMs } = past.status();
+  const view = (own: OwnList): HistoryProvidersView => {
+    const { endpoints, holdRemainingMs } = lists.status(own);
     return {
-      providers: list.map((provider) => viewOf(provider, endpoints)),
+      providers: composeProviders(own, settings).map((provider) =>
+        viewOf(provider, endpoints),
+      ),
       holdRemainingMs,
     };
   };
 
-  /** Checks a provider of a list that is not in force yet. */
-  const check = async (
-    providers: ReadonlyArray<Provider>,
-    name: string,
-  ): Promise<void> => {
-    const { endpoint } = providerNamed(providers, name);
+  /** Checks a provider of a list that is not in use yet. */
+  const check = async (own: OwnList, name: string): Promise<void> => {
+    const { endpoint } = providerNamed(composeProviders(own, settings), name);
     if (endpoint === null) {
       throw new UserError(`${name} needs your key first.`, REFUSED);
     }
@@ -209,7 +266,7 @@ export function createHistoryProviders(
       tooLong.abort();
     }, deps.checkMs);
     try {
-      await past.check(endpoint, tooLong.signal);
+      await lists.check(endpoint, tooLong.signal);
     } catch (error) {
       throw tooLong.signal.aborted && error instanceof RpcStoppedError
         ? new UserError(
@@ -225,63 +282,29 @@ export function createHistoryProviders(
 
   /**
    * Makes a change: works out the new list, has a provider checked if
-   * the change names one, saves the list and puts it in force.
+   * the change names one, and lets go of the list before it.
    */
   const change = async (
-    work: (providers: ReadonlyArray<Provider>) => {
-      readonly saved: ReadonlyArray<SavedProvider>;
-      readonly toCheck: string | null;
-    },
-  ): Promise<HistoryProvidersView> =>
-    queue.run(async () => {
-      const { saved, toCheck } = work(list);
-      const next = composeProviders(saved, settings);
-      if (toCheck !== null) {
-        await check(next, toCheck);
-      }
-      await deps.save(saved);
-      list = next;
-      past.use(endpointsOf(next));
-      return view();
-    });
+    before: OwnList,
+    plan: (providers: ReadonlyArray<Provider>) => Planned,
+  ): Promise<ProvidersChange> => {
+    const { own, toCheck } = plan(composeProviders(before, settings));
+    if (toCheck !== null) {
+      await check(own, toCheck);
+    }
+    lists.replaced(before, own);
+    return { own, view: view(own) };
+  };
 
   return {
     view,
-    add: async (text) => {
+    add: async (own, text) => {
       const address = readAddress(text);
-      return change((providers) => {
-        const service = serviceOf(address, settings);
-        if (service !== null) {
-          if (!providers.some(({ name }) => name === service.name)) {
-            requireRoom(providers);
-          }
-          const keyed = composeProviders(
-            withKey(providers, service.name, service.key),
-            settings,
-          );
-          return {
-            saved: withFirst(keyed, service.name),
-            toCheck: service.name,
-          };
-        }
-        const listed = providers.find(
-          ({ endpoint }) =>
-            endpoint !== null && new URL(endpoint.url).href === address.href,
-        );
-        if (listed !== undefined) {
-          return {
-            saved: withFirst(providers, listed.name),
-            toCheck: listed.name,
-          };
-        }
-        const added = newProvider(providers, address);
-        return {
-          saved: [added, ...providers.map(({ saved }) => saved)],
-          toCheck: added.name,
-        };
-      });
+      return change(own, (providers) =>
+        plannedAdd(providers, address, settings),
+      );
     },
-    setKey: async (name, text) => {
+    setKey: async (own, name, text) => {
       const service = settings.historyEndpoints.find(
         (listed) => listed.name === name && listed.keyPage !== null,
       );
@@ -289,23 +312,22 @@ export function createHistoryProviders(
         throw new UserError("That provider takes no key.", REFUSED);
       }
       const key = readKey(text, service);
-      return change((providers) => ({
-        saved: withKey(providers, name, key),
+      return change(own, (providers) => ({
+        own: withKey(providers, name, key),
         toCheck: name,
       }));
     },
-    useFirst: async (name) =>
-      change((providers) => {
+    useFirst: async (own, name) =>
+      change(own, (providers) => {
         if (providerNamed(providers, name).endpoint === null) {
           throw new UserError(`${name} needs your key first.`, REFUSED);
         }
-        return { saved: withFirst(providers, name), toCheck: null };
+        return { own: withFirst(providers, name), toCheck: null };
       }),
-    remove: async (name) =>
-      change((providers) => ({
-        saved: without(providers, name),
+    remove: async (own, name) =>
+      change(own, (providers) => ({
+        own: without(providers, name),
         toCheck: null,
       })),
-    idle: queue.idle,
   };
 }

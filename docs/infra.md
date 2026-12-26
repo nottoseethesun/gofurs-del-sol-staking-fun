@@ -1,15 +1,18 @@
 # What Runs Where
 
-Gofurs del Sol Staking Fun is a web app that a person runs on their own
-computer, for the GOFURS staking pool on Solana's main network. This
-document says what runs, where it runs, which outside services it
-reaches, and what leaves the computer.
+Gofurs del Sol Staking Fun is a web app for the GOFURS staking pool on
+Solana's main network, easily either self-hosted, or alternatively,
+hosted on the Internet as a public app. This document says what runs,
+where it runs, which outside services it reaches, and what leaves the
+computer.
 
-The project has no server of its own on the internet. Everything the
-app does runs in one process on the person's computer. It reaches these
-kinds of outside service while it runs: rpc endpoints, the providers of
-the chain's past, a price service, and GitHub when the person asks for
-updates. The build reaches one more, once: the host of the coin's logo.
+The project has no server of its own on the internet. The app is one
+process on the computer of whoever runs it, and a client in each web
+browser that opens it. The process merely serves the same exact content
+to each client. It reaches these kinds of outside service while it runs:
+rpc endpoints, the providers of the chain's past, a price service, and
+GitHub when a person asks for updates. The build reaches one more, once:
+the host of the coin's logo.
 GitHub also holds the project's code, checks it, and publishes its
 documents and its releases.
 
@@ -53,24 +56,31 @@ ends ([One Copy at a Time](architecture.md#one-copy-at-a-time)).
   Manual, the Disclosure, and the page's API
   ([The API Layer](architecture.md#the-api-layer)).
 - **What it keeps.** The app has no database. What it has read of the
-  chain is in memory, and is gone when the process stops. It keeps four
-  files, which only the person's own account can read: what the person set
-  in the app (`settings.json`), the record of the copy that runs
-  (`running.json`), the log, and the error log.
+  chain is in memory, and is gone when the process stops. It keeps three
+  files, which only the account that runs it can read: the record of the
+  copy that runs (`running.json`), the log, and the error log.
   [The installation notes](installation-notes.md#what-the-app-writes-while-it-runs)
   say where each one is.
-- **What the browser keeps.** The page stores a copy of the final part
-  of the chain's past in the browser's local storage, so that the next
+- **What the browser keeps.** The page stores two things in the browser's
+  local storage: what the person set in the Settings menu
+  ([How the Settings Reach a Client](architecture.md#how-the-settings-reach-a-client)),
+  and a copy of the final part of the chain's past, so that the next
   visit reads only what is new
-  ([The Kept Past](architecture.md#the-kept-past)). It stays in the
-  browser's own files on this computer, under the app's address, until
-  the person or the browser deletes it.
+  ([The Kept Past](architecture.md#the-kept-past)). Both stay in the
+  browser's own files on the person's computer, under the app's address,
+  until the person or the browser deletes them.
 - **What it starts.** One worker thread, which names the Sea Creature
   sizes. Started by the icon, or with `--open`, it has the system open the
   app's page in the default browser. It leaves no other process behind, no
   timer that outlives it, and no service that starts with the computer.
 - **How it stops.** Ctrl+C in its window, closing that window, or a
   SIGTERM from another program ([Shutdown](architecture.md#shutdown)).
+- **Hosted on the Internet,** it is the same process, on a server, with a
+  web server of the host's own in front of it
+  ([What a Public Host Adds](architecture.md#what-a-public-host-adds)).
+  One process serves everyone. What grows with the visitors is the
+  traffic, the app's own and that of the rpc endpoints. The README's
+  [Hosting](../README.md#hosting) says how to set it up.
 
 ## The Rpc Endpoints
 
@@ -190,10 +200,11 @@ past have a list of their own, `historyEndpoints` in
 | 2     | Helius                       | The person's own key, which its website gives at no cost |
 | 3     | Alchemy                      | The person's own key, which its website gives at no cost |
 
-- **The person changes the list in the app,** under **Settings**, then
+- **A person changes the list in the app,** under **Settings**, then
   **History Providers**: they set a key, add a provider by its address,
-  remove one, and choose which comes first. The app keeps that in
-  `settings.json`, and never in `config/`.
+  remove one, and choose which comes first. Their browser keeps that list,
+  and sends it along with each request that reads the past. It holds for
+  them alone, and it is never in `config/`.
 - **A provider without its key is passed over.** So until a key is set, the
   list as shipped has one provider in use.
 - **It fails over by the same rule** as [the rpc endpoints](#the-failover-rule).
@@ -214,10 +225,11 @@ owner's projects, and it uses no API key.
 The server asks for the pools of two tokens, the staked token and
 wrapped SOL, and for the newest one-minute candle of up to `poolsTried`
 pools for each: 3 as shipped. It keeps what it was told for as long as the
-person chose under **Settings**, then **USD price updates**: 5 minutes, 10
-minutes or an hour. Until they choose, it is `updateMinutes` in
+person set under **Settings**, then **USD price updates**: 5 minutes, 10
+minutes or an hour. Where nothing is set, it is `updateMinutes` in
 `config/defaults/prices.json`: 10 as shipped. It asks again only when a page
-asks for figures and the kept prices are older than that. A token that could not
+asks for figures and the kept prices are older than that. All clients share
+the prices. A token that could not
 be priced keeps the price it had, with the time that price is from, and
 no other part of the app waits for a price.
 
@@ -285,9 +297,14 @@ the workflows.
 The app sends nothing about the person to the project or its owner. The
 project runs no server that an app could report to. The page itself can
 send requests to its own server only: its Content Security Policy admits
-no other address. What does leave goes to the outside services, and each
-sees the computer's IP address, as any server sees the address of what
-asks it.
+no other address. Where someone else hosts the app, that server is theirs,
+and it sees what the page sends: the person's IP address, their wallet's
+address, their transactions, and the keys to history providers that they
+set.
+
+What leaves the computer that the server runs on goes to the outside
+services, and each sees that computer's IP address, as any server sees the
+address of what asks it.
 
 | Who receives it                                                                            | What they receive                                                                                                                                                       | When                                                                                        |
 | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -299,10 +316,10 @@ asks it.
 | The block explorer, the site of the buy link, and the page where a provider gives its keys | What a browser sends to any site, and the address or the transaction that an explorer's link names                                                                      | Only when the person follows a link                                                         |
 
 - **A private key never leaves the wallet.** The app has none to send.
-- **What the browser keeps stays here.** The page sends its stored copy
-  of the chain's past to its own server on this computer, and nowhere
-  else.
-- **The logs stay here.** The app sends them to no one.
+- **What the browser keeps goes to the app's server alone.** The page sends
+  it what the person set, and its stored copy of the chain's past. The
+  server writes neither down.
+- **The logs stay on the server's computer.** The app sends them to no one.
 - **A connected wallet's address** reaches the rpc endpoint, because
   reading a wallet's balances and stakes means asking for its accounts.
   The provider of the past learns the accounts of its stakes, whose

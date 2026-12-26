@@ -1,18 +1,25 @@
 /**
- * The page's files: where each one is, and the address the browser
+ * The client's files: where each one is, and the address the browser
  * asks for it by. The map is fixed, so no path ever comes from a
  * request.
  *
- * The page itself and its script are built (`npm run build`) into
+ * The client's HTML and its script are built (`npm run build`) into
  * `app/staking/dist/`. The build saves the coin's logo there too, when
  * it can fetch it; the file may be missing, and a request for it then
  * gets a 404. The User Manual and the Disclosure are whole
- * pages of their own. They are served as they are written, and
+ * documents of their own. They are served as they are written, and
  * published the same way on the project's website
  * (`scripts/build-pages-site/`).
  *
+ * The build puts the client's settings into its HTML
+ * (`lib/config/settings-block.ts`). The app may run with others: an
+ * override changed since, or a folder of them named at the start. So
+ * the HTML is served with the settings this run of the app loaded.
+ *
  * @module
  */
+import type { ClientSettings } from "../../../lib/config/client-settings.ts";
+import { withSettings } from "../../../lib/config/settings-block.ts";
 import type { PageFile } from "../../../lib/http/page-handler.ts";
 import { pageFiles, type PageFiles } from "../../../lib/http/page-files.ts";
 import { readIfPresent } from "../../../lib/storage/build-file.ts";
@@ -64,12 +71,25 @@ export const SERVED: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
 ]);
 
 /**
- * Opens the page's files.
+ * Opens the client's files.
  *
- * @returns Reads a file by name, and says whether the page is built.
+ * @param client - The settings the client starts with.
+ * @returns Reads a file by name, the client's HTML with those settings
+ *   in it, and says whether the client is built.
  */
-export function appFiles(): PageFiles<UiFile> {
-  return pageFiles(UI_FILES, "app.js");
+export function appFiles(client: ClientSettings): PageFiles<UiFile> {
+  const files = pageFiles(UI_FILES, "app.js");
+  return {
+    ...files,
+    read: async (name) => {
+      const bytes = await files.read(name);
+      return name === "index.html"
+        ? new TextEncoder().encode(
+            withSettings(new TextDecoder().decode(bytes), client),
+          )
+        : bytes;
+    },
+  };
 }
 
 /**

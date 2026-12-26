@@ -275,19 +275,11 @@ describe("the notice Safari shows before anything is stored", () => {
   });
 
   test("says what will be stored, and what to do when that is not wanted", () => {
-    const said = inside(only(appPage(), NOTICE), "p").map(textOf);
-    const sentences = [
-      "For faster loading, this web app will store historical blockchain data in this browser's local storage.",
+    assert.deepEqual(inside(only(appPage(), NOTICE), "p").map(textOf), [
+      "For faster loading, this web app will store historical blockchain data in this browser's local storage. It will also store there what you set in its Settings menu.",
       "If that is not desired, click the “Close” button on this web browser tab or window now.",
-    ];
-    for (const sentence of sentences) {
-      assert.ok(
-        said.includes(sentence),
-        `no paragraph of the notice says: ${sentence}`,
-      );
-    }
-    const [first = "", second = ""] = sentences;
-    assert.ok(said.indexOf(first) < said.indexOf(second));
+      "Nothing is stored until you choose Continue. What is stored never holds a wallet's private key or a seed phrase.",
+    ]);
   });
 
   test("has one circle-i, which opens the help topic on the stored history", () => {

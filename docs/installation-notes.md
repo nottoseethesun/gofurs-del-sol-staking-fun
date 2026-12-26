@@ -1,11 +1,12 @@
 # Installation Notes
 
-Gofurs del Sol Staking Fun is a web app that a person installs from npm
-and runs on their own computer. The Install section of
-[README.md](../README.md) gives the commands. This document holds what
-that section has no room for: what an install puts where, what the build
-step does and when npm runs it, and what to check when the page does not
-open.
+Gofurs del Sol Staking Fun is a web app that is easily either self-hosted,
+or alternatively, hosted on the Internet as a public app. The Install
+section of [README.md](../README.md) gives the commands, and its
+[Hosting](../README.md#hosting) says how a public copy could be set up.
+This document holds what that section has no room for: what an install puts
+where, what the build step does and when npm runs it, and what to check
+when the app does not open.
 
 Two words are used throughout. An install **from npm** is the command
 `npm install --global`, which gives the computer the command
@@ -94,29 +95,32 @@ Enter is pressed.
 
 ## What the App Writes While It Runs
 
-The app writes four files, and only the person's own account may read
+The app writes three files, and only the account that runs it may read
 them:
 
 | File                             | What it holds                                                                                       | When                                                                 |
 | -------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `gofurs-del-sol-staking-fun.log` | Every line that the app writes in its window                                                        | At every start, and as it runs. At 5 MB it is renamed `….old.log`    |
 | `error.log`                      | The errors alone: why a start failed, and what the app was not made for, with the place in the code | Only then. A start that succeeds takes out those of the earlier runs |
-| `settings.json`                  | What was set in the app's Settings menu, a key to an rpc service too                                | When it is set                                                       |
 | `running.json`                   | That a copy of the app runs: its process, its address, and since when                               | From the start until the app stops                                   |
 
 Where they are:
 
-| The app                     | The two logs                                     | `settings.json`                                             | `running.json`          |
-| --------------------------- | ------------------------------------------------ | ----------------------------------------------------------- | ----------------------- |
-| Installed from npm, Linux   | `~/.local/state/gofurs-del-sol-staking-fun/`     | `~/.local/share/gofurs-del-sol-staking-fun/`                | Beside `settings.json`  |
-| Installed from npm, macOS   | `~/Library/Logs/gofurs-del-sol-staking-fun/`     | `~/Library/Application Support/gofurs-del-sol-staking-fun/` | Beside `settings.json`  |
-| Installed from npm, Windows | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Log\` | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Data\`           | Beside `settings.json`  |
-| A checkout                  | `logs/`                                          | `app-data/`                                                 | As for an installed app |
+| The app                     | The two logs                                     | `running.json`                                              |
+| --------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
+| Installed from npm, Linux   | `~/.local/state/gofurs-del-sol-staking-fun/`     | `~/.local/share/gofurs-del-sol-staking-fun/`                |
+| Installed from npm, macOS   | `~/Library/Logs/gofurs-del-sol-staking-fun/`     | `~/Library/Application Support/gofurs-del-sol-staking-fun/` |
+| Installed from npm, Windows | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Log\` | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Data\`           |
+| A checkout                  | `logs/`                                          | As for an installed app                                     |
 
 On Linux, `XDG_STATE_HOME` and `XDG_DATA_HOME` take the place of
 `~/.local/state` and `~/.local/share` when they are set. `--data` names
-another folder for all four, with the two logs in its folder `logs`, and
+another folder for all three, with the two logs in its folder `logs`, and
 `--log-file` another place for the two logs alone.
+
+What a person sets in the app's **Settings** menu is in none of these files.
+Their browser keeps it
+([What a Person Sets in the App](../config/README.md#what-a-person-sets-in-the-app)).
 
 ## The Build Step and npm 12
 
@@ -231,7 +235,9 @@ npm start
 
 Every setting has a default in `config/defaults/`. A default is never
 edited. An override is a file of the same name that holds only what it
-changes. Where it goes depends on the install:
+changes. It holds for the server, and for every client the server serves.
+A person can then change some settings for their own browser, in the app's
+**Settings** menu. Where the file goes depends on the install:
 
 - **Installed from npm:** in a folder of your own, named when the app
   starts: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`. An
@@ -266,13 +272,14 @@ the setting overrides, and
 removes the package and the command. The icon, those files and the folder
 of overrides are yours to delete.
 
-The page keeps one thing in the browser: a copy of the final part of
-the chain's past, in the browser's local storage, for faster loading.
-An update that stores it in another form passes over the older copy,
-and reads the past from the network once more. An uninstall leaves the
-copy in the browser. Delete it under _Settings_, then _Stored History_,
-before you uninstall, or afterward in the browser's own settings,
-under the data of the site `127.0.0.1`.
+The page keeps two things in the browser's local storage: what you set in
+its **Settings** menu, and, for faster loading, a copy of the final part of
+the chain's past. An update that stores one of them in another form passes
+over the older one. What you set is then set again, and the past is read
+from the network once more. An uninstall leaves both in the browser. Remove
+them before you uninstall, under _Settings_, _Clear Local Settings_ and
+_Settings_, _Stored History_. Or do it afterward in the browser's own
+settings, under the data of the site `127.0.0.1`.
 
 `gofurs-del-sol-staking-fun --version` prints the version that is
 installed.
@@ -289,9 +296,9 @@ installed.
 | _Help_, _Check for Updates_        | GitHub                                               | The dialog says that GitHub could not be asked. Everything else works                |
 | Reading the User Manual in the app | Nothing: the app serves it                           | Not applicable                                                                       |
 
-The page itself comes from the app on the same computer, so opening it
-needs no internet. [docs/infra.md](infra.md) names each outside service
-and what it receives.
+The page itself comes from the app's server, so opening it on the computer
+that runs the server needs no internet. [docs/infra.md](infra.md) names each
+outside service and what it receives.
 
 ## The Port
 
@@ -365,9 +372,9 @@ no page, check these:
   says: "The app is still starting. The page goes on by itself once it is
   ready."
 - **A stopped app.** A page that was open when the app stopped says:
-  "The app on this computer is not answering. Check that the window it
-  runs in is still open, and start the app again if it is not. Then try
-  again." Reload the page once the app runs.
+  "The app's server is not answering. If you run it on this computer,
+  check that the window it runs in is still open, and start the app again
+  if it is not. Then try again." Reload the page once the app runs.
 - **The wallet.** The page opens without a wallet. To connect one, the
   browser needs a wallet extension that follows the Wallet Standard.
 

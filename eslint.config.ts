@@ -113,8 +113,9 @@ const PAGE_API_MESSAGE =
 /*- Every way page code could keep data in the browser without the
  *  pages' storage module, lib/ui/browser-store.ts. That module takes
  *  the storage from the page's entry point, and words each way a read
- *  or a write can fail. What is kept there, and how little, is
- *  decided in one place (app/staking/ui/kept-past.ts). */
+ *  or a write can fail. Two modules alone decide what is kept there:
+ *  app/staking/ui/local-settings.ts, for what the person set, and
+ *  app/staking/ui/kept-past.ts, for how much of the chain's past. */
 const PAGE_STORE_MESSAGE =
   "Keep data in the browser through lib/ui/browser-store.ts: it takes the storage from the page's entry point, and handles a storage that is full or switched off.";
 

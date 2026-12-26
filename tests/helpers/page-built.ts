@@ -7,8 +7,12 @@
  * `withIncludes`, from the files as they are in the repository, and
  * writes nothing.
  *
+ * The build also puts the settings the client starts with in the page.
+ * {@link settingsIn} reads them back, as the browser does.
+ *
  * @module
  */
+import assert from "node:assert/strict";
 import { includesOf, withIncludes } from "../../scripts/build-page/assemble.ts";
 import { docsText } from "./docs-files.ts";
 
@@ -38,4 +42,22 @@ export function pageBuiltText(): string {
     ]),
   );
   return withIncludes(source, parts);
+}
+
+/** The place in the page that holds the settings the client starts with. */
+const SETTINGS =
+  /<script type="application\/json" id="gofurs-settings">([^<]*)<\/script>/g;
+
+/**
+ * Reads the settings the page holds for its script.
+ *
+ * @param html - The page's text.
+ * @returns The settings, as parsed.
+ * @throws When the page does not have exactly one place for them.
+ */
+export function settingsIn(html: string): unknown {
+  const found = [...html.matchAll(SETTINGS)];
+  assert.equal(found.length, 1, "the page has one place for its settings");
+  const settings: unknown = JSON.parse(found[0]?.[1] ?? "");
+  return settings;
 }

@@ -86,6 +86,16 @@ export const SAYS = {
   tokenMark: "/token-logo.png",
 };
 
+/**
+ * What a request must say, to be answered as the app's own page is where
+ * the answer goes by the settings in a person's browser.
+ */
+const FROM_THE_PAGE = [
+  `--header 'origin: ${ADDRESS}'`,
+  "--header 'x-gofurs: 1'",
+  "--data '{}'",
+];
+
 /** What each address of the running app answers with. */
 const SERVED: Readonly<Record<string, string>> = {
   "/": PAGE,
@@ -177,6 +187,12 @@ function answered(
     const body = SERVED[path];
     if (!running) {
       return ended("", 7);
+    }
+    if (
+      path === "/api/overview" &&
+      !FROM_THE_PAGE.every((option) => text.includes(option))
+    ) {
+      return ended(curled("not from the page", 403));
     }
     return ended(body === undefined ? curled("", 404) : curled(body));
   }

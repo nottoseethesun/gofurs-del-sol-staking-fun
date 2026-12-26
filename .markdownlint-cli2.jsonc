@@ -1,5 +1,5 @@
 {
-  "ignores": ["node_modules/**", "tmp/**", "app-data/**", "logs/**"],
+  "ignores": ["node_modules/**", "tmp/**", "logs/**"],
   "config": {
     "MD013": false,
     "MD041": true,

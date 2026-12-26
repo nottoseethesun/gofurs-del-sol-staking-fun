@@ -46,8 +46,8 @@
  * for a shutdown.
  *
  * A decider's endpoint list is fixed. The providers of the chain's past
- * are a list the person can change, so they have a decider of their
- * own, and each new list gets a new one (`lib/chain/past-chain.ts`).
+ * are a list that a person can change, so they have deciders of their
+ * own, one for each list in use (`lib/chain/past-lists.ts`).
  *
  * @module
  */

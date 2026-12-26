@@ -24,7 +24,7 @@ import { byId, setVisible } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import type { Copier } from "./copy.ts";
 import { openDialog } from "./dialogs.ts";
 import type { Disclosure } from "./disclosure.ts";
@@ -35,7 +35,7 @@ import { showAddress } from "./links.ts";
 /** What the dialogs use from the rest of the page. */
 export interface SettingsDeps {
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Copies a text to the clipboard. */
   readonly copy: Copier;
   /** The explanations behind each circled "i". */
@@ -56,8 +56,8 @@ export interface SettingsDialogs {
 const RPC_NOT_READ: DotWords = {
   dot: "gofurs-dot-warning",
   says:
-    "The app on this computer did not answer, so the network connection " +
-    "is not known.",
+    "The app's server did not answer, so the network connection is not " +
+    "known.",
 };
 
 /**

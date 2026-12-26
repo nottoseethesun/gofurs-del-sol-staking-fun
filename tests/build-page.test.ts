@@ -385,7 +385,7 @@ describe("the build's command", () => {
         assert.equal(error.name, "ConfigBrokenError");
         assert.equal(
           error.message,
-          "the page is not built: fix the config above, then build again",
+          "nothing is built: fix the config above, then build again",
         );
         return true;
       });
@@ -443,14 +443,16 @@ describe("the build's command", () => {
     for (const phrase of [
       "--no-logo do not fetch the coin's logo; needs no internet",
       "--launcher also build the command that npm installs",
-      "npm run build the page, and the coin's logo",
-      "npm run build:page the page only; needs no internet",
+      "npm run build the client, and the coin's logo",
+      "npm run build:page the client only; needs no internet",
       "npm runs it with --launcher before it packs the app for publishing. That also bundles the installed command, app/staking/dist/launcher.js, which starts the server.",
       "npm also runs the build when it installs the app.",
       "A file that breaks one is named, with its key, and nothing is built.",
+      "The HTML also gets the settings the client starts with, as config/ says them. The address of an rpc endpoint is never one of them.",
+      "It gives the client the settings it started with, whatever the build put there.",
       "The coin's logo is fetched from the address in config/defaults/token-logo.json and saved as app/staking/dist/token-logo.png.",
       "When it cannot be fetched, the build says why and still succeeds.",
-      "Exit codes: 0 built, 1 bad arguments, a file under config/ that breaks its JSON Schema, or the page could not be built.",
+      "Exit codes: 0 built, 1 bad arguments, a file under config/ that breaks its JSON Schema, or the client could not be built.",
     ]) {
       assert.ok(help.includes(phrase), `the help says: ${phrase}`);
     }

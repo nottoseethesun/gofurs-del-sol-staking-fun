@@ -15,7 +15,7 @@ import { bytesOfBase64 } from "../../lib/base64.ts";
 import type { Built } from "../../lib/chain/build.ts";
 import type { ChainClient } from "../../lib/chain/chain-client.ts";
 import type { FollowClock } from "../../lib/chain/follow.ts";
-import type { PastReads } from "../../lib/chain/past-chain.ts";
+import type { EndingReads, PastReads } from "../../lib/chain/past-chain.ts";
 import {
   IN_FLIGHT,
   createTxTracker,
@@ -24,12 +24,9 @@ import {
 } from "../../lib/chain/tx-tracker.ts";
 import type { SeaCreatures } from "../../lib/prices/sea-creature.ts";
 import { failureExplainer } from "../../lib/staking/explain.ts";
-import type {
-  PoolActivity,
-  PoolHistory,
-  PoolPast,
-} from "../../lib/staking/history.ts";
+import type { PoolActivity, PoolPast } from "../../lib/staking/history.ts";
 import { keptChecker } from "../../lib/staking/kept-schema.ts";
+import type { PoolKeeper } from "../../lib/staking/pasts.ts";
 import type { TxSummary } from "../../lib/staking/plan.ts";
 import {
   createStakingService,
@@ -166,10 +163,7 @@ export function fakeTracker(): FakeTracker {
 /** What the chain's past says of the pool, as a test sets it. */
 export interface FakeHistory {
   /** The keeper the service is given. */
-  readonly history: Pick<
-    PoolHistory,
-    "openedAt" | "activity" | "catchUp" | "seed" | "kept"
-  >;
+  readonly history: PoolKeeper;
   /** When the pool opened: what `openedAt` answers. */
   opened: bigint | null;
   /** The pool's transactions by day: what `activity` answers. */
@@ -262,12 +256,14 @@ export function serviceSettings(world: ServiceWorld): ServiceSettings {
       network: "a test network",
     },
     calendar: { reminderMs: 6 * 3_600_000, eventMs: 15 * 60_000 },
+    prices: { updateMinutes: 20, updateChoices: [20, 40] },
     history: {
       maxPages: 3,
       statsWaitMs: 5_000,
       emptyRun: 1,
       cacheMs: 60_000,
       transactionsKept: 50,
+      browser: { characters: 100_000 },
     },
   };
 }
@@ -288,6 +284,18 @@ export function pastReadsOf(
     tip: chain.tip,
     reach: () => Promise.resolve(),
   };
+}
+
+/**
+ * One list of providers of the past, which every person shares whatever
+ * they set, and which is never let go.
+ *
+ * @param past - The reads through it.
+ * @returns The list, as the service uses it.
+ */
+export function oneList(past: PastReads): ServiceDeps["lists"] {
+  const reads: EndingReads = { ...past, ended: new AbortController().signal };
+  return { use: async (_own, work) => work(reads) };
 }
 
 /** A service over a world, with what a test reads and changes. */
@@ -311,6 +319,8 @@ export interface ServiceHarness {
   readonly trouble: Array<string>;
   /** The prices the service hands on; a test may add to them. */
   readonly prices: Record<string, PriceView>;
+  /** How old a price could be each time the prices were asked, in ms. */
+  readonly priceAges: ReadonlyArray<number>;
 }
 
 /** What a harness is made with, in place of its own. */
@@ -320,10 +330,12 @@ export interface HarnessOptions {
   /** The chain client; the world's own when omitted. */
   readonly chain?: ChainClient;
   /**
-   * The reads of the chain's past; those of the chain client, which
-   * has always caught up, when omitted.
+   * The reads of the chain's past, which every person shares; those of
+   * the chain client, which has always caught up, when omitted.
    */
   readonly past?: PastReads;
+  /** The lists of the past's providers, in place of the one above. */
+  readonly lists?: ServiceDeps["lists"];
   /** The record of transactions; a stand-in when omitted. */
   readonly tracker?: TxTracker;
   /** The clock; a new one when omitted. */
@@ -331,10 +343,11 @@ export interface HarnessOptions {
   /** The name of a share; `size of 0.25` for a quarter when omitted. */
   readonly nameOf?: (fraction: number) => string;
   /**
-   * The keeper of the pool's past; a stand-in when omitted. A test
-   * hands in the app's own to have the pool's past read from the world.
+   * Opens the keeper of the pool's past for one list; a stand-in that
+   * every list shares when omitted. A test hands in the app's own to
+   * have the pool's past read from the world.
    */
-  readonly history?: ServiceDeps["history"];
+  readonly poolHistoryOf?: ServiceDeps["poolHistoryOf"];
 }
 
 /**
@@ -356,16 +369,22 @@ export function serviceHarness(
   const logs: Array<string> = [];
   const trouble: Array<string> = [];
   const prices: Record<string, PriceView> = {};
+  const priceAges: Array<number> = [];
   const chain = options.chain ?? world.chain.client;
   const service = createStakingService({
     chain,
-    past: options.past ?? pastReadsOf(chain),
+    lists: options.lists ?? oneList(options.past ?? pastReadsOf(chain)),
+    poolHistoryOf: options.poolHistoryOf ?? (() => history.history),
     settings: options.settings ?? serviceSettings(world),
     creatures: creatures.creatures,
     tracker: options.tracker ?? tracker.tracker,
     explain: failureExplainer(world.pool.program),
-    prices: { known: () => prices },
-    history: options.history ?? history.history,
+    prices: {
+      known: (maxAgeMs) => {
+        priceAges.push(maxAgeMs);
+        return prices;
+      },
+    },
     kept: keptChecker(),
     log: logInto(logs, trouble),
     now: clock.clock.now,
@@ -379,6 +398,7 @@ export function serviceHarness(
     logs,
     trouble,
     prices,
+    priceAges,
   };
 }
 

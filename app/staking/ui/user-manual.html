@@ -59,10 +59,11 @@
         </li>
       </ul>
       <p>
-        The app has two parts. A small program runs in a terminal window on your
-        computer. It reads the Solana network, prepares each transaction, and
-        sends it once your wallet has signed it. The page in your browser shows
-        what that program says. The program listens on your own computer only.
+        The app has two parts. Its server, a small program, runs in a terminal
+        window on your computer. It reads the Solana network, prepares each
+        transaction, and sends it once your wallet has signed it. The part in
+        your web browser, the client, shows what the server says, and keeps what
+        you set. The server listens on your own computer only.
       </p>
       <p>The app stakes, and that is all it does:</p>
       <ul>
@@ -84,7 +85,13 @@
           It gives no advice, and it promises nothing about rewards or prices.
         </li>
       </ul>
-      <p>It runs only as a download: there is no hosted copy.</p>
+      <p>
+        The app is easily either self-hosted, or alternatively, hosted on the
+        Internet as a public app. This manual describes a copy that you run on
+        your own computer. This project hosts no copy itself. If you use one
+        that someone else runs, read
+        <a href="#hosted">If someone else hosts the app</a> first.
+      </p>
       <p class="gofurs-callout">
         Staking locks your tokens. Until a stake's lock-up ends, the staking
         program does not return them. A transaction on a public blockchain
@@ -295,6 +302,7 @@
               <li><a href="#help-rpc">Network Connection</a></li>
               <li><a href="#help-history-providers">History Providers</a></li>
               <li><a href="#help-stored-history">Stored History</a></li>
+              <li><a href="#help-local-settings">Clear Local Settings</a></li>
               <li><a href="#help-price-updates">USD price updates</a></li>
               <li><a href="#help-updates">Check for Updates</a></li>
             </ul>
@@ -658,6 +666,7 @@
                 <a href="#safety-program">The risks of the staking program</a>
               </li>
               <li><a href="#safety-phishing">Phishing and look-alikes</a></li>
+              <li><a href="#hosted">If someone else hosts the app</a></li>
               <li><a href="#safety-computer">Your computer</a></li>
               <li><a href="#safety-privacy">What others can see</a></li>
             </ul>
@@ -678,7 +687,7 @@
               </li>
               <li>
                 <a href="#trouble-not-answering"
-                  >The app on this computer is not answering</a
+                  >The app's server is not answering</a
                 >
               </li>
               <li>
@@ -738,7 +747,7 @@
               </li>
               <li>
                 <a href="#trouble-stored"
-                  >The history is not stored in the browser</a
+                  >The browser does not store the history or a setting</a
                 >
               </li>
               <li>
@@ -833,9 +842,13 @@
         To remove the app:
         <code>npm uninstall --global gofurs-del-sol-staking-fun</code>, with
         <code>sudo</code> in front on Linux. npm removes the app alone. The icon
-        stays, and so do what you chose in the Settings menu and the logs, for
-        you to delete. <a href="#settings-files">Changing a setting</a> and
-        <a href="#trouble-logs">Where the app's logs are</a> name their folders.
+        stays, and so do the logs, for you to delete:
+        <a href="#trouble-logs">Where the app's logs are</a> names their folder.
+        What you set in the Settings menu, and the stored history, are in your
+        browser. Delete them there before you remove the app, under
+        <em>Settings</em>, with <em>Clear Local Settings</em> and
+        <em>Stored History</em>; or afterward, in the browser's own settings,
+        under the data of the app's address.
       </p>
       <p>
         Anyone who wants to read or change the code can install from source
@@ -893,9 +906,11 @@
       </ol>
       <p>
         An update leaves your own settings alone: the files you wrote, and what
-        you chose in the Settings menu. If a newer version does not accept one
-        of them, it stops at the start with a line that names the file: see
-        <a href="#trouble-settings">A setting stops the start</a>.
+        you set in the Settings menu, which your browser keeps. If a newer
+        version does not accept one of the files, it stops at the start with a
+        line that names it: see
+        <a href="#trouble-settings">A setting stops the start</a>. A choice in
+        the Settings menu that a newer version does not know counts as not set.
       </p>
 
       <h3 id="start">Start and stop</h3>
@@ -968,10 +983,9 @@
           <tr>
             <th scope="row"><code>--data &lt;folder&gt;</code></th>
             <td>
-              Keeps all that the app writes in this folder, instead of the usual
-              ones: what you choose in the app's Settings menu (see
-              <a href="#settings-files">Changing a setting</a>), and the logs,
-              in its folder <code>logs</code>.
+              Keeps all that the app's server writes in this folder, instead of
+              the usual ones: the note that it runs, and the logs, in its folder
+              <code>logs</code>.
             </td>
           </tr>
           <tr>
@@ -1012,6 +1026,25 @@
         <code>--data</code> gives it a folder of its own, and
         <code>--port</code> a port of its own.
       </p>
+      <p>
+        While the app runs, it keeps a note of that, <code>running.json</code>:
+        its process, its address, and since when. By that note a second start
+        finds the copy that runs. The app removes it as it stops. It is in this
+        folder, or in the one that <code>--data</code> names:
+      </p>
+      <ul>
+        <li>
+          on Linux, <code>~/.local/share/gofurs-del-sol-staking-fun</code>;
+        </li>
+        <li>
+          on macOS,
+          <code>~/Library/Application Support/gofurs-del-sol-staking-fun</code>;
+        </li>
+        <li>
+          on Windows,
+          <code>%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Data</code>.
+        </li>
+      </ul>
 
       <h3 id="the-disclosure">The Disclosure</h3>
       <p>
@@ -1081,8 +1114,10 @@
 
       <h3 id="settings-files">Changing a setting</h3>
       <p>
-        The app works as installed. Two things you can change in the app itself,
-        in its Settings menu, and a change there holds at once:
+        The app works as installed. Its initial settings are in files that its
+        server reads, and come to your browser with the app. Two things you can
+        set in the app itself, in its Settings menu, and a change there holds at
+        once:
       </p>
       <ul>
         <li>
@@ -1095,54 +1130,11 @@
         </li>
       </ul>
       <p>
-        The app keeps those two on this computer, in a file of its own named
-        <code>settings.json</code>. It can hold your key to a service, so the
-        app lets only your own account on this computer read it. Share it with
-        no one.
-      </p>
-      <table>
-        <caption>
-          Where the app keeps <code>settings.json</code>, unless
-          <code>--data</code> names another folder when you start it
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">The app</th>
-            <th scope="col">The folder</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th scope="row">Installed from npm, on Linux</th>
-            <td><code>~/.local/share/gofurs-del-sol-staking-fun</code></td>
-          </tr>
-          <tr>
-            <th scope="row">Installed from npm, on macOS</th>
-            <td>
-              <code
-                >~/Library/Application Support/gofurs-del-sol-staking-fun</code
-              >
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">Installed from npm, on Windows</th>
-            <td>
-              <code>%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Data</code>
-            </td>
-          </tr>
-          <tr>
-            <th scope="row">From source</th>
-            <td><code>app-data</code>, in the project's folder</td>
-          </tr>
-        </tbody>
-      </table>
-      <p>
-        While the app runs, it also keeps a note of that,
-        <code>running.json</code>: its process, its address, and since when. By
-        that note a second start finds the copy that runs. It is in the folder
-        that the table gives for an installed app, for one from source too, or
-        in the folder that <code>--data</code> names. The app removes it as it
-        stops.
+        What you set there takes precedence over the initial settings. Your
+        browser keeps it, in its local storage, and nothing else does. So each
+        browser has settings of its own. <em>Settings</em>, then
+        <em>Clear Local Settings</em>, clears them, and the initial settings
+        hold again: see <a href="#help-local-settings">Clear Local Settings</a>.
       </p>
       <p>
         Every other setting is in a file in the app's
@@ -1197,9 +1189,9 @@
               The staking program, the pool and the token; the pool's first two
               transactions, which a history provider must hold
               (<code>firstTransactions</code>); the names shown for each token;
-              the burn addresses; how many stake numbers are looked
-              up for a wallet, which is 64 (<code>receiptSlots</code>) and can
-              be at most 80; names for well-known holders; and the
+              the burn addresses; how many stake numbers are looked up for a
+              wallet, which is 64 (<code>receiptSlots</code>) and can be at most
+              80; names for well-known holders; and the
               <em>Buy Gofurs del Sol</em> link (<code>buy</code>).
             </td>
           </tr>
@@ -1239,8 +1231,8 @@
             <th scope="row"><code>prices.json</code></th>
             <td>
               How the app learns a token's price in US dollars: how often it
-              asks, which is every 10 minutes (<code>updateMinutes</code>) until
-              you pick another of the choices in the Settings menu
+              asks, which is every 10 minutes (<code>updateMinutes</code>)
+              unless you pick another of the choices in the Settings menu
               (<code>updateChoices</code>); which of a token's pools are asked;
               and how old a price may be, which is 30 days
               (<code>maxAgeDays</code>).
@@ -1265,11 +1257,13 @@
               How long the figures of Stats wait for that read: 10 seconds
               (<code>statsWaitSeconds</code>). How long a wallet's past is kept
               before it is read again: 10 minutes (<code>cacheMinutes</code>).
-              What the page stores of the past in the browser, under
-              <code>browser</code>: the past stakes of 20 wallets
+              For how many people's own lists of history providers the app holds
+              what it read of the past at once: 8 (<code>listsKept</code>), the
+              lists used last. What the app stores of the past in the browser,
+              under <code>browser</code>: the past stakes of 20 wallets
               (<code>wallets</code>), in 2,000,000 characters at most
-              (<code>characters</code>). At 0 the page stores nothing, and
-              removes what it stored before.
+              (<code>characters</code>). At 0 the app stores nothing, removes
+              what it stored before, and takes nothing that a browser stored.
             </td>
           </tr>
           <tr>
@@ -1323,9 +1317,10 @@
       <p>
         Your file is laid over the default. A group of settings merges setting
         by setting. A list replaces the whole list. <code>null</code> clears a
-        value. The app reads its settings when it starts, so restart it after a
-        change. A file that cannot be read, or that holds a value the app does
-        not accept, stops the start with a line that names the file.
+        value. The app reads its settings when it starts. So restart it after a
+        change, and reload it in your browser. A file that cannot be read, or
+        that holds a value the app does not accept, stops the start with a line
+        that names the file.
       </p>
       <p class="gofurs-callout">
         A setting can point the app at another network endpoint, another pool or
@@ -3507,6 +3502,12 @@
           much room it takes, and a button that deletes it. See
           <a href="#help-stored-history">Stored History</a>.
         </dd>
+        <dt>Clear Local Settings</dt>
+        <dd>
+          What you set in this menu, as this browser keeps it, and a button that
+          clears it. The app's initial settings then hold again. See
+          <a href="#help-local-settings">Clear Local Settings</a>.
+        </dd>
         <dt>Disclosure</dt>
         <dd>The Disclosure, to read again.</dd>
         <dt>USD price updates</dt>
@@ -4787,8 +4788,8 @@
           <dt>Down</dt>
           <dd>
             It was out of reach or unwell when the app last asked it: in a
-            check, or before the app moved on to another endpoint. The line
-            says what was found wrong.
+            check, or before the app moved on to another endpoint. The line says
+            what was found wrong.
           </dd>
           <dt>Left out</dt>
           <dd>It serves another network, and is never used.</dd>
@@ -4812,8 +4813,7 @@
         <p>
           The network's past is read from a list of its own, which you can
           change in the app: see
-          <a href="user-manual.html#help-history-providers"
-            >History Providers</a
+          <a href="user-manual.html#help-history-providers">History Providers</a
           >.
         </p>
       </section>
@@ -4873,10 +4873,10 @@
         <p>
           The app checks a provider before it adds it, and a key before it saves
           it. The provider must be on Solana Mainnet, be up to date, and keep
-          the pool's whole past, back to its first transaction, with the time
-          of that transaction and what it did. Of the 1,000 transactions that
-          the app asks for at a time, it must list 500 or more. If it does not,
-          the app says what is wrong, and changes nothing.
+          the pool's whole past, back to its first transaction, with the time of
+          that transaction and what it did. Of the 1,000 transactions that the
+          app asks for at a time, it must list 500 or more. If it does not, the
+          app says what is wrong, and changes nothing.
         </p>
         <ul>
           <li>
@@ -4901,10 +4901,23 @@
             in this app.</strong
           >
           A provider's key only lets you use its service, and can move no
-          tokens. The app saves your list and your keys on this computer, in a
-          file that only your own account can read, and never in the browser.
-          The page shows a provider by its name, and never shows a key again.
-          See <a href="user-manual.html#settings-files">Changing a setting</a>.
+          tokens.
+        </p>
+        <p>
+          <strong>Where your list and your keys are:</strong> in this browser's
+          local storage, and nowhere else. The app sends them to its server with
+          each request that needs the network's past. The server holds them in
+          its memory while they are in use, and never writes a key down. The app
+          shows a provider by its name, and never shows a key again. Whoever can
+          use this browser can read what it stores, and so can a browser
+          extension that you allowed to read every website. So use a key that
+          you can replace at the service. <em>Remove key</em> deletes one, and
+          <a href="user-manual.html#help-local-settings"
+            >Clear Local Settings</a
+          >
+          all of them. On a copy of the app that someone else hosts, its host
+          can read your keys too: see
+          <a href="user-manual.html#hosted">If someone else hosts the app</a>.
         </p>
       </section>
 
@@ -4949,18 +4962,17 @@
         <p>
           The page stores the history once a read of the past is over, and never
           part of the way through one. Before each read it hands what is stored
-          to the app on this computer. The app checks it, and passes over what
-          does not fit the network, the pool or the wallet: that part is read
-          from the network instead. A later read adds to what is stored. When a
+          to the app's server. The server checks it, and passes over what does
+          not fit the network, the pool or the wallet: that part is read from
+          the network instead. A later read adds to what is stored. When a
           provider could not answer such a read in full, what was stored before
           stays.
         </p>
         <p>
           All of it is public, and anyone can read it on the network. It holds
           no key and no seed phrase. It does show which wallets were connected
-          here, to anyone who can use this browser on this computer. It stays on
-          this computer: the page sends it nowhere but to the app that runs
-          here.
+          here, to anyone who can use this browser on this computer. The page
+          sends it nowhere but to the app's own server.
         </p>
         <p>
           <strong>Delete stored history</strong> removes all of it. You lose
@@ -4977,7 +4989,8 @@
         </p>
         <p>
           To store nothing at any time, set <code>characters</code> to 0: the
-          page then also removes what it stored before. See
+          page then also removes what it stored before, and the app's server
+          takes nothing that a browser stored. See
           <a href="user-manual.html#settings-files">Changing a setting</a>.
         </p>
         <p>
@@ -4990,7 +5003,8 @@
           Continue counts as a click, so each visit starts the seven days again.
           After you choose Continue, the page also asks Safari to keep what it
           stores, and Safari alone decides whether it does. No other browser
-          shows the notice.
+          shows the notice. All of that holds for what you set in the Settings
+          menu as well, which is stored in the same place.
         </p>
         <ul>
           <li>
@@ -5010,14 +5024,95 @@
             the network once, and stores it anew.
           </li>
           <li>
+            What you set in the Settings menu is no part of the history, and has
+            a dialog of its own:
+            <a href="user-manual.html#help-local-settings"
+              >Clear Local Settings</a
+            >.
+          </li>
+          <li>
             If the browser has no room, or does not let the page store data, the
             app works as before, and reads the past from the network at each
             visit: see
             <a href="user-manual.html#trouble-stored"
-              >The history is not stored in the browser</a
+              >The browser does not store the history or a setting</a
             >.
           </li>
         </ul>
+      </section>
+
+      <section id="help-local-settings" data-help="local-settings">
+        <h3>Clear Local Settings</h3>
+        <p>
+          The app starts with initial settings, which come with it. What you set
+          in its Settings menu takes precedence over them: how often the prices
+          in US dollars are updated, and a list of history providers of your
+          own, with your keys to them. This dialog says what is set, and clears
+          it.
+        </p>
+        <p>
+          Only this browser keeps what you set, in its local storage: a small
+          store that a browser gives each site, and keeps after the page is
+          closed. The app sends it to its server with each request whose answer
+          goes by it. The server writes none of it down.
+        </p>
+        <dl>
+          <dt>Not set</dt>
+          <dd>
+            The app's initial setting holds. It can change with a newer version
+            of the app, or when whoever runs the app changes its settings files.
+          </dd>
+          <dt>Set</dt>
+          <dd>Your own choice holds, until you change it or clear it.</dd>
+          <dt>Set to a choice the app no longer offers</dt>
+          <dd>
+            The app's choices have changed since you picked. The initial setting
+            holds until you pick again.
+          </dd>
+        </dl>
+        <p>
+          <strong>Clear local settings</strong> removes all of it from this
+          browser at once, your keys included. The initial settings then hold
+          again in every open tab of the app. Your stakes are on the network,
+          and nothing about them changes. The stored history stays: it has a
+          dialog of its own,
+          <a href="user-manual.html#help-stored-history">Stored History</a>. To
+          take out one provider or one key alone, use
+          <a href="user-manual.html#help-history-providers">History Providers</a
+          >.
+        </p>
+        <p>
+          <strong>Who can read it:</strong> whoever can use this browser on this
+          computer, and a browser extension that you allowed to read every
+          website. A key to a history provider can move no tokens, but with it
+          others can use that service on your account. On a computer you share,
+          clear your settings when you are done.
+        </p>
+        <ul>
+          <li>
+            Each browser, and each profile of a browser, keeps settings of its
+            own. In a private window, a browser keeps them only until the window
+            is closed.
+          </li>
+          <li>
+            They belong to the app's address. On another port, or under another
+            name of this computer, such as <code>localhost</code>, the app
+            starts with its initial settings.
+          </li>
+          <li>
+            A browser may delete what a site stores. Safari does so once seven
+            days of use have passed in which you did not click, tap or type on
+            the site. The initial settings then hold until you set yours again.
+          </li>
+          <li>
+            If the browser does not let the app store a setting, the setting
+            holds until the tab is closed, and the app says so.
+          </li>
+        </ul>
+        <p>
+          Which settings are in files instead, and how to change those:
+          <a href="user-manual.html#settings-files">Changing a setting</a>.
+        </p>
       </section>
 
       <section id="help-price-updates" data-help="price-updates">
@@ -5029,9 +5124,12 @@
           holds now.
         </p>
         <p>
-          Your choice holds at once, for every open tab of the app. The app
-          keeps it on this computer, so it still holds the next time you start
-          the app.
+          Your choice holds at once, in every open tab of the app in this
+          browser. The browser keeps it, so it still holds at your next visit.
+          <a href="user-manual.html#help-local-settings"
+            >Clear Local Settings</a
+          >
+          takes it back.
         </p>
         <p>
           The app asks only while its page is open, and once when the app
@@ -5871,11 +5969,13 @@
         Does the app store anything in my browser?
       </h4>
       <p>
-        Yes, for faster loading: a part of the network's public past, and the
-        past stakes of the wallets you connected. It holds no key of any kind,
-        it stays on this computer, and you can delete it under Settings, Stored
-        History.
-        More: <a href="#help-stored-history">Stored History</a>.
+        Yes, two things. For faster loading, it stores a part of the network's
+        public past, and the past stakes of the wallets you connected. And it
+        stores what you set in the Settings menu, with any key to a history
+        provider that you gave it. Neither ever holds a wallet's private key or
+        a seed phrase. You can delete each in the Settings menu. More:
+        <a href="#help-stored-history">Stored History</a> and
+        <a href="#help-local-settings">Clear Local Settings</a>.
       </p>
 
       <h4 id="faq-control-public">Can others see my stakes?</h4>
@@ -6006,11 +6106,13 @@
       <h3 id="safety-phishing">Phishing and look-alikes</h3>
       <ul>
         <li>
-          <strong>There is no hosted copy of this app.</strong> It runs on your
-          own computer, at an address that begins <code>http://127.0.0.1</code>.
-          A website that offers to connect your wallet under this app's name is
-          not this app. The project's own website publishes this manual and the
-          Disclosure, to be read. It is not the app.
+          <strong>This project hosts no copy of the app.</strong> Its own
+          website publishes this manual and the Disclosure, to be read. It is
+          not the app. A copy that you run yourself has an address that begins
+          <code>http://127.0.0.1</code>. A website that offers to connect your
+          wallet under this app's name is run by someone else, and may have been
+          made to steal from you: see
+          <a href="#hosted">If someone else hosts the app</a>.
         </li>
         <li>
           Install the app only by its exact name,
@@ -6038,6 +6140,50 @@
         </li>
       </ul>
 
+      <h3 id="hosted">If someone else hosts the app</h3>
+      <p>
+        Anyone can host the app on the Internet as a public app. Whoever does
+        then runs the app's server, not you. That changes the following:
+      </p>
+      <ul>
+        <li>
+          <strong>You rely on the host.</strong> A host can change the app: what
+          it shows you, and what it asks your wallet to sign. Your wallet's own
+          screen is then your only check: see
+          <a href="#safety-check">Check each transaction in your wallet</a>. If
+          you do not know who hosts a copy, do not connect a wallet to it. Run a
+          copy of your own instead.
+        </li>
+        <li>
+          <strong>The host can see</strong> your IP address, the address of the
+          wallet you connect, each transaction the app prepares and sends for
+          you, and your keys to history providers, if you give the app any. The
+          network endpoints and the price service see the host's IP address in
+          place of yours.
+        </li>
+        <li>
+          <strong>What you set stays in your own browser</strong>, kept for that
+          website's address, and so does the stored history. The app's server
+          keeps no account and no settings of anyone.
+        </li>
+        <li>
+          <strong>The rest is up to the host:</strong> installing and updating
+          the app, its settings files, its logs, and when it is there at all.
+          Where this manual says "this computer" of the app's server, it is the
+          host's computer.
+        </li>
+      </ul>
+      <p>
+        To host the app yourself, see "Hosting" in the project's
+        <a
+          href="https://github.com/nottoseethesun/gofurs-del-sol-staking-fun#hosting"
+          target="_blank"
+          rel="noopener noreferrer"
+          >README</a
+        >, and what the <a href="disclosure.html">Disclosure</a> says of the
+        operator.
+      </p>
+
       <h3 id="safety-computer">Your computer</h3>
       <ul>
         <li>
@@ -6046,10 +6192,10 @@
           they are.
         </li>
         <li>
-          The app listens on this computer only. Nothing outside this computer
-          can reach it. It answers only requests addressed to this computer. A
-          request to prepare a transaction, or to send a signed one, is taken
-          only from the app's own page.
+          A copy that you run listens on this computer only. Nothing outside
+          this computer can reach it. It answers only requests addressed to this
+          computer. A request to prepare a transaction, or to send a signed one,
+          is taken only from the app's own page.
         </li>
         <li>
           The page loads its script, its styles and its images from this
@@ -6108,13 +6254,13 @@
           can see which wallets were connected here, and their past stakes. For
           faster loading, the page stores them in the browser's local storage,
           where they stay until you delete them: see
-          <a href="#help-stored-history">Stored History</a>.
+          <a href="#help-stored-history">Stored History</a>. What you set in the
+          Settings menu is stored there too, and your keys to history providers
+          with it: see <a href="#help-local-settings">Clear Local Settings</a>.
         </li>
         <li>
-          <strong>Anyone who can use your account on this computer</strong> can
-          read what you chose in the app's Settings menu, and your keys to
-          history providers with it: see
-          <a href="#settings-files">Changing a setting</a>.
+          <strong>A browser extension</strong> that you allowed to read every
+          website can read all of that as well.
         </li>
         <li>
           <strong>Everyone</strong> can read your stakes, claims and unstakes on
@@ -6146,8 +6292,9 @@
       </p>
       <table>
         <caption>
-          The folder of the app's logs, unless <code>--log-file</code> names
-          another place when you start it
+          The folder of the app's logs, unless
+          <code>--log-file</code>
+          names another place when you start it
         </caption>
         <thead>
           <tr>
@@ -6263,9 +6410,7 @@
       </p>
       <ul>
         <li>
-          <strong
-            >A line says "the browser did not open by itself".</strong
-          >
+          <strong>A line says "the browser did not open by itself".</strong>
           The app runs. Open the address that the line names, in the browser
           that has your wallet.
         </li>
@@ -6282,9 +6427,9 @@
 
       <h3 id="trouble-runs-already">The app runs already</h3>
       <p>
-        One copy of the app runs at a time. Two would write what you choose in
-        the Settings menu over each other. So a start that finds a copy running
-        says "Gofurs del Sol Staking Fun runs already", with that copy's
+        One copy of the app runs at a time. Two would ask the network for the
+        same things, and one serves every tab. So a start that finds a copy
+        running says "Gofurs del Sol Staking Fun runs already", with that copy's
         address, in its window and in the app's log. Then it ends, and leaves
         that copy as it is. Nothing is wrong: open the address, or open the
         icon, which opens the page by itself.
@@ -6352,11 +6497,8 @@
         <code>staking.json</code>.
       </p>
       <p>
-        A line that names <code>settings.json</code> means the file in which the
-        app keeps what you chose in its Settings menu. The line says what is
-        wrong with it, and where it is. Correct it, or delete it. Without it the
-        app starts with the history providers and the price updates it comes
-        with, and any key you gave has to be entered again.
+        What you set in the app's Settings menu never stops the start: your
+        browser keeps it, not a file.
       </p>
 
       <h3 id="trouble-not-built">The page is not built</h3>
@@ -6448,15 +6590,14 @@
         <a href="#trouble-history">The network's past is not read</a>.
       </p>
 
-      <h3 id="trouble-not-answering">
-        The app on this computer is not answering
-      </h3>
+      <h3 id="trouble-not-answering">The app's server is not answering</h3>
       <p>
-        The page says: "The app on this computer is not answering. Check that
-        the window it runs in is still open, and start the app again if it is
-        not. Then try again." The page talks to the program in that window. If
-        the window was closed or the program was stopped,
-        <a href="#start">start the app</a> again and reload the page.
+        The page says: "The app's server is not answering. If you run it on this
+        computer, check that the window it runs in is still open, and start the
+        app again if it is not. Then try again." If the window was closed or the
+        server was stopped, <a href="#start">start the app</a> again and reload
+        the page. On a copy that someone else hosts, wait a while, then reload
+        the page.
       </p>
       <p>
         "This server answers only on this machine." means the page was opened by
@@ -6981,12 +7122,16 @@
         <a href="#help-history-providers">History Providers</a>.
       </p>
 
-      <h3 id="trouble-stored">The history is not stored in the browser</h3>
+      <h3 id="trouble-stored">
+        The browser does not store the history or a setting
+      </h3>
       <p>
         For faster loading, the page stores a part of the network's past in the
         browser: see <a href="#help-stored-history">Stored History</a>. The app
         does not need it. Without it, the past is read from the network at each
-        visit, which takes longer.
+        visit, which takes longer. What you set in the Settings menu is stored
+        in the same place: see
+        <a href="#help-local-settings">Clear Local Settings</a>.
       </p>
       <ul>
         <li>
@@ -7026,6 +7171,24 @@
           was open meanwhile takes the history for deleted, and stores nothing
           more until you reload it.
         </li>
+        <li>
+          <strong
+            >The page says: "This browser did not let the app store that, so it
+            holds only until this tab is closed."</strong
+          >
+          You set something in the Settings menu, and it holds now. The browser
+          withholds its storage, or has no room left. Allow this site to store
+          data, or set it again at your next visit.
+        </li>
+        <li>
+          <strong
+            >What you set is gone, or the app's initial settings hold.</strong
+          >
+          What a browser stores belongs to one browser and to one address of the
+          app. So it is not there in another browser, on another port, or under
+          <code>localhost</code> in place of <code>127.0.0.1</code>. A browser
+          that empties a site's store deletes it too.
+        </li>
       </ul>
 
       <h3 id="trouble-prices">A dollar value is missing or old</h3>
@@ -7053,9 +7216,9 @@
           <strong>If the service has no price for the token</strong>, such a
           line says that it knows of no recent trade. That is so when none of
           the token's pools holds enough, or none has traded lately enough. As
-          shipped, the limits are
-          1,000 US dollars and 30 days: <code>minLiquidityUsd</code> and
-          <code>maxAgeDays</code>, in <code>prices.json</code>.
+          shipped, the limits are 1,000 US dollars and 30 days:
+          <code>minLiquidityUsd</code> and <code>maxAgeDays</code>, in
+          <code>prices.json</code>.
         </li>
         <li>
           <strong>If the price is old</strong>, the token has not traded lately

@@ -1,14 +1,14 @@
 /**
- * Tests of the routes of what a person sets in the app's Settings menu
- * (`app/staking/server/settings-routes.ts`): the providers of the
- * chain's past, and how often the prices in US dollars are asked for.
+ * Tests of the routes of the providers of the chain's past
+ * (`app/staking/server/settings-routes.ts`).
  *
- * Each read answers with what stands. Each change hands on exactly
- * what the page sent, once it fits its schema, and answers with what
- * stands from then on. A change that is refused reaches the page as
- * its sentence. The list and the frequency are fakes
- * (`tests/helpers/server-settings.ts`), with their own tests in
- * `history-providers.test.ts` and `price-frequency.test.ts`.
+ * Each request brings the person's own list along, since only their
+ * browser keeps it. A read answers with how that list stands. A change
+ * hands on exactly what the client sent, once it fits its schema, and
+ * answers with the new list: once as it is to be kept, and once as it is
+ * shown. A change that is refused reaches the client as its sentence.
+ * What makes the changes is a fake (`tests/helpers/server-settings.ts`),
+ * with its own tests in `history-providers.test.ts`.
  *
  * @module
  */
@@ -25,7 +25,8 @@ import {
   pageRead,
 } from "./helpers/http-requests.ts";
 import {
-  sampleFrequency,
+  sampleChange,
+  sampleOwn,
   sampleProviders,
   settingsWorld,
 } from "./helpers/server-settings.ts";
@@ -34,8 +35,8 @@ import {
 const KEY = "a-made-up-key";
 
 /**
- * Each change the page can ask for: its path, a body that fits, and
- * the call it makes.
+ * Each change the client can ask for: its path, a body that fits, and
+ * the call it makes, after the person's list.
  */
 const CHANGES: ReadonlyArray<
   readonly [
@@ -72,22 +73,68 @@ const CHANGES: ReadonlyArray<
 ];
 
 describe("the providers of the chain's past", () => {
-  test("are answered as they stand, in their order", async () => {
-    const world = settingsWorld();
-    const response = await world.handler(pageRead(API_PATHS.providers));
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), sampleProviders());
-    assert.deepEqual(world.calls, [{ name: "view", args: [] }]);
+  test("are answered as they stand, for the list the request brings along", async () => {
+    for (const [body, list] of [
+      [{ own: { historyProviders: sampleOwn() } }, sampleOwn()],
+      [{ own: { usdPriceMinutes: 5 } }, []],
+      [{}, []],
+    ] as const) {
+      const world = settingsWorld();
+      const response = await world.handler(
+        pageChange(API_PATHS.providers, body),
+      );
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), sampleProviders());
+      assert.deepEqual(world.calls, [{ name: "view", args: [list] }]);
+    }
   });
 
-  test("each change is handed on as it was sent, and answered with the whole list", async () => {
+  test("each change is handed on as it was sent, with the list, and answered with the new one", async () => {
     for (const [path, body, name, args] of CHANGES) {
-      const world = settingsWorld();
-      const response = await world.handler(pageChange(path, body));
-      assert.equal(response.status, 200, path);
-      assert.deepEqual(await response.json(), sampleProviders(), path);
-      assert.deepEqual(world.calls, [{ name, args }], path);
+      for (const own of [sampleOwn(), null]) {
+        const world = settingsWorld();
+        const response = await world.handler(
+          pageChange(
+            path,
+            own === null ? body : { ...body, own: { historyProviders: own } },
+          ),
+        );
+        assert.equal(response.status, 200, path);
+        assert.deepEqual(await response.json(), sampleChange(), path);
+        assert.deepEqual(
+          world.calls,
+          [{ name, args: [own ?? [], ...args] }],
+          path,
+        );
+      }
     }
+  });
+
+  test("a list that no browser of the app would send is refused, and nothing of it is repeated", async () => {
+    const world = settingsWorld();
+    const refused: ReadonlyArray<readonly [unknown, string]> = [
+      [
+        [{ name: "rpc.mine.example", url: `http://rpc.mine.example/${KEY}` }],
+        '"own/historyProviders/0/url" must be an https address.',
+      ],
+      [
+        [{ name: "The Keyed One", key: `${KEY}!` }],
+        '"own/historyProviders/0/key" must be a key to an rpc service.',
+      ],
+      [
+        [{ name: "The Keyed One", secret: KEY }],
+        'The request has a field it does not take: "secret".',
+      ],
+    ];
+    for (const [historyProviders, sentence] of refused) {
+      const response = await world.handler(
+        pageChange(API_PATHS.providers, { own: { historyProviders } }),
+      );
+      assert.equal(response.status, 400, sentence);
+      assert.equal(await errorOf(response), sentence);
+    }
+    assert.deepEqual(world.calls, []);
+    assert.equal(world.lines.join().includes(KEY), false);
   });
 
   test("a change that lacks a field, holds a stray one, or one of the wrong kind is refused, and the list is not asked", async () => {
@@ -139,7 +186,7 @@ describe("the providers of the chain's past", () => {
     assert.equal(world.lines.join().includes(KEY), false);
   });
 
-  test("a change the list refuses reaches the page as its sentence and status, and the log has the same, without the key", async () => {
+  test("a change that is refused reaches the client as its sentence and status, and the log has the same, without the key", async () => {
     const sentence = "The Keyed One cannot be used: HTTP 401.";
     const world = settingsWorld({
       providers: {
@@ -158,7 +205,7 @@ describe("the providers of the chain's past", () => {
     ]);
   });
 
-  test("a change is taken from the app's own page alone", async () => {
+  test("a change is taken from the app's own client alone", async () => {
     for (const [path, body] of CHANGES) {
       const world = settingsWorld();
       const text = JSON.stringify(body);
@@ -178,66 +225,5 @@ describe("the providers of the chain's past", () => {
       assert.equal(asRead.status, 404, path);
       assert.deepEqual(world.calls, [], path);
     }
-  });
-});
-
-describe("how often the prices are asked for", () => {
-  test("is answered with the choices", async () => {
-    const world = settingsWorld();
-    const response = await world.handler(pageRead(API_PATHS.priceFrequency));
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), sampleFrequency());
-    assert.deepEqual(world.calls, [{ name: "frequency", args: [] }]);
-  });
-
-  test("is picked by its minutes, and answered as it stands then", async () => {
-    const world = settingsWorld();
-    const response = await world.handler(
-      pageChange(API_PATHS.priceFrequency, { minutes: 45 }),
-    );
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), {
-      ...sampleFrequency(),
-      minutes: 45,
-    });
-    assert.deepEqual(world.calls, [{ name: "pick", args: [45] }]);
-  });
-
-  test("is refused when it is no whole number of minutes within a day", async () => {
-    const world = settingsWorld();
-    const refused: ReadonlyArray<readonly [unknown, string]> = [
-      [undefined, 'The request needs "minutes".'],
-      ["45", '"minutes" must be integer.'],
-      [2.5, '"minutes" must be integer.'],
-      [0, '"minutes" must be >= 1.'],
-      [1_441, '"minutes" must be <= 1440.'],
-    ];
-    for (const [minutes, sentence] of refused) {
-      const response = await world.handler(
-        pageChange(API_PATHS.priceFrequency, { minutes }),
-      );
-      assert.equal(response.status, 400, String(minutes));
-      assert.equal(await errorOf(response), sentence);
-    }
-    assert.deepEqual(world.calls, []);
-  });
-
-  test("a pick that could not be saved reaches the page as its sentence, and the log", async () => {
-    const sentence = "The setting could not be saved: no space left.";
-    const world = settingsWorld({
-      frequency: {
-        pick: async () => {
-          throw new UserError(sentence, 500);
-        },
-      },
-    });
-    const response = await world.handler(
-      pageChange(API_PATHS.priceFrequency, { minutes: 45 }),
-    );
-    assert.equal(response.status, 500);
-    assert.equal(await errorOf(response), sentence);
-    assert.deepEqual(world.lines, [
-      `[http] POST ${API_PATHS.priceFrequency}: answered 500: ${sentence}`,
-    ]);
   });
 });

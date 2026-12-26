@@ -3,12 +3,13 @@
  * chain's past from, in the order it asks them, and how a person
  * changes that list.
  *
- * The app's server keeps the list, checks each new provider and each
- * key, and decides which provider is in use
- * (`lib/rpc/history-providers.ts`). This module shows the list and
- * sends the person's changes. Every answer is the whole list as it now
- * stands, and is drawn as it comes. No answer holds a provider's
- * address or a key.
+ * The list is the person's own, and this browser keeps it
+ * (`local-settings.ts`). The app's server is sent it with each request.
+ * It checks each new provider and each key, works out the changed list,
+ * and says which provider is in use (`lib/rpc/history-providers.ts`).
+ * This module shows that, sends the person's changes, and has the
+ * browser keep the list that came of them. What is shown never has a
+ * provider's address or a key in it.
  *
  * - **The list stays current while the dialog is open.** It is read
  *   again every few seconds, since a check may have ended or a standby
@@ -17,6 +18,9 @@
  * - **One change at a time.** A check takes up to some seconds. Until
  *   it is over the buttons say that they are off (`aria-disabled`) and
  *   do nothing. They are not `disabled`, which would drop the focus.
+ * - **No tab undoes what another did.** Another tab of this browser may
+ *   change the list while a check runs. The change made here is then
+ *   let go, and the person is asked to try again.
  * - **What came of a change is said where the person looks.** What is
  *   wrong with a key or an address is told at its field. All else is
  *   told in the dialog's foot, which is always in view. Once the dialog
@@ -26,29 +30,35 @@
  *
  * @module
  */
+import type { OwnProvider } from "../../../lib/config/own-settings.ts";
 import type {
   HistoryProviderView,
   HistoryProvidersView,
+  ProvidersChange,
 } from "../../../lib/rpc/history-providers.ts";
 import {
   API_PATHS,
   type AddProviderBody,
+  type OwnBody,
   type ProviderBody,
   type ProviderKeyBody,
 } from "../../../lib/staking/api-paths.ts";
-import { ApiError, getJson, postJson } from "../../../lib/ui/api.ts";
+import { ApiError, postJson } from "../../../lib/ui/api.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import { openDialog } from "./dialogs.ts";
 import { endpointWords, showDot, type DotWords } from "./endpoint-words.ts";
+import { NOT_STORED, type LocalSettings } from "./local-settings.ts";
 import { providersLine } from "./log-lines.ts";
 import type { Notices } from "./notices.ts";
 
-/** What the dialog uses from the rest of the page. */
+/** What the dialog uses from the rest of the client. */
 export interface ProvidersDeps {
-  /** The page's notices. */
+  /** What the person set in this browser. */
+  readonly settings: Pick<LocalSettings, "along" | "set">;
+  /** The client's notices. */
   readonly notices: Pick<Notices, "show">;
   /** Called once the list has changed: the past can be read anew. */
   readonly changed: () => void;
@@ -85,6 +95,14 @@ interface Change {
   readonly field: Field | null;
 }
 
+/** What came of a read of the list, or of a change of it. */
+interface Answer {
+  /** The list as it now stands. */
+  readonly view: HistoryProvidersView;
+  /** Whether this browser stored a changed list; `null` for a read. */
+  readonly stored: boolean | null;
+}
+
 /** A field, with the line that says what is wrong with it. */
 interface Field {
   readonly input: HTMLInputElement;
@@ -110,12 +128,20 @@ const NOTICE = "history-providers";
 const NOT_READ: DotWords = {
   dot: "gofurs-dot-warning",
   says:
-    "The app on this computer did not answer, so the history providers " +
-    "are not known.",
+    "The app's server did not answer, so the history providers are not " +
+    "known.",
 };
 
 /** What is said when a change failed with no words of its own. */
 const NOT_CHANGED = "That did not work, and nothing was changed.";
+
+/** What is said when another tab changed the list during a change here. */
+const CHANGED_ELSEWHERE =
+  "The list was changed in another tab of this browser meanwhile, so " +
+  "nothing was changed here. Look at the list, and try again.";
+
+/** The status of a change that another one came before. */
+const CONFLICT = 409;
 
 /**
  * Finds the provider asked first: the first that lacks nothing.
@@ -243,6 +269,7 @@ function arrange(list: HTMLElement, items: ReadonlyArray<HTMLLIElement>): void {
  * @returns The dialog.
  */
 export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
+  const { settings } = deps;
   const dialog = byId("gofurs-providers", HTMLDialogElement);
   const gist = byId("gofurs-providers-gist", HTMLParagraphElement);
   const list = byId("gofurs-providers-list", HTMLOListElement);
@@ -346,7 +373,7 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
         path: API_PATHS.providerKey,
         body: { name, key: key.input.value },
         during: `Checking your key with ${name}. This can take some seconds.`,
-        done: () => `${name} accepted your key, and it is saved.`,
+        done: () => `${name} accepted your key.`,
         field: key,
       });
     });
@@ -357,7 +384,7 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
       change({
         path: API_PATHS.firstProvider,
         body: { name },
-        during: "Saving the new order.",
+        during: "Changing the order.",
         done: () => `${name} is now asked first.`,
         field: null,
       });
@@ -438,14 +465,48 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
     }
   };
 
-  const reader = latest<Change | null, HistoryProvidersView>({
+  /**
+   * Has this browser keep the changed list, in place of the one it was
+   * made from.
+   *
+   * @param before - What was set when the change was asked for.
+   * @param changed - The list that came of it.
+   * @returns Whether the browser stored it.
+   * @throws {ApiError} When another tab has changed the list meanwhile.
+   */
+  const keepList = (
+    before: OwnBody,
+    changed: ReadonlyArray<OwnProvider>,
+  ): boolean => {
+    const listIn = ({ own }: OwnBody): string =>
+      JSON.stringify(own?.historyProviders ?? null);
+    if (listIn(settings.along()) !== listIn(before)) {
+      throw new ApiError(CHANGED_ELSEWHERE, CONFLICT);
+    }
+    return settings.set({ historyProviders: changed }) === "kept";
+  };
+
+  const reader = latest<Change | null, Answer>({
     tag: "rpc",
     what: "the providers of the chain's past",
-    load: (asked, signal) =>
-      asked === null
-        ? getJson<HistoryProvidersView>(API_PATHS.providers, signal)
-        : postJson<HistoryProvidersView>(asked.path, asked.body, signal),
-    draw: (view, asked) => {
+    load: async (asked, signal) => {
+      const own = settings.along();
+      if (asked === null) {
+        const view = await postJson<HistoryProvidersView>(
+          API_PATHS.providers,
+          own,
+          signal,
+        );
+        return { view, stored: null };
+      }
+      const made = await postJson<ProvidersChange>(
+        asked.path,
+        { ...asked.body, ...own },
+        signal,
+      );
+      return { view: made.view, stored: keepList(own, made.own) };
+    },
+    draw: ({ view, stored }, asked) => {
       const write = asked === null ? pageLog.verbose : pageLog.info;
       write(providersLine(view));
       showGist(providersGist(view));
@@ -455,7 +516,8 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
         if (asked.field !== null) {
           asked.field.input.value = "";
         }
-        told(asked.done(view), false);
+        const done = asked.done(view);
+        told(stored === false ? `${done} ${NOT_STORED}` : done, false);
         deps.changed();
       }
       arm();

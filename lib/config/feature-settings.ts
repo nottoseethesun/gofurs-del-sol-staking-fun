@@ -11,6 +11,7 @@
  */
 import type { SchemaObject } from "ajv/dist/2020.js";
 import type { ReadConfigText } from "./load.ts";
+import { MOST_MINUTES } from "./own-settings.ts";
 import {
   HTTPS_URL,
   invalidValue,
@@ -22,11 +23,11 @@ import {
 /** How prices in US dollars are asked for and kept. */
 export interface PriceSettings {
   /**
-   * The minutes from one asking for the prices to the next, until the
+   * The minutes from one asking for the prices to the next, unless a
    * person picks others in the app.
    */
   readonly updateMinutes: number;
-  /** The minutes the person can pick from. */
+  /** The minutes a person can pick from. */
   readonly updateChoices: ReadonlyArray<number>;
   /** How many of the pools listed first are looked at. */
   readonly poolsConsidered: number;
@@ -64,11 +65,16 @@ export interface HistorySettings {
   readonly cacheMs: number;
   /** How many past transactions are kept in memory. */
   readonly transactionsKept: number;
-  /** What the page's browser keeps of the past, in its local storage. */
+  /**
+   * How many lists of providers that people set for themselves are read
+   * through at once, besides the one of `rpc.json`.
+   */
+  readonly listsKept: number;
+  /** What a browser keeps of the past, in its local storage. */
   readonly browser: BrowserKeeping;
 }
 
-/** How much of the chain's past the page's browser keeps. */
+/** How much of the chain's past a browser keeps. */
 export interface BrowserKeeping {
   /** How many wallets' pasts it keeps, the most recently seen. */
   readonly wallets: number;
@@ -95,10 +101,10 @@ export interface UpdateSettings {
  */
 export function pricesFileSchema(): SchemaObject {
   return strictObject({
-    updateMinutes: whole(1, 1_440),
+    updateMinutes: whole(1, MOST_MINUTES),
     updateChoices: {
       type: "array",
-      items: whole(1, 1_440),
+      items: whole(1, MOST_MINUTES),
       minItems: 1,
       maxItems: 6,
       uniqueItems: true,
@@ -137,6 +143,7 @@ export function historyFileSchema(): SchemaObject {
     unusedNumbersToStop: whole(1, 64),
     cacheMinutes: whole(1, 1_440),
     transactionsKept: whole(100, 100_000),
+    listsKept: whole(1, 100),
     browser: strictObject({
       wallets: whole(1, 1_000),
       characters: whole(0, 4_000_000),
@@ -229,6 +236,7 @@ export function loadHistorySettings(read: ReadConfigText): HistorySettings {
     readonly unusedNumbersToStop: number;
     readonly cacheMinutes: number;
     readonly transactionsKept: number;
+    readonly listsKept: number;
     readonly browser: BrowserKeeping;
   }>("history.json", historyFileSchema(), read);
   return {
@@ -238,6 +246,7 @@ export function loadHistorySettings(read: ReadConfigText): HistorySettings {
     emptyRun: file.unusedNumbersToStop,
     cacheMs: file.cacheMinutes * 60_000,
     transactionsKept: file.transactionsKept,
+    listsKept: file.listsKept,
     browser: file.browser,
   };
 }

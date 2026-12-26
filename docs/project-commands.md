@@ -125,7 +125,7 @@ stops it, and so does closing its window, or a SIGTERM to npm.
 | `--open`                         | Opens the page in the default browser, whether or not a copy of the app was running already  |
 | `--port <number>`                | Listens on this port, a whole number from 1024 to 65535, in place of `port` in `server.json` |
 | `--overrides <folder>`           | Reads setting overrides from this folder, in place of `config/overrides/`                    |
-| `--data <folder>`                | Keeps `settings.json` and `running.json` in this folder, and the logs in its folder `logs`   |
+| `--data <folder>`                | Keeps `running.json` in this folder, and the logs in its folder `logs`                       |
 | `--log-file [path]`              | Keeps the log in this file, and the error log beside it, in place of `logs/`                 |
 | `--delete-pre-existing-log-file` | Deletes the log of the earlier runs, once the app runs                                       |
 | `-v`, `--verbose`                | Logs each small step too: each request of the page, and each to an rpc endpoint              |
@@ -529,11 +529,11 @@ the computer: fakes stand in for the chain and the rpc endpoints
 | `spec`                                                | `logs/spec-report.txt`, and folders under the system's temp directory                                                 |
 | `test`                                                | Folders of the tests' own under the system's temp directory                                                           |
 | `test:coverage`, `test:folders-kept`                  | The same, and `coverage/report.txt`                                                                                   |
-| `npm start`                                           | `logs/`, `app-data/settings.json`, and a note that it runs, in the account's data folder                              |
+| `npm start`                                           | `logs/`, and a note that it runs, in the account's data folder                                                        |
 | `gofurs-del-sol-staking-fun`                          | The same files, in the account's own folders                                                                          |
 | `desktop-icon`, `postinstall` of a global install     | The icon, on the person's desktop, and on Linux in the applications menu                                              |
 | `test-install`                                        | A folder under the system's temp directory, and LXD containers, all removed at the end; `--keep` keeps the containers |
 | `prepare`                                             | The checkout's git configuration: `core.hooksPath`                                                                    |
 
 The other steps of the gate only read. Git ignores `app/staking/dist/`,
-`_site/`, `coverage/`, `logs/` and `app-data/`.
+`_site/`, `coverage/` and `logs/`.

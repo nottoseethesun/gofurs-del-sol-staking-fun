@@ -35,8 +35,8 @@ import type { ListedStaker, StatsView } from "../../../lib/staking/stats.ts";
 import type { TokenView } from "../../../lib/staking/view-types.ts";
 import { setVisible } from "../../../lib/ui/dom.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
 import { wordsFor, type Words } from "./chart-words.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { MISSING, countText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
 
@@ -45,7 +45,7 @@ export interface StakerListDeps {
   /** Where the list goes. */
   readonly host: Element;
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** Opens the help topic of a key, as a circled "i" does. */

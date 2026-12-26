@@ -22,6 +22,7 @@ import type {
   ReleaseCheck,
   UpdateView,
 } from "../../lib/updates/release-check.ts";
+import type { OwnSettings } from "../../lib/config/own-settings.ts";
 import { MAX_JSON_BYTES } from "../../lib/http/body.ts";
 import type { Handler } from "../../lib/http/node-adapter.ts";
 import { createPageHandler } from "../../lib/http/page-handler.ts";
@@ -52,17 +53,19 @@ const MOMENT = 1_750_000_000_000;
 const AMPLE_MS = 60_000;
 
 /**
- * The largest hand-over of the kept past the routes take, unless a
- * test says otherwise, in bytes: four times what any other body may
- * be.
+ * The most characters a browser keeps of the past, unless a test says
+ * otherwise: four times what a small body may hold.
  */
-const AMPLE_KEPT_BYTES = 4 * MAX_JSON_BYTES;
+const AMPLE_KEPT_CHARACTERS = 4 * MAX_JSON_BYTES;
 
 /** One call a route made to the service or to the tracker. */
 export interface Call {
   /** The method called, such as `overview` or `signed`. */
   readonly name: string;
-  /** What it was called with, in order. */
+  /**
+   * What it was called with, in order. What the person set comes last,
+   * and only where the request brought it along.
+   */
   readonly args: ReadonlyArray<unknown>;
 }
 
@@ -84,7 +87,7 @@ export interface Views {
   readonly calendar: CalendarFileView;
   /** The service's answer to `handKept`. */
   readonly keptTaken: KeptTakenView;
-  /** The service's answer to `kept`. */
+  /** The service's answer to `takeKept`. */
   readonly kept: KeptView;
   /** What the check for a newer release found. */
   readonly updates: UpdateView;
@@ -103,10 +106,10 @@ export interface ApiWorldOptions {
   /** How long a read of a wallet's past may take; ample when omitted. */
   readonly historyDeadlineMs?: number;
   /**
-   * The largest hand-over of the kept past, in bytes; more than any
-   * other body may be when omitted.
+   * The most characters a browser keeps of the past, and so the most a
+   * hand-over of it holds; ample when omitted.
    */
-  readonly keptBodyBytes?: number;
+  readonly keptCharacters?: number;
 }
 
 /** The API's routes over fakes, and what a test hears from them. */
@@ -136,30 +139,30 @@ export function sampleWallet(): string {
 }
 
 /**
- * What the page needs once, with values no shipped setting has.
+ * The running app, as the client asks for it once.
  *
- * @returns The app's information.
+ * @returns The app's name, its version, and the coin's mark.
  */
 export function sampleInfo(): AppInfo {
   return {
     name: "Gofurs Staking Under Test",
     version: "9.8.7",
-    network: "Solana Testnet",
-    walletChain: "solana:testnet",
-    explorer: {
-      name: "Example Explorer",
-      address: "https://explorer.example/address/{address}",
-      transaction: "https://explorer.example/tx/{signature}",
-    },
     tokenMark: "/token-logo.png",
-    tokenText: "$sample",
-    buy: { label: "Buy at Example", url: "https://buy.example/gofurs" },
-    wrappedSolMint: dummyAddress(9),
-    refreshMs: 12_345,
-    statsRefreshMs: 67_890,
-    previewDelayMs: 321,
-    lockupPresetDays: [30, 60, 120],
-    keptPast: { wallets: 4, characters: 30_000 },
+  };
+}
+
+/**
+ * What a person set, as their browser sends it along.
+ *
+ * @returns A pick for the prices, and a list of their own.
+ */
+export function sampleOwnSettings(): OwnSettings {
+  return {
+    usdPriceMinutes: 45,
+    historyProviders: [
+      { name: "rpc.mine.example", url: "https://rpc.mine.example/" },
+      { name: "The Keyed One", key: "a-made-up-key" },
+    ],
   };
 }
 
@@ -379,6 +382,21 @@ export function sampleViews(): Views {
 }
 
 /**
+ * What a call is noted with, with what the person set as the last, where
+ * there is any.
+ *
+ * @param args - The rest of what the call was made with.
+ * @param own - What the person set.
+ * @returns What is noted.
+ */
+function withOwn(
+  args: ReadonlyArray<unknown>,
+  own: OwnSettings | undefined,
+): ReadonlyArray<unknown> {
+  return own === undefined ? args : [...args, own];
+}
+
+/**
  * Builds a staking service that notes each call and answers with the
  * views, or with a test's own method.
  *
@@ -400,16 +418,16 @@ function fakeService(
     prepareUnstake: async () => views.transaction,
     stats: async () => views.stats,
     history: async () => views.history,
-    historyProgress: () => views.progress,
+    historyProgress: async () => views.progress,
     handKept: async () => views.keptTaken,
-    kept: () => views.kept,
+    takeKept: async () => views.kept,
     calendar: async () => views.calendar,
     ...own,
   };
   return {
-    overview: (wallet, fresh) => {
-      note("overview", [wallet, fresh]);
-      return answers.overview(wallet, fresh);
+    overview: (wallet, fresh, set) => {
+      note("overview", withOwn([wallet, fresh], set));
+      return answers.overview(wallet, fresh, set);
     },
     preview: (wallet, amount, lockupSeconds) => {
       note("preview", [wallet, amount, lockupSeconds]);
@@ -427,29 +445,29 @@ function fakeService(
       note("prepareUnstake", [ask, gaveUp]);
       return answers.prepareUnstake(ask, gaveUp);
     },
-    stats: (wallet, fresh) => {
-      note("stats", [wallet, fresh]);
-      return answers.stats(wallet, fresh);
+    stats: (wallet, fresh, set) => {
+      note("stats", withOwn([wallet, fresh], set));
+      return answers.stats(wallet, fresh, set);
     },
-    history: (wallet, fresh) => {
-      note("history", [wallet, fresh]);
-      return answers.history(wallet, fresh);
+    history: (wallet, fresh, set) => {
+      note("history", withOwn([wallet, fresh], set));
+      return answers.history(wallet, fresh, set);
     },
-    historyProgress: (wallet) => {
-      note("historyProgress", [wallet]);
-      return answers.historyProgress(wallet);
+    historyProgress: (wallet, set) => {
+      note("historyProgress", withOwn([wallet], set));
+      return answers.historyProgress(wallet, set);
     },
     handKept: (handed) => {
       note("handKept", [handed]);
       return answers.handKept(handed);
     },
-    kept: (wallet) => {
-      note("kept", [wallet]);
-      return answers.kept(wallet);
+    takeKept: (wallet, set) => {
+      note("takeKept", withOwn([wallet], set));
+      return answers.takeKept(wallet, set);
     },
-    calendar: (wallet, format, zone) => {
-      note("calendar", [wallet, format, zone]);
-      return answers.calendar(wallet, format, zone);
+    calendar: (wallet, format, zone, set) => {
+      note("calendar", withOwn([wallet, format, zone], set));
+      return answers.calendar(wallet, format, zone, set);
     },
   };
 }
@@ -503,7 +521,7 @@ function fakeTracker(
  * the real body checkers, behind the app's handler.
  *
  * @param options - What a test sets: methods of its own, the
- *   deadlines, and the largest hand-over of the kept past.
+ *   deadlines, and the most a browser keeps of the past.
  * @returns The routes' surroundings, and what the test hears from them.
  */
 export function apiWorld(options: ApiWorldOptions = {}): ApiWorld {
@@ -526,7 +544,7 @@ export function apiWorld(options: ApiWorldOptions = {}): ApiWorld {
     bodies: apiBodies(),
     readDeadlineMs: options.readDeadlineMs ?? AMPLE_MS,
     historyDeadlineMs: options.historyDeadlineMs ?? AMPLE_MS,
-    keptBodyBytes: options.keptBodyBytes ?? AMPLE_KEPT_BYTES,
+    keptCharacters: options.keptCharacters ?? AMPLE_KEPT_CHARACTERS,
   };
   const handler = createPageHandler({
     listen: LISTEN,

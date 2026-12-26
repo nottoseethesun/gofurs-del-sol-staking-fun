@@ -11,6 +11,9 @@
  *   stakes over time from what is held, with no read of the wallet's
  *   past.
  * - **Given to a browser.** The stored shape of what the keepers hold.
+ * - **Taken from no browser** where the settings have browsers keep
+ *   nothing. So where several people use one copy of the app, no one's
+ *   browser can tell the others a false past.
  *
  * The keepers of the pasts are stand-ins that note what they were
  * handed. The pool is the model one (`helpers/staking-model.ts`), and
@@ -116,9 +119,10 @@ interface Bench {
  *
  * @param snapshot - What a read of the pool gives; the model pool when
  *   omitted.
+ * @param takes - Whether the exchange takes what a browser hands over.
  * @returns The exchange, and what a test reads and sets.
  */
-function bench(snapshot: PoolSnapshot = modelSnapshot()): Bench {
+function bench(snapshot: PoolSnapshot = modelSnapshot(), takes = true): Bench {
   const history = fakeHistory();
   const held = new Map<string, WalletKept>();
   const offered: Array<Offered> = [];
@@ -127,6 +131,7 @@ function bench(snapshot: PoolSnapshot = modelSnapshot()): Bench {
   const logs: Array<string> = [];
   const exchange = createKeptExchange({
     checker: keptChecker(),
+    takes,
     of: sampleOf(),
     stakePool: model().stakePool,
     history: history.history,
@@ -433,6 +438,34 @@ describe("a wallet's past, handed over", () => {
     assert.deepEqual(at.read, []);
     assert.deepEqual(at.offered, []);
     assert.deepEqual(at.logs, []);
+  });
+});
+
+describe("an app that takes nothing from a browser", () => {
+  test("passes over both pasts without a word, and tells the wallet's stakes from what it holds itself", async () => {
+    const at = bench(modelSnapshot(), false);
+    const { wallet } = model();
+    const whole = { pool: storedPool(), wallet, walletPast: storedWallet() };
+    assert.deepEqual(await at.exchange.take(handedOver(whole)), {
+      history: null,
+    });
+    const own = await ownRead();
+    at.held.set(wallet, own);
+    const answer = await at.exchange.take(handedOver(whole));
+    assert.equal(answer.history?.readAt, SAMPLE_READ_AT - 5_000);
+    assert.equal(at.held.get(wallet), own);
+    assert.deepEqual(at.history.seeded, []);
+    assert.deepEqual(at.offered, []);
+    assert.deepEqual(at.logs, []);
+  });
+
+  test("still refuses a wallet that is no address", async () => {
+    const at = bench(modelSnapshot(), false);
+    await assert.rejects(
+      at.exchange.take(handedOver({ wallet: NO_ADDRESS })),
+      NOT_A_WALLET,
+    );
+    assert.deepEqual(at.read, []);
   });
 });
 

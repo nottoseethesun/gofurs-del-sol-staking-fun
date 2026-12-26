@@ -55,7 +55,11 @@
  *
  * @module
  */
-import { API_PATHS, type KeptBody } from "../../../lib/staking/api-paths.ts";
+import {
+  API_PATHS,
+  type HandKeptBody,
+  type TakeKeptBody,
+} from "../../../lib/staking/api-paths.ts";
 import {
   LAST_MOMENT,
   further,
@@ -67,12 +71,13 @@ import type {
   KeptTakenView,
   KeptView,
 } from "../../../lib/staking/view-types.ts";
-import { getJson, isAbort, logFailed, postJson } from "../../../lib/ui/api.ts";
+import { isAbort, logFailed, postJson } from "../../../lib/ui/api.ts";
 import type {
   BrowserStore,
   StoreOutcome,
 } from "../../../lib/ui/browser-store.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
+import type { LocalSettings } from "./local-settings.ts";
 
 /** The key the kept past stands under in the browser's storage. */
 export const KEPT_KEY = "gofurs-del-sol-staking:past";
@@ -179,6 +184,11 @@ export interface PastKeeperDeps {
   readonly available: boolean;
   /** How much may be kept. */
   readonly limits: KeptLimits;
+  /**
+   * What the person set. The app holds the past apart for each list of
+   * history providers, so each hand-over names the one that is set.
+   */
+  readonly settings: Pick<LocalSettings, "along">;
   /**
    * Told how each write ended: `full` when the browser had no room
    * for all of it, whether or not less of it was then kept.
@@ -514,7 +524,7 @@ export function merged(
  * @returns The keeping.
  */
 export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
-  const { store, limits } = deps;
+  const { store, limits, settings } = deps;
   const available = deps.available && limits.characters > 0;
   if (deps.available && !available) {
     store.clear();
@@ -604,11 +614,11 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
 
   const take = async (wallet: string | null): Promise<void> => {
     try {
-      const view = await getJson<KeptView>(
-        wallet === null
-          ? API_PATHS.kept
-          : `${API_PATHS.kept}?wallet=${encodeURIComponent(wallet)}`,
-      );
+      const body: TakeKeptBody = {
+        ...(wallet === null ? {} : { wallet }),
+        ...settings.along(),
+      };
+      const view = await postJson<KeptView>(API_PATHS.takeKept, body);
       /*- One step with no wait in it: the storage is read, added to
           and written. So what another tab wrote meanwhile is kept. */
       readAgain();
@@ -633,10 +643,11 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
       if (held.pool === null && wallet === null) {
         return null;
       }
-      const body: KeptBody = {
+      const body: HandKeptBody = {
         ...(held.pool === null ? {} : { pool: held.pool }),
         ...(wallet === null ? {} : { wallet }),
         ...(past === null ? {} : { walletPast: past }),
+        ...settings.along(),
       };
       try {
         pageLog.verbose(
@@ -646,7 +657,7 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
           })}`,
         );
         const taken = await postJson<KeptTakenView>(
-          API_PATHS.kept,
+          API_PATHS.handKept,
           body,
           signal,
         );

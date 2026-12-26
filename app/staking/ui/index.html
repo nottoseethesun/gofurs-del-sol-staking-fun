@@ -9,6 +9,11 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/styles.css" />
+    <!-- The settings the app starts with. The build fills them in, and so
+         does the app's server each time it serves this file. -->
+    <script type="application/json" id="gofurs-settings">
+      {}
+    </script>
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -193,12 +198,19 @@
             <button
               type="button"
               class="gofurs-menu-item"
+              id="gofurs-open-local-settings"
+            >
+              Clear Local Settings
+            </button>
+            <button
+              type="button"
+              class="gofurs-menu-item"
               id="gofurs-open-disclosure"
             >
               Disclosure
             </button>
             <!-- How often the prices are asked for: one choice of a few,
-                 made by the page from what the app offers. -->
+                 made by the client from what the app's settings offer. -->
             <div
               class="gofurs-menu-group gofurs-hidden"
               id="gofurs-price-updates"
@@ -1146,8 +1158,8 @@
         <p>
           Gofurs del Sol Staking Fun stays closed until its Disclosure is
           acknowledged. Nothing was read from your wallet and nothing was sent.
-          You may close this browser tab. To stop the app, close the window it
-          runs in, or press Ctrl+C there.
+          You may close this browser tab. If you run the app on this computer,
+          stop it by closing the window it runs in, or press Ctrl+C there.
         </p>
       </div>
       <form method="dialog" class="gofurs-dialog-foot">
@@ -1183,15 +1195,16 @@
       <div class="gofurs-dialog-body">
         <p>
           For faster loading, this web app will store historical blockchain data
-          in this browser's local storage.
+          in this browser's local storage. It will also store there what you set
+          in its Settings menu.
         </p>
         <p>
           If that is not desired, click the “Close” button on this web browser
           tab or window now.
         </p>
         <p class="gofurs-hint">
-          Nothing is stored until you choose Continue. What is stored stays on
-          this computer, and holds no key.
+          Nothing is stored until you choose Continue. What is stored never
+          holds a wallet's private key or a seed phrase.
         </p>
       </div>
       <form method="dialog" class="gofurs-dialog-foot">
@@ -1371,8 +1384,8 @@
             </div>
             <p class="gofurs-hint" id="gofurs-provider-hint">
               The full https address of a Solana rpc service, with your key in
-              it if the service gave you one. The app checks it first, then
-              puts it in front.
+              it if the service gave you one. The app checks it first, then puts
+              it in front.
             </p>
             <p
               class="gofurs-field-error"
@@ -1441,6 +1454,65 @@
       <form method="dialog" class="gofurs-dialog-foot">
         <button type="button" class="gofurs-button" id="gofurs-kept-forget">
           Delete stored history
+        </button>
+        <button
+          type="submit"
+          class="gofurs-button gofurs-button-action"
+          value="close"
+          autofocus
+        >
+          Close
+        </button>
+      </form>
+    </dialog>
+
+    <!-- ═══ Settings → Clear Local Settings ═══ -->
+    <dialog
+      class="gofurs-dialog"
+      id="gofurs-local-settings"
+      aria-labelledby="gofurs-local-settings-title"
+      closedby="any"
+    >
+      <div class="gofurs-card-head">
+        <h1 id="gofurs-local-settings-title">Clear Local Settings</h1>
+        <button
+          type="button"
+          class="gofurs-info"
+          data-help="local-settings"
+          aria-label="About the settings this browser keeps"
+        >
+          i
+        </button>
+      </div>
+      <div class="gofurs-dialog-body">
+        <p class="gofurs-hint">
+          The app starts with initial settings. What you set in the Settings
+          menu takes precedence over them, and only this browser keeps it. Clear
+          it here, and the initial settings hold again.
+        </p>
+        <dl class="gofurs-facts">
+          <div>
+            <dt>USD price updates</dt>
+            <dd id="gofurs-local-settings-prices">---</dd>
+          </div>
+          <div>
+            <dt>History providers</dt>
+            <dd id="gofurs-local-settings-providers">---</dd>
+          </div>
+        </dl>
+        <p
+          class="gofurs-status-line"
+          id="gofurs-local-settings-status"
+          role="status"
+        ></p>
+      </div>
+      <form method="dialog" class="gofurs-dialog-foot">
+        <button
+          type="button"
+          class="gofurs-button"
+          id="gofurs-local-settings-clear"
+        >
+          Clear local settings
         </button>
         <button
           type="submit"
@@ -1529,10 +1601,11 @@
         </p>
         <p id="gofurs-about-version">---</p>
         <p>
-          A page for the Gofurs del Sol staking pool that runs on your own
-          computer. It reads the pool from the Solana network, prepares each
-          transaction for your wallet to sign, and follows it until the network
-          has settled it. It charges no fee and keeps no account of you.
+          A Web app for the Gofurs del Sol staking pool, easily either
+          self-hosted, or alternatively, hosted on the Internet as a public app.
+          It reads the pool from the Solana network, prepares each transaction
+          for your wallet to sign, and follows it until the network has settled
+          it. It charges no fee and keeps no account of you.
         </p>
         <p id="gofurs-about-copyright">
           Copyright 2026 Gofurs del Sol Staking Fun Contributors
@@ -1819,11 +1892,7 @@
             Paste the key alone, or the whole address the service shows with the
             key in it.
           </p>
-          <p
-            class="gofurs-field-error"
-            data-part="key-error"
-            role="alert"
-          ></p>
+          <p class="gofurs-field-error" data-part="key-error" role="alert"></p>
           <a
             data-part="key-page"
             href="/user-manual.html"
@@ -1852,10 +1921,7 @@
           >
             <span
               ><span data-part="drop-word">Remove</span
-              ><span
-                class="gofurs-visually-hidden"
-                data-part="drop-what"
-              ></span
+              ><span class="gofurs-visually-hidden" data-part="drop-what"></span
             ></span>
           </button>
         </div>

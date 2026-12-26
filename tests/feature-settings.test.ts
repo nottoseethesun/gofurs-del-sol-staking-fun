@@ -72,6 +72,7 @@ const HISTORY_FILE = {
   unusedNumbersToStop: 64,
   cacheMinutes: 1_440,
   transactionsKept: 100,
+  listsKept: 2,
   browser: { wallets: 3, characters: 50_000 },
 };
 
@@ -87,6 +88,7 @@ const HISTORY_BOUNDS: ReadonlyArray<WholeBounds> = [
   ["unusedNumbersToStop", 1, 64],
   ["cacheMinutes", 1, 1_440],
   ["transactionsKept", 100, 100_000],
+  ["listsKept", 1, 100],
   ["browser.wallets", 1, 1_000],
   ["browser.characters", 0, 4_000_000],
 ];
@@ -342,6 +344,7 @@ describe("loadHistorySettings", () => {
       emptyRun: 2,
       cacheMs: 600_000,
       transactionsKept: 5_000,
+      listsKept: 8,
       browser: { wallets: 20, characters: 2_000_000 },
     });
   });
@@ -356,6 +359,7 @@ describe("loadHistorySettings", () => {
         emptyRun: 64,
         cacheMs: 86_400_000,
         transactionsKept: 100,
+        listsKept: 2,
         browser: { wallets: 3, characters: 50_000 },
       },
     );

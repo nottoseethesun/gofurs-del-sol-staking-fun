@@ -21,7 +21,7 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
-import type { PastKeeperDeps } from "../app/staking/ui/kept-past.ts";
+import type { OwnSettings } from "../lib/config/own-settings.ts";
 import type { HistoryView, KeptTakenView } from "../lib/staking/view-types.ts";
 import { isAbort } from "../lib/ui/api.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
@@ -31,6 +31,7 @@ import {
   keptView,
   keptWallet,
   madeUpKeeping,
+  type KeepingChanges,
   type MadeUpKeeping,
 } from "./helpers/page-kept.ts";
 import { pageLogged } from "./helpers/page-log.ts";
@@ -74,10 +75,7 @@ const NOTHING_HELD: KeptTakenView = { history: null };
  * @param changes - What the keeping uses, where a test sets it.
  * @returns The keeping and its storage.
  */
-function keeping(
-  held?: unknown,
-  changes: Partial<Pick<PastKeeperDeps, "available" | "limits">> = {},
-): MadeUpKeeping {
+function keeping(held?: unknown, changes: KeepingChanges = {}): MadeUpKeeping {
   return madeUpKeeping(held === undefined ? {} : { held }, changes);
 }
 
@@ -108,7 +106,7 @@ describe("createPastKeeper: hand", () => {
       assert.deepEqual(await keeper.hand(WALLET), HISTORY);
       assert.deepEqual(linesAndBodies(sent), [
         [
-          "POST /api/kept",
+          "POST /api/kept/hand",
           { pool: keptPool(5), wallet: WALLET, walletPast: keptWallet(2, 4) },
         ],
       ]);
@@ -124,12 +122,28 @@ describe("createPastKeeper: hand", () => {
     });
   });
 
+  test("sends along what the person set, as it stands at each hand-over", async () => {
+    let own: OwnSettings = {};
+    const { keeper } = keeping(undefined, {
+      settings: { along: () => ({ own }) },
+    });
+    await pageServed(pageAnswering(TAKEN), async (sent) => {
+      await keeper.hand(WALLET);
+      own = { historyProviders: [{ name: "A provider" }] };
+      await keeper.hand(WALLET);
+      assert.deepEqual(linesAndBodies(sent), [
+        ["POST /api/kept/hand", { wallet: WALLET, own: {} }],
+        ["POST /api/kept/hand", { wallet: WALLET, own }],
+      ]);
+    });
+  });
+
   test("hands the pool's kept past alone when no wallet is connected", async () => {
     const { keeper } = keeping(STORED);
     await pageServed(pageAnswering(NOTHING_HELD), async (sent) => {
       assert.equal(await keeper.hand(null), null);
       assert.deepEqual(linesAndBodies(sent), [
-        ["POST /api/kept", { pool: keptPool(5) }],
+        ["POST /api/kept/hand", { pool: keptPool(5) }],
       ]);
     });
   });
@@ -140,7 +154,7 @@ describe("createPastKeeper: hand", () => {
     await pageServed(pageAnswering(NOTHING_HELD), async (sent) => {
       assert.equal(await keeper.hand(stranger), null);
       assert.deepEqual(linesAndBodies(sent), [
-        ["POST /api/kept", { pool: keptPool(5), wallet: stranger }],
+        ["POST /api/kept/hand", { pool: keptPool(5), wallet: stranger }],
       ]);
     });
   });
@@ -150,7 +164,10 @@ describe("createPastKeeper: hand", () => {
     await pageServed(pageAnswering(TAKEN), async (sent) => {
       assert.deepEqual(await keeper.hand(WALLET), HISTORY);
       assert.deepEqual(linesAndBodies(sent), [
-        ["POST /api/kept", { wallet: WALLET, walletPast: keptWallet(2, 4) }],
+        [
+          "POST /api/kept/hand",
+          { wallet: WALLET, walletPast: keptWallet(2, 4) },
+        ],
       ]);
     });
   });
@@ -160,7 +177,7 @@ describe("createPastKeeper: hand", () => {
     await pageServed(pageAnswering(TAKEN), async (sent) => {
       assert.deepEqual(await keeper.hand(WALLET), HISTORY);
       assert.deepEqual(linesAndBodies(sent), [
-        ["POST /api/kept", { wallet: WALLET }],
+        ["POST /api/kept/hand", { wallet: WALLET }],
       ]);
     });
   });
@@ -183,7 +200,7 @@ describe("createPastKeeper: hand", () => {
       assert.deepEqual(sent, []);
       await keeper.hand(WALLET);
       assert.deepEqual(linesAndBodies(sent), [
-        ["POST /api/kept", { wallet: WALLET }],
+        ["POST /api/kept/hand", { wallet: WALLET }],
       ]);
     });
   });
@@ -266,7 +283,7 @@ describe("createPastKeeper: hand", () => {
       await keeper.hand(WALLET);
       assert.deepEqual(linesAndBodies(sent), [
         [
-          "POST /api/kept",
+          "POST /api/kept/hand",
           { pool: keptPool(9), wallet: WALLET, walletPast: keptWallet(2, 6) },
         ],
       ]);
@@ -281,7 +298,7 @@ describe("createPastKeeper: hand", () => {
       assert.deepEqual(sent, []);
       await keeper.hand(WALLET);
       assert.deepEqual(linesAndBodies(sent), [
-        ["POST /api/kept", { wallet: WALLET }],
+        ["POST /api/kept/hand", { wallet: WALLET }],
       ]);
     });
   });
@@ -289,9 +306,7 @@ describe("createPastKeeper: hand", () => {
 
 describe("createPastKeeper: hand, in a browser that keeps nothing", () => {
   /** Each way a browser keeps nothing. */
-  const WAYS: ReadonlyArray<
-    readonly [string, Partial<Pick<PastKeeperDeps, "available" | "limits">>]
-  > = [
+  const WAYS: ReadonlyArray<readonly [string, KeepingChanges]> = [
     ["with no storage for the page", { available: false }],
     ["with no character allowed", { limits: { wallets: 5, characters: 0 } }],
   ];
@@ -304,7 +319,7 @@ describe("createPastKeeper: hand, in a browser that keeps nothing", () => {
         assert.deepEqual(sent, []);
         assert.deepEqual(await keeper.hand(WALLET), HISTORY);
         assert.deepEqual(linesAndBodies(sent), [
-          ["POST /api/kept", { wallet: WALLET }],
+          ["POST /api/kept/hand", { wallet: WALLET }],
         ]);
       });
     });

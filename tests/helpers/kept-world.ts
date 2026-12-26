@@ -282,7 +282,7 @@ export function keptService(
   const { service, logs, trouble, tracker } = serviceHarness(world, {
     chain: heard.chain,
     clock,
-    history,
+    poolHistoryOf: () => history,
     settings: {
       ...settings,
       genesisHash: options.genesisHash ?? settings.genesisHash,

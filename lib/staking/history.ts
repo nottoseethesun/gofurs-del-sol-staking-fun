@@ -44,7 +44,7 @@ import { edgeAfter, type Edge } from "../chain/edge.ts";
 import { listNewer } from "../chain/past-list.ts";
 import { messageOf } from "../error-message.ts";
 import type { Log } from "../log/log.ts";
-import { RpcStoppedError } from "../rpc/rpc-errors.ts";
+import { PastListEndedError, RpcStoppedError } from "../rpc/rpc-errors.ts";
 import { further, type Reaching } from "./kept-join.ts";
 
 /** The part of the chain client the reads of the pool's past use. */
@@ -374,8 +374,12 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
     } catch (error) {
       failedAt = now();
       const line = `[history] could not read the pool's past: ${messageOf(error)}`;
-      if (error instanceof RpcStoppedError) {
-        /*- The app is stopping, which is no trouble. */
+      if (
+        error instanceof RpcStoppedError ||
+        error instanceof PastListEndedError
+      ) {
+        /*- The app is stopping, or the person has set another list of
+            providers. Neither is trouble. */
         deps.log.verbose(line);
       } else if (line !== said) {
         said = line;

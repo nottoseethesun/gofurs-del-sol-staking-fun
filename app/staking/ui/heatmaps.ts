@@ -42,7 +42,6 @@ import { formatShare } from "../../../lib/format-amount.ts";
 import type { HeatCell } from "../../../lib/staking/holders.ts";
 import type { HeatmapView } from "../../../lib/staking/stats.ts";
 import type { TokenView } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
 import {
   createFigure,
   legendItem,
@@ -52,6 +51,7 @@ import {
 } from "./chart-figure.ts";
 import { tooltipLook, type ChartTheme } from "./chart-theme.ts";
 import { holderName, wordsFor, type Words } from "./chart-words.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { countText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
 
@@ -60,7 +60,7 @@ export interface HeatmapsDeps {
   /** Where the maps' figures go. */
   readonly host: Element;
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** The charts' colors and font. */

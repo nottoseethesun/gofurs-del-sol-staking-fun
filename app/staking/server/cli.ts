@@ -18,12 +18,12 @@ export interface StartOptions {
   /** A folder of override files, in place of `config/overrides/`. */
   readonly overrides?: string;
   /**
-   * The folder the app keeps in what the person sets in its Settings
-   * menu, in place of its usual one (`lib/storage/app-folders.ts`).
+   * The folder for all that the app writes, in place of its usual ones
+   * (`lib/storage/app-folders.ts`).
    */
   readonly data?: string;
   /**
-   * Whether the page is opened in the computer's default browser. The
+   * Whether the app is opened in the computer's default browser. The
    * desktop icon asks for it.
    */
   readonly open?: boolean;
@@ -49,20 +49,16 @@ reach it. Ctrl+C, or closing its window, stops it.
 One copy of the app runs at a time. A start that finds one running says
 so, here and in the log, and ends.
 
-With --open, the page opens by itself in your default browser, whether
-or not the app runs already. The icon on your desktop starts the app this
-way.
+With --open, the app opens by itself in your default browser, whether
+or not a copy runs already. The icon on your desktop starts it this way.
 
 Settings come from the app's config/defaults/ folder. To change one,
 put a file of the same name, holding only what you change, in a folder
 of your own and name the folder with --overrides. The User Manual, under
 Help in the app, describes each setting.
 
-What you set in the app's own Settings menu is kept in a folder of your
-account's, in the file settings.json. It can hold your key to an rpc
-service, so only your account may read it. --data names another folder,
-which then also has the logs, in logs. A copy that has a folder and a
-port of its own can run beside another.
+What you set in the app's own Settings menu takes precedence over those.
+Your web browser keeps it, and nothing else on this computer does.
 
 What the app writes in its window is also kept in a log file, and the
 errors alone in a second one, error.log. The first lines of each start
@@ -70,7 +66,11 @@ say where both are. The first file is added to at each start. The second
 has the errors since the app last started well. --log-file names another
 place for them. With --delete-pre-existing-log-file, the first is begun
 anew, once the app runs. With --verbose, it also has each request of the
-page and each request to the chain.
+browser and each request to the chain.
+
+--data names one folder for all that the app writes: the note that it
+runs and, in logs, its log files. A copy that has a folder and a port of
+its own can run beside another.
 
 Examples:
   gofurs-del-sol-staking-fun
@@ -105,10 +105,10 @@ export function buildCommand(version: string): Command {
   return new Command(APP_PACKAGE)
     .description(
       "Gofurs del Sol Staking Fun: stake GOFURS, claim rewards and " +
-        "unstake, from a page served by this computer.",
+        "unstake, in your web browser.",
     )
     .version(version)
-    .option("--open", "open the page in your default browser")
+    .option("--open", "open the app in your default browser")
     .option("--port <number>", "listen on this port", parsePort)
     .option("--overrides <folder>", "read setting overrides from this folder")
     .option("--data <folder>", "keep all that the app writes in this folder")

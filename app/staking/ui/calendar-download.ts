@@ -18,14 +18,16 @@
 import {
   API_PATHS,
   CALENDAR_FORMATS,
+  type CalendarBody,
   type CalendarFormat,
 } from "../../../lib/staking/api-paths.ts";
 import type { CalendarFileView } from "../../../lib/staking/view-types.ts";
-import { ApiError, getJson } from "../../../lib/ui/api.ts";
+import { ApiError, postJson } from "../../../lib/ui/api.ts";
 import { byId } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import type { PastKeeper } from "./kept-past.ts";
+import type { LocalSettings } from "./local-settings.ts";
 
 /** How long the browser is given to start saving, in milliseconds. */
 const SAVE_MS = 60_000;
@@ -79,25 +81,24 @@ export function savedText(file: CalendarFileView): string {
  * reads only what is newer.
  *
  * @param keeper - The keeping of the chain's past in this browser.
+ * @param settings - What the person set in this browser.
  * @param ask - The wallet, and the file's format.
  * @param signal - Ends the call early.
  * @returns The file.
  */
 export async function askForFile(
   keeper: Pick<PastKeeper, "hand">,
+  settings: Pick<LocalSettings, "along">,
   ask: CalendarAsk,
   signal: AbortSignal,
 ): Promise<CalendarFileView> {
   await keeper.hand(ask.wallet, signal);
-  const query = new URLSearchParams({
-    wallet: ask.wallet,
-    format: ask.format,
+  const body: CalendarBody = {
+    ...ask,
     zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  });
-  return getJson<CalendarFileView>(
-    `${API_PATHS.calendar}?${query.toString()}`,
-    signal,
-  );
+    ...settings.along(),
+  };
+  return postJson<CalendarFileView>(API_PATHS.calendar, body, signal);
 }
 
 /**
@@ -105,10 +106,12 @@ export async function askForFile(
  *
  * @param wallet - The connected wallet's address; `null` when none is.
  * @param keeper - The keeping of the chain's past in this browser.
+ * @param settings - What the person set in this browser.
  */
 export function setUpCalendar(
   wallet: () => string | null,
   keeper: Pick<PastKeeper, "hand">,
+  settings: Pick<LocalSettings, "along">,
 ): void {
   const group = byId("gofurs-calendar", HTMLDivElement);
   const status = byId("gofurs-calendar-status", HTMLParagraphElement);
@@ -140,7 +143,7 @@ export function setUpCalendar(
   const reader = latest<CalendarAsk, CalendarFileView>({
     tag: "calendar",
     what: "a calendar file",
-    load: (ask, signal) => askForFile(keeper, ask, signal),
+    load: (ask, signal) => askForFile(keeper, settings, ask, signal),
     draw: (file) => {
       pageLog.info(
         `[calendar] made ${file.filename}: stakes= ${file.stakes}, ` +

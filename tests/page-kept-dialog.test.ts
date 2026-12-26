@@ -58,7 +58,7 @@ describe("keptWords", () => {
   test("says what the browser stores, why, and that it holds no key", () => {
     assert.equal(
       keptWords(factsOf(), when).about,
-      "For faster loading, this browser stores the part of the history that can no longer change: the pool's transactions counted by day, and the past stakes of the wallets you connected here. It stays on this computer, and holds no key.",
+      "For faster loading, this browser stores the part of the history that can no longer change: the pool's transactions counted by day, and the past stakes of the wallets you connected here. It holds no key.",
     );
   });
 

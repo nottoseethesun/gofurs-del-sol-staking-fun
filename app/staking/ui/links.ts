@@ -1,11 +1,11 @@
 /**
  * Links to the block explorer, which shows what the network holds of
  * an account or a transaction. Which explorer, and how its addresses
- * are written, is a setting the server passes on (`AppInfo.explorer`).
+ * are written, is a setting the server passes on (`ClientInfo.explorer`).
  *
  * @module
  */
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { elide } from "./format.ts";
 
 /**
@@ -15,7 +15,7 @@ import { elide } from "./format.ts";
  * @param address - The account's address.
  * @returns The page's address.
  */
-export function addressPage(info: AppInfo, address: string): string {
+export function addressPage(info: ClientInfo, address: string): string {
   return info.explorer.address.replace(
     "{address}",
     encodeURIComponent(address),
@@ -29,7 +29,7 @@ export function addressPage(info: AppInfo, address: string): string {
  * @param signature - The transaction's signature.
  * @returns The page's address.
  */
-export function transactionPage(info: AppInfo, signature: string): string {
+export function transactionPage(info: ClientInfo, signature: string): string {
   return info.explorer.transaction.replace(
     "{signature}",
     encodeURIComponent(signature),
@@ -47,7 +47,7 @@ export function transactionPage(info: AppInfo, signature: string): string {
  */
 export function showAddress(
   link: HTMLAnchorElement,
-  info: AppInfo,
+  info: ClientInfo,
   address: string,
   whole = false,
 ): void {
@@ -66,7 +66,7 @@ export function showAddress(
  */
 export function showTransaction(
   link: HTMLAnchorElement,
-  info: AppInfo,
+  info: ClientInfo,
   signature: string,
 ): void {
   link.href = transactionPage(info, signature);

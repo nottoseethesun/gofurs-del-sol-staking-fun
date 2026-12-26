@@ -278,10 +278,7 @@ describe("a calendar file that cannot be written", () => {
     for (const format of CALENDAR_FORMATS) {
       assert.throws(
         () => calendarFile(format, calendarInput({ zone: "Mars/Olympus" })),
-        refusal(
-          "The calendar file needs a time zone this computer knows.",
-          400,
-        ),
+        refusal("The calendar file needs a time zone the app knows.", 400),
       );
     }
   });
@@ -316,10 +313,7 @@ describe("a time zone's name", () => {
         () => {
           assertZone(zone);
         },
-        refusal(
-          "The calendar file needs a time zone this computer knows.",
-          400,
-        ),
+        refusal("The calendar file needs a time zone the app knows.", 400),
         JSON.stringify(zone),
       );
     }

@@ -87,6 +87,11 @@ export interface MadeUpKeeping {
   readonly told: ReadonlyArray<StoreOutcome>;
 }
 
+/** What a keeping uses in place of the tests' own. */
+export type KeepingChanges = Partial<
+  Pick<PastKeeperDeps, "available" | "limits" | "settings">
+>;
+
 /** How a made-up store behaves. */
 export interface MadeUpStoreOptions {
   /** What it holds at first; nothing when left out. */
@@ -249,7 +254,7 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
 /**
  * Builds a keeping of the past over a store a test already has, as a
  * page does each time it is opened: in a browser that lets the page
- * store, with {@link ROOMY_LIMITS}.
+ * store, with {@link ROOMY_LIMITS}, for a person who set nothing.
  *
  * @param browser - The store.
  * @param changes - What the keeping uses, where a test sets it.
@@ -257,13 +262,14 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
  */
 export function keepingOver(
   browser: MadeUpStore,
-  changes: Partial<Pick<PastKeeperDeps, "available" | "limits">> = {},
+  changes: KeepingChanges = {},
 ): MadeUpKeeping {
   const told: Array<StoreOutcome> = [];
   const keeper = createPastKeeper({
     store: browser.store,
     available: true,
     limits: ROOMY_LIMITS,
+    settings: { along: () => ({}) },
     wrote: (outcome) => {
       told.push(outcome);
     },
@@ -282,7 +288,7 @@ export function keepingOver(
  */
 export function madeUpKeeping(
   options: MadeUpStoreOptions = {},
-  changes: Partial<Pick<PastKeeperDeps, "available" | "limits">> = {},
+  changes: KeepingChanges = {},
 ): MadeUpKeeping {
   return keepingOver(madeUpStore(options), changes);
 }
@@ -313,10 +319,12 @@ export function appGiving(
   pool: KeptView["pool"],
   wallet: KeptView["wallet"],
 ): PageServer {
-  return ({ line }) =>
+  return ({ body }) =>
     Promise.resolve(
       pageAnswer(
-        line.includes("?wallet=") ? keptView(null, wallet) : keptView(pool),
+        typeof body === "object" && body !== null && "wallet" in body
+          ? keptView(null, wallet)
+          : keptView(pool),
       ),
     );
 }

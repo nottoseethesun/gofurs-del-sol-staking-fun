@@ -3,16 +3,18 @@
  * runs when it installs the app, and the one it runs before it packs
  * the app. It wires the command (`cli.ts`) to the check of every JSON
  * file under `config/` (`lib/config/file-schemas.ts`), to esbuild, to
- * the page's assembly (`assemble.ts`) and to the fetch of the coin's
+ * the client's assembly (`assemble.ts`) and to the fetch of the coin's
  * logo (`lib/token-logo/fetch-logo.ts`).
  *
- * The page's script, `app/staking/ui/main.ts`, is bundled with the
- * code it imports into one ES module. The page's HTML is assembled
- * from `index.html` and the parts it names. The coin's logo is fetched
- * and checked. Before a pack, the installed command,
+ * The client's script, `app/staking/ui/main.ts`, is bundled with the
+ * code it imports into one ES module. The client's HTML is assembled
+ * from `index.html` and the parts it names, and holds the settings that
+ * the files under `config/` give the client
+ * (`lib/config/client-settings.ts`). The coin's logo is fetched and
+ * checked. Before a pack, the installed command,
  * `app/staking/launcher/index.ts`, is bundled too. Each goes into
  * `app/staking/dist/`, written beside its place and then renamed into
- * it (`lib/storage/build-file.ts`). So an app serving the page
+ * it (`lib/storage/build-file.ts`). So an app that serves the client
  * meanwhile reads the old file or the new one, never half of one.
  *
  * Paths are from this file, so the build is the same from any working
@@ -25,9 +27,11 @@ import { readFile } from "node:fs/promises";
 import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { loadClientSettings } from "../../lib/config/client-settings.ts";
 import { checkConfigTree } from "../../lib/config/file-schemas.ts";
 import { loadLogoSettings } from "../../lib/config/logo-settings.ts";
 import { readConfigText } from "../../lib/config/read-config.ts";
+import { withSettings } from "../../lib/config/settings-block.ts";
 import { loadStakingSettings } from "../../lib/config/staking-settings.ts";
 import { writeLine } from "../../lib/log/log-line.ts";
 import { readIfPresent, writeBuilt } from "../../lib/storage/build-file.ts";
@@ -39,7 +43,7 @@ import { ConfigBrokenError, buildCommand } from "./cli.ts";
 /** The project's folder. */
 const PROJECT = new URL("../../", import.meta.url);
 
-/** Where the page is written. */
+/** Where the client is written. */
 const UI = new URL("app/staking/ui/", PROJECT);
 
 /** Where the build's files go. */
@@ -71,7 +75,10 @@ function kilobytes(bytes: number): string {
   return `${(bytes / 1024).toFixed(1)} kB`;
 }
 
-/** Bundles the page's script, and assembles the page's HTML. */
+/**
+ * Bundles the client's script, and assembles its HTML with the settings
+ * the client starts with.
+ */
 async function buildPage(): Promise<void> {
   const result = await build({
     entryPoints: [fileURLToPath(new URL("main.ts", UI))],
@@ -97,7 +104,10 @@ async function buildPage(): Promise<void> {
     }
   }
   const page = new URL("index.html", DIST);
-  const html = withIncludes(source, sources);
+  const html = withSettings(
+    withIncludes(source, sources),
+    loadClientSettings(readConfigText),
+  );
   await writeBuilt(page, html);
   writeLine(`[build] ${shown(page)} ${kilobytes(Buffer.byteLength(html))}`);
 }

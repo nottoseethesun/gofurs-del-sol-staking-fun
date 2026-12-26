@@ -124,7 +124,7 @@ export function assertZone(zone: string): void {
     new Intl.DateTimeFormat("en-US", { timeZone: zone }).format(0);
   } catch {
     throw new UserError(
-      "The calendar file needs a time zone this computer knows.",
+      "The calendar file needs a time zone the app knows.",
       400,
     );
   }

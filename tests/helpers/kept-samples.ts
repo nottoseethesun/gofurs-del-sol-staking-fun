@@ -28,7 +28,7 @@
  */
 import { getBase58Decoder, type Address } from "@solana/kit";
 import { receiptAddress } from "../../lib/staking/addresses.ts";
-import type { KeptBody } from "../../lib/staking/api-paths.ts";
+import type { HandKeptBody } from "../../lib/staking/api-paths.ts";
 import { apiBodies } from "../../lib/staking/api-schema.ts";
 import type { PoolPast } from "../../lib/staking/history.ts";
 import type {
@@ -91,9 +91,9 @@ export interface HandedParts {
  * @returns The body, as the staking service is handed it.
  * @throws {Error} When the check of the body refuses it.
  */
-export function handedOver(parts: HandedParts): KeptBody {
+export function handedOver(parts: HandedParts): HandKeptBody {
   const sent: unknown = JSON.parse(JSON.stringify(parts));
-  return apiBodies().kept(sent);
+  return apiBodies().handKept(sent);
 }
 
 /**

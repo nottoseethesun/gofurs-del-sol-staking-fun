@@ -17,7 +17,7 @@
 import type { TxState, TxView } from "../../../lib/chain/tx-tracker.ts";
 import type { PlannedAmount } from "../../../lib/staking/plan.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { MISSING, bothTimes, daysText, solText } from "./format.ts";
 import { showTransaction } from "./links.ts";
 import type { Piece, TokenMarks } from "./marks.ts";
@@ -60,9 +60,9 @@ export interface TxPanel {
 
 /** What the card says when the app stops answering its wait. */
 const SILENT =
-  "The app on this computer is not answering, so this may be out of " +
-  "date. The page keeps asking. A transaction that was sent is settled " +
-  "by the network either way.";
+  "The app's server is not answering, so this may be out of date. The " +
+  "page keeps asking. A transaction that was sent is settled by the " +
+  "network either way.";
 
 /** What the card says of a transaction another page prepared. */
 const NOT_OWN =
@@ -165,7 +165,7 @@ export function whatItDoes(view: TxView): ReadonlyArray<Piece> {
  * @returns The card.
  */
 export function createTxPanel(
-  info: AppInfo,
+  info: ClientInfo,
   marks: TokenMarks,
   actions: TxPanelActions,
 ): TxPanel {

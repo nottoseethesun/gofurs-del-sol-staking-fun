@@ -14,7 +14,7 @@
  * @module
  */
 import assert from "node:assert/strict";
-import type { AppInfo } from "../../app/staking/server/routes.ts";
+import type { ClientInfo } from "../../app/staking/ui/client-info.ts";
 import { tokenMarks, type TokenMarks } from "../../app/staking/ui/marks.ts";
 import {
   amountWords,
@@ -252,13 +252,12 @@ export function stakeOf(
 }
 
 /**
- * Makes what the server tells the page when it opens, as far as the
- * timelines read it: how the staked token is named, and the block
- * explorer's pages.
+ * Makes what the client knows from the start. The timelines read of it
+ * how the staked token is named, and the block explorer's pages.
  *
- * @returns The made-up page's facts.
+ * @returns The made-up client's facts.
  */
-export function appInfo(): AppInfo {
+export function appInfo(): ClientInfo {
   return {
     name: "Gofurs del Sol Staking Fun",
     version: "0.0.0",
@@ -278,6 +277,7 @@ export function appInfo(): AppInfo {
     previewDelayMs: 300,
     lockupPresetDays: [30, 365],
     keptPast: { wallets: 2, characters: 10_000 },
+    prices: { updateMinutes: 20, updateChoices: [20, 40] },
   };
 }
 

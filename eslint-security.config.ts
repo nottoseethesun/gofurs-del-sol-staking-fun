@@ -159,18 +159,6 @@ export default tseslint.config(
   },
 
   {
-    /*- The app's own data file, settings.json. It is in the app's
-     *  folder under the person's home, or in the one the person names
-     *  with --data. Its name is a constant of the app. No path comes
-     *  from a request. See docs/claude/CLAUDE-SECURITY.md, "Per-line
-     *  exceptions". */
-    files: ["lib/storage/data-file.ts"],
-    rules: {
-      "security/detect-non-literal-fs-filename": "off",
-    },
-  },
-
-  {
     /*- The record of the copy of the app that runs, running.json. It is
      *  in the account's folder for the app's data, or in the one the
      *  person names with --data. Its name is a constant of the module.

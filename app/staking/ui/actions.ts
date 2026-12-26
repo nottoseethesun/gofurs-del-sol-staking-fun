@@ -21,11 +21,11 @@ import type {
   StakeView,
   WalletView,
 } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import type { Confirm, ConfirmFact } from "./confirm.ts";
 import { MISSING, bothTimes, daysText, weightText } from "./format.ts";
-import { claimablePieces, hasRewards } from "./stake-row.ts";
 import type { StakeRequest } from "./stake-form.ts";
+import { claimablePieces, hasRewards } from "./stake-row.ts";
 import type { PreparePath } from "./tx-flow.ts";
 
 /** The page's latest read of the pool and the connected wallet. */
@@ -39,7 +39,7 @@ export interface ActionRead {
 /** What the actions use from the rest of the page. */
 export interface ActionsDeps {
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Asks the person to confirm. */
   readonly confirm: Confirm;
   /** The latest read; `null` when no wallet is connected or none is read. */

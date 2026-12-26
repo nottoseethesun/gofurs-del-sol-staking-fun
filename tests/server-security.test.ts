@@ -49,20 +49,29 @@ const GENTLE =
 /** What a change is told when it did not come from the app's page. */
 const NOT_THIS_PAGE = "That request did not come from this page.";
 
-/** Each path of the API that takes a change. */
+/**
+ * Each path of the API that takes a POST: a change, or a read whose
+ * answer goes by what the person set in their browser.
+ */
 const CHANGES: ReadonlyArray<string> = [
+  API_PATHS.overview,
+  API_PATHS.stats,
+  API_PATHS.history,
+  API_PATHS.historyProgress,
+  API_PATHS.calendar,
   API_PATHS.preview,
   API_PATHS.stake,
   API_PATHS.claim,
   API_PATHS.unstake,
   txPath(API_PATHS.signed, "tx-1"),
   txPath(API_PATHS.declined, "tx-1"),
-  API_PATHS.kept,
+  API_PATHS.handKept,
+  API_PATHS.takeKept,
+  API_PATHS.providers,
   API_PATHS.addProvider,
   API_PATHS.providerKey,
   API_PATHS.firstProvider,
   API_PATHS.removeProvider,
-  API_PATHS.priceFrequency,
 ];
 
 /**
@@ -203,7 +212,7 @@ describe("who may talk to the server", () => {
         "localhost",
       ];
       for (const host of hosts) {
-        for (const target of ["/", "/app.js", API_PATHS.overview]) {
+        for (const target of ["/", "/app.js", API_PATHS.app]) {
           const answer = await rawAnswer(port, rawRequest("GET", target, host));
           assert.equal(rawStatus(answer), 421, `${host} ${target}`);
           assert.equal(
@@ -390,7 +399,7 @@ describe("a change", () => {
     });
   });
 
-  test("from a form on another site, which can send neither, is refused on every path that takes one", async () => {
+  test("from a form on another site, which can send neither, is refused on every path that takes a POST", async () => {
     await withApp({}, async (app) => {
       const takers = [
         ...apiRoutes(app.world.deps),
@@ -447,6 +456,7 @@ describe("every answer", () => {
     await withApp(options, async (app) => {
       const host: ReadonlyArray<Header> = [["Host", hostOf(app)]];
       const own = ownHeaders(app);
+      const ofWallet = JSON.stringify({ wallet: sampleWallet() });
       const asked: ReadonlyArray<readonly [number, string]> = [
         [200, rawMessage("GET", "/", host)],
         [200, rawMessage("GET", "/styles.css", host)],
@@ -458,8 +468,8 @@ describe("every answer", () => {
         [404, rawMessage("GET", "/token-logo.png", host)],
         [405, rawMessage("DELETE", "/", host)],
         [421, rawMessage("GET", "/", [["Host", "evil.example"]])],
-        [500, rawMessage("GET", API_PATHS.stats, host)],
-        [503, rawMessage("GET", API_PATHS.history, host)],
+        [500, rawMessage("POST", API_PATHS.stats, own, "{}")],
+        [503, rawMessage("POST", API_PATHS.history, own, ofWallet)],
       ];
       for (const [status, raw] of asked) {
         const answer = await rawAnswer(app.listen.port, raw);
@@ -518,14 +528,19 @@ describe("what an error tells the page", () => {
         },
       },
     };
-    await withApp(options, async ({ origin, lines }) => {
-      const refused = await fetch(
-        `${origin}${API_PATHS.overview}?wallet=nobody`,
+    await withApp(options, async (app) => {
+      const { origin, lines } = app;
+      const refused = await post(
+        app,
+        API_PATHS.overview,
+        ownHeaders(app),
+        JSON.stringify({ wallet: sampleWallet() }),
       );
-      assert.equal(refused.status, 400);
-      assert.deepEqual(await refused.json(), {
-        error: "That is not a Solana wallet address.",
-      });
+      assert.equal(rawStatus(refused), 400);
+      assert.equal(
+        await sentenceOf(refused),
+        "That is not a Solana wallet address.",
+      );
       const unknown = await fetch(
         `${origin}${txPath(API_PATHS.transaction, "tx-404")}`,
       );
@@ -534,7 +549,7 @@ describe("what an error tells the page", () => {
         error: "The app has no such transaction.",
       });
       assert.equal(lines.length, 2);
-      assert.equal(lines.join().includes("nobody"), false);
+      assert.equal(lines.join().includes(sampleWallet()), false);
     });
   });
 
@@ -542,32 +557,29 @@ describe("what an error tells the page", () => {
     const options = {
       service: {
         stats: async () => {
-          throw new Error("cannot open /home/someone/app-data/notes.json");
+          throw new Error("cannot open /home/someone/notes.json");
         },
-        historyProgress: () => {
+        historyProgress: async () => {
           throw new TypeError("progress.numbers is not a function");
         },
       },
     };
-    await withApp(options, async ({ origin, lines }) => {
+    await withApp(options, async (app) => {
+      const body = JSON.stringify({ wallet: sampleWallet() });
       for (const path of [API_PATHS.stats, API_PATHS.historyProgress]) {
-        const response = await fetch(`${origin}${path}`);
-        assert.equal(response.status, 500, path);
+        const answer = await post(app, path, ownHeaders(app), body);
+        assert.equal(rawStatus(answer), 500, path);
         assert.equal(
-          response.headers.get("content-type"),
+          rawHeaders(answer).get("content-type"),
           "application/json; charset=utf-8",
           path,
         );
-        assert.equal(
-          await response.text(),
-          JSON.stringify({ error: GENTLE }),
-          path,
-        );
+        assert.equal(rawBody(answer), JSON.stringify({ error: GENTLE }), path);
       }
-      assert.deepEqual(lines, [
-        `[http] GET ${API_PATHS.stats}: an internal error: cannot open ` +
-          "/home/someone/app-data/notes.json",
-        `[http] GET ${API_PATHS.historyProgress}: an internal error: ` +
+      assert.deepEqual(app.lines, [
+        `[http] POST ${API_PATHS.stats}: an internal error: cannot open ` +
+          "/home/someone/notes.json",
+        `[http] POST ${API_PATHS.historyProgress}: an internal error: ` +
           "progress.numbers is not a function",
       ]);
     });

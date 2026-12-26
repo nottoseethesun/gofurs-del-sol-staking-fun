@@ -37,7 +37,7 @@ const MINUTE = 60_000;
 /** An hour, in milliseconds. */
 const HOUR = 60 * MINUTE;
 
-/** How long a price is kept in these tests: not the shipped time. */
+/** How old a price may be in these tests: not the shipped time. */
 const CACHE_MS = 90_000;
 
 /** The token priced. */
@@ -116,7 +116,6 @@ function keeper(
   const prices = createUsdPrices({
     mints,
     sources: sources.map(({ source }) => source),
-    cacheMs: () => CACHE_MS,
     symbolOf: (mint) => (mint === MINT ? "GOFURS" : "another"),
     log: logInto(logs, trouble),
     now: clock.clock.now,
@@ -127,7 +126,7 @@ function keeper(
     logs,
     trouble,
     read: async () => {
-      const known = prices.known();
+      const known = prices.known(CACHE_MS);
       await prices.settled();
       return known;
     },
@@ -153,10 +152,10 @@ describe("createUsdPrices: what is known", () => {
     const { prices } = keeper([service], [MINT, OTHER]);
     await prices.settled();
     assert.deepEqual(service.asked, []);
-    assert.deepEqual(prices.known(), {});
+    assert.deepEqual(prices.known(CACHE_MS), {});
     await prices.settled();
     assert.deepEqual(service.asked, [MINT, OTHER]);
-    assert.deepEqual(prices.known(), {
+    assert.deepEqual(prices.known(CACHE_MS), {
       [MINT]: priced(0.0125, "A price service"),
       [OTHER]: priced(140.5, "A price service"),
     });
@@ -171,14 +170,37 @@ describe("createUsdPrices: what is known", () => {
     await clock.advance(CACHE_MS - 1);
     await read();
     assert.deepEqual(service.asked, [MINT]);
-    assert.equal(prices.known()[MINT]?.usd, 0.01);
+    assert.equal(prices.known(CACHE_MS)[MINT]?.usd, 0.01);
     await clock.advance(2);
     /*- The read that finds the price old answers with it all the
         same, and starts the asking. */
-    assert.equal(prices.known()[MINT]?.usd, 0.01);
+    assert.equal(prices.known(CACHE_MS)[MINT]?.usd, 0.01);
     await prices.settled();
     assert.deepEqual(service.asked, [MINT, MINT]);
-    assert.equal(prices.known()[MINT]?.usd, 0.02);
+    assert.equal(prices.known(CACHE_MS)[MINT]?.usd, 0.02);
+  });
+
+  test("each reader says how old a price may be, and the shortest time asked with decides", async () => {
+    const service = fakeSource("A price service", async () => 0.01);
+    const { prices, clock } = keeper([service]);
+    prices.known(HOUR);
+    await prices.settled();
+    await clock.advance(10 * MINUTE);
+    prices.known(HOUR);
+    await prices.settled();
+    assert.equal(service.asked.length, 1, "the price is young enough");
+    prices.known(5 * MINUTE);
+    await prices.settled();
+    assert.equal(service.asked.length, 2, "another reader wants a newer one");
+    /*- The round that reader started counts for the first one too. */
+    await clock.advance(55 * MINUTE);
+    prices.known(HOUR);
+    await prices.settled();
+    assert.equal(service.asked.length, 2);
+    await clock.advance(5 * MINUTE);
+    prices.known(HOUR);
+    await prices.settled();
+    assert.equal(service.asked.length, 3);
   });
 
   test("while one round of asking is under way, no second one starts", async () => {
@@ -188,10 +210,10 @@ describe("createUsdPrices: what is known", () => {
       return 0.01;
     });
     const { prices, clock } = keeper([service]);
-    assert.deepEqual(prices.known(), {});
-    assert.deepEqual(prices.known(), {});
+    assert.deepEqual(prices.known(CACHE_MS), {});
+    assert.deepEqual(prices.known(CACHE_MS), {});
     await clock.advance(3 * CACHE_MS);
-    assert.deepEqual(prices.known(), {});
+    assert.deepEqual(prices.known(CACHE_MS), {});
     assert.deepEqual(service.asked, [MINT]);
     held.open();
     await prices.settled();
@@ -203,16 +225,15 @@ describe("createUsdPrices: what is known", () => {
     const prices = createUsdPrices({
       mints: [MINT],
       sources: [service.source],
-      cacheMs: () => 12 * HOUR,
       symbolOf: () => "GOFURS",
       log: noLog(),
     });
-    prices.known();
+    prices.known(12 * HOUR);
     await prices.settled();
-    prices.known();
+    prices.known(12 * HOUR);
     await prices.settled();
     assert.deepEqual(service.asked, [MINT]);
-    assert.equal(prices.known()[MINT]?.usd, 0.01);
+    assert.equal(prices.known(12 * HOUR)[MINT]?.usd, 0.01);
   });
 });
 
@@ -222,7 +243,9 @@ describe("createUsdPrices: sources that give no price", () => {
     const second = fakeSource("Second service", async () => 0.99);
     const { read, prices, trouble } = keeper([first, second]);
     await read();
-    assert.deepEqual(prices.known(), { [MINT]: priced(0.01, "First service") });
+    assert.deepEqual(prices.known(CACHE_MS), {
+      [MINT]: priced(0.01, "First service"),
+    });
     assert.deepEqual(second.asked, []);
     assert.deepEqual(trouble, []);
   });
@@ -234,7 +257,7 @@ describe("createUsdPrices: sources that give no price", () => {
     const second = fakeSource("Second service", async () => 0.02);
     const { read, prices, trouble } = keeper([first, second]);
     await read();
-    assert.deepEqual(prices.known(), {
+    assert.deepEqual(prices.known(CACHE_MS), {
       [MINT]: priced(0.02, "Second service"),
     });
     assert.deepEqual(trouble, [
@@ -247,7 +270,7 @@ describe("createUsdPrices: sources that give no price", () => {
     const second = fakeSource("Second service", async () => 0.02);
     const { read, prices, trouble } = keeper([first, second]);
     await read();
-    assert.deepEqual(prices.known(), {
+    assert.deepEqual(prices.known(CACHE_MS), {
       [MINT]: priced(0.02, "Second service"),
     });
     assert.deepEqual(trouble, [
@@ -262,8 +285,8 @@ describe("createUsdPrices: sources that give no price", () => {
     const second = fakeSource("Second service", async () => null);
     const { read, prices, trouble } = keeper([first, second]);
     await read();
-    assert.deepEqual(prices.known(), {});
-    assert.equal(prices.known()[MINT], undefined);
+    assert.deepEqual(prices.known(CACHE_MS), {});
+    assert.equal(prices.known(CACHE_MS)[MINT], undefined);
     assert.deepEqual(first.asked, [MINT]);
     assert.deepEqual(second.asked, [MINT]);
     assert.deepEqual(trouble, [
@@ -281,7 +304,7 @@ describe("createUsdPrices: sources that give no price", () => {
     });
     const { read, prices, trouble } = keeper([service], [MINT, OTHER]);
     await read();
-    assert.deepEqual(prices.known(), {
+    assert.deepEqual(prices.known(CACHE_MS), {
       [OTHER]: priced(140.5, "A price service"),
     });
     assert.deepEqual(trouble, [
@@ -303,7 +326,7 @@ describe("createUsdPrices: sources that give no price", () => {
     await clock.advance(CACHE_MS + 1);
     await read();
     assert.deepEqual(service.asked, [MINT, MINT]);
-    assert.deepEqual(prices.known(), {
+    assert.deepEqual(prices.known(CACHE_MS), {
       [MINT]: {
         usd: 0.01,
         at: CLOCK_START - MINUTE,
@@ -404,12 +427,12 @@ describe("createUsdPrices: stopping", () => {
       throw new Error("The operation was aborted");
     });
     const { prices, logs } = keeper([service], [MINT, OTHER]);
-    prices.known();
+    prices.known(CACHE_MS);
     prices.stop();
     held.open();
     await prices.settled();
     assert.deepEqual(service.asked, [MINT]);
     assert.deepEqual(logs, []);
-    assert.deepEqual(prices.known(), {});
+    assert.deepEqual(prices.known(CACHE_MS), {});
   });
 });

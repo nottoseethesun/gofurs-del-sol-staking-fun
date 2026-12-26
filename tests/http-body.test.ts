@@ -8,12 +8,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import {
-  MAX_JSON_BYTES,
-  readBody,
-  readJson,
-  readJsonObject,
-} from "../lib/http/body.ts";
+import { MAX_JSON_BYTES, readBody, readJsonObject } from "../lib/http/body.ts";
 import { HttpError } from "../lib/http/respond.ts";
 import { ORIGIN } from "./helpers/http-requests.ts";
 
@@ -192,29 +187,20 @@ describe("readJsonObject", () => {
     );
   });
 
+  test("a route that names a limit of its own is held to that one", async () => {
+    const small = post('{"a":1}');
+    assert.deepEqual(await readJsonObject(small, 7), { a: 1 });
+    await refused(readJsonObject(post('{"a":1}'), 6), 413, TOO_LARGE);
+    const large = jsonOfSize(MAX_JSON_BYTES + 1);
+    const read = await readJsonObject(post(large), MAX_JSON_BYTES + 1);
+    assert.equal(String(read["a"]).length, MAX_JSON_BYTES - 7);
+  });
+
   test("the limit counts bytes, not characters", async () => {
     /*- Each `é` is two bytes. So this body has fewer characters than
         the limit, and more bytes. */
     const body = `{"a":"${"é".repeat(MAX_JSON_BYTES / 2)}"}`;
     assert.ok(body.length < MAX_JSON_BYTES);
     await refused(readJsonObject(post(body)), 413, TOO_LARGE);
-  });
-});
-
-describe("readJson", () => {
-  test("gives back whatever value the JSON holds", async () => {
-    assert.deepEqual(await readJson(post("[1,2,3]"), 100), [1, 2, 3]);
-    assert.equal(await readJson(post("null"), 100), null);
-    assert.equal(await readJson(post('"text"'), 100), "text");
-    assert.deepEqual(await readJson(post('{"a":1}'), 100), { a: 1 });
-  });
-
-  test("keeps to the limit it is given", async () => {
-    assert.deepEqual(await readJson(post("[1,2,3]"), 7), [1, 2, 3]);
-    await refused(readJson(post("[1,2,3]"), 6), 413, TOO_LARGE);
-  });
-
-  test("refuses text that is not JSON with 400", async () => {
-    await refused(readJson(post("{"), 100), 400, NOT_JSON);
   });
 });

@@ -4,7 +4,7 @@
  * An amount of the staked token has the token's mark in front of it:
  * the coin's logo when the build saved one, and the token's symbol as
  * text, such as `$gofurs`, when it did not. The server says which
- * (`AppInfo.tokenMark`): an address that begins with a slash is the
+ * (`ClientInfo.tokenMark`): an address that begins with a slash is the
  * logo's, and anything else is the text. An amount of any other token
  * has its ticker after it, as in `1.5 SOL`.
  *

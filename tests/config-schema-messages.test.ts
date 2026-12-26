@@ -27,14 +27,12 @@ import {
   KEY_URL_TEMPLATE,
   NAME,
   PORT,
-  PROVIDER_KEY,
   SIGNATURE,
   SIGNATURE_SLOT,
   SIGNATURE_URL_TEMPLATE,
   byName,
   checked,
   invalidValue,
-  isProviderKey,
   loadChecked,
   orNull,
   strictObject,
@@ -313,7 +311,6 @@ describe("formats", () => {
 
   test("what can hold a person's key is refused without repeating it", () => {
     assert.ok(fits(ENDPOINT_URL, "https://rpc.example/v2/my-own-key"));
-    assert.ok(fits(PROVIDER_KEY, "my-own-key"));
     for (const value of [
       "http://rpc.example/v2/my-own-key",
       "https://rpc.example/{key}/my-own-key",
@@ -324,27 +321,6 @@ describe("formats", () => {
         refusalAt(ENDPOINT_URL, value),
         '"key" must be an https URL, without a slot',
       );
-    }
-    for (const value of ["my own key", "short", "x".repeat(65), 12_345_678]) {
-      assert.equal(
-        refusalAt(PROVIDER_KEY, value),
-        '"key" must be a key of 8 to 64 letters, digits, dashes and underscores',
-      );
-    }
-  });
-
-  test("a key to a service has the form of one, and a wallet's secrets do not", () => {
-    for (const key of [
-      "a2c4e6g8",
-      "0b7e6a2c-55aa-4c3b-9c1d-0f1e2d3c4b5a",
-      "Ab_9".repeat(16),
-    ]) {
-      assert.equal(isProviderKey(key), true, key);
-    }
-    const seedPhrase = "tuna ".repeat(12).trim();
-    const secretKey = dummySignature(9).padEnd(87, "2");
-    for (const text of ["", "a2c4e6g", seedPhrase, secretKey, "a2c4e6g8\n"]) {
-      assert.equal(isProviderKey(text), false, JSON.stringify(text));
     }
   });
 

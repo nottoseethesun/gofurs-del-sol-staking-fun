@@ -128,7 +128,7 @@ describe("a snapshot of a path", () => {
   });
 
   test("of a path that is not there holds nothing", () => {
-    assert.deepEqual(snapshot("app-data", [], memoryDisk(DISK).reader), {});
+    assert.deepEqual(snapshot("not-there", [], memoryDisk(DISK).reader), {});
   });
 
   test("reads a link as itself, and never follows it", () => {

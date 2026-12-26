@@ -2,17 +2,19 @@
  * The page's entry: the one place where the page's code starts by
  * itself. Every other module only declares what this one calls.
  *
- * The page opens behind its Disclosure. Nothing is read from the
+ * The app opens behind its Disclosure. Nothing is read from the
  * network, and no wallet is asked for anything, until the person has
- * acknowledged it. Then the page asks its server what it serves
- * (`API_PATHS.app`), builds its parts, and begins to read.
+ * acknowledged it. Then the client asks its server which app it serves
+ * (`API_PATHS.app`), builds its parts, and begins to read. Its settings
+ * came with its HTML (`client-info.ts`), and what the person set is in
+ * this browser (`local-settings.ts`).
  *
  * One read keeps the page current: the overview, which holds the
  * pool, the connected wallet, the prices and the wallet's latest
  * transaction (`API_PATHS.overview`). The page asks for it when it
  * starts, when the wallet changes, when the person presses "Read again
  * now", after every action, and otherwise once in every
- * `AppInfo.refreshMs` while the page is in view. Only the answer to
+ * `ClientInfo.refreshMs` while the page is in view. Only the answer to
  * the latest ask is drawn (`lib/ui/latest.ts`). A read that fails
  * says so gently, and the figures of the read before stay in place,
  * with the time they are from.
@@ -26,13 +28,17 @@
  */
 import type { TxView } from "../../../lib/chain/tx-tracker.ts";
 import { reasonOf } from "../../../lib/error-message.ts";
-import { API_PATHS } from "../../../lib/staking/api-paths.ts";
+import {
+  API_PATHS,
+  type OverviewBody,
+} from "../../../lib/staking/api-paths.ts";
 import type { OverviewView } from "../../../lib/staking/service.ts";
 import {
   ApiError,
   getJson,
   logFailed,
   NOT_ANSWERING,
+  postJson,
 } from "../../../lib/ui/api.ts";
 import { browserFacts, isSafari } from "../../../lib/ui/browser.ts";
 import {
@@ -41,6 +47,7 @@ import {
   localStorageOrNull,
   storageManagerOrNull,
   storageNews,
+  type StorageLike,
 } from "../../../lib/ui/browser-store.ts";
 import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
@@ -51,16 +58,23 @@ import { createActions } from "./actions.ts";
 import { setUpCalendar } from "./calendar-download.ts";
 import { readTheme } from "./chart-theme.ts";
 import { setUpCharts } from "./charts.ts";
+import { clientSettings, type ClientInfo } from "./client-info.ts";
 import { createConfirm } from "./confirm.ts";
 import { createCopier } from "./copy.ts";
 import { setUpDialogs } from "./dialogs.ts";
 import { createDisclosure, type Disclosure } from "./disclosure.ts";
 import { bothTimes } from "./format.ts";
-import { createHelp, type Help } from "./help.ts";
 import { setUpHelpDialogs } from "./help-dialogs.ts";
+import { createHelp, type Help } from "./help.ts";
 import { createHistoryLoader } from "./history-loader.ts";
 import { setUpKeptDialog } from "./kept-dialog.ts";
 import { createPastKeeper, KEPT_KEY, type PastKeeper } from "./kept-past.ts";
+import {
+  createLocalSettings,
+  SETTINGS_KEY,
+  type LocalSettings,
+} from "./local-settings.ts";
+import { setUpLocalSettingsDialog } from "./local-settings-dialog.ts";
 import { overviewLine } from "./log-lines.ts";
 import { tokenMarks } from "./marks.ts";
 import { setUpMenus } from "./menus.ts";
@@ -101,41 +115,24 @@ const UNCAUGHT =
 const START_RETRY_MS = 3_000;
 
 /**
- * The overview's path for an ask.
- *
- * @param ask - The ask.
- * @returns The path, with its query.
- */
-function overviewPath(ask: Ask): string {
-  const query = new URLSearchParams();
-  if (ask.wallet !== null) {
-    query.set("wallet", ask.wallet);
-  }
-  if (ask.fresh) {
-    query.set("fresh", "1");
-  }
-  const text = query.toString();
-  return text === "" ? API_PATHS.overview : `${API_PATHS.overview}?${text}`;
-}
-
-/**
- * Asks the server what it serves, until it answers. A server that is
- * not running yet, or was stopped, is said so on the status line.
+ * Asks the server which app it serves, until it answers. A server that
+ * is not running yet, or was stopped, is said so on the status line.
  *
  * @param say - Writes the status line.
- * @returns What the server serves.
+ * @returns What the client knows from the start: that, and its settings.
  */
-async function readInfo(say: (text: string) => void): Promise<AppInfo> {
+async function readInfo(say: (text: string) => void): Promise<ClientInfo> {
+  const settings = clientSettings();
   /*- Why it did not answer, as last logged: a reason is logged once. */
   let logged: string | null = null;
   for (;;) {
     try {
-      return await getJson<AppInfo>(API_PATHS.app);
+      return { ...settings, ...(await getJson<AppInfo>(API_PATHS.app)) };
     } catch (error) {
       const why = reasonOf(error);
       if (why !== logged) {
         logged = why;
-        logFailed("[page] the app did not say what it serves", error);
+        logFailed("[page] the app did not say which it is", error);
       }
       say(error instanceof ApiError ? error.message : NOT_ANSWERING);
       await new Promise<void>((resolve) => {
@@ -145,21 +142,29 @@ async function readInfo(say: (text: string) => void): Promise<AppInfo> {
   }
 }
 
+/** What is ready before the client's parts are built. */
+interface Ready {
+  /** What the client knows from the start. */
+  readonly info: ClientInfo;
+  /** Its notices. */
+  readonly notices: Notices;
+  /** The explanations behind each circled "i". */
+  readonly help: Help;
+  /** The Disclosure. */
+  readonly disclosure: Disclosure;
+  /** What the person set in this browser. */
+  readonly local: LocalSettings;
+  /** The keeping of the chain's past in this browser. */
+  readonly keeper: PastKeeper;
+}
+
 /**
- * Builds the page's parts, and starts its reads.
+ * Builds the client's parts, and starts its reads.
  *
- * @param info - What the server serves.
- * @param notices - The page's notices.
- * @param help - The explanations behind each circled "i".
- * @param disclosure - The Disclosure.
+ * @param ready - What is ready before them.
  */
-function run(
-  info: AppInfo,
-  notices: Notices,
-  help: Help,
-  disclosure: Disclosure,
-  keeper: PastKeeper,
-): void {
+function run(ready: Ready): void {
+  const { info, notices, help, disclosure, local, keeper } = ready;
   const reading = byId("gofurs-read-status", HTMLParagraphElement);
   const spinner = within(reading, ".gofurs-spinner", HTMLSpanElement);
   const words = byId("gofurs-read-text", HTMLSpanElement);
@@ -168,7 +173,13 @@ function run(
   const copy = createCopier();
   const settings = createSettingsDialogs({ info, copy, help, disclosure });
   const pool = createPoolPanel(marks);
-  const stats = createStatsPanel({ info, marks, help: help.open, keeper });
+  const stats = createStatsPanel({
+    info,
+    settings: local,
+    marks,
+    help: help.open,
+    keeper,
+  });
   const history = createHistoryLoader(
     createStakeTimeline({
       host: byId("gofurs-timeline-host", HTMLDivElement),
@@ -178,18 +189,31 @@ function run(
       help: help.open,
     }),
     keeper,
+    local,
   );
   /*- Another provider of the chain's past may have what the one before
       it could not give. */
+  const providersChanged = (): void => {
+    stats.readPast();
+    history.refresh(false);
+  };
   const providers = createProvidersDialog({
+    settings: local,
     notices,
-    changed: () => {
-      stats.readPast();
-      history.refresh(false);
-    },
+    changed: providersChanged,
   });
   setUpKeptDialog(keeper);
-  setUpPriceUpdates(notices);
+  setUpPriceUpdates({ prices: info.prices, settings: local, notices });
+  setUpLocalSettingsDialog({
+    prices: info.prices,
+    settings: local,
+    cleared: (before) => {
+      if (before.historyProviders !== undefined) {
+        providers.read();
+        providersChanged();
+      }
+    },
+  });
   setUpHelpDialogs(info);
   /*- The read last drawn; none yet. */
   let last: OverviewView | null = null;
@@ -326,7 +350,14 @@ function run(
   const reader = latest<Ask, OverviewView>({
     tag: "overview",
     what: "the pool and the wallet",
-    load: (ask, signal) => getJson<OverviewView>(overviewPath(ask), signal),
+    load: ({ wallet, fresh }, signal) => {
+      const body: OverviewBody = {
+        ...(wallet === null ? {} : { wallet }),
+        fresh,
+        ...local.along(),
+      };
+      return postJson<OverviewView>(API_PATHS.overview, body, signal);
+    },
     draw: (view, ask) => {
       pageLog.info(overviewLine(view));
       /*- An answer for a wallet that is no longer the one connected
@@ -395,7 +426,7 @@ function run(
       read(false);
     }
   });
-  setUpCalendar(wallets.address, keeper);
+  setUpCalendar(wallets.address, keeper, local);
   read(false);
   stats.refresh(false);
 }
@@ -417,23 +448,28 @@ const STORAGE_REFUSED =
  * it first shows the notice about it, and waits for the person to go
  * on: until then nothing is stored.
  *
- * @param info - What the page needs once.
- * @param notices - The page's notices.
- * @param words - Where the page says what it waits for.
+ * @param info - What the client knows from the start.
+ * @param storage - The browser's storage; `null` where it has none for
+ *   the app.
+ * @param local - What the person set in this browser.
+ * @param notices - The client's notices.
+ * @param words - Where the client says what it waits for.
  * @returns The keeping, allowed to write.
  */
 async function pastKeeper(
-  info: AppInfo,
+  info: ClientInfo,
+  storage: StorageLike | null,
+  local: LocalSettings,
   notices: Notices,
   words: HTMLElement,
 ): Promise<PastKeeper> {
-  const storage = localStorageOrNull();
   /*- A write that did not go well is said once, and not at each one. */
   let told = false;
   const keeper = createPastKeeper({
     store: browserStore(storage, KEPT_KEY, storageNews()),
     available: storage !== null,
     limits: info.keptPast,
+    settings: local,
     wrote: (outcome) => {
       if (outcome !== "kept" && !told) {
         told = true;
@@ -493,8 +529,10 @@ async function main(): Promise<void> {
     `[page] started: ${info.name} ${info.version}, network= ` +
       `${info.network}, reads again every ${info.refreshMs / 1_000} s`,
   );
-  const keeper = await pastKeeper(info, notices, words);
-  run(info, notices, help, disclosure, keeper);
+  const storage = localStorageOrNull();
+  const local = createLocalSettings(browserStore(storage, SETTINGS_KEY));
+  const keeper = await pastKeeper(info, storage, local, notices, words);
+  run({ info, notices, help, disclosure, local, keeper });
 }
 
 void main();

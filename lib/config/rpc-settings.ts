@@ -19,7 +19,8 @@
  * `historyEndpoints`: few endpoints keep the whole past. An entry with
  * `httpTemplate` is a service that needs the person's own key, which
  * goes where the template says `{key}`. The person sets the key, and the
- * list's order, in the app's Settings. The file never holds a key.
+ * list's order, in the app's Settings (`own-settings.ts`). The file never
+ * holds a key.
  *
  * An endpoint's url can carry an api key. Such a url belongs in
  * `config/overrides/rpc.json`, which git ignores, never in the default.
@@ -28,6 +29,7 @@
  */
 import type { SchemaObject } from "ajv/dist/2020.js";
 import type { ReadConfigText } from "./load.ts";
+import { LONGEST_NAME, MAX_ENDPOINTS } from "./provider-shape.ts";
 import {
   ENDPOINT_URL,
   HTTPS_URL,
@@ -137,9 +139,6 @@ export interface RpcSettings {
   readonly health: HealthSettings;
 }
 
-/** The most endpoints one network may list. */
-export const MAX_ENDPOINTS = 10;
-
 /**
  * One cap's schema.
  *
@@ -195,6 +194,12 @@ function endpointSchema(): SchemaObject {
 }
 
 /**
+ * The name of a provider of the chain's past. A person's own list, which
+ * their browser keeps, names it too, and holds no longer name.
+ */
+const PROVIDER_NAME: SchemaObject = { ...NAME, maxLength: LONGEST_NAME };
+
+/**
  * One provider of the chain's past. It has a template and the page on
  * its keys when it needs a key, and a url when it needs none. The
  * schema is chosen by that, so a wrong entry is told what is wrong
@@ -208,7 +213,7 @@ function historyEndpointSchema(): SchemaObject {
     if: { properties: { httpTemplate: {} }, required: ["httpTemplate"] },
     then: strictObject(
       {
-        name: NAME,
+        name: PROVIDER_NAME,
         httpTemplate: KEY_URL_TEMPLATE,
         keyPage: HTTPS_URL,
         rateLimits: rateLimitsSchema(),
@@ -216,7 +221,11 @@ function historyEndpointSchema(): SchemaObject {
       ["rateLimits"],
     ),
     else: strictObject(
-      { name: NAME, http: ENDPOINT_URL, rateLimits: rateLimitsSchema() },
+      {
+        name: PROVIDER_NAME,
+        http: ENDPOINT_URL,
+        rateLimits: rateLimitsSchema(),
+      },
       ["rateLimits"],
     ),
   };

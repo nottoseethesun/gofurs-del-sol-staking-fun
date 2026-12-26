@@ -2,10 +2,11 @@
  * The page's calls to its server. No other page code sends a request
  * (`eslint.config.ts` forbids it).
  *
- * Every request that changes anything carries the `X-Gofurs` header,
- * which the server demands. A page on another origin cannot send it
- * without a preflight the server never grants. After each action the
- * page reads the state back from here.
+ * Every POST carries the `X-Gofurs` header, which the server demands. A
+ * page on another origin cannot send it without a preflight the server
+ * never grants. A POST changes something, or brings along what the person
+ * set in the app. After each action the page reads the state back from
+ * here.
  *
  * Every way a call can fail ends as an {@link ApiError} whose message
  * is a sentence for the person at the page: the server's own sentence
@@ -21,14 +22,17 @@
 import { reasonOf } from "../error-message.ts";
 import { pageLog } from "./page-log.ts";
 
-/** The header the server requires on every state-changing request. */
+/** The header the server requires on every POST. */
 const ACTION_HEADERS = { "x-gofurs": "1" } as const;
 
-/** What the page says when the app on this computer does not answer. */
+/**
+ * What the client says when the app's server does not answer. The server
+ * may run on the person's own computer, or be hosted by someone else.
+ */
 export const NOT_ANSWERING =
-  "The app on this computer is not answering. Check that the window it " +
-  "runs in is still open, and start the app again if it is not. Then try " +
-  "again.";
+  "The app's server is not answering. If you run it on this computer, " +
+  "check that the window it runs in is still open, and start the app " +
+  "again if it is not. Then try again.";
 
 /** A failed call, with a message for the person at the page. */
 export class ApiError extends Error {

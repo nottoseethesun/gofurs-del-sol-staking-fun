@@ -23,7 +23,7 @@ import type {
   WalletView,
 } from "../../../lib/staking/view-types.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { shareText, sizeText, solText, tokenText } from "./format.ts";
 import { showAddress } from "./links.ts";
 import type { TokenMarks } from "./marks.ts";
@@ -50,7 +50,7 @@ export interface WalletRead {
 /** What the card uses from the rest of the page. */
 export interface StakesPanelDeps {
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** What a stake's buttons do. */

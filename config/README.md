@@ -2,8 +2,9 @@
 
 Every setting of Gofurs del Sol Staking Fun is a value in a JSON file under
 `config/defaults/`. The files ship with the app, one for each concern, and the
-app works with them as they are. A person changes a setting with an override: a
-file of the same name, in a folder of their own, that holds only what changes.
+app works with them as they are. Whoever runs the app changes a setting with an
+override: a file of the same name, in a folder of their own, that holds only
+what changes.
 
 Each file has a JSON Schema, a description of the keys a file takes and of the
 values each key takes. Ajv, a JSON Schema validator from the npm registry,
@@ -15,11 +16,12 @@ change takes effect at the next start. The build (`npm run build`) checks every
 file before it builds the page. `npm run spec`, the check of the concurrency
 models ([spec/README.md](../spec/README.md)), reads `spin.json` alone.
 
-Two things are set in the app itself, under its **Settings** menu: how often
-the prices in US dollars are asked for, and the providers of the chain's past.
-They take effect at once. The app keeps them in a file of its own,
-`settings.json`, which is no part of `config/`
-([What Is Set in the App](#what-is-set-in-the-app)).
+These files hold the initial settings of every client that the server serves
+([How a Setting Reaches a Client](#how-a-setting-reaches-a-client)). Each person
+can then set two things otherwise in the app itself, under its **Settings**
+menu: how often the prices in US dollars are updated, and the providers of the
+chain's past. Their own browser keeps those
+([What a Person Sets in the App](#what-a-person-sets-in-the-app)).
 
 ---
 
@@ -29,7 +31,8 @@ They take effect at once. The app keeps them in a file of its own,
 - [Overriding a Default](#overriding-a-default)
 - [Merge Rules](#merge-rules)
 - [When a File Is Wrong](#when-a-file-is-wrong)
-- [What Is Set in the App](#what-is-set-in-the-app)
+- [How a Setting Reaches a Client](#how-a-setting-reaches-a-client)
+- [What a Person Sets in the App](#what-a-person-sets-in-the-app)
 - [Files](#files)
   - [calendar.json](#calendarjson)
   - [chains.json](#chainsjson)
@@ -179,30 +182,48 @@ value came from.
   (`checkConfigTree` in `lib/config/file-schemas.ts`), each default with the
   override in `config/overrides/` merged. It logs each problem as
   `[build] <message>`, then
-  `[build] the page is not built: fix the config above, then build again`,
-  builds nothing, and exits with code 1. A JSON file that no program reads is a
+  `[build] nothing is built: fix the config above, then build again`, and exits
+  with code 1. A JSON file that no program reads is a
   problem too:
   `config/<path> overrides no file in config/defaults/, so nothing reads it`,
   or `config/<path> has no JSON Schema`.
 
-## What Is Set in the App
+## How a Setting Reaches a Client
 
-The app's **Settings** menu sets two things: the frequency of the prices in US
-dollars, and the providers of the chain's past with their order and the
-person's keys. The app writes them to `settings.json`, in the folder that the
-system gives the account for a program's data, or in `app-data/` in a checkout.
-`--data <folder>` names another folder for one run, for the logs too.
-[The installation notes](../docs/installation-notes.md#what-the-app-writes-while-it-runs)
-name each folder.
+The server serves the app to a client: the part of the app that runs in a web
+browser. One server serves any number of them, and each gets the same initial
+settings:
 
-- **What it holds comes before `config/`.** What was never set there is taken
-  from `prices.json` and `rpc.json`. A setting that `config/` no longer offers
-  is passed over: a frequency that is no longer among `updateChoices`, or the
-  key to a service that `rpc.json` no longer lists.
-- **It is checked as the files here are.** A `settings.json` that does not fit
-  its schema stops the start, with a line that names the file. To begin anew,
-  delete the file.
-- **It can hold a key,** so only the account that runs the app can read it.
+1. **The build** puts the settings that the client uses into the client, from
+   the files here.
+2. **The server** puts its own in their place as it serves the client. So an
+   override that the build did not know, such as one in a folder named with
+   `--overrides`, needs no other build.
+3. **The browser** has the last word. What a person set in the app takes
+   precedence over what the server sent.
+
+The client is sent only the settings that `lib/config/client-settings.ts`
+names, since whoever opens the app can read them. The addresses in `rpc.json`
+are never among them: one in an override can hold a key.
+
+## What a Person Sets in the App
+
+The app's **Settings** menu sets two things: how often the prices in US dollars
+are updated, and the providers of the chain's past, with their order and the
+person's keys. The browser keeps them, in its `localStorage`, under the app's
+address. So they hold for that person in that browser alone, and take effect at
+once.
+
+- **They come before the files here.** What was never set in the app is taken
+  from `prices.json` and `rpc.json`. A setting that the files no longer offer is
+  passed over: a frequency that is no longer among `updateChoices`, or the key
+  to a service that `rpc.json` no longer lists.
+- **They are checked as the files here are,** by the client as it reads them,
+  and by the server in each request that brings them along. What does not fit
+  counts as nothing set.
+- **Settings, Clear Local Settings removes them,** and the settings that the
+  server sends hold again.
+- **The server writes none of them down.** A key goes to its own provider alone.
 
 ## Files
 
@@ -250,16 +271,17 @@ The block explorer the page links to. Each key is a network.
 The reads of the chain's past. They tell when a stake was made, by which
 transaction, and what it has paid.
 
-| Setting               | Meaning                                                                                                                                                        | Shipped   | Allowed        |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------- |
-| `pages`               | The most pages of one account's list of past transactions that are read. A page lists 1,000 transactions at most                                               | `20`      | 1 to 200       |
-| `retrySeconds`        | How long after a read of the pool's past fails it is tried again, in seconds                                                                                   | `60`      | 5 to 3,600     |
-| `statsWaitSeconds`    | How long the figures of the Stats section wait for that read, in seconds. Past it they are shown without the activity map, which follows once the read is over | `10`      | 1 to 60        |
-| `unusedNumbersToStop` | A wallet's stakes are numbered from 0. The search for past stakes stops after this many numbers in a row that were never used                                  | `2`       | 1 to 64        |
-| `cacheMinutes`        | How long a wallet's past is kept before it is read again, in minutes                                                                                           | `10`      | 1 to 1,440     |
-| `transactionsKept`    | How many past transactions are kept in memory, and the most that one read of a wallet takes                                                                    | `5000`    | 100 to 100,000 |
-| `browser.wallets`     | How many wallets' pasts the page keeps in its browser's local storage: the wallets seen most recently                                                          | `20`      | 1 to 1,000     |
-| `browser.characters`  | The most characters all that the page keeps there may take. `0` keeps nothing, and removes what was kept                                                       | `2000000` | 0 to 4,000,000 |
+| Setting               | Meaning                                                                                                                                                                     | Shipped   | Allowed        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------- |
+| `pages`               | The most pages of one account's list of past transactions that are read. A page lists 1,000 transactions at most                                                            | `20`      | 1 to 200       |
+| `retrySeconds`        | How long after a read of the pool's past fails it is tried again, in seconds                                                                                                | `60`      | 5 to 3,600     |
+| `statsWaitSeconds`    | How long the figures of the Stats section wait for that read, in seconds. Past it they are shown without the activity map, which follows once the read is over              | `10`      | 1 to 60        |
+| `unusedNumbersToStop` | A wallet's stakes are numbered from 0. The search for past stakes stops after this many numbers in a row that were never used                                               | `2`       | 1 to 64        |
+| `cacheMinutes`        | How long a wallet's past is kept before it is read again, in minutes                                                                                                        | `10`      | 1 to 1,440     |
+| `transactionsKept`    | How many past transactions are kept in memory, and the most that one read of a wallet takes                                                                                 | `5000`    | 100 to 100,000 |
+| `listsKept`           | How many people's own lists of history providers are held at once, besides the one of `rpc.json`, each with what it told. The one used longest ago makes room for a new one | `8`       | 1 to 100       |
+| `browser.wallets`     | How many wallets' pasts the page keeps in its browser's local storage: the wallets seen most recently                                                                       | `20`      | 1 to 1,000     |
+| `browser.characters`  | The most characters all that the page keeps there may take. `0` keeps nothing, and removes what was kept                                                                    | `2000000` | 0 to 4,000,000 |
 
 `browser` is what the page keeps of the chain's past in its browser's
 local storage, so that the next visit reads only what is new. It keeps
@@ -268,6 +290,11 @@ day, and each wallet's past stakes. It never keeps a transaction itself.
 A browser gives one site about five million characters, and a wallet's
 past takes a few thousand. What does not fit is let go, the wallet seen
 longest ago first.
+
+The app also takes the past that a browser kept, and shows it to others who ask
+for the same wallet. Whoever hosts the app for others sets
+`browser.characters` to `0`: no browser then keeps the past, and the app takes
+none ([docs/security.md](../docs/security.md#hosting-the-app-for-others)).
 
 ### logging.json
 
@@ -304,16 +331,16 @@ GeckoTerminal, a price service, without a key, in the background. It asks for
 the newest candle of the token's pools, a candle being a pool's price over one
 span of time.
 
-| Setting           | Meaning                                                                                          | Shipped       | Allowed                                         |
-| ----------------- | ------------------------------------------------------------------------------------------------ | ------------- | ----------------------------------------------- |
-| `updateMinutes`   | How often the prices are asked for, in minutes, until the person picks another choice in the app | `10`          | 1 to 1,440, and one of `updateChoices`          |
-| `updateChoices`   | The choices the app offers under **Settings**, then **USD price updates**, in minutes            | `[5, 10, 60]` | 1 to 6 numbers, each from 1 to 1,440, each once |
-| `poolsConsidered` | How many of the pools GeckoTerminal lists first for a token are looked at                        | `5`           | 1 to 20                                         |
-| `poolsTried`      | How many of those, deepest first, are asked for a candle                                         | `3`           | 1 to 5                                          |
-| `minLiquidityUsd` | A pool that holds less than this, in US dollars, is left out                                     | `1000`        | 0 to 1,000,000,000                              |
-| `freshMinutes`    | A candle younger than this is taken at once, in minutes                                          | `60`          | 1 to 10,080                                     |
-| `maxAgeDays`      | Otherwise the newest candle of the pools tried is taken, unless it is older than this, in days   | `30`          | 1 to 180                                        |
-| `timeoutSeconds`  | How long one request may take, in seconds                                                        | `20`          | 1 to 120                                        |
+| Setting           | Meaning                                                                                        | Shipped       | Allowed                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------- |
+| `updateMinutes`   | How often the prices are asked for, in minutes, unless a person sets another choice in the app | `10`          | 1 to 1,440, and one of `updateChoices`          |
+| `updateChoices`   | The choices the app offers under **Settings**, then **USD price updates**, in minutes          | `[5, 10, 60]` | 1 to 6 numbers, each from 1 to 1,440, each once |
+| `poolsConsidered` | How many of the pools GeckoTerminal lists first for a token are looked at                      | `5`           | 1 to 20                                         |
+| `poolsTried`      | How many of those, deepest first, are asked for a candle                                       | `3`           | 1 to 5                                          |
+| `minLiquidityUsd` | A pool that holds less than this, in US dollars, is left out                                   | `1000`        | 0 to 1,000,000,000                              |
+| `freshMinutes`    | A candle younger than this is taken at once, in minutes                                        | `60`          | 1 to 10,080                                     |
+| `maxAgeDays`      | Otherwise the newest candle of the pools tried is taken, unless it is older than this, in days | `30`          | 1 to 180                                        |
+| `timeoutSeconds`  | How long one request may take, in seconds                                                      | `20`          | 1 to 120                                        |
 
 ### rpc.json
 
@@ -346,7 +373,7 @@ is so many requests in so many seconds, written
 | `endpoints[].http`                 | The endpoint's URL                                                                                                                                                 | `https://api.mainnet.solana.com`, `https://solana-rpc.publicnode.com` and `https://solana.api.pocket.network` | An https URL                                                              |
 | `endpoints[].unservedMethods`      | Optional. The methods the endpoint does not serve. A request for one goes to an endpoint that does                                                                 | For the second and the third: `getProgramAccounts`, `getTokenLargestAccounts`                                 | At most 100 names, each once                                              |
 | `endpoints[].rateLimits`           | Optional. The endpoint's own limits, in place of the network's                                                                                                     | None                                                                                                          | As `rateLimits`                                                           |
-| `historyEndpoints`                 | The providers of the chain's past, in failover order, until the person changes the list in the app                                                                 | `Solana Foundation public rpc`, then `Helius`, then `Alchemy`                                                 | 1 to 10 entries, no name or URL twice, and one at least that needs no key |
+| `historyEndpoints`                 | The providers of the chain's past, in failover order, unless a person sets a list of their own in the app                                                          | `Solana Foundation public rpc`, then `Helius`, then `Alchemy`                                                 | 1 to 10 entries, no name or URL twice, and one at least that needs no key |
 | `historyEndpoints[].name`          | What the log and the page call the provider                                                                                                                        | As above                                                                                                      | Text, not empty                                                           |
 | `historyEndpoints[].http`          | The URL of a provider that needs no key                                                                                                                            | `https://api.mainnet.solana.com`                                                                              | An https URL                                                              |
 | `historyEndpoints[].httpTemplate`  | In place of `http`: the URL of a provider that needs the person's own key, which goes where `{key}` stands. Until the key is set, the app passes over the provider | For `Helius` and `Alchemy`                                                                                    | An https URL holding `{key}` exactly once                                 |
@@ -364,8 +391,8 @@ A provider of the past is used only once it has shown that it keeps the pool's
 whole past (`firstTransactions` in [staking.json](#stakingjson)), and lists
 500 transactions or more of the 1,000 that the app asks for at a time. The two
 lists are paced apart. So an endpoint that is in both may be asked at twice the
-network's `rateLimits`. No key is ever written into this file: what a person
-sets in the app is kept in `settings.json`.
+network's `rateLimits`. A person's own list and their keys are not in this
+file: their browser keeps them.
 
 ### server.json
 

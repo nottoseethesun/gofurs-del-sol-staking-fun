@@ -360,20 +360,23 @@ describe("historyProgress", () => {
       },
     };
     const { service } = serviceHarness(world, { chain });
-    assert.deepEqual(service.historyProgress(wallet), NOT_READING);
+    assert.deepEqual(await service.historyProgress(wallet), NOT_READING);
     const reading = service.history(wallet, false);
     await reached.opened;
-    assert.deepEqual(service.historyProgress(wallet), {
+    assert.deepEqual(await service.historyProgress(wallet), {
       reading: true,
       numbers: 1,
       transactions: 2,
     });
     /*- Another wallet's past is not being read. */
-    assert.deepEqual(service.historyProgress(dummyAddress(51)), NOT_READING);
+    assert.deepEqual(
+      await service.historyProgress(dummyAddress(51)),
+      NOT_READING,
+    );
     goOn.open();
     const view = await reading;
     assert.equal(view.complete, true);
-    assert.deepEqual(service.historyProgress(wallet), NOT_READING);
+    assert.deepEqual(await service.historyProgress(wallet), NOT_READING);
   });
 
   test("a read of the past that fails leaves no progress behind, and is not kept", async () => {
@@ -385,7 +388,7 @@ describe("historyProgress", () => {
     await assert.rejects(service.history(wallet, false), {
       message: "the endpoint is down",
     });
-    assert.deepEqual(service.historyProgress(wallet), NOT_READING);
+    assert.deepEqual(await service.historyProgress(wallet), NOT_READING);
     world.chain.state.failure = null;
     const view = await service.history(wallet, false);
     assert.equal(view.complete, true);
@@ -402,7 +405,7 @@ describe("calendar", () => {
       {
         name: "UserError",
         status: 400,
-        message: "The calendar file needs a time zone this computer knows.",
+        message: "The calendar file needs a time zone the app knows.",
       },
     );
     assert.deepEqual(made.world.chain.asked, []);

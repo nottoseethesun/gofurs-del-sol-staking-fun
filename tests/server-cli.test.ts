@@ -229,8 +229,8 @@ describe("the start command's version and help", () => {
       const help = onOneLine(parsed.out);
       const said = [
         "Usage: gofurs-del-sol-staking-fun [options]",
-        "Gofurs del Sol Staking Fun: stake GOFURS, claim rewards and unstake, from a page served by this computer.",
-        "--open open the page in your default browser",
+        "Gofurs del Sol Staking Fun: stake GOFURS, claim rewards and unstake, in your web browser.",
+        "--open open the app in your default browser",
         "--port <number> listen on this port",
         "--overrides <folder> read setting overrides from this folder",
         "--data <folder> keep all that the app writes in this folder",
@@ -246,7 +246,7 @@ describe("the start command's version and help", () => {
     }
   });
 
-  test("--help says that the app listens on this computer only, how to stop it, how to change a setting, and where what is set in the app is kept", () => {
+  test("--help says that the app listens on this computer only, how to stop it, how to change a setting, and that the web browser keeps what is set in the app", () => {
     const help = onOneLine(parse(["--help"]).out);
     const said = [
       "Starts the app on this computer and prints the address to open in your browser.",
@@ -256,9 +256,9 @@ describe("the start command's version and help", () => {
       "name the folder with --overrides",
       "gofurs-del-sol-staking-fun --port 5050",
       "gofurs-del-sol-staking-fun --overrides ~/gofurs-settings",
-      "What you set in the app's own Settings menu is kept in a folder of your account's, in the file settings.json.",
-      "It can hold your key to an rpc service, so only your account may read it.",
-      "--data names another folder, which then also has the logs, in logs.",
+      "What you set in the app's own Settings menu takes precedence over those.",
+      "Your web browser keeps it, and nothing else on this computer does.",
+      "--data names one folder for all that the app writes: the note that it runs and, in logs, its log files.",
       "A copy that has a folder and a port of its own can run beside another.",
       "gofurs-del-sol-staking-fun --data ~/gofurs-data --port 5050",
     ];
@@ -267,13 +267,13 @@ describe("the start command's version and help", () => {
     }
   });
 
-  test("--help says that one copy runs at a time, that --open opens the page in either case, and what the two logs hold", () => {
+  test("--help says that one copy runs at a time, that --open opens the app in either case, and what the two logs hold", () => {
     const help = onOneLine(parse(["--help"]).out);
     const said = [
       "One copy of the app runs at a time.",
       "A start that finds one running says so, here and in the log, and ends.",
-      "With --open, the page opens by itself in your default browser, whether or not the app runs already.",
-      "The icon on your desktop starts the app this way.",
+      "With --open, the app opens by itself in your default browser, whether or not a copy runs already.",
+      "The icon on your desktop starts it this way.",
       "What the app writes in its window is also kept in a log file, and the errors alone in a second one, error.log.",
       "The first lines of each start say where both are.",
       "The first file is added to at each start. The second has the errors since the app last started well.",

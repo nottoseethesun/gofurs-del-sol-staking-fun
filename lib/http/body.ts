@@ -6,7 +6,7 @@
  */
 import { HttpError } from "./respond.ts";
 
-/** The largest JSON body accepted, in bytes. */
+/** The largest JSON body accepted, in bytes, unless a route names more. */
 export const MAX_JSON_BYTES = 16 * 1024;
 
 /**
@@ -47,41 +47,37 @@ export async function readBody(
 }
 
 /**
+ * Parses a JSON body, whatever value it holds.
+ *
+ * @param body - The body's bytes.
+ * @returns The parsed value.
+ * @throws {HttpError} 400 when the body is not JSON.
+ */
+function parsedJson(body: Uint8Array): unknown {
+  try {
+    return JSON.parse(new TextDecoder().decode(body));
+  } catch {
+    throw new HttpError("The request is not JSON.");
+  }
+}
+
+/**
  * Reads a JSON object body. JSON that is not an object, such as `null`,
  * reads as an empty object. So each field a caller needs reads as
  * missing.
  *
  * @param request - The request.
+ * @param limit - The most bytes accepted.
  * @returns The object; its fields are unchecked.
  * @throws {HttpError} 400 when the body is not JSON; 413 when it is too
  *   large.
  */
 export async function readJsonObject(
   request: Request,
+  limit: number = MAX_JSON_BYTES,
 ): Promise<Readonly<Record<string, unknown>>> {
-  const parsed = await readJson(request, MAX_JSON_BYTES);
+  const parsed = parsedJson(await readBody(request, limit));
   return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
     ? (parsed as Record<string, unknown>)
     : {};
-}
-
-/**
- * Reads a JSON body, whatever value it holds; the caller checks it.
- *
- * @param request - The request.
- * @param limit - The most bytes accepted.
- * @returns The parsed value.
- * @throws {HttpError} 400 when the body is not JSON; 413 when it is too
- *   large.
- */
-export async function readJson(
-  request: Request,
-  limit: number,
-): Promise<unknown> {
-  const text = new TextDecoder().decode(await readBody(request, limit));
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new HttpError("The request is not JSON.");
-  }
 }

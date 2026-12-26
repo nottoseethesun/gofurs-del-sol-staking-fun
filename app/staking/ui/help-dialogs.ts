@@ -18,7 +18,7 @@ import { ApiError, getJson } from "../../../lib/ui/api.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { openDialog } from "./dialogs.ts";
 
 /** What is said when a check failed with no words of its own. */
@@ -53,7 +53,7 @@ export function updateWords(view: UpdateView): string {
  * @param info - What the server told the page when it opened.
  */
 export function setUpHelpDialogs(
-  info: Pick<AppInfo, "version" | "network">,
+  info: Pick<ClientInfo, "version" | "network">,
 ): void {
   const updates = byId("gofurs-updates", HTMLDialogElement);
   const said = byId("gofurs-updates-said", HTMLSpanElement);

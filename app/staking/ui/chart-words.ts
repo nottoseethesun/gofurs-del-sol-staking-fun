@@ -12,8 +12,8 @@
  * @module
  */
 import type { TokenView } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
 import type { LinkCell } from "./chart-figure.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { countText, elide } from "./format.ts";
 import { addressPage } from "./links.ts";
 import type { TokenMarks } from "./marks.ts";
@@ -65,7 +65,7 @@ export interface Words {
  * @returns The words.
  */
 export function wordsFor(
-  info: AppInfo,
+  info: ClientInfo,
   marks: TokenMarks,
   token: TokenView,
 ): Words {

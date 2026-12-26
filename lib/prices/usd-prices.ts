@@ -199,12 +199,6 @@ export interface UsdPricesDeps {
   readonly mints: ReadonlyArray<string>;
   /** The services, in the order they are asked. */
   readonly sources: ReadonlyArray<PriceSource>;
-  /**
-   * How long a price is kept before it is asked for again, in ms. It
-   * is asked each time: the person can pick another
-   * (`price-frequency.ts`).
-   */
-  readonly cacheMs: () => number;
   /** A token's ticker, by its mint, for the log. */
   readonly symbolOf: (mint: string) => string;
   /** The log. */
@@ -218,8 +212,12 @@ export interface UsdPrices {
   /**
    * The prices known now, by mint. When they are old, a round of
    * asking starts in the background; this never waits for it.
+   *
+   * @param maxAgeMs - How long after the last round the prices are old,
+   *   in milliseconds: each person can pick another time, and the
+   *   shortest one asked with decides.
    */
-  readonly known: () => Readonly<Record<string, UsdPrice>>;
+  readonly known: (maxAgeMs: number) => Readonly<Record<string, UsdPrice>>;
   /** Settles once the round under way, if any, has ended. */
   readonly settled: () => Promise<void>;
   /** Starts no further round, for a shutdown. */
@@ -229,7 +227,7 @@ export interface UsdPrices {
 /**
  * Keeps the tokens' prices.
  *
- * @param deps - The tokens, the services, and how long a price lasts.
+ * @param deps - The tokens and the services.
  * @returns The keeper. It asks nothing until `known` is first called.
  */
 export function createUsdPrices(deps: UsdPricesDeps): UsdPrices {
@@ -286,8 +284,8 @@ export function createUsdPrices(deps: UsdPricesDeps): UsdPrices {
   };
 
   return {
-    known: () => {
-      if (!stopped && round === null && now() - askedAt >= deps.cacheMs()) {
+    known: (maxAgeMs) => {
+      if (!stopped && round === null && now() - askedAt >= maxAgeMs) {
         askedAt = now();
         round = ask().finally(() => {
           round = null;

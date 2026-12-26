@@ -40,8 +40,8 @@ const NOT_STORING =
 const STORING =
   "For faster loading, this browser stores the part of the history " +
   "that can no longer change: the pool's transactions counted by day, " +
-  "and the past stakes of the wallets you connected here. It stays on " +
-  "this computer, and holds no key.";
+  "and the past stakes of the wallets you connected here. It holds no " +
+  "key.";
 
 /** What the dialog says once the stored history was deleted. */
 const DELETED =
