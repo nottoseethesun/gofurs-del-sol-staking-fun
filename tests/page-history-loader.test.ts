@@ -7,7 +7,9 @@
  * The open stakes come with every read of the wallet. The past comes
  * later, and is read less often. So an open stake shows what it may
  * claim now, and a stake made since the past was read stands with
- * what it was paid not yet known. A stake number is used again once
+ * what it was paid not yet known. A stake the past has as open, and
+ * the latest read no longer has, was unstaked since: it stands as
+ * unstaked at a time not known. A stake number is used again once
  * its stake is unstaked, and its receipt's address with it, so one
  * address may hold a stake of the past and an open one. A past that
  * was read no earlier than the open stakes has the later word on
@@ -168,9 +170,25 @@ describe("timelineSpans", () => {
     assert.deepEqual(past, PAST);
   });
 
-  test("keeps a stake the past has as open, when the latest read no longer has it", () => {
+  test("shows a stake the past has as open as unstaked at a time not known, once the latest read no longer has it", () => {
     const spans = timelineSpans(historyOf([SECOND_AS_READ]), [], LATER);
-    assert.deepEqual(spans, [SECOND_AS_READ]);
+    assert.deepEqual(spans, [
+      {
+        ...SECOND_AS_READ,
+        open: false,
+        endedAt: null,
+        claimable: ["0", "0"],
+      },
+    ]);
+  });
+
+  test("keeps what such a stake was paid, its claims and its transaction", () => {
+    const [ended] = timelineSpans(historyOf([SECOND_AS_READ]), [], LATER);
+    assert.deepEqual(
+      [ended?.paid, ended?.claims, ended?.depositSignature],
+      [["3000", "0"], 1, "made-up-second-deposit"],
+    );
+    assert.equal(ended?.withdrawSignature, null);
   });
 
   test("shows both stakes of an address that held one stake after another", () => {
@@ -227,11 +245,18 @@ describe("timelineSpans", () => {
       claimable: ["5", "0"],
     });
     const spans = timelineSpans(historyOf([SECOND_AS_READ]), [again], LATER);
+    /*- The stake the past has is not the one its address holds now, so
+        it was unstaked since. */
     assert.deepEqual(
-      spans.map((span) => [span.depositedAt, span.claimable, span.paid]),
+      spans.map((span) => [
+        span.depositedAt,
+        span.open,
+        span.claimable,
+        span.paid,
+      ]),
       [
-        [SECOND.depositedAt, ["1000", "0"], ["3000", "0"]],
-        [again.depositedAt, ["5", "0"], null],
+        [SECOND.depositedAt, false, ["0", "0"], ["3000", "0"]],
+        [again.depositedAt, true, ["5", "0"], null],
       ],
     );
   });

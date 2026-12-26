@@ -2534,6 +2534,12 @@
         (<code>cacheMinutes</code>, in <code>history.json</code>).
       </p>
       <p>
+        A stake that was unstaked after the wallet's past was last read is shown
+        as unstaked, with <code>---</code> for the time: that time is in a
+        transaction the app has not read yet. The next read of the past fills it
+        in, and <em>Read the past stakes again</em> starts one.
+      </p>
+      <p>
         The page stores what it found in this browser, so a later visit is
         faster. The chart then shows the past stakes at once, as they were
         stored, and the line under it says when they were read. Meanwhile the

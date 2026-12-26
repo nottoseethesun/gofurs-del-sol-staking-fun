@@ -156,6 +156,24 @@ function provisional(stake: StakeView): StakeSpanView {
 }
 
 /**
+ * A stake the past has as open, once a later read of the wallet no
+ * longer has it: it was unstaked since. When is not known until the
+ * past is read again, and nothing of it is left to claim. The app's
+ * server says the same of such a stake (`lib/staking/history-view.ts`).
+ *
+ * @param span - The stake, as the past has it.
+ * @returns The stake, as one that has ended.
+ */
+function endedSince(span: StakeSpanView): StakeSpanView {
+  return {
+    ...span,
+    open: false,
+    endedAt: null,
+    claimable: span.claimable.map(() => "0"),
+  };
+}
+
+/**
  * The stakes the timeline shows: the wallet's past as it was read,
  * brought up to date by the open stakes of the latest read.
  *
@@ -170,8 +188,10 @@ function provisional(stake: StakeView): StakeSpanView {
  * @param at - The chain's clock at that read of the open stakes.
  * @returns The stakes, oldest first. An open stake has what it may
  *   claim now. One made since the past was read stands with what it
- *   was paid not yet known. A past that was read no earlier than the
- *   open stakes is shown as it is: it has the later word on them.
+ *   was paid not yet known. One the past has as open, and the latest
+ *   read no longer has, stands as unstaked at a time not known. A past
+ *   that was read no earlier than the open stakes is shown as it is:
+ *   it has the later word on them.
  */
 export function timelineSpans(
   history: HistoryView | null,
@@ -190,7 +210,7 @@ export function timelineSpans(
       shown.add(stake);
       spans.push({ ...span, claimable: stake.claimable });
     } else {
-      spans.push(span);
+      spans.push(span.open ? endedSince(span) : span);
     }
   }
   for (const stake of open) {
