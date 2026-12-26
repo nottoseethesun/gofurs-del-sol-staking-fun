@@ -345,33 +345,50 @@ npm run check
 
 ### The Install Test: npm run test-install
 
-`npm run test-install` runs `scripts/test-install/index.ts`. It creates a
-brand-new LXD container of stock Ubuntu for each of the two ways to
-install the app, types the README's own commands in it, and checks that
-the app works there. It is no part of the gate. GitHub runs it for every
-pull request, as a job of `ci.yml`.
+`npm run test-install` runs `scripts/test-install/index.ts`. It installs
+the app on each of three stock Linux systems
+([The Operating Systems](architecture.md#the-operating-systems)), in each of
+the two ways to install it, each time in a brand-new LXD container. It types
+the README's own commands for that system there, and checks that the app
+works. It is no part of the gate.
 
-| Argument or option | What it does                                                             |
-| ------------------ | ------------------------------------------------------------------------ |
-| `npm` or `git`     | Tries this way only; without it, both, one after the other               |
-| `--keep`           | Keeps each container until the next run, to look into it                 |
-| `--published`      | Installs what npm and GitHub hand out now, in place of this working copy |
-| `-h`, `--help`     | Prints the help                                                          |
+| Argument or option | What it does                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `npm` or `git`     | Tries this way only; without it, both, one after the other                                                |
+| `--system <name>`  | Installs on this system only: `ubuntu`, `almalinux` or `centos`; without it, on each, one after the other |
+| `--keep`           | Keeps each container until the next run, to look into it                                                  |
+| `--published`      | Installs what npm and GitHub hand out now, in place of this working copy                                  |
+| `-h`, `--help`     | Prints the help                                                                                           |
 
 ```bash
 npm run test-install
 npm run test-install -- npm --keep
+npm run test-install -- --system centos
 ```
 
 It needs LXD, set up, and an account in the group `lxd`
 ([Trying an Install in a New Container](installation-notes.md#trying-an-install-in-a-new-container)).
-It takes about a minute for each way, and more the first time, when LXD
-fetches Ubuntu. The exit code is 0 when every check held, 1 for bad
+It takes about a minute for each install, and more the first time, when LXD
+fetches the systems. The exit code is 0 when every check held, 1 for bad
 arguments or a computer without LXD, and 2 when a step or a check failed,
 or a container could not be deleted. Ctrl+C deletes the container and
 stops: the exit code is then 130. One run at a time: a run begins by
 deleting any container of its own names, also one that `--keep` kept.
 [The Install Test](test-details.md#the-install-test) says what it checks.
+
+On GitHub the test runs on Ubuntu for every pull request, as a job of
+`ci.yml`. On the other systems it runs when someone starts it. There are two
+ways to do that:
+
+- **On GitHub's page of the project:** _Actions_, then _Install Test_, then
+  _Run workflow_, where the branch is chosen.
+- **With GitHub's `gh`:**
+
+  ```bash
+  gh workflow run install-test.yml                  # on main
+  gh workflow run install-test.yml --ref <branch>   # on another branch
+  gh run watch                                      # follow it
+  ```
 
 ## Audits
 
@@ -504,7 +521,7 @@ open, until Enter is pressed. So the reason can be read there.
 | Command                                   | What it reaches                                                                                                                                 | Without the internet                   |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | `npm start`, `gofurs-del-sol-staking-fun` | The rpc endpoints; GeckoTerminal for prices; GitHub for `npm start`, and npm for the installed command, when a person opens _Check for Updates_ | The app does not start                 |
-| `npm run test-install`                    | Ubuntu's image and packages, NodeSource, npm, the logo's host, and the rpc endpoints                                                            | The test cannot be made                |
+| `npm run test-install`                    | The images and the packages of the three Linux systems, NodeSource, npm, the logo's host, and the rpc endpoints                                 | The test cannot be made                |
 | `npm run build`, `postinstall`            | The host of the coin's logo                                                                                                                     | The build succeeds, without a new logo |
 | `npm run audit:npm`                       | The advisory database                                                                                                                           | The audit cannot be made               |
 | `npm run audit`, `check:ci`, `check`      | The same, through `audit:npm`                                                                                                                   | The gate cannot pass its audit step    |

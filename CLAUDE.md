@@ -86,7 +86,7 @@ devDependency, so it never runs through `npx`.
 - **Logs:** the project's own, `lib/log/`, with the levels, the colors and the error log of LP Ranger's
 - **Command lines:** `commander`
 - **Tests:** `node:test`, run by `tsx`, in a flat `tests/`. The gate measures how much of the code they run (`scripts/test-coverage/`)
-- **Install test:** LXD, on the development machine and on GitHub. It installs the app as the README says in new containers of stock Ubuntu (`scripts/test-install/`)
+- **Install test:** LXD, on the development machine and on GitHub. It installs the app as the README says in new containers of three stock Linux systems, which [docs/architecture.md](docs/architecture.md#the-operating-systems) names (`scripts/test-install/`). A system that is not ready within seconds is not used
 - **Linters and formatters:** ESLint, stylelint, html-validate, markdownlint-cli2, knip, Prettier and secretlint, from npm. zizmor and actionlint, from Homebrew, check the GitHub Actions workflows
 - **Model checker:** Spin, with `gcc`, on the development machine only. The models are in `spec/`
 - **Themes:** one dark theme, from `app/staking/ui/styles.css` alone. See [Constraints to Maintain](#constraints-to-maintain)
@@ -140,7 +140,7 @@ gofurs-del-sol-staking-fun/
 ├── .githooks/pre-push            # Refuses a push to main, then runs the gate
 ├── .github/
 │   ├── FUNDING.yml               # The Sponsor button on GitHub, which leads to the README's Donations
-│   ├── workflows/                # ci.yml, security-audit.yml, pages.yml, publish.yml
+│   ├── workflows/                # ci.yml, install-test.yml, security-audit.yml, pages.yml, publish.yml
 │   └── actions/install-workflow-linters/   # zizmor and actionlint for a CI runner
 ├── README.md                     # Overview, prerequisites, install, run, configure, develop
 ├── CLAUDE.md                     # This file

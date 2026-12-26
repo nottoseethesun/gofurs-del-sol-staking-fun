@@ -7,6 +7,7 @@
  * | ----------------------------------- | -------- | ----------- |
  * | The computer has no Node.js yet     | yes      | yes         |
  * | Node.js and npm are installed       | yes      | yes         |
+ * | git is installed                    | no       | where the system lacks it |
  * | The app is installed                | yes      | yes         |
  * | The icon is there                   | by itself | by its command |
  * | The app runs, started by its command | yes     | yes         |
@@ -51,7 +52,7 @@ const ELSEWHERE = "--port 5050";
  *   old a Node.js afterward.
  */
 async function getNode(
-  { computer, expected, begin, found }: Trial,
+  { computer, system, expected, begin, found }: Trial,
   { prerequisites, check }: ReadmeCommands,
 ): Promise<void> {
   begin("looking at the new computer");
@@ -62,14 +63,17 @@ async function getNode(
       before.stdout,
     );
   }
-  const system = await computer.ask('. /etc/os-release && echo "$PRETTY_NAME"');
-  found(`it has ${system.stdout.trim()}, and no Node.js`);
+  const said = await computer.ask('. /etc/os-release && echo "$PRETTY_NAME"');
+  found(`it has ${said.stdout.trim()}, and no Node.js`);
   await computer.type(
     "typing the README's steps for Node.js and npm",
-    prerequisites,
+    prerequisites[system.family],
   );
-  const said = await computer.type("typing the README's check of them", check);
-  const [node = "", npm = ""] = said.trim().split("\n");
+  const versions = await computer.type(
+    "typing the README's check of them",
+    check,
+  );
+  const [node = "", npm = ""] = versions.trim().split("\n");
   if (!satisfies(node, expected.node) || npm === "") {
     throw new InstallFault(
       `the app runs on Node.js ${expected.node}, and the computer has ` +
@@ -77,6 +81,27 @@ async function getNode(
     );
   }
   found(`it has Node.js ${node} and npm ${npm}`);
+}
+
+/**
+ * Gets git onto the new computer, as the README says, where the system
+ * comes without it.
+ *
+ * @param trial - The test's parts.
+ * @param commands - What the README says.
+ */
+async function getGit(
+  { computer, system, found }: Trial,
+  { git }: ReadmeCommands,
+): Promise<void> {
+  if ((await computer.ask("git --version")).status === 0) {
+    return;
+  }
+  await computer.type(
+    "typing the README's step for git",
+    git.itself[system.family],
+  );
+  found("it had no git, and has it now");
 }
 
 /**
@@ -170,6 +195,7 @@ export async function gitWay(
     errors: `~/${folder}/${logs.errors}`,
   };
   await getNode(trial, commands);
+  await getGit(trial, commands);
   await standIn?.();
   await makeDesktop(trial);
   await computer.type("typing the README's install from source", install);

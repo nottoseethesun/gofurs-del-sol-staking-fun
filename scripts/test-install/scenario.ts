@@ -1,8 +1,8 @@
 /**
- * The install test from one end to the other. Each way to install the
- * app gets a brand-new container of stock Ubuntu, which is deleted at
- * the end, whatever came of the test. A way that fails does not keep the
- * other from being tried.
+ * The install test from one end to the other. Each install, one way on
+ * one system, gets a brand-new container of that system, which is
+ * deleted at the end, whatever came of the test. An install that fails
+ * does not keep the others from being tried.
  *
  * What the README's commands install is this copy of the app. Two
  * stand-ins see to it, and the commands stay as they are:
@@ -23,7 +23,12 @@
 import type { ProgramEnd } from "crypto-price-fetchers/lib/lxd-system-test";
 import { messageOf } from "../../lib/error-message.ts";
 import type { Log } from "../../lib/log/log.ts";
-import { containerFor, type TestInstallOptions, type Way } from "./cli.ts";
+import {
+  containerFor,
+  titleOf,
+  type Install,
+  type TestInstallOptions,
+} from "./cli.ts";
 import {
   computerIn,
   InstallFault,
@@ -31,6 +36,7 @@ import {
   type ContainerTools,
 } from "./computer.ts";
 import { clonedAddress, type ReadmeCommands } from "./readme.ts";
+import { SYSTEMS, type LinuxSystem } from "./systems.ts";
 import type { ExpectedApp, Trial } from "./trial.ts";
 import { gitWay, npmWay } from "./ways.ts";
 
@@ -44,8 +50,8 @@ export interface ServedPackage {
 
 /** What the test reaches. */
 export interface InstallTools extends ContainerTools {
-  /** Launches a new container, and waits until it has booted. */
-  readonly launch: (container: string) => Promise<void>;
+  /** Launches a new container of a system, and waits until it has booted. */
+  readonly launch: (container: string, system: LinuxSystem) => Promise<void>;
   /** Deletes a container, running or not. */
   readonly remove: (container: string) => Promise<ProgramEnd>;
   /** Copies this copy of the app into a git repository there. */
@@ -160,24 +166,24 @@ async function handToGit(
 }
 
 /**
- * Deletes a way's container, or says how to, when it is kept.
+ * Deletes an install's container, or says how to, when it is kept.
  *
- * @param way - The way.
+ * @param install - The install.
  * @param keep - Whether it is kept.
  * @param tools - What the test reaches.
  * @returns Whether all is left as asked: `false` when the container
  *   could not be deleted.
  */
 async function leave(
-  way: Way,
+  install: Install,
   keep: boolean,
   { remove, log }: InstallTools,
 ): Promise<boolean> {
-  const container = containerFor(way);
+  const container = containerFor(install);
   const byHand = `lxc delete --force ${container}`;
   if (keep) {
     log.info(
-      `[test-install] ${way}: the container is kept. "lxc exec ` +
+      `[test-install] ${titleOf(install)}: the container is kept. "lxc exec ` +
         `${container} -- su --login ubuntu" opens it, and "${byHand}" ` +
         "deletes it.",
     );
@@ -186,28 +192,28 @@ async function leave(
   const { status, output } = await remove(container);
   if (status !== 0) {
     log.error(
-      `[test-install] ${way}: the container could not be deleted, so ` +
-        `delete it by "${byHand}": ${output.trim()}`,
+      `[test-install] ${titleOf(install)}: the container could not be ` +
+        `deleted, so delete it by "${byHand}": ${output.trim()}`,
     );
   }
   return status === 0;
 }
 
 /**
- * Tells why a way was not tested to its end. Below a fault comes what
- * the program wrote, line by line. A mistake of the test's own comes
- * with its stack.
+ * Tells why an install was not tested to its end. Below a fault comes
+ * what the program wrote, line by line. A mistake of the test's own
+ * comes with its stack.
  *
- * @param way - The way.
+ * @param install - The install.
  * @param error - What was thrown.
  * @param tools - What the test reaches.
  */
 function tell(
-  way: Way,
+  install: Install,
   error: unknown,
   { log, stopAsked }: InstallTools,
 ): void {
-  const from = `[test-install] ${way}: `;
+  const from = `[test-install] ${titleOf(install)}: `;
   if (stopAsked()) {
     log.info(`${from}stopped before its end`);
     return;
@@ -223,23 +229,25 @@ function tell(
 }
 
 /**
- * Takes one way through its checks, in a container of its own, and ends
- * the serving of the package. The container stays.
+ * Takes one install through its checks, in a container of its own, and
+ * ends the serving of the package. The container stays.
  *
- * @param way - The way.
+ * @param install - The install.
  * @param published - Whether what npm and GitHub hand out is installed.
  * @param subject - What is tested.
  * @param tools - What the test reaches.
  * @returns Whether every check held.
  */
-async function checkWay(
-  way: Way,
+async function checkInstall(
+  install: Install,
   published: boolean,
   { commands, expected }: Subject,
   tools: InstallTools,
 ): Promise<boolean> {
   const { log, now, pause, stopAsked } = tools;
-  const container = containerFor(way);
+  const from = `[test-install] ${titleOf(install)}:`;
+  const system = SYSTEMS[install.system];
+  const container = containerFor(install);
   const began = now();
   const goOn = (): void => {
     if (stopAsked()) {
@@ -248,24 +256,32 @@ async function checkWay(
   };
   const begin = (what: string): void => {
     goOn();
-    log.info(`[test-install] ${way}: ${what}`);
+    log.info(`${from} ${what}`);
   };
   const found = (what: string): void => {
-    log.info(`[test-install] ${way}:   ${what}`);
+    log.info(`${from}   ${what}`);
   };
   const served: Array<ServedPackage> = [];
   try {
-    begin(`creating a new container of stock Ubuntu, ${container}`);
+    begin(`creating a new container, ${container}`);
     /*- There is one of this name after a run with --keep, and after one
         that was killed. A deletion that fails means there was none. */
     if ((await tools.remove(container)).status === 0) {
       found("one of that name was there from another run, and is deleted");
     }
     goOn();
-    await prepared("creating it", tools.launch(container));
+    await prepared("creating it", tools.launch(container, system));
     const computer = computerIn(container, tools, begin, goOn);
-    const trial: Trial = { computer, expected, begin, found, pause, now };
-    if (way === "npm") {
+    const trial: Trial = {
+      computer,
+      system,
+      expected,
+      begin,
+      found,
+      pause,
+      now,
+    };
+    if (install.way === "npm") {
       const standIn = async (): Promise<void> => {
         begin("handing this copy to npm");
         await serveToNpm(computer, tools, (one) => {
@@ -279,10 +295,10 @@ async function checkWay(
       await gitWay(trial, commands, published ? null : standIn);
     }
     const seconds = Math.round((now() - began) / 1000);
-    log.info(`[test-install] ${way}: every check held, in ${seconds} s`);
+    log.info(`${from} every check held, in ${seconds} s`);
     return true;
   } catch (error) {
-    tell(way, error, tools);
+    tell(install, error, tools);
     return false;
   } finally {
     for (const { close } of served) {
@@ -292,47 +308,48 @@ async function checkWay(
 }
 
 /**
- * Tests one way in a container of its own, and deletes the container.
+ * Tests one install in a container of its own, and deletes the
+ * container.
  *
- * @param way - The way.
+ * @param install - The install.
  * @param options - What the command was given.
  * @param subject - What is tested.
  * @param tools - What the test reaches.
  * @returns Whether every check held, and the container is gone or kept
  *   as asked.
  */
-async function testWay(
-  way: Way,
+async function testInstall(
+  install: Install,
   { keep = false, published = false }: TestInstallOptions,
   subject: Subject,
   tools: InstallTools,
 ): Promise<boolean> {
-  const held = await checkWay(way, published, subject, tools);
-  return (await leave(way, keep, tools)) && held;
+  const held = await checkInstall(install, published, subject, tools);
+  return (await leave(install, keep, tools)) && held;
 }
 
 /**
- * Tests each way in turn.
+ * Tests each install in turn.
  *
- * @param ways - The ways.
+ * @param installs - The installs.
  * @param options - What the command was given.
  * @param subject - What is tested.
  * @param tools - What the test reaches.
- * @returns Whether every check of every way held.
+ * @returns Whether every check of every install held.
  */
-export async function testWays(
-  ways: ReadonlyArray<Way>,
+export async function testInstalls(
+  installs: ReadonlyArray<Install>,
   options: TestInstallOptions,
   subject: Subject,
   tools: InstallTools,
 ): Promise<boolean> {
-  const failed: Array<Way> = [];
-  for (const way of ways) {
+  const failed: Array<string> = [];
+  for (const install of installs) {
     if (tools.stopAsked()) {
       return false;
     }
-    if (!(await testWay(way, options, subject, tools))) {
-      failed.push(way);
+    if (!(await testInstall(install, options, subject, tools))) {
+      failed.push(titleOf(install));
     }
   }
   if (tools.stopAsked()) {
@@ -340,7 +357,8 @@ export async function testWays(
   }
   if (failed.length === 0) {
     tools.log.info(
-      `[test-install] the app installs and works: ${ways.join(", ")}`,
+      "[test-install] the app installs and works: " +
+        installs.map(titleOf).join(", "),
     );
   } else {
     tools.log.error(`[test-install] FAILED: ${failed.join(", ")}`);

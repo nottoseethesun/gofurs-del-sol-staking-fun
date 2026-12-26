@@ -215,14 +215,20 @@ each model, and how to read a run.
 ## The Install Test
 
 `npm run test-install` answers one question: does the app work for a person who
-has nothing but a new computer and the README? It creates two brand-new LXD
-containers of stock Ubuntu 24.04, one for each way to install the app, and
-types the README's own commands there, word for word. The commands are read
-from `README.md` when the test runs, so there is no second copy of them. A
-README that the test cannot follow fails the gate first
+has nothing but a new computer and the README? It creates six brand-new LXD
+containers: on each of three Linux systems, one for each way to install the
+app. It types the README's own commands for that system there, word for word.
+The commands are read from `README.md` when the test runs, so there is no
+second copy of them. A README that the test cannot follow fails the gate first
 (`tests/install-readme.test.ts`).
 
-| Step                                                                  | The container for npm                              | The container for `git clone`                                      |
+The README has two lists of steps for Linux, by how a system installs its
+packages: with `apt`, or with `dnf`. The test has a system for the first, and
+two of Red Hat's kind for the second. Which they are, what each stands for, and
+what decides that a system is used, is in
+[The Operating Systems](architecture.md#the-operating-systems).
+
+| Step                                                                  | The containers for npm                             | The containers for `git clone`                                     |
 | --------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
 | The computer has no Node.js yet                                       | Checked                                            | Checked                                                            |
 | Node.js and npm, by the README's steps                                | Installed, and new enough                          | Installed, and new enough                                          |
@@ -243,18 +249,23 @@ no more. Its log must be where the README says, and hold the run down to its
 end and a line for each other start. There must be no error log.
 
 A step that fails is told by its name, with the last lines it wrote, and the
-other container is tried all the same. Both containers are deleted at the end,
+other installs are tried all the same. Every container is deleted at the end,
 unless `--keep` is given
 ([The Install Test: npm run test-install](project-commands.md#the-install-test-npm-run-test-install)).
 One that cannot be deleted fails the test, which then says how to delete it by
 hand.
 
-The test is no part of the gate. It needs LXD, and it asks Ubuntu, NodeSource,
-npm, GitHub, the coin's logo's host and the chain. So it can also fail when
-one of them does not answer. The message then names the step, such as
-`typing the README's steps for Node.js and npm`. On GitHub it is the job
-"Install test (LXD)" of `.github/workflows/ci.yml`, which runs beside the gate
-for each pull request to `main` and each push to `main`, within 45 minutes. It
+The test is no part of the gate. It needs LXD, and it asks the makers of the
+three systems, NodeSource, npm, GitHub, the coin's logo's host and the chain. So
+it can also fail when one of them does not answer. The message then names the
+step, such as
+`typing the README's steps for Node.js and npm`.
+
+On GitHub the test on Ubuntu is a job of `.github/workflows/ci.yml`, which runs
+beside the gate for each pull request to `main` and each push to `main`. The
+other two systems are optional there: `.github/workflows/install-test.yml` tries
+them side by side, when someone
+[starts it](project-commands.md#the-install-test-npm-run-test-install). The test
 tries Linux alone: macOS and Windows are
 [checked by hand](#checking-the-real-page-by-hand).
 
@@ -263,12 +274,12 @@ tries Linux alone: macOS and Windows are
 A new computer has neither this working copy of the app nor a screen. Four
 stand-ins make up for that, and the README's commands stay as they are:
 
-| In the place of            | Stands                                                                                                                                                                                       |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The app's package on npm   | This copy's own package, made by `npm pack`, and handed out by a small registry that the test runs (`scripts/test-install/registry.ts`). It sends npm on to the real one for everything else |
-| The app's source on GitHub | A git repository in the container that holds this copy. git is told to clone it in the place of GitHub's                                                                                     |
-| A window on a screen       | A program of two lines, where `gio` looks for a terminal's window. `gio` is the tool of the GNOME desktop that opens an icon as a double-click does                                          |
-| The default browser        | `curl`, which keeps the page that it is told to open in a file. The test looks for the page's title there                                                                                    |
+| In the place of            | Stands                                                                                                                                                                                                            |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app's package on npm   | This copy's own package, made by `npm pack`, and handed out by a small registry that the test runs (`scripts/test-install/registry.ts`). It sends npm on to the real one for everything else                      |
+| The app's source on GitHub | A git repository in the container that holds this copy. git is told to clone it in the place of GitHub's                                                                                                          |
+| A window on a screen       | A program of three lines, under the name of the terminal that the system's own desktop comes with. `gio` looks for it by that name. It is the tool of the GNOME desktop that opens an icon as a double-click does |
+| The default browser        | `curl`, which keeps the page that it is told to open in a file. The test looks for the page's title there                                                                                                         |
 
 `--published` leaves out the first two, and so tries what npm and GitHub hand
 out at that moment.

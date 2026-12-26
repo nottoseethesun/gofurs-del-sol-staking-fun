@@ -70,11 +70,23 @@ describe("what the install test reads from the real README", () => {
     );
   });
 
-  test("is how Ubuntu gets Node.js, and how to check it", () => {
+  test("is how each family of Linux gets Node.js, and how to check it", () => {
     const { prerequisites, check } = readmeCommands(README);
-    assert.match(prerequisites, /^sudo apt update\n/);
-    assert.match(prerequisites, /\nsudo apt install -y nodejs$/);
+    const { debian, redhat } = prerequisites;
+    assert.match(debian, /^sudo apt update\n/);
+    assert.match(debian, /\nsudo apt install -y nodejs$/);
+    assert.match(redhat, /^sudo dnf install -y curl\n/);
+    assert.match(redhat, /\nsudo dnf install -y nodejs$/);
+    assert.doesNotMatch(debian, /dnf/);
+    assert.doesNotMatch(redhat, /apt/);
     assert.equal(check, "node --version\nnpm --version");
+  });
+
+  test("is how each family gets git, for an install from source", () => {
+    assert.deepEqual(readmeCommands(README).git.itself, {
+      debian: "sudo apt install -y git",
+      redhat: "sudo dnf install -y git",
+    });
   });
 
   test("is where the logs are, under the names the settings give them", () => {
@@ -98,6 +110,16 @@ describe("a README the install test cannot follow is refused", () => {
       "for a heading that is gone",
       changed("#### Check\n", "#### Look\n"),
       /has 0 blocks of commands under "#### Check" that begin with "node "/,
+    ],
+    [
+      "for a family's steps that are gone",
+      changed("#### Linux: Fedora and Red Hat\n", "#### Linux: Others\n"),
+      /has 0 blocks of commands under "#### Linux: Fedora and Red Hat" that begin with "sudo dnf "/,
+    ],
+    [
+      "for a family that is not told how to get git",
+      changed("on Fedora and Red Hat, and", "elsewhere, and"),
+      /does not say under "### From Source" how a system under "#### Linux: Fedora and Red Hat" gets git/,
     ],
     [
       "for a command that is gone",

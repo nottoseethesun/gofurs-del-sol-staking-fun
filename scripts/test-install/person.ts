@@ -2,9 +2,10 @@
  * A person at a container's keyboard, as arguments of LXD's `lxc`.
  *
  * The person is `ubuntu`, the ordinary account of Ubuntu's image, which
- * may use `sudo`. What the person types runs in a new terminal: a login
- * shell, in the home folder unless another is named. So a step stands
- * only on what the steps before it left on the computer.
+ * may use `sudo`. On another system the test has one made that is the
+ * same (`launch.ts`). What the person types runs in a new terminal: a
+ * login shell, in the home folder unless another is named. So a step
+ * stands only on what the steps before it left on the computer.
  *
  * A text is typed whole, as one argument, and is never built here. It is
  * the README's own block. The shell stops at the first command of it

@@ -12,6 +12,7 @@
  */
 import type { ProgramEnd } from "crypto-price-fetchers/lib/lxd-system-test";
 import { APP_NAME, APP_PACKAGE } from "../../lib/app-name.ts";
+import type { Install, Way } from "../../scripts/test-install/cli.ts";
 import type { Terminal } from "../../scripts/test-install/computer.ts";
 import { readmeCommands } from "../../scripts/test-install/readme.ts";
 import type {
@@ -43,6 +44,8 @@ export interface FakeComputer {
   readonly setUp: Array<string>;
   /** What became of the containers and of the served package, in order. */
   readonly events: Array<string>;
+  /** The image that each container was launched from, in order. */
+  readonly images: Array<string>;
 }
 
 /** What a test breaks. */
@@ -132,6 +135,16 @@ function runsAlready(pid: number): string {
   );
 }
 
+/**
+ * Names an install on Ubuntu, the system that most tests take.
+ *
+ * @param way - The way.
+ * @returns The install.
+ */
+export function onUbuntu(way: Way): Install {
+  return { system: "ubuntu", way };
+}
+
 /** What is tested: the real README's commands, and the app above. */
 export function subject(): Subject {
   return {
@@ -199,8 +212,11 @@ function answered(
   if (text.startsWith("node --version")) {
     return ended("v26.15.1\n11.21.3\n");
   }
+  if (text === "git --version") {
+    return ended("git version 2.43.0\n");
+  }
   if (text.includes("/etc/os-release")) {
-    return ended("Ubuntu 24.04.5 LTS\n");
+    return ended("A Linux System 1.2\n");
   }
   if (text.startsWith("stat ")) {
     return ended("ubuntu 755\n");
@@ -231,6 +247,7 @@ export function fakeComputer(broken: Broken = {}): FakeComputer {
   const typed: Array<Typed> = [];
   const setUp: Array<string> = [];
   const events: Array<string> = [];
+  const images: Array<string> = [];
   const again: Array<string> = [];
   /*- The containers that this test launched and has not deleted. */
   const there = new Set<string>();
@@ -290,9 +307,10 @@ export function fakeComputer(broken: Broken = {}): FakeComputer {
         : { ...usual, output: own.stdout ?? usual.output, ...own };
     },
     openTerminal,
-    launch: async (container) => {
+    launch: async (container, { image }) => {
       broken.launching?.();
       events.push(`launched ${container}`);
+      images.push(image);
       there.add(container);
     },
     remove: async (container) => {
@@ -322,5 +340,5 @@ export function fakeComputer(broken: Broken = {}): FakeComputer {
     stopAsked: broken.stopAsked ?? (() => false),
     log: levelsInto(lines),
   };
-  return { tools, lines, typed, setUp, events };
+  return { tools, lines, typed, setUp, events, images };
 }

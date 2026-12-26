@@ -45,11 +45,11 @@ A change made purely for testability must be behavior-neutral: the wrapper still
 
 Each layer of tests has its own tool, scope and speed:
 
-| Layer                  | Tool                                 | Scope                                                                                         | Speed                                             |
-| ---------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| **TypeScript**         | `tsx --test` (`node:test` under tsx) | TypeScript helpers, codecs, builders                                                          | A minute's limit on each test                     |
-| **Concurrency models** | Spin (`npm run spec`)                | Every interleaving of the off-chain processes, in Promela models (`spec/`)                    | Grows with a model's states; on this machine only |
-| **Install**            | LXD (`npm run test-install`)         | The README's own commands on a new Ubuntu, from npm and from source, and the app they install | About a minute for each way; no part of the gate  |
+| Layer                  | Tool                                 | Scope                                                                                                    | Speed                                                |
+| ---------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **TypeScript**         | `tsx --test` (`node:test` under tsx) | TypeScript helpers, codecs, builders                                                                     | A minute's limit on each test                        |
+| **Concurrency models** | Spin (`npm run spec`)                | Every interleaving of the off-chain processes, in Promela models (`spec/`)                               | Grows with a model's states; on this machine only    |
+| **Install**            | LXD (`npm run test-install`)         | The README's own commands on three new Linux systems, from npm and from source, and the app they install | About a minute for each install; no part of the gate |
 
 ---
 

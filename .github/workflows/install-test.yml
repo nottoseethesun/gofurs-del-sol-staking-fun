@@ -1,0 +1,76 @@
+# The install test of Gofurs del Sol Staking Fun on Red Hat's two systems.
+#
+# It is optional, and runs only when someone starts it:
+#
+#   On GitHub  Actions, then Install Test, then Run workflow. The branch is
+#              chosen there.
+#   By gh      gh workflow run install-test.yml
+#              gh workflow run install-test.yml --ref <branch>
+#
+# `npm run test-install` installs the app as the README says, from npm and
+# from source, each time in a new LXD container of a stock Linux system, and
+# checks that it works there (docs/test-details.md, "The Install Test").
+# ci.yml runs it on Ubuntu for each pull request and push to main. This
+# workflow runs it on the other systems that docs/architecture.md names under
+# "The Operating Systems". Each has a job of its own, so together they take
+# no longer than one.
+#
+# A job asks the system's makers, NodeSource, npm, GitHub and the chain. So
+# it can also fail when one of them does not answer.
+
+name: Install Test
+
+on:
+  workflow_dispatch:
+
+# A newer start on the same branch cancels the older run still in flight.
+concurrency:
+  group: install-test-${{ github.ref }}
+  cancel-in-progress: true
+
+# The job is given only the permissions it uses.
+permissions: {}
+
+jobs:
+  install-test:
+    name: Install test (${{ matrix.system }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      # One system that fails does not end the other.
+      fail-fast: false
+      matrix:
+        # Each system of scripts/test-install/systems.ts but Ubuntu.
+        system: [almalinux, centos]
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node 26
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+          cache: npm
+
+      # For the test itself, which runs on the runner. What it installs in
+      # the containers is fetched there, as on anyone's computer.
+      - name: Install npm dependencies
+        run: npm ci --ignore-scripts
+
+      # Canonical's own action installs LXD, lets the runner's account use
+      # it, and opens Docker's firewall to LXD's network, so that the
+      # containers reach the internet. 6/stable is the LXD the development
+      # machine runs.
+      - name: Set up LXD
+        uses: canonical/setup-lxd@8c6a87bfb56aa48f3fb9b830baa18562d8bfd4ee # v1
+        with:
+          channel: 6/stable
+
+      - name: npm run test-install, on this job's system
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: npm run test-install -- --system "$SYSTEM"

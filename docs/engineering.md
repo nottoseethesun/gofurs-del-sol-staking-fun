@@ -1347,9 +1347,10 @@ the project has three kinds of check on its behavior:
 - **The models** check the rules of concurrent work in every order of
   events ([The Concurrency Models](#the-concurrency-models)).
 - **The install test** installs the app as the README says, in new
-  containers of stock Ubuntu, and checks that it works there
+  containers of three stock Linux systems, and checks that it works there
   ([The Install Test](test-details.md#the-install-test)). It is no part of
-  the gate. GitHub runs it for each pull request.
+  the gate. GitHub runs it on Ubuntu for each pull request, and on the
+  other two when someone starts it.
 
 The project's rule is that a test asks no service outside the computer.
 Each kind of outside thing has a fake in `tests/helpers/`:

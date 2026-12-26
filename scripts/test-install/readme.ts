@@ -1,5 +1,5 @@
 /**
- * What the README tells a person on Ubuntu to type, and where it says
+ * What the README tells a person on Linux to type, and where it says
  * the app's logs are. The install test reads both from the README
  * itself. So it types what a person is told to type, looks where a
  * person is told to look, and keeps neither in a second place.
@@ -13,6 +13,7 @@
  * @module
  */
 import { APP_PACKAGE } from "../../lib/app-name.ts";
+import type { Family } from "./systems.ts";
 
 /** Where the README says that the app keeps its two logs. */
 export interface LogPlaces {
@@ -34,16 +35,18 @@ export interface WayCommands {
   readonly logs: LogPlaces;
 }
 
-/** What the README says to a person on Ubuntu. */
+/** What the README says to a person on Linux. */
 export interface ReadmeCommands {
-  /** Gets Node.js and npm. */
-  readonly prerequisites: string;
+  /** Gets Node.js and npm, on a system of each family. */
+  readonly prerequisites: Readonly<Record<Family, string>>;
   /** Asks Node.js for its version, then npm. */
   readonly check: string;
   /** From npm, which can also remove the app. */
   readonly npm: WayCommands & { readonly uninstall: string };
   /** From source, with git. */
   readonly git: WayCommands & {
+    /** Gets git itself, on a system of each family that lacks it. */
+    readonly itself: Readonly<Record<Family, string>>;
     /** The folder the app is cloned into, from where git is run. */
     readonly folder: string;
     /** Makes the icon, which an install from source does not. */
@@ -53,7 +56,8 @@ export interface ReadmeCommands {
 
 /** The headings the test reads under. */
 const HEADINGS = {
-  prerequisites: "#### Linux: Debian and Ubuntu",
+  debian: "#### Linux: Debian and Ubuntu",
+  redhat: "#### Linux: Fedora and Red Hat",
   check: "#### Check",
   fromNpm: "### From npm (Recommended)",
   fromSource: "### From Source",
@@ -62,6 +66,12 @@ const HEADINGS = {
   uninstall: "## Uninstall",
   logs: "### Where the Logs Are",
 } as const;
+
+/** The command for git itself, in the sentence before the steps from source. */
+const GET_GIT: Readonly<Record<Family, RegExp>> = {
+  debian: /`([^`]+)` on Debian and Ubuntu/,
+  redhat: /`([^`]+)` on Fedora and Red Hat/,
+};
 
 /** What starts the app from source. */
 const NPM_START = "npm start";
@@ -146,6 +156,26 @@ function blockOf(readme: string, heading: string, begins: string): string {
 }
 
 /**
+ * Finds the command that gets git itself, which stands in a sentence.
+ *
+ * @param readme - The README's text.
+ * @param family - Whose command.
+ * @returns The command.
+ * @throws {Error} When the sentence does not name one.
+ */
+function gitItself(readme: string, family: Family): string {
+  const text = linesUnder(readme, HEADINGS.fromSource).join(" ");
+  const command = GET_GIT[family].exec(text)?.[1];
+  if (command === undefined) {
+    throw new Error(
+      `the README does not say under "${HEADINGS.fromSource}" how a system ` +
+        `under "${HEADINGS[family]}" gets git`,
+    );
+  }
+  return command;
+}
+
+/**
  * Takes the last command off the steps from source: the one that starts
  * the app. The test starts it in a terminal of its own.
  *
@@ -217,7 +247,7 @@ function logPlaces(readme: string): {
 }
 
 /**
- * Reads what the README says to a person on Ubuntu.
+ * Reads what the README says to a person on Linux.
  *
  * @param readme - The README's text.
  * @returns The commands, and the places of the logs.
@@ -229,7 +259,10 @@ export function readmeCommands(readme: string): ReadmeCommands {
   const fromSource = withoutStart(block("fromSource", "git clone "));
   const logs = logPlaces(readme);
   return {
-    prerequisites: block("prerequisites", "sudo apt "),
+    prerequisites: {
+      debian: block("debian", "sudo apt "),
+      redhat: block("redhat", "sudo dnf "),
+    },
     check: block("check", "node "),
     npm: {
       install: block("fromNpm", "sudo npm install "),
@@ -239,6 +272,10 @@ export function readmeCommands(readme: string): ReadmeCommands {
       logs: logs.npm,
     },
     git: {
+      itself: {
+        debian: gitItself(readme, "debian"),
+        redhat: gitItself(readme, "redhat"),
+      },
       install: fromSource,
       folder: enteredFolder(fromSource),
       icon: block("fromSource", "npm run desktop-icon"),

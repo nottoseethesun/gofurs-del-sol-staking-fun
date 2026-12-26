@@ -384,9 +384,10 @@ reports. In the app it is under **Help**.
 ## Trying an Install in a New Container
 
 `npm run test-install` installs the app as the README says, from npm and
-from source, each time in a brand-new container of stock Ubuntu, and
-checks that it works there. It is for this project's developers, and is
-described in [docs/test-details.md](test-details.md#the-install-test).
+from source, on three stock Linux systems, each time in a brand-new
+container, and checks that it works there. It is for this project's
+developers, and is described in
+[docs/test-details.md](test-details.md#the-install-test).
 
 It needs LXD, which runs containers that act like whole computers. On
 Ubuntu and its relatives:

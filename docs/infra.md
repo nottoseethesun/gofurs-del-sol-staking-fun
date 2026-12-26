@@ -263,23 +263,26 @@ fetched, the build says why and still succeeds, and the page writes
 ## What GitHub Does
 
 The project's repository is on GitHub. A GitHub Actions workflow is a
-file that tells GitHub what to run, and when. Four of them run there,
+file that tells GitHub what to run, and when. Five of them run there,
 each a file in `.github/workflows/`:
 
-| Workflow             | When it runs                                                               | What it does                                                                                                                                                                                                                            |
-| -------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`             | On a pull request to `main`, on a push to `main`, and when started by hand | Two jobs, side by side, on Node 26. One installs zizmor and actionlint, then runs `npm run check:ci`, the gate without the optional Spin models. The other installs LXD, then runs [the install test](test-details.md#the-install-test) |
-| `security-audit.yml` | The same                                                                   | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own                                                                                                                         |
-| `pages.yml`          | When one of the site's files changes on `main`, and when started by hand   | Builds the site with `npm run build:pages` and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves                                                                                     |
-| `publish.yml`        | When a GitHub release is published                                         | Two jobs, one after the other. The first checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. The second stages the package on npm with provenance. The owner approves the staged release       |
+| Workflow             | When it runs                                                               | What it does                                                                                                                                                                                                                                      |
+| -------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`             | On a pull request to `main`, on a push to `main`, and when started by hand | Two jobs, side by side, on Node 26. One installs zizmor and actionlint, then runs `npm run check:ci`, the gate without the optional Spin models. The other installs LXD, then runs [the install test](test-details.md#the-install-test) on Ubuntu |
+| `install-test.yml`   | When started by hand                                                       | Runs [the install test](test-details.md#the-install-test) on Red Hat's two systems, side by side, each on a runner of its own                                                                                                                     |
+| `security-audit.yml` | The same                                                                   | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own                                                                                                                                   |
+| `pages.yml`          | When one of the site's files changes on `main`, and when started by hand   | Builds the site with `npm run build:pages` and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves                                                                                               |
+| `publish.yml`        | When a GitHub release is published                                         | Two jobs, one after the other. The first checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. The second stages the package on npm with provenance. The owner approves the staged release                 |
 
 - **Every workflow** installs with `npm ci --ignore-scripts`. So on the
   runner itself no dependency's install script runs, and the coin's logo
   is not fetched.
-- **The install test** also installs the app as a person would, inside two
-  containers of its own on the runner. There it asks Ubuntu, NodeSource,
-  npm, GitHub, the logo's host, the rpc endpoints and the price service. So
-  it can also fail when one of them does not answer.
+- **The install test** also installs the app as a person would, inside
+  containers of its own on the runner. There it asks the system's makers,
+  NodeSource, npm, GitHub, the logo's host, the rpc endpoints and the price
+  service. So it can also fail when one of them does not answer. Ubuntu is
+  tried for each pull request, and Red Hat's two systems on request
+  ([The Operating Systems](architecture.md#the-operating-systems)).
 - **The Spin models,** the project's checks of concurrent work
   ([spec/README.md](../spec/README.md)), run on the developer's computer
   only. No workflow runs them, since a free runner has too little RAM.

@@ -2,8 +2,8 @@
  * Tests that the install test (`scripts/test-install/`) can fail. One
  * thing at a time is not as the README promises on the new computer. The
  * test must then fail, say what it was in one line, show what the
- * program wrote below it, delete the container, and still try the other
- * way.
+ * program wrote below it, delete the container, and still try the next
+ * install.
  *
  * The computer is a stand-in (`helpers/install-fakes.ts`). So no test
  * needs LXD or the internet.
@@ -12,14 +12,20 @@
  */
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { containerFor, WAYS, type Way } from "../scripts/test-install/cli.ts";
-import { testWays } from "../scripts/test-install/scenario.ts";
+import {
+  containerFor,
+  installsOf,
+  titleOf,
+  type Way,
+} from "../scripts/test-install/cli.ts";
+import { testInstalls } from "../scripts/test-install/scenario.ts";
 import type { KeptLine } from "./helpers/base-log.ts";
 import {
   curled,
   ended,
   fakeComputer,
   LOG_OF_A_RUN,
+  onUbuntu,
   SAYS,
   subject,
   type Broken,
@@ -35,6 +41,9 @@ interface Fault {
   /** What the program wrote, shown below it. */
   readonly shows: ReadonlyArray<string>;
 }
+
+/** Both ways, on one system. */
+const BOTH = installsOf(undefined, { system: "ubuntu" });
 
 /** The last line the app writes in a terminal, on the stand-in computer. */
 const SCREEN = "the app's last line";
@@ -301,7 +310,7 @@ function shownBelow(
   lines: ReadonlyArray<KeptLine>,
   way: Way,
 ): ReadonlyArray<string> {
-  const before = `[test-install] ${way}:   | `;
+  const before = `[test-install] ${titleOf(onUbuntu(way))}:   | `;
   return lines
     .filter(({ line }) => line.startsWith(before))
     .map(({ line }) => line.slice(before.length));
@@ -311,18 +320,29 @@ describe("the install test fails for", () => {
   for (const { name, way, broken, says, shows } of FAULTS) {
     test(name, async () => {
       const computer = fakeComputer(broken);
-      assert.equal(await testWays([way], {}, subject(), computer.tools), false);
+      assert.equal(
+        await testInstalls([onUbuntu(way)], {}, subject(), computer.tools),
+        false,
+      );
       const errors = computer.lines.filter(({ level }) => level === "error");
       assert.equal(errors.length, 2);
       const [fault, end] = errors;
       assert.ok(fault !== undefined);
       assert.match(fault.line, says);
-      assert.ok(fault.line.startsWith(`[test-install] ${way}: `));
+      assert.ok(
+        fault.line.startsWith(`[test-install] ${titleOf(onUbuntu(way))}: `),
+      );
       assert.doesNotMatch(fault.line, /[\r\n]/, "it is one line");
       assert.equal(fault.thrown, undefined, "a fault needs no stack");
       assert.deepEqual(shownBelow(computer.lines, way), shows);
-      assert.equal(end?.line, `[test-install] FAILED: ${way}`);
-      assert.equal(computer.events.at(-1), `deleted ${containerFor(way)}`);
+      assert.equal(
+        end?.line,
+        `[test-install] FAILED: ${titleOf(onUbuntu(way))}`,
+      );
+      assert.equal(
+        computer.events.at(-1),
+        `deleted ${containerFor(onUbuntu(way))}`,
+      );
     });
   }
 });
@@ -333,22 +353,30 @@ describe("a way that fails", () => {
       answer: (text) =>
         text.startsWith("sudo npm install") ? ended("", 1) : undefined,
     });
-    assert.equal(await testWays(WAYS, {}, subject(), computer.tools), false);
+    assert.equal(
+      await testInstalls(BOTH, {}, subject(), computer.tools),
+      false,
+    );
     assert.ok(
       computer.lines.some(({ line }) =>
-        /^\[test-install\] git: every check held, in \d+ s$/.test(line),
+        /^\[test-install\] git on Ubuntu 24\.04: every check held, in \d+ s$/.test(
+          line,
+        ),
       ),
     );
-    assert.equal(computer.lines.at(-1)?.line, "[test-install] FAILED: npm");
+    assert.equal(
+      computer.lines.at(-1)?.line,
+      "[test-install] FAILED: npm on Ubuntu 24.04",
+    );
   });
 
   test("ends the serving of the package, and takes the app's terminal away", async () => {
     const computer = fakeComputer({ exit: () => undefined });
-    await testWays(["npm"], {}, subject(), computer.tools);
+    await testInstalls([onUbuntu("npm")], {}, subject(), computer.tools);
     assert.deepEqual(computer.events.slice(-3), [
       "terminal closed",
       "serving ended",
-      `deleted ${containerFor("npm")}`,
+      `deleted ${containerFor(onUbuntu("npm"))}`,
     ]);
   });
 
@@ -361,10 +389,13 @@ describe("a way that fails", () => {
         );
       },
     });
-    assert.equal(await testWays(["npm"], {}, subject(), computer.tools), false);
+    assert.equal(
+      await testInstalls([onUbuntu("npm")], {}, subject(), computer.tools),
+      false,
+    );
     assert.equal(
       computer.lines.find(({ level }) => level === "error")?.line,
-      "[test-install] npm: creating it failed: Launching the container " +
+      "[test-install] npm on Ubuntu 24.04: creating it failed: Launching the container " +
         "failed with exit code 1",
     );
     assert.deepEqual(shownBelow(computer.lines, "npm"), [
@@ -380,9 +411,9 @@ describe("a way that fails", () => {
         throw mistake;
       },
     });
-    await testWays(["npm"], {}, subject(), computer.tools);
+    await testInstalls([onUbuntu("npm")], {}, subject(), computer.tools);
     const error = computer.lines.find(({ level }) => level === "error");
-    assert.equal(error?.line, "[test-install] npm: a mistake");
+    assert.equal(error?.line, "[test-install] npm on Ubuntu 24.04: a mistake");
     assert.equal(error?.thrown, mistake);
   });
 });

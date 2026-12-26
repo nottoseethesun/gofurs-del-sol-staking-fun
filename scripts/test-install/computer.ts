@@ -1,6 +1,6 @@
 /**
- * The new computer of the install test: a container of stock Ubuntu,
- * with a person at its keyboard.
+ * The new computer of the install test: a container of a stock Linux
+ * system, with a person at its keyboard.
  *
  * Everything the test does there goes through a {@link Computer}. It
  * types a text and waits for its end, asks a small question, or opens a
@@ -83,7 +83,7 @@ export interface Computer {
 }
 
 /** How long what a person types may take, in ms: an install, say. */
-const TYPED_MS = 15 * 60_000;
+const TYPED_MS = 5 * 60_000;
 
 /** How long anything smaller may take, in ms. */
 const SMALL_MS = 2 * 60_000;

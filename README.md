@@ -654,6 +654,8 @@ browser's console. The User Manual says
 
 These are the usual reasons:
 
+- Your desktop shows no icons at all, as GNOME does on Fedora and Red Hat.
+  The app is in the applications menu too: look for it there.
 - The install ran without `--allow-scripts`. [Install](#install) again,
   with it.
 - Your account has no desktop folder, as on a server. Start the app from
@@ -770,19 +772,23 @@ npm run test-install
 ```
 
 It installs the app as this README says, on a computer that has nothing
-but stock Ubuntu: once from npm, and once from source with `git clone`,
-each time in a brand-new [LXD](https://canonical.com/lxd) container. It
-types this README's own commands there, and checks that the app's server,
-its client side, its icon and its logs work. It needs LXD, the internet and a few minutes.
-It is no part of the gate. GitHub runs it on every pull request.
+but a stock Linux system. There are three of these:
+[The Operating Systems](docs/architecture.md#the-operating-systems) names
+them. On each it does so once from npm, and once from source with
+`git clone`, each time in a brand-new [LXD](https://canonical.com/lxd)
+container. It types this README's own commands there, and checks that the
+app's server, its client side, its icon and its logs work. It needs LXD, the
+internet and a few minutes. It is no part of the gate. GitHub runs it on
+Ubuntu for every pull request, and on the other two when someone
+[starts it there](docs/project-commands.md#the-install-test-npm-run-test-install).
 
 ### The Concurrency Models
 
 The parts of the app where two things can happen at once are each checked
 by a model in [spec/](spec/README.md), with the
 [Spin](https://spinroot.com) model checker: a transaction's life, the
-kept reads, the client's requests, the history stored in the browser, and
-rpc failover.
+kept reads, the client's requests, the history stored in the browser, each
+person's settings of the rpc services, and rpc failover.
 
 ```bash
 npm run check -- --spin-run

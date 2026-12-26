@@ -69,6 +69,7 @@ on the chain are in
   - [The Six Spin Models](#the-six-spin-models)
 - [Shutdown](#shutdown)
 - [Security Model](#security-model)
+- [The Operating Systems](#the-operating-systems)
 - [Technology Choices](#technology-choices)
 
 ---
@@ -986,6 +987,42 @@ installed command passes each signal on by itself
   name an endpoint by its name, never by its URL.
 - **Files for the account alone.** A log names wallets. So only the
   account that runs the app may read the files it writes.
+
+## The Operating Systems
+
+The app is one program for Linux, macOS and Windows, and runs wherever
+Node.js does. What differs from system to system is how a person gets
+Node.js, and what the icon is. So the install and the icon are tried on
+these:
+
+| System           | What it stands for                                                                                               | How it is tried                                                     |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Ubuntu 24.04     | Debian's family of Linux, which installs its packages with `apt`                                                 | By the install test                                                 |
+| AlmaLinux 9      | Red Hat's released system, Red Hat Enterprise Linux 9. AlmaLinux is free, and made to run whatever that one runs | By the install test                                                 |
+| CentOS Stream 10 | Red Hat's own system of what comes next. It goes just ahead of Red Hat Enterprise Linux 10                       | By the install test                                                 |
+| macOS            | Itself                                                                                                           | By hand, on a Mac. Its license allows it on Apple's computers alone |
+| Windows          | Itself                                                                                                           | By hand                                                             |
+
+AlmaLinux and CentOS Stream stand for the two systems that Red Hat offers.
+Both install their packages with `dnf`, and are of Red Hat's two versions in
+use, 9 and 10.
+
+[The install test](test-details.md#the-install-test) installs the app on
+each of the three Linux systems, from npm and from source, in a brand-new
+container of LXD, and opens its icon. Its list is
+`scripts/test-install/systems.ts`, and a test holds this table to that. On
+GitHub the test on Ubuntu is required for each pull request. The other two
+run there when someone starts them. Two rules decide what is on the list:
+
+- **It is quick.** It is there and has booted within seconds. Fedora is not
+  on the list, since its list of packages alone takes minutes to fetch.
+- **It is downloaded once.** LXD keeps each system on the computer, in its own
+  storage, until a newer image of it is out or it was not used for ten days.
+  Nothing of it goes into the repository. A machine of GitHub's starts empty,
+  and downloads its system each time, in a few seconds.
+
+macOS and Windows are checked
+[by hand](test-details.md#checking-the-real-page-by-hand).
 
 ## Technology Choices
 
