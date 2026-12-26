@@ -622,14 +622,16 @@ is in failover order, and its first endpoint is the one preferred.
   waits in the queue for `allEndpointsDownPauseMinutes`: 1 as shipped.
   After the hold, the list starts over from its first endpoint. A
   request that was under way when the hold began can still fail, and
-  starts no move.
+  starts no move: it would put another endpoint in the first one's
+  place.
 - **The return.** Once the sticky time is over, the next request starts
   a check of the first endpoint in the background. Selection returns to
   it only if it passes. Otherwise it stays for another `stickyMinutes`.
   Nothing runs on a timer: each check starts from a request.
 - **One decision at a time.** A move is one shared promise, so ten
   failures at once move selection once. A move and a return never
-  overlap: `spec/rpc-failover.pml` checks that rule.
+  overlap, and no move starts during the hold: `spec/rpc-failover.pml`
+  checks both rules.
 - **What the page shows.** `status` gives each endpoint's state, and
   what was found wrong when it was last asked: for one that is down, and
   for the one in use while it fails. The last matters most for a list of

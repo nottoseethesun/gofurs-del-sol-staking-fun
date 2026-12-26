@@ -153,6 +153,9 @@ export const HOLDS: Readonly<Record<string, string>> = {
   oneDecision:
     "a move to another rpc endpoint and the return to the first never " +
     "run at once",
+  holdStartsOver:
+    "no rpc endpoint is put in use while every request is held, so the " +
+    "list starts over from the first after it",
 };
 
 /**
@@ -269,6 +272,10 @@ export const RACES: Readonly<Record<string, string>> = {
     "once. Each decides which endpoint is in use, from checks the other " +
     "does not see. While the return checks, a failure must start no " +
     "move, and while a move runs, no return may start.",
+  holdStartsOver:
+    "An endpoint was put in use while every rpc request was held. After " +
+    "the hold the list must start over from the first endpoint. A request " +
+    "sent just before the hold can fail in it, and must start no move.",
 };
 
 /**

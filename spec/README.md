@@ -170,7 +170,8 @@ providers of the chain's past, and the model stands for either. A **move**
 switches to another endpoint, after a health check of each candidate. For a time
 after a move, the sticky window, that endpoint stays in use. The **return** then
 checks the first endpoint in the background, and goes back to it if it passes.
-The **hold** makes every request wait while no endpoint passes its check.
+The **hold** makes every request wait while no endpoint passes its check. Once it
+is over, the list starts over from its first endpoint.
 
 The processes are `Request`, one request and its attempts; `Move`; `TryReturn`,
 one return; and `Env`, everything outside the decider: it starts the requests,
@@ -184,11 +185,13 @@ decider of its own. It has no endpoint set aside for serving another network.
 | -------------- | ---------------------------------------------------------------------------------------------- | -------------------------------- |
 | `MOVE_WAITS`   | While the return checks the first endpoint, a failure starts no move. Requests go on as usual. | `oneDecision`, `holdOnlyAllDown` |
 | `RETURN_WAITS` | While a move runs, no return starts.                                                           | `oneDecision`, `holdOnlyAllDown` |
+| `HOLD_WAITS`   | During the hold, a failure of a request sent before it starts no move.                         | `holdStartsOver`                 |
 
-| Property          | What it says                                                                  |
-| ----------------- | ----------------------------------------------------------------------------- |
-| `holdOnlyAllDown` | Every rpc request is held only while no endpoint has passed its latest check. |
-| `oneDecision`     | A move to another rpc endpoint and the return to the first never run at once. |
+| Property          | What it says                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `holdOnlyAllDown` | Every rpc request is held only while no endpoint has passed its latest check.               |
+| `oneDecision`     | A move to another rpc endpoint and the return to the first never run at once.               |
+| `holdStartsOver`  | No endpoint is put in use during the hold, after which the list starts over from the first. |
 
 ### stored-history.pml
 

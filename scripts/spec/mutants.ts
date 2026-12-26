@@ -101,6 +101,7 @@ export const MUTANTS = {
       flags: ["-DRETURN_WAITS=0"],
       breaks: ["oneDecision", "holdOnlyAllDown"],
     },
+    { flags: ["-DHOLD_WAITS=0"], breaks: ["holdStartsOver"] },
   ],
 } as const satisfies Readonly<Record<string, ReadonlyArray<Mutant>>>;
 

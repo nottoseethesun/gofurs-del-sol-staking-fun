@@ -100,19 +100,12 @@ describe("the word limit", () => {
   });
 
   test("counts one race left out in the singular", () => {
-    /*- The summary quotes only so much of a search's own account. So
-        it is brought near its limit by two searches that did not
-        settle, and passes it by ten words through the account of one
-        more. Before that account every race must still be explained:
-        a summary that is cut already shows nothing here. */
-    const properties = Object.keys(RACES);
+    /*- All the races bring the summary near its limit. It passes it by
+        ten words through the account of a search that did not settle.
+        With a shorter account every race must still be explained: a
+        summary that is cut already shows nothing here. */
     const outcomes = (why: string): Array<Outcome> => [
-      ...properties
-        .slice(0, 2)
-        .map((property, at) =>
-          made(property, "unsettled", { why: "so", run: `run ${at}` }),
-        ),
-      made(properties[2] ?? "", "unsettled", { why, run: "run 2" }),
+      made("oneOnItsWay", "unsettled", { why, run: "smaller" }),
       ...everyRace,
     ];
     const before = summaryOf(outcomes("so"), FACTS);
