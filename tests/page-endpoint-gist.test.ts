@@ -1,0 +1,92 @@
+/**
+ * Tests of what the two dialogs that list endpoints share besides their
+ * words (`app/staking/ui/endpoint-words.ts`): showing how a list stands
+ * as a whole, and naming the endpoints by their rows.
+ *
+ * Both take the elements they work on. So stand-ins take the elements'
+ * place here, and one of them counts how often it is written.
+ *
+ * @module
+ */
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { namesOf, showGist } from "../app/staking/ui/endpoint-words.ts";
+
+/** An element on no page, and what was written into it. */
+interface StandIn {
+  readonly element: Element;
+  /** Each text it was given, oldest first. */
+  readonly written: ReadonlyArray<string>;
+  readonly className: () => string;
+}
+
+/**
+ * Makes an element on no page.
+ *
+ * @returns The element.
+ */
+function standIn(): StandIn {
+  const written: Array<string> = [];
+  const made = {
+    className: "",
+    get textContent(): string {
+      return written.at(-1) ?? "";
+    },
+    set textContent(text: string) {
+      written.push(text);
+    },
+  };
+  return {
+    element: made as unknown as Element,
+    written,
+    className: () => made.className,
+  };
+}
+
+/** How a list stands, twice, and then otherwise. */
+const GOOD = { dot: "gofurs-dot-good", says: "Connected through One." };
+const BAD = { dot: "gofurs-dot-error", says: "No endpoint answers." };
+
+describe("how a list of endpoints stands as a whole", () => {
+  test("is shown in the dialog, and on the menu item by its dot and in words", () => {
+    const [line, dot, dotText] = [standIn(), standIn(), standIn()];
+    showGist(
+      { line: line.element, dot: dot.element, dotText: dotText.element },
+      GOOD,
+    );
+    assert.deepEqual(line.written, ["Connected through One."]);
+    assert.equal(dot.className(), "gofurs-dot gofurs-dot-good");
+    assert.deepEqual(dotText.written, [" (Connected through One.)"]);
+  });
+
+  test("is written into the dialog's line only when it has changed, since a screen reader says it each time", () => {
+    const [line, dot, dotText] = [standIn(), standIn(), standIn()];
+    const places = {
+      line: line.element,
+      dot: dot.element,
+      dotText: dotText.element,
+    };
+    for (const words of [GOOD, GOOD, GOOD, BAD, BAD]) {
+      showGist(places, words);
+    }
+    assert.deepEqual(line.written, [
+      "Connected through One.",
+      "No endpoint answers.",
+    ]);
+    assert.equal(dot.className(), "gofurs-dot gofurs-dot-error");
+  });
+});
+
+describe("the names of rows", () => {
+  test("come in the order the rows stand in, and a row of no endpoint has none", () => {
+    const [one, two, other] = [standIn(), standIn(), standIn()];
+    const rows = new Map([
+      ["One", { item: one.element }],
+      ["Two", { item: two.element }],
+    ]);
+    assert.deepEqual(namesOf(rows, [two.element, one.element]), ["Two", "One"]);
+    assert.deepEqual(namesOf(rows, [two.element]), ["Two"]);
+    assert.deepEqual(namesOf(rows, [other.element, one.element]), ["One"]);
+    assert.deepEqual(namesOf(rows, []), []);
+  });
+});

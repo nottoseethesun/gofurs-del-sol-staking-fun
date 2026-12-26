@@ -163,9 +163,9 @@ gofurs-del-sol-staking-fun/
 │   ├── staking/                  # The pool: layouts, math, instructions, plans, views, history, the kept past, stats, calendar, the API's paths and schemas
 │   ├── storage/                  # The app's folders, the note of the copy that runs, the build's files, the repository's files for the gate's checks
 │   ├── token-logo/               # Fetching, checking and finding the coin's logo
-│   ├── ui/                       # The page's shared parts: api.ts, browser-store.ts, browser.ts, dom.ts, latest.ts, page-log.ts, rank-geometry.ts, rank-list.ts, template.ts, uncaught.ts
+│   ├── ui/                       # The page's shared parts: api.ts, browser-store.ts, browser.ts, dom.ts, latest.ts, next-read.ts, page-log.ts, rank-geometry.ts, rank-list.ts, template.ts, uncaught.ts
 │   ├── updates/                  # Whether a newer version is out, and the commands that install it
-│   └── *.ts                      # app-name, base64, cached, error-message, format-amount, recent, settled-within, shutdown, user-error
+│   └── *.ts                      # app-name, base64, cached, error-message, format-amount, is-record, recent, settled-within, shutdown, user-error
 ├── scripts/                      # Tools an npm script runs, each with index.ts (entry point) and cli.ts
 │   ├── build-page/               # npm run build: the page's bundle and HTML, the logo, the installed command
 │   ├── build-pages-site/         # npm run build:pages: the GitHub Pages site, into _site/

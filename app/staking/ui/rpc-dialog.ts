@@ -37,9 +37,12 @@ import {
   choiceTag,
   endpointWords,
   nameMoves,
+  namesOf,
   placeWord,
   showDot,
+  showGist,
   type DotWords,
+  type GistPlaces,
 } from "./endpoint-words.ts";
 import { NOT_STORED, type LocalSettings } from "./local-settings.ts";
 import { createSaidLine } from "./said-line.ts";
@@ -122,22 +125,15 @@ export function rpcGist(status: RpcStatus, network: string): DotWords {
 export function createRpcDialog(deps: RpcDialogDeps): RpcDialog {
   const { network, settings } = deps;
   const dialog = byId("gofurs-rpc", HTMLDialogElement);
-  const gist = byId("gofurs-rpc-status", HTMLParagraphElement);
-  const dot = byId("gofurs-rpc-dot", HTMLSpanElement);
-  const dotText = byId("gofurs-rpc-dot-text", HTMLSpanElement);
+  const gist: GistPlaces = {
+    line: byId("gofurs-rpc-status", HTMLParagraphElement),
+    dot: byId("gofurs-rpc-dot", HTMLSpanElement),
+    dotText: byId("gofurs-rpc-dot-text", HTMLSpanElement),
+  };
   const said = createSaidLine(byId("gofurs-rpc-said", HTMLSpanElement));
   const rows = new Map<string, Row>();
   /*- The list as last drawn; none yet. */
   let last: RpcStatus | null = null;
-
-  const showGist = (words: DotWords): void => {
-    showDot(dot, words);
-    dotText.textContent = ` (${words.says})`;
-    /*- A screen reader says the line each time it is written. */
-    if (gist.textContent !== words.says) {
-      gist.textContent = words.says;
-    }
-  };
 
   const createRow = (name: string): Row => {
     const item = cloneTemplate("gofurs-rpc-template", HTMLLIElement);
@@ -170,9 +166,7 @@ export function createRpcDialog(deps: RpcDialogDeps): RpcDialog {
     moved: HTMLLIElement,
     items: ReadonlyArray<HTMLLIElement>,
   ): void => {
-    const names = items.flatMap((item) =>
-      [...rows].filter(([, row]) => row.item === item).map(([name]) => name),
-    );
+    const names = namesOf(rows, items);
     const at = items.indexOf(moved);
     const isStored = settings.set({ rpcOrder: names }) === "kept";
     said.sayAfterMove(
@@ -203,12 +197,12 @@ export function createRpcDialog(deps: RpcDialogDeps): RpcDialog {
       if (status.current !== last?.current) {
         pageLog.info(`[rpc] the app reads the chain through ${status.current}`);
       }
-      showGist(rpcGist(status, network));
+      showGist(gist, rpcGist(status, network));
       drawList(status);
       again.arm();
     },
     fail: () => {
-      showGist(NOT_READ);
+      showGist(gist, NOT_READ);
       again.arm();
     },
   });

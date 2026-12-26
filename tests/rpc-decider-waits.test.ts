@@ -28,7 +28,7 @@ import {
   rpcError,
   soon,
   timesOf,
-  type DeciderFixture,
+  warmUp,
   type Payload,
 } from "./helpers/rpc-fakes.ts";
 
@@ -69,19 +69,6 @@ function limiting(
     }
     return undefined;
   };
-}
-
-/**
- * Starts a decider, and reads three balances. So one failure after
- * them is under the rate, and selection stays where it is.
- *
- * @param fixture - The decider's fixture.
- */
-async function warmUp(fixture: DeciderFixture): Promise<void> {
-  await fixture.decider.start();
-  for (let n = 0; n < 3; n += 1) {
-    await fixture.decider.rpc.getBalance(ACCOUNT).send();
-  }
 }
 
 describe("createRpcDecider: a rate limit", () => {

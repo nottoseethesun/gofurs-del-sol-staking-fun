@@ -10,13 +10,13 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { updateCommands } from "../lib/updates/update-commands.ts";
 import { readmeCommands } from "../scripts/test-install/readme.ts";
-import { docsText } from "./helpers/docs-files.ts";
 import {
   partUnder,
   readMarkup,
   textOf,
   withId,
 } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The systems the app runs on whose users own npm's folder. */
 const OWN_FOLDER = ["darwin", "win32"] as const;
@@ -27,7 +27,7 @@ const OWN_FOLDER = ["darwin", "win32"] as const;
  * @returns Each piece of code under its heading "Update", in order.
  */
 function commandsInManual(): Array<string> {
-  const manual = readMarkup(docsText("app/staking/ui/user-manual.html"));
+  const manual = readMarkup(repositoryText("app/staking/ui/user-manual.html"));
   const [heading] = withId(manual, "update");
   assert.ok(heading, 'the manual has no part with the id "update"');
   return partUnder(manual, heading)
@@ -56,7 +56,7 @@ describe("the commands that update the app", () => {
   });
 
   test("are the README's, which the install test types on Linux", () => {
-    const readme = docsText("README.md");
+    const readme = repositoryText("README.md");
     const { npm, git } = readmeCommands(readme);
     assert.equal(npm.update, updateCommands("npm", "linux").join("\n"));
     assert.equal(git.update, updateCommands("git", "linux").join("\n"));
@@ -77,7 +77,7 @@ describe("the commands that update the app", () => {
   });
 
   test("are those of the installation notes", () => {
-    const row = docsText("docs/installation-notes.md")
+    const row = repositoryText("docs/installation-notes.md")
       .split("\n")
       .find((line) => line.startsWith("| Update "));
     assert.ok(row, "the notes have no row on an update");

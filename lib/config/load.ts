@@ -23,6 +23,7 @@
  *
  * @module
  */
+import { isRecord } from "../is-record.ts";
 import { jsonMistake } from "./json-mistake.ts";
 
 /** A parsed JSON value. */
@@ -63,7 +64,7 @@ export class ConfigError extends Error {
  * @returns `true` for a plain JSON object.
  */
 export function isJsonObject(value: Json | undefined): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+  return isRecord(value);
 }
 
 /**
@@ -152,19 +153,6 @@ function parseObject(label: string, text: string): Json {
     throw new ConfigError(`${label} must hold a JSON object`);
   }
   return stripDocKeys(parsed);
-}
-
-/**
- * Parses a config file that has no layers, such as `config/app.json`.
- * It is one file, read as it is.
- *
- * @param label - The file's path, for messages.
- * @param text - The file's contents.
- * @returns The parsed object, without documentation keys, frozen.
- * @throws {ConfigError} When the text is not JSON, or not an object.
- */
-export function parseConfigObject(label: string, text: string): JsonObject {
-  return freezeDeep(parseObject(label, text)) as JsonObject;
 }
 
 /**

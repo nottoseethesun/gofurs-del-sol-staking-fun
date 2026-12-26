@@ -17,7 +17,7 @@ import { tokenMarks } from "../app/staking/ui/marks.ts";
 import { stepStates, whatItDoes } from "../app/staking/ui/tx-panel.ts";
 import type { TxState } from "../lib/chain/tx-tracker.ts";
 import type { PlannedAmount, TxSummary } from "../lib/staking/plan.ts";
-import { pageTx } from "./helpers/page-views.ts";
+import { pageTx, txSummary } from "./helpers/page-views.ts";
 
 /** How many seconds a day has. */
 const DAY = 86_400;
@@ -57,25 +57,6 @@ function sol(amount: string): PlannedAmount {
 }
 
 /**
- * Makes up what a transaction does.
- *
- * @param changes - The fields a test sets itself.
- * @returns A claim for the wallet's first stake, which pays nothing.
- */
-function summaryOf(changes: Partial<TxSummary>): TxSummary {
-  return {
-    kind: "claim",
-    nonce: 0,
-    tokens: null,
-    stakeTokens: null,
-    rewards: [],
-    lockupSeconds: null,
-    unwraps: false,
-    ...changes,
-  };
-}
-
-/**
  * Writes what a transaction does as the line a person reads.
  *
  * @param changes - What the transaction does.
@@ -84,7 +65,7 @@ function summaryOf(changes: Partial<TxSummary>): TxSummary {
 function lineOf(changes: Partial<TxSummary>): string {
   const marks = tokenMarks("$gofurs", "$gofurs");
   marks.setToken({ symbol: "GOFURS", decimals: 6 });
-  return marks.text(...whatItDoes(pageTx(summaryOf(changes))));
+  return marks.text(...whatItDoes(pageTx(txSummary(changes))));
 }
 
 /**
@@ -235,7 +216,7 @@ describe("stepStates", () => {
 describe("whatItDoes", () => {
   test("says what a stake stakes, for how long, and which stake it becomes", () => {
     const tokens = gofurs("1000000000");
-    const summary = summaryOf({
+    const summary = txSummary({
       kind: "stake",
       nonce: 2,
       tokens,
@@ -327,7 +308,7 @@ describe("whatItDoes", () => {
   });
 
   test("says the same of a transaction in whatever state it is", () => {
-    const summary = summaryOf({ rewards: [sol("420")] });
+    const summary = txSummary({ rewards: [sol("420")] });
     const lines = STATES.map((state) =>
       whatItDoes(pageTx(summary, { state, sent: true })),
     );

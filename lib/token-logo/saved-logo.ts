@@ -8,8 +8,9 @@
  * once, when the app starts, and builds a getter that answers with a
  * string either way: the address the page asks for the image by, or
  * the text. An address always begins with a slash, and the text never
- * does (`config/defaults/token-logo.json` refuses one that would), so
- * the page can tell the two apart ({@link isLogoAddress}).
+ * does (`lib/config/logo-settings.ts` refuses one that would), so the
+ * page can tell the two apart (`isLogoAddress` in
+ * `app/staking/ui/marks.ts`).
  *
  * @module
  */
@@ -28,16 +29,6 @@ export interface TokenMarkDeps {
   readonly limits: LogoLimits;
   /** The log. */
   readonly log: Log;
-}
-
-/**
- * Tells a logo's address from the text that stands in for a logo.
- *
- * @param mark - What the getter answered.
- * @returns `true` when it is the address of an image.
- */
-export function isLogoAddress(mark: string): boolean {
-  return mark.startsWith("/");
 }
 
 /**

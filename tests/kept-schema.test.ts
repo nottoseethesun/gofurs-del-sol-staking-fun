@@ -18,8 +18,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { keptPoolOf, keptWalletOf } from "../lib/staking/kept-past.ts";
 import { keptChecker } from "../lib/staking/kept-schema.ts";
+import { dummySignature } from "./helpers/chain-signing.ts";
 import {
-  dummySignature,
   sampleOf,
   samplePoolPast,
   sampleWalletKept,

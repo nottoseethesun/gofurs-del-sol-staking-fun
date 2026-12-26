@@ -13,7 +13,6 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { docsText } from "./helpers/docs-files.ts";
 import {
   classesOf,
   descendantsOf,
@@ -21,7 +20,10 @@ import {
   textOf,
   type MarkupElement,
 } from "./helpers/page-markup.ts";
-import { repositoryList } from "./helpers/scripts-repository.ts";
+import {
+  repositoryList,
+  repositoryText,
+} from "./helpers/scripts-repository.ts";
 
 /** The app's name. */
 const NAME = "Gofurs del Sol Staking Fun";
@@ -54,7 +56,7 @@ function cutShort(text: string): Array<string> {
 describe("the app's name", () => {
   test("is whole in every file of the repository", () => {
     const found = repositoryList().flatMap((file) =>
-      cutShort(docsText(file)).map((words) => `${file}: ${words}`),
+      cutShort(repositoryText(file)).map((words) => `${file}: ${words}`),
     );
     assert.deepEqual(found, []);
   });
@@ -77,7 +79,7 @@ describe("the app's name", () => {
 
   for (const [page, title] of PAGES) {
     test(`is in the title and the header of ${page}`, () => {
-      const { elements } = readMarkup(docsText(page));
+      const { elements } = readMarkup(repositoryText(page));
       const titles = elements.filter((element) => element.name === "title");
       const isBrand = (element: MarkupElement): boolean =>
         classesOf(element).includes("gofurs-brand-name");
@@ -95,8 +97,8 @@ describe("the app's name", () => {
   }
 
   test("is the README's title, and opens the package's description", () => {
-    assert.equal(docsText("README.md").split("\n", 1)[0], `# ${NAME}`);
-    const manifest = JSON.parse(docsText("package.json")) as {
+    assert.equal(repositoryText("README.md").split("\n", 1)[0], `# ${NAME}`);
+    const manifest = JSON.parse(repositoryText("package.json")) as {
       readonly description?: unknown;
     };
     assert.ok(String(manifest.description).startsWith(`${NAME}: `));

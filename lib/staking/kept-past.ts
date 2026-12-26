@@ -267,7 +267,7 @@ export function poolPastOf(kept: KeptPool, of: KeptOf): PoolPast | null {
  * @param stake - The stake.
  * @returns It, without what its number and wallet say already.
  */
-function keptStake(stake: PastStake): KeptStake {
+export function keptStake(stake: PastStake): KeptStake {
   return {
     amount: stake.amount.toString(),
     lockup: stake.lockupDuration.toString(),

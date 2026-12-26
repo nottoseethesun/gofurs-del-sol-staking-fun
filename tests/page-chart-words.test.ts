@@ -17,6 +17,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   axisNumber,
+  numberTick,
   tickLook,
   tooltipLook,
   type ChartTheme,
@@ -155,6 +156,16 @@ describe("shorten", () => {
   test("keeps one character at the least", () => {
     assert.equal(shorten("Treasury", 1), "T…");
     assert.equal(shorten("Treasury", 0), "T…");
+  });
+});
+
+describe("numberTick", () => {
+  test("writes each tick as the largest of its axis has it written, whichever comes first", () => {
+    const small = [{ value: 0 }, { value: 2_500 }, { value: 5_000 }];
+    const large = [{ value: 20_000 }, { value: 0 }, { value: 2_500 }];
+    assert.equal(numberTick(2_500, 1, small), "2,500");
+    assert.equal(numberTick(2_500, 2, large), "2.5K");
+    assert.equal(numberTick("2500", 2, large), "2.5K");
   });
 });
 

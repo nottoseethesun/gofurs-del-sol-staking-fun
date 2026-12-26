@@ -21,35 +21,24 @@ import { loadDonationAddress } from "../lib/config/feature-settings.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { onlyFile, refusalOf } from "./helpers/base-config-refusal.ts";
 import { overriding, shipped } from "./helpers/config.ts";
-import { docsRepositoryAddress, docsText } from "./helpers/docs-files.ts";
+import { docsRepositoryAddress } from "./helpers/docs-files.ts";
 import { docsHeadings, docsSection } from "./helpers/docs-markdown.ts";
 import {
   descendantsOf,
   readMarkup,
   textOf,
-  withId,
+  theElement,
   type MarkupElement,
 } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** Where the project takes donations. */
 const { address: PROJECTS_OWN } = JSON.parse(
-  docsText("tests/fixtures/donation-address.json"),
+  repositoryText("tests/fixtures/donation-address.json"),
 ) as { readonly address: string };
 
 /** The app's page. */
-const PAGE = readMarkup(docsText("app/staking/ui/index.html"));
-
-/**
- * Finds an element of the page by its id.
- *
- * @param id - The id.
- * @returns The element.
- */
-function byId(id: string): MarkupElement {
-  const [found] = withId(PAGE, id);
-  assert.ok(found, `the page has no id "${id}"`);
-  return found;
-}
+const PAGE = readMarkup(repositoryText("app/staking/ui/index.html"));
 
 /**
  * Lists the items of the Help menu.
@@ -57,7 +46,7 @@ function byId(id: string): MarkupElement {
  * @returns Each item, in the menu's order.
  */
 function helpItems(): Array<MarkupElement> {
-  return descendantsOf(byId("gofurs-help-menu")).filter(
+  return descendantsOf(theElement(PAGE, "gofurs-help-menu")).filter(
     ({ name }) => name === "a" || name === "button",
   );
 }
@@ -100,14 +89,14 @@ describe("the address that a person can send a gift to", () => {
 
 describe("Donate", () => {
   test("is in the Help menu, and opens a dialog of that name", () => {
-    const item = byId("gofurs-open-donate");
+    const item = theElement(PAGE, "gofurs-open-donate");
     assert.ok(helpItems().includes(item));
     assert.equal(textOf(item), "Donate");
-    assert.equal(textOf(byId("gofurs-donate-title")), "Donate");
+    assert.equal(textOf(theElement(PAGE, "gofurs-donate-title")), "Donate");
   });
 
   test("says that a donor must not expect any result, and that what is sent is on Solana", () => {
-    const text = textOf(byId("gofurs-donate"));
+    const text = textOf(theElement(PAGE, "gofurs-donate"));
     assert.match(
       text,
       /Please note, donors must not have any expectation of any result\./,
@@ -119,19 +108,22 @@ describe("Donate", () => {
   });
 
   test("takes the address from the settings alone: no page has it written in", () => {
-    assert.equal(textOf(byId("gofurs-donate-address")), "---");
+    assert.equal(textOf(theElement(PAGE, "gofurs-donate-address")), "---");
     for (const file of ["index", "user-manual", "disclosure"]) {
-      const text = docsText(`app/staking/ui/${file}.html`);
+      const text = repositoryText(`app/staking/ui/${file}.html`);
       assert.ok(!text.includes(PROJECTS_OWN), `${file}.html has the address`);
     }
   });
 
   test("shows the address as text to copy, and as no link", () => {
-    const dialog = descendantsOf(byId("gofurs-donate"));
-    assert.ok(dialog.includes(byId("gofurs-donate-address")));
+    const dialog = descendantsOf(theElement(PAGE, "gofurs-donate"));
+    assert.ok(dialog.includes(theElement(PAGE, "gofurs-donate-address")));
     assert.ok(!dialog.some(({ name }) => name === "a"));
-    assert.equal(textOf(byId("gofurs-donate-copy")), "Copy the address");
-    const said = byId("gofurs-donate-copied");
+    assert.equal(
+      textOf(theElement(PAGE, "gofurs-donate-copy")),
+      "Copy the address",
+    );
+    const said = theElement(PAGE, "gofurs-donate-copied");
     assert.equal(said.attributes.get("role"), "status");
     assert.equal(textOf(said), "");
   });
@@ -147,14 +139,14 @@ describe("GitHub's Sponsor button", () => {
    * @returns Its text.
    */
   const section = (): string => {
-    const readme = docsText("README.md");
+    const readme = repositoryText("README.md");
     const heading = docsHeadings(readme).find((one) => one.anchor === ANCHOR);
     assert.ok(heading, `the README has no section "#${ANCHOR}"`);
     return docsSection(readme, heading);
   };
 
   test("leads to the README's Donations, and nowhere else", () => {
-    const said = docsText(".github/FUNDING.yml")
+    const said = repositoryText(".github/FUNDING.yml")
       .split("\n")
       .filter((line) => line !== "" && !line.startsWith("#"));
     const link = `${docsRepositoryAddress()}#${ANCHOR}`;
@@ -177,7 +169,7 @@ describe("GitHub's Sponsor button", () => {
 
 describe("Feedback", () => {
   test("is in the Help menu, and opens the project's list of issues in a new browser tab", () => {
-    const { bugs } = JSON.parse(docsText("package.json")) as {
+    const { bugs } = JSON.parse(repositoryText("package.json")) as {
       readonly bugs: { readonly url: string };
     };
     const item = helpItems().find((one) => textOf(one) === "Feedback");

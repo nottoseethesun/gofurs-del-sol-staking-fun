@@ -91,7 +91,7 @@ export const REPORT_FILE = "spec-report.txt";
  */
 export const MAX_WORDS = 1000;
 
-/** The most new failures, or fixed known ones, a summary names; the log names all. */
+/** The most failures of a kind a summary names; the log names them all. */
 const MOST_NAMED = 10;
 
 /** What each property that holds means, in plain words. */

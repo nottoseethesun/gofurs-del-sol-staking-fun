@@ -20,7 +20,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { BAR_CHARTS } from "../app/staking/ui/chart-bars.ts";
 import { includesOf } from "../scripts/build-page/assemble.ts";
-import { docsFilesIn, docsText } from "./helpers/docs-files.ts";
+import { docsFilesIn } from "./helpers/docs-files.ts";
 import {
   PAGE_FOLDER,
   pageBuiltText,
@@ -34,6 +34,7 @@ import {
   type Markup,
   type MarkupElement,
 } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The id of the template the build copies the topics into. */
 const TOPICS_TEMPLATE = "gofurs-help-topics";
@@ -90,7 +91,7 @@ function keysInMarkup(): Set<string> {
 function keysInCode(): Set<string> {
   const keys = new Set(BAR_CHARTS.map((chart) => chart.key));
   for (const file of docsFilesIn(PAGE_FOLDER, ".ts")) {
-    const code = docsText(file).replace(COMMENT, "");
+    const code = repositoryText(file).replace(COMMENT, "");
     for (const pattern of KEYS_IN_CODE) {
       for (const match of code.matchAll(pattern)) {
         keys.add(String(match[1]));
@@ -174,7 +175,9 @@ describe("the help topics the page asks for", () => {
   });
 
   test("each have the id the dialog's link to the manual names", () => {
-    const manual = readMarkup(docsText(`${PAGE_FOLDER}/user-manual.html`));
+    const manual = readMarkup(
+      repositoryText(`${PAGE_FOLDER}/user-manual.html`),
+    );
     const faults: Array<string> = [];
     for (const key of new Set([...keysInMarkup(), ...keysInCode()])) {
       const id = `help-${encodeURIComponent(key)}`;

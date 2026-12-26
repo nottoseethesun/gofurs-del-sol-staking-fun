@@ -51,6 +51,7 @@ import {
 } from "../../../lib/ui/browser-store.ts";
 import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
+import { nextRead } from "../../../lib/ui/next-read.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { watchUncaught } from "../../../lib/ui/uncaught.ts";
 import type { AppInfo } from "../server/routes.ts";
@@ -225,10 +226,6 @@ function run(ready: Ready): void {
   let last: OverviewView | null = null;
   /*- Whether the latest read of the connected wallet failed. */
   let hasFailed = false;
-  /*- The one timer: it waits for the next read. */
-  let timer: number | null = null;
-  /*- Set when a read came due while the page was out of view. */
-  let overdue = false;
 
   /*- These four name one another, so each is reached through a
       function that is called only once all of them stand. */
@@ -327,27 +324,9 @@ function run(ready: Ready): void {
     drawWallet();
   };
 
-  const disarm = (): void => {
-    if (timer !== null) {
-      window.clearTimeout(timer);
-      timer = null;
-    }
-    overdue = false;
-  };
-
-  /*- Sets the timer for the next read. One that comes due while the
-      page is out of view is made when the page is next seen. */
-  const arm = (): void => {
-    disarm();
-    timer = window.setTimeout(() => {
-      timer = null;
-      if (document.visibilityState === "visible") {
-        read(false);
-      } else {
-        overdue = true;
-      }
-    }, info.refreshMs);
-  };
+  const timer = nextRead(() => {
+    read(false);
+  });
 
   /*- How the endpoints stand, for the dots in the Settings menu. */
   const readConnections = (): void => {
@@ -381,7 +360,7 @@ function run(ready: Ready): void {
         flow.learn(view.transaction);
       }
       readConnections();
-      arm();
+      timer.arm(info.refreshMs);
     },
     fail: (error) => {
       const message =
@@ -401,12 +380,12 @@ function run(ready: Ready): void {
           `${localTime(last.pool.chainTime)}.`;
       }
       readConnections();
-      arm();
+      timer.arm(info.refreshMs);
     },
   });
 
   const read = (fresh: boolean): void => {
-    disarm();
+    timer.disarm();
     setVisible(spinner, true);
     again.disabled = true;
     words.textContent = "Reading the pool from the network…";
@@ -428,11 +407,6 @@ function run(ready: Ready): void {
 
   again.addEventListener("click", () => {
     read(true);
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (overdue && document.visibilityState === "visible") {
-      read(false);
-    }
   });
   setUpCalendar(wallets.address, keeper, local);
   read(false);

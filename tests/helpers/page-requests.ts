@@ -26,6 +26,8 @@ export interface PageRequest {
   readonly headers: Headers;
   /** The signal that ends it; `null` when it has none. */
   readonly signal: AbortSignal | null;
+  /** What `fetch` was told of it, as it was told. */
+  readonly init: RequestInit;
 }
 
 /** What stands in for the server: it answers a request, or fails. */
@@ -74,6 +76,7 @@ export async function pageServed<T>(
       body: jsonOf(init.body),
       headers: new Headers(init.headers),
       signal: init.signal ?? null,
+      init,
     };
     sent.push(request);
     return server(request);

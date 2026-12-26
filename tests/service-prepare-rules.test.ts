@@ -25,7 +25,7 @@ import type { TxView } from "../lib/chain/tx-tracker.ts";
 import type { StakingService } from "../lib/staking/service.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { serviceHarness } from "./helpers/service-fakes.ts";
-import { walletWorld, type WalletWorld } from "./helpers/service-wallet.ts";
+import { unlockedWorld } from "./helpers/service-wallet.ts";
 import { DAY, GOFURS, SOL } from "./helpers/service-world.ts";
 
 /** One of the three transactions the service prepares. */
@@ -85,19 +85,6 @@ const GAVE_UP = {
  */
 function stillWaiting(): AbortSignal {
   return new AbortController().signal;
-}
-
-/**
- * The hand-worked wallet's world at the moment its stake unlocks, with
- * the 20 sGOFURS its unstake burns in the wallet.
- *
- * @returns The world.
- */
-async function unlockedWorld(): Promise<WalletWorld> {
-  const made = await walletWorld();
-  made.world.setClock(made.stakedAt + 1_095n * DAY);
-  made.world.setAmount(made.stakeTokens, 2_000_000n);
-  return made;
 }
 
 describe("while the wallet's transaction is on its way", () => {

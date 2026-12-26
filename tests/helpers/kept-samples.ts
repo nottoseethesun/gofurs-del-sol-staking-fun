@@ -26,7 +26,7 @@
  *
  * @module
  */
-import { getBase58Decoder, type Address } from "@solana/kit";
+import type { Address } from "@solana/kit";
 import { receiptAddress } from "../../lib/staking/addresses.ts";
 import type { HandKeptBody } from "../../lib/staking/api-paths.ts";
 import { apiBodies } from "../../lib/staking/api-schema.ts";
@@ -39,6 +39,7 @@ import type {
   WalletKept,
 } from "../../lib/staking/kept-past.ts";
 import { dummyAddress } from "./addresses.ts";
+import { dummySignature } from "./chain-signing.ts";
 import { model } from "./staking-model.ts";
 
 /** When the sample pasts were read: 2025-06-20 06:13:20 UTC, in ms. */
@@ -58,19 +59,6 @@ function genesis(): Address {
 
 /** When the samples' pool opened: 2025-06-15 15:06:40 UTC, in seconds. */
 const OPENED_AT = 1_750_000_000;
-
-/**
- * Builds a made-up signature.
- *
- * @param n - Which one, 0 to 255.
- * @returns The signature, in base58: 64 or 65 characters, all `1` but
- *   the last one or two.
- */
-export function dummySignature(n: number): string {
-  const bytes = new Uint8Array(64);
-  bytes[63] = n;
-  return getBase58Decoder().decode(bytes);
-}
 
 /** What a page hands over of the chain's past: each part may be left out. */
 export interface HandedParts {

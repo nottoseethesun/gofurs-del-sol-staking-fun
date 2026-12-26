@@ -16,7 +16,13 @@
 import { formatShare } from "../../../lib/format-amount.ts";
 import type { MonthGroup, StatsView } from "../../../lib/staking/stats.ts";
 import type { Cell, Column } from "./chart-figure.ts";
-import { holderName, shorten, stakesText, type Words } from "./chart-words.ts";
+import {
+  NO_OPEN_STAKES,
+  holderName,
+  shorten,
+  stakesText,
+  type Words,
+} from "./chart-words.ts";
 import { countText } from "./format.ts";
 
 /** A name along an axis: one line, or one line under another. */
@@ -78,9 +84,6 @@ export interface BarSpec {
    */
   readonly view: (stats: StatsView, words: Words) => BarView;
 }
-
-/** What a chart says when no stake is open. */
-const NO_STAKES = "No stakes are open.";
 
 /** The most characters of a staker's name along an axis. */
 const STAKER_NAME = 18;
@@ -171,7 +174,7 @@ function lockupBars(stats: StatsView, words: Words): BarView {
         ? ""
         : ` The most, ${most.lead}, are locked for ${most.name}: ` +
           `${most.more[0] ?? ""}.`),
-    empty: stats.openStakes === 0 ? NO_STAKES : null,
+    empty: stats.openStakes === 0 ? NO_OPEN_STAKES : null,
   };
 }
 
@@ -253,7 +256,7 @@ function unlockBars(stats: StatsView, words: Words): BarView {
         ? monthsText("They unlock", months)
         : ` ${already.lead} is unlocked already.` +
           monthsText("The rest unlocks", months)),
-    empty: stats.openStakes === 0 ? NO_STAKES : null,
+    empty: stats.openStakes === 0 ? NO_OPEN_STAKES : null,
   };
 }
 
@@ -272,7 +275,7 @@ function depositBars(stats: StatsView, words: Words): BarView {
       `Bar chart of the tokens of open stakes by the month the stakes ` +
       `were made.` +
       monthsText("They were made", bars),
-    empty: bars.length === 0 ? NO_STAKES : null,
+    empty: bars.length === 0 ? NO_OPEN_STAKES : null,
   };
 }
 
@@ -304,7 +307,7 @@ function sizeBars(stats: StatsView): BarView {
       (most === undefined
         ? ""
         : ` The size with the most is ${most.name}: ${most.lead}.`),
-    empty: bars.length === 0 ? NO_STAKES : null,
+    empty: bars.length === 0 ? NO_OPEN_STAKES : null,
   };
 }
 
@@ -347,7 +350,7 @@ function stakerBars(stats: StatsView, words: Words): BarView {
         ? ""
         : ` The largest, ${first.name}, has staked ${first.lead}: ` +
           `${first.more[1] ?? ""}.`),
-    empty: bars.length === 0 ? NO_STAKES : null,
+    empty: bars.length === 0 ? NO_OPEN_STAKES : null,
   };
 }
 

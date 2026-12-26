@@ -33,8 +33,8 @@ import type {
 import { createPoolHistory } from "../../lib/staking/history.ts";
 import type { StakingService } from "../../lib/staking/service.ts";
 import { logInto } from "./base-log.ts";
+import { dummySignature } from "./chain-signing.ts";
 import { fakeClock, type FakeClock } from "./fake-clock.ts";
-import { dummySignature } from "./kept-samples.ts";
 import { serviceHarness, serviceSettings } from "./service-fakes.ts";
 import {
   claimCall,

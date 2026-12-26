@@ -1,15 +1,15 @@
 /**
  * Graceful shutdown, as every program here that runs until it is
- * stopped does it. The shutdown starts on Ctrl+C, on the SIGTERM that a
- * stack's stop sends, and on the SIGHUP that comes when the window the
- * program runs in is closed.
+ * stopped does it. The shutdown starts on Ctrl+C, on the SIGTERM that
+ * one program sends to stop another, and on the SIGHUP that comes when
+ * the window the program runs in is closed.
  *
  * The first signal starts an orderly shutdown, which the program
  * supplies. The program takes no new work, and lets the work in flight
- * finish. It releases what it holds, such as a server, a database
- * connection or a lock. Then it exits. It announces each step in its
- * log. A second signal is for someone who will not wait: the program
- * quits at once.
+ * finish. It releases what it holds, such as a server, a timer or a
+ * temp folder. Then it exits. It announces each step in its log. A
+ * second signal is for someone who will not wait: the program quits at
+ * once.
  *
  * One request to stop can arrive as several signals. npm passes a Ctrl+C
  * on to the program, which has it from the terminal already. So does the
@@ -36,12 +36,6 @@
  * file and its disk is full. A lost line is no reason to stop. The watch
  * warns of the first, wherever the log still can, and the program goes
  * on.
- *
- * Some commands run to completion, but their work must not be cut
- * short. A restore is one. Cut short, it would leave a database
- * half-written. Such a command runs its work through
- * {@link finishFirst}. The first signal lets the work finish, and a
- * second quits at once.
  *
  * A program stopped by a signal exits with 128 plus the signal's
  * number. That is the code a shell reports for it. The code is 130 for
@@ -227,52 +221,14 @@ export function watchForShutdown(
   };
 }
 
-/**
- * Runs work to its end, even after a stop signal. The work must not be
- * cut short. The first signal is announced, and the work finishes; a
- * second quits at once. Once the work is done, the watch ends.
- *
- * @param work - The work; resolves to the command's exit code.
- * @param log - Where the signals are announced.
- * @param tag - The program's log tag, such as `db`.
- * @param host - Where signals arrive; the process by default.
- * @returns The work's exit code. When it succeeded after a signal, the
- *   signal's instead. That is how a shell reports a program a signal
- *   stopped.
- */
-export async function finishFirst(
-  work: () => Promise<number>,
-  log: Log,
-  tag: string,
-  host: SignalHost = PROCESS,
-): Promise<number> {
-  const seen: { signal: NodeJS.Signals | null } = { signal: null };
-  const watch = watchForShutdown(
-    (signal) => {
-      seen.signal = signal;
-      log.info(`[${tag}] finishing first, so nothing is left half-done`);
-    },
-    log,
-    tag,
-    host,
-  );
-  try {
-    const code = await work();
-    return code === 0 && seen.signal !== null ? exitCodeFor(seen.signal) : code;
-  } finally {
-    watch.dispose();
-  }
-}
-
 /** One step of an app's shutdown: what it closes, and closing it. */
 export type ShutdownStep = readonly [string, () => Promise<void>];
 
 /**
  * Runs an app's shutdown, its steps in order. Each is awaited before
  * the next. A step that fails is logged while the rest still run. It
- * answers the exit code, as {@link finishFirst} does, for the caller to
- * set. The code is 1 after any failure. Otherwise it is the signal's,
- * such as 130 for Ctrl+C.
+ * answers the exit code, for the caller to set. The code is 1 after any
+ * failure. Otherwise it is the signal's, such as 130 for Ctrl+C.
  *
  * @param signal - The signal that asked for the shutdown.
  * @param steps - The steps, in order.

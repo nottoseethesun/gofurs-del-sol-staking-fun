@@ -3,8 +3,8 @@
  * page puts in front of an amount of the staked token. The getter
  * answers with the address the saved logo is served at when a usable
  * logo is saved, and with the token's symbol as text when none is. It
- * is a string either way, and the page tells the two apart by the
- * slash an address begins with.
+ * is a string either way, and the page's own `isLogoAddress` tells the
+ * two apart by the slash an address begins with.
  *
  * The saved logo is looked for in a temp folder of each test's own,
  * through the reader the app itself uses
@@ -15,11 +15,9 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { isLogoAddress } from "../app/staking/ui/marks.ts";
 import { readIfPresent } from "../lib/storage/build-file.ts";
-import {
-  isLogoAddress,
-  tokenMarkGetter,
-} from "../lib/token-logo/saved-logo.ts";
+import { tokenMarkGetter } from "../lib/token-logo/saved-logo.ts";
 import { logInto } from "./helpers/base-log.ts";
 import { withTempFolder, type TempFolder } from "./helpers/http-temp-folder.ts";
 import { PNG_HEADER_BYTES, pngBytes } from "./helpers/server-png.ts";
@@ -157,20 +155,5 @@ describe("the token's mark", () => {
       const { mark: next } = await markOver(folder);
       assert.equal(next(), "/token-logo.png", "the next start finds it");
     });
-  });
-});
-
-describe("isLogoAddress", () => {
-  test("takes what begins with a slash for a logo's address, and anything else for text", () => {
-    assert.equal(isLogoAddress("/token-logo.png"), true);
-    for (const text of [
-      "$gofurs",
-      "GOFURS",
-      "GOFURS/USD",
-      "token-logo.png",
-      "",
-    ]) {
-      assert.equal(isLogoAddress(text), false, text);
-    }
   });
 });

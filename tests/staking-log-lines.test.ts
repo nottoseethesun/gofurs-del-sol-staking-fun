@@ -14,7 +14,8 @@ import {
   txText,
   walletLine,
 } from "../lib/staking/log-lines.ts";
-import type { PlannedAmount, TxSummary } from "../lib/staking/plan.ts";
+import type { PlannedAmount } from "../lib/staking/plan.ts";
+import { txSummary } from "./helpers/page-views.ts";
 import {
   model,
   modelSnapshot,
@@ -50,28 +51,9 @@ const SOL: PlannedAmount = {
   amount: "2500000",
 };
 
-/**
- * What a planned transaction does.
- *
- * @param changes - What a test sets itself.
- * @returns A claim on the wallet's first stake, with no reward.
- */
-function summary(changes: Partial<TxSummary>): TxSummary {
-  return {
-    kind: "claim",
-    nonce: 0,
-    tokens: null,
-    stakeTokens: null,
-    rewards: [],
-    lockupSeconds: null,
-    unwraps: false,
-    ...changes,
-  };
-}
-
 describe("what a transaction does, as the page's log says it too", () => {
   test("is what the app's own log says, without where it does it", () => {
-    const stakes = summary({
+    const stakes = txSummary({
       kind: "stake",
       nonce: 3,
       tokens: gopher(1_000_500_000n),
@@ -89,7 +71,7 @@ describe("a transaction in the log", () => {
   test("that stakes says how much, for how long, and the number the page shows", () => {
     assert.equal(
       describeTx(
-        summary({
+        txSummary({
           kind: "stake",
           nonce: 3,
           tokens: gopher(1_000_500_000n),
@@ -104,13 +86,13 @@ describe("a transaction in the log", () => {
   test("that claims names each reward with its token", () => {
     assert.equal(
       describeTx(
-        summary({ nonce: 1, rewards: [gopher(12_000_000n), SOL] }),
+        txSummary({ nonce: 1, rewards: [gopher(12_000_000n), SOL] }),
         model().wallet,
       ),
       `claim on stake 2, rewards of 12 GOPHER and 0.0025 wSOL, ${WHERE}`,
     );
     assert.equal(
-      describeTx(summary({}), model().wallet),
+      describeTx(txSummary({}), model().wallet),
       `claim on stake 1, no rewards, ${WHERE}`,
     );
   });
@@ -118,7 +100,7 @@ describe("a transaction in the log", () => {
   test("that unstakes says what comes back, and the rewards with it", () => {
     assert.equal(
       describeTx(
-        summary({
+        txSummary({
           kind: "unstake",
           tokens: gopher(10_000_000n),
           rewards: [SOL],

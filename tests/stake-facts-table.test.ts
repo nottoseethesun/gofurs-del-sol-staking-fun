@@ -16,7 +16,6 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { Cell, Row } from "../app/staking/ui/chart-figure.ts";
 import { drawnStakes, tableOf } from "../app/staking/ui/stake-facts.ts";
 import type { Prices } from "../app/staking/ui/usd.ts";
 import type { PoolView, StakeSpanView } from "../lib/staking/view-types.ts";
@@ -30,6 +29,7 @@ import {
   sol,
   solOf,
   staked,
+  textAt,
   wordsOf,
 } from "./helpers/timeline-stakes.ts";
 import {
@@ -74,19 +74,6 @@ function tableFor(
 ): ReturnType<typeof tableOf> {
   const drawn = drawnStakes(pool, stakes, NOW, prices);
   return tableOf(drawn, wordsOf(pool), appInfo(), "The stakes");
-}
-
-/**
- * Reads a cell that holds text.
- *
- * @param row - The row.
- * @param at - The cell's place in it.
- * @returns The text.
- */
-function textAt(row: Row | undefined, at: number): string {
-  const cell: Cell | undefined = row?.cells[at];
-  assert.equal(typeof cell, "string");
-  return typeof cell === "string" ? cell : "";
 }
 
 describe("tableOf", () => {

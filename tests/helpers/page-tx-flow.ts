@@ -43,8 +43,10 @@ import { whileWindow } from "./ui-navigator.ts";
 /** The wallet connected as a test begins. */
 export const FLOW_WALLET = dummyAddress(30);
 
-/** The transaction's bytes before the wallet signs, and after. */
+/** The transaction's bytes before the wallet signs. */
 export const UNSIGNED = Uint8Array.of(1, 2, 3);
+
+/** The transaction's bytes once the wallet has signed. */
 export const SIGNED = Uint8Array.of(7, 8, 9);
 
 /** A year, in seconds. */

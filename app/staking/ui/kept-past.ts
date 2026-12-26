@@ -55,6 +55,7 @@
  *
  * @module
  */
+import { isRecord } from "../../../lib/is-record.ts";
 import {
   API_PATHS,
   type HandKeptBody,
@@ -204,16 +205,6 @@ const STOPPED = "this page stores nothing more until it is opened again";
 
 /** The keys of a store. A value with any other key is not one. */
 const STORE_KEYS: ReadonlySet<string> = new Set(["pool", "wallets"]);
-
-/**
- * Tells whether a value is an object with keys.
- *
- * @param value - Any value.
- * @returns Whether it is.
- */
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /**
  * Tells whether a value may be a kept past: an object that says when

@@ -22,7 +22,6 @@ import { launchSystem } from "../scripts/test-install/launch.ts";
 import { asPerson, typing } from "../scripts/test-install/person.ts";
 import { standInRegistry } from "../scripts/test-install/registry.ts";
 import { SYSTEM_NAMES, SYSTEMS } from "../scripts/test-install/systems.ts";
-import { docsText } from "./helpers/docs-files.ts";
 import {
   docsHeadings,
   docsRows,
@@ -33,7 +32,7 @@ import {
   runCommand,
   type CommandRun,
 } from "./helpers/scripts-command.ts";
-import { npmScripts } from "./helpers/scripts-repository.ts";
+import { npmScripts, repositoryText } from "./helpers/scripts-repository.ts";
 
 /**
  * Runs the command on an argument list, with an action that only keeps
@@ -148,7 +147,7 @@ describe("the installs that a run tests", () => {
   });
 
   test("are on the Linux systems that the architecture document names, and on no other", () => {
-    const text = docsText("docs/architecture.md");
+    const text = repositoryText("docs/architecture.md");
     const heading = docsHeadings(text).find(
       (one) => one.anchor === "the-operating-systems",
     );

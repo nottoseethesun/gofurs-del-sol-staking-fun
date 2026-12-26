@@ -66,8 +66,11 @@ import { openDialog, whileOpen } from "./dialogs.ts";
 import {
   GIVEN_UP,
   nameMoves,
+  namesOf,
   showDot,
+  showGist,
   type DotWords,
+  type GistPlaces,
 } from "./endpoint-words.ts";
 import { NOT_STORED, type LocalSettings } from "./local-settings.ts";
 import { providersLine } from "./log-lines.ts";
@@ -189,12 +192,14 @@ function showError(field: Field, message: string): void {
 export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
   const { settings } = deps;
   const dialog = byId("gofurs-providers", HTMLDialogElement);
-  const gist = byId("gofurs-providers-gist", HTMLParagraphElement);
+  const gist: GistPlaces = {
+    line: byId("gofurs-providers-gist", HTMLParagraphElement),
+    dot: byId("gofurs-providers-dot", HTMLSpanElement),
+    dotText: byId("gofurs-providers-dot-text", HTMLSpanElement),
+  };
   const list = byId("gofurs-providers-list", HTMLOListElement);
   const said = createSaidLine(byId("gofurs-providers-said", HTMLSpanElement));
   const spinner = byId("gofurs-providers-spinner", HTMLSpanElement);
-  const dot = byId("gofurs-providers-dot", HTMLSpanElement);
-  const dotText = byId("gofurs-providers-dot-text", HTMLSpanElement);
   const add = byId("gofurs-provider-add", HTMLButtonElement);
   const address: Field = {
     input: byId("gofurs-provider-address", HTMLInputElement),
@@ -206,15 +211,6 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
   const turns = createChangeTurns<AskedChange>();
   /*- The list as the server last told it; none yet. */
   let told: HistoryProvidersView | null = null;
-
-  const showGist = (words: DotWords): void => {
-    showDot(dot, words);
-    dotText.textContent = ` (${words.says})`;
-    /*- A screen reader says the line each time it is written. */
-    if (gist.textContent !== words.says) {
-      gist.textContent = words.says;
-    }
-  };
 
   /** Says whether another change can be asked for now. */
   const markTurns = (): void => {
@@ -401,7 +397,7 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
       const isStored = asked === null || made === null || keepList(asked, made);
       const write = asked === null ? pageLog.verbose : pageLog.info;
       write(providersLine(view));
-      showGist(providersGist(view));
+      showGist(gist, providersGist(view));
       told = view;
       drawList(view);
       if (asked === null) {
@@ -424,7 +420,7 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
     },
     fail: (error, asked) => {
       if (asked === null) {
-        showGist(NOT_READ);
+        showGist(gist, NOT_READ);
         again.arm();
         return;
       }
@@ -515,10 +511,8 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
     moved: HTMLLIElement,
     items: ReadonlyArray<HTMLLIElement>,
   ): void => {
-    const nameOf = (item: HTMLLIElement): ReadonlyArray<string> =>
-      [...rows].filter(([, row]) => row.item === item).map(([name]) => name);
-    const names = items.flatMap(nameOf);
-    const [name] = nameOf(moved);
+    const names = namesOf(rows, items);
+    const [name] = namesOf(rows, [moved]);
     if (told !== null) {
       drawList({ ...told, providers: ranked(told.providers, names) });
     }

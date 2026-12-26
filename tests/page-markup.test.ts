@@ -19,7 +19,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { SETTINGS_BLOCK } from "../lib/config/settings-block.ts";
 import { includesOf } from "../scripts/build-page/assemble.ts";
-import { docsFilesIn, docsText } from "./helpers/docs-files.ts";
+import { docsFilesIn } from "./helpers/docs-files.ts";
 import {
   classesOf,
   descendantsOf,
@@ -29,6 +29,7 @@ import {
   type Markup,
   type MarkupElement,
 } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The folder the pages are written in. */
 const UI = "app/staking/ui";
@@ -104,7 +105,7 @@ function pages(): Array<string> {
  * @returns Its elements.
  */
 function page(file: string): Markup {
-  return readMarkup(docsText(file));
+  return readMarkup(repositoryText(file));
 }
 
 /**
@@ -228,7 +229,7 @@ describe("the app's page", () => {
   });
 
   test("the Disclosure's text comes into the dialog from the Disclosure's own page", () => {
-    const included = includesOf(docsText(APP_PAGE)).map(
+    const included = includesOf(repositoryText(APP_PAGE)).map(
       ({ file, region }) => `${file}#${region}`,
     );
     assert.ok(

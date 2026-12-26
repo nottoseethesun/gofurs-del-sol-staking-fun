@@ -41,6 +41,7 @@ import type {
 import { ApiError, postJson } from "../../../lib/ui/api.ts";
 import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
+import { nextRead } from "../../../lib/ui/next-read.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import { createActivityMap } from "./activity-map.ts";
@@ -325,10 +326,6 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
   let lastPool: PoolView | null = null;
   /*- Today's prices, as they came with that pool. */
   let prices: Prices = {};
-  /*- The one timer: it waits for the next read. */
-  let timer: number | null = null;
-  /*- Set when a read came due while the page was out of view. */
-  let overdue = false;
 
   const say = (message: string): void => {
     charts.say(message);
@@ -394,44 +391,27 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
     stakerList.draw(view, staked);
   };
 
-  const disarm = (): void => {
-    if (timer !== null) {
-      window.clearTimeout(timer);
-      timer = null;
-    }
-    overdue = false;
-  };
-
   const read = (fresh: boolean): void => {
-    disarm();
+    timer.disarm();
     words.textContent = READING;
     setBusy(true);
     void reader.ask({ wallet: search.wallet(), fresh });
   };
 
-  /*- Sets the timer for the next read. A read that comes due while the
-      page is out of view is made when the page is next seen. */
+  const timer = nextRead(() => {
+    read(false);
+  });
+
+  /*- Has the figures read again. The pool's past comes from other
+      endpoints than they do, and can take longer. Until it is as new as
+      they are, the page asks again sooner: the server answers with the
+      figures it has kept, and with the past once that is read. */
   const arm = (): void => {
-    disarm();
-    if (!(info.statsRefreshMs > 0)) {
-      return;
-    }
-    /*- The pool's past comes from other endpoints than the figures,
-        and can take longer. Until it is as new as they are, the page
-        asks again sooner: the server answers with the figures it has
-        kept, and with the past once that is read. */
-    const wait =
+    timer.arm(
       view?.activityBehind === true
         ? Math.min(info.refreshMs, info.statsRefreshMs)
-        : info.statsRefreshMs;
-    timer = window.setTimeout(() => {
-      timer = null;
-      if (document.visibilityState === "visible") {
-        read(false);
-      } else {
-        overdue = true;
-      }
-    }, wait);
+        : info.statsRefreshMs,
+    );
   };
 
   const search = createWalletSearch(() => {
@@ -481,11 +461,6 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
 
   again.addEventListener("click", () => {
     read(true);
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (overdue && document.visibilityState === "visible") {
-      read(false);
-    }
   });
   say(WAITING);
 

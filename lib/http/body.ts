@@ -4,6 +4,7 @@
  *
  * @module
  */
+import { isRecord } from "../is-record.ts";
 import { HttpError } from "./respond.ts";
 
 /** The largest JSON body accepted, in bytes, unless a route names more. */
@@ -77,7 +78,5 @@ export async function readJsonObject(
   limit: number = MAX_JSON_BYTES,
 ): Promise<Readonly<Record<string, unknown>>> {
   const parsed = parsedJson(await readBody(request, limit));
-  return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-    ? (parsed as Record<string, unknown>)
-    : {};
+  return isRecord(parsed) ? parsed : {};
 }

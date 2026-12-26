@@ -3,11 +3,11 @@
  * read as text against what the CI rules promise of it
  * (docs/claude/CLAUDE-CI.md, "What Runs on the Remote"): when it runs,
  * and what it runs. `ci.yml` runs the gate, and beside it the install
- * test on Ubuntu. `install-test.yml` runs that test on the other systems,
- * when started by hand. `security-audit.yml` runs the gate's audits, each as a job of
- * its own. `pages.yml` builds and deploys the site. `publish.yml` stages
- * a release on npm, and no workflow publishes one: the owner approves
- * it.
+ * test on Ubuntu. `install-test.yml` runs that test on the other
+ * systems, when started by hand. `security-audit.yml` runs the gate's
+ * audits, each as a job of its own. `pages.yml` builds and deploys the
+ * site. `publish.yml` stages a release on npm, and no workflow publishes
+ * one: the owner approves it.
  *
  * No workflow is run and nothing is fetched. The rules every workflow
  * keeps are tested in `workflows.test.ts`.

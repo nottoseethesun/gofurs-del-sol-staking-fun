@@ -76,9 +76,9 @@ export interface TrackerBench {
    * clock, running each wait as it comes due.
    */
   readonly advance: (ms: number) => Promise<void>;
-  /** Registers a transaction prepared for a wallet: the bench's own when omitted. */
+  /** Registers a transaction prepared for a wallet: the bench's, or this. */
   readonly open: (wallet?: TestWallet, kind?: TxKind) => TxView;
-  /** The bytes the wallet hands back after signing a transaction as prepared. */
+  /** The bytes the wallet hands back, a transaction signed as prepared. */
   readonly sign: (view: TxView, wallet?: TestWallet) => Promise<Uint8Array>;
   /** Prepares a transaction, signs it as prepared, and hands the bytes in. */
   readonly send: (wallet?: TestWallet) => Promise<TxView>;

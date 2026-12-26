@@ -10,13 +10,13 @@
  */
 import assert from "node:assert/strict";
 import { dayOf, type PoolHistory } from "../../lib/staking/history.ts";
-import type {
-  KeptEdge,
-  KeptPool,
-  KeptStake,
-  KeptWallet,
+import {
+  keptStake,
+  type KeptEdge,
+  type KeptPool,
+  type KeptStake,
+  type KeptWallet,
 } from "../../lib/staking/kept-past.ts";
-import type { PastStake } from "../../lib/staking/wallet-history.ts";
 import type { PastRead } from "../../lib/staking/wallet-pasts.ts";
 import { dummyAddress } from "./addresses.ts";
 import {
@@ -308,27 +308,6 @@ export function isUnrecorded(landed: Landed, chain: MadeUpChain): boolean {
 }
 
 /**
- * Writes a stake the app tells of in its stored shape, to compare it.
- *
- * @param stake - The stake.
- * @returns It, without its number and its receipt.
- */
-function asKept(stake: PastStake): KeptStake {
-  return {
-    amount: stake.amount.toString(),
-    lockup: stake.lockupDuration.toString(),
-    from: Number(stake.depositedAt),
-    by: stake.depositSignature,
-    ...(stake.endedAt === null ? {} : { to: Number(stake.endedAt) }),
-    ...(stake.withdrawSignature === null
-      ? {}
-      : { end: stake.withdrawSignature }),
-    paid: stake.paid.map((amount) => amount.toString()),
-    claims: stake.claims,
-  };
-}
-
-/**
  * Compares what the app tells of the pool with the truth: each
  * transaction whose time is known, counted under its day.
  *
@@ -372,7 +351,7 @@ export function compareWallet({ past }: PastRead, chain: MadeUpChain): boolean {
   if (told) {
     for (const number of chain.receipts.keys()) {
       assert.deepEqual(
-        past.stakes.filter(({ nonce }) => nonce === number).map(asKept),
+        past.stakes.filter(({ nonce }) => nonce === number).map(keptStake),
         stakesOf(ofNumber(chain.past, number)),
         `the stakes of number ${number}`,
       );

@@ -1,11 +1,11 @@
 /**
- * How the page words where an rpc endpoint stands: the color of its
- * dot, a sentence, and its rank.
+ * How the page words and shows where an rpc endpoint stands: the color
+ * of its dot, a sentence, and its rank.
  *
  * Two dialogs list endpoints: Network Connection, for the pool as it
  * is now, and History Providers, for the chain's past. An endpoint can
  * stand in the same ways in both (`lib/rpc/selection.ts`), and a person
- * ranks both lists. So the words are here once.
+ * ranks both lists. So what the two have in common is here once.
  *
  * @module
  */
@@ -21,6 +21,16 @@ export interface DotWords {
   readonly dot: string;
   /** A sentence. */
   readonly says: string;
+}
+
+/** Where the page says how a list's endpoints stand as a whole. */
+export interface GistPlaces {
+  /** The line in the dialog. */
+  readonly line: Element;
+  /** The dot on the menu item that opens the dialog. */
+  readonly dot: Element;
+  /** The words beside that dot, for a screen reader. */
+  readonly dotText: Element;
 }
 
 /** What is said once a person has given up a drag. */
@@ -130,4 +140,35 @@ export function nameMoves(row: Element, name: string): void {
  */
 export function showDot(dot: Element, words: DotWords): void {
   dot.className = `gofurs-dot ${words.dot}`.trim();
+}
+
+/**
+ * Shows how a list's endpoints stand as a whole: in the dialog, and on
+ * the menu item that opens it.
+ *
+ * @param places - Where it is shown.
+ * @param words - How they stand.
+ */
+export function showGist(places: GistPlaces, words: DotWords): void {
+  showDot(places.dot, words);
+  places.dotText.textContent = ` (${words.says})`;
+  /*- A screen reader says the line each time it is written. */
+  if (places.line.textContent !== words.says) {
+    places.line.textContent = words.says;
+  }
+}
+
+/**
+ * Names the endpoints whose rows are given.
+ *
+ * @param rows - Each endpoint's row, by its name.
+ * @param items - The rows' elements, in the order they stand in.
+ * @returns The names, in that order.
+ */
+export function namesOf(
+  rows: ReadonlyMap<string, { readonly item: Element }>,
+  items: ReadonlyArray<Element>,
+): ReadonlyArray<string> {
+  const names = new Map([...rows].map(([name, { item }]) => [item, name]));
+  return items.flatMap((item) => names.get(item) ?? []);
 }

@@ -35,7 +35,7 @@ import type { StatsView } from "../../../lib/staking/stats.ts";
 import type { PoolView } from "../../../lib/staking/view-types.ts";
 import { createFigure, type TableView } from "./chart-figure.ts";
 import { tooltipLook, type ChartTheme } from "./chart-theme.ts";
-import { stakesText } from "./chart-words.ts";
+import { NO_OPEN_STAKES, stakesText } from "./chart-words.ts";
 import type { ClientInfo } from "./client-info.ts";
 import { bothTimes, countText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
@@ -155,9 +155,6 @@ const NOTE =
   "Stakes that were already unstaked are not shown. On top is what " +
   "the stakes may claim now. No reward is projected, since the pool " +
   `schedules none. ${WORTH_NOTE}`;
-
-/** What the chart says when no stake is open. */
-const NO_STAKES = "No stake is open.";
 
 /**
  * Reads one of a stretch's sums.
@@ -411,7 +408,7 @@ export function summaryOf(shown: Shown): string {
   const last = shown.stretches.at(-1);
   const today = stretchAt(shown.stretches, shown.now);
   if (first === undefined || last === undefined) {
-    return NO_STAKES;
+    return NO_OPEN_STAKES;
   }
   const { words } = shown;
   const one = shown.count === 1;
@@ -579,7 +576,7 @@ export function createPoolTimeline(deps: PoolTimelineDeps): PoolTimeline {
       }
       chart.update();
       figure.setSummary(summaryOf(next));
-      figure.setEmpty(drawn.length === 0 ? NO_STAKES : null);
+      figure.setEmpty(drawn.length === 0 ? NO_OPEN_STAKES : null);
       figure.setLegend(keyItems(next, frame, info.tokenText));
       figure.setTable(tableOf(next, info.tokenText));
     },

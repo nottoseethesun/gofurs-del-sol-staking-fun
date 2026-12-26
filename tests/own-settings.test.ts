@@ -30,7 +30,7 @@ import {
 } from "../lib/config/provider-shape.ts";
 import { apiBodies } from "../lib/staking/api-schema.ts";
 import { UserError } from "../lib/user-error.ts";
-import { dummySignature } from "./helpers/kept-samples.ts";
+import { dummySignature } from "./helpers/chain-signing.ts";
 
 /** A key to an rpc service, in the form of one. */
 const KEY = "0b7e6a2c-55aa-4c3b-9c1d-0f1e2d3c4b5a";

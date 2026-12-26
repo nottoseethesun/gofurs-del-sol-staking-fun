@@ -102,6 +102,19 @@ export async function walletWorld(): Promise<WalletWorld> {
 }
 
 /**
+ * The hand-worked wallet's world at the moment its stake unlocks, with
+ * the 20 sGOFURS its unstake burns in the wallet.
+ *
+ * @returns The world.
+ */
+export async function unlockedWorld(): Promise<WalletWorld> {
+  const made = await walletWorld();
+  made.world.setClock(made.stakedAt + 1_095n * DAY);
+  made.world.setAmount(made.stakeTokens, 2_000_000n);
+  return made;
+}
+
+/**
  * Opens a second stake for the hand-worked wallet, number 1, whose
  * lock-up has ended: 5 GOFURS locked for 60 days, made 100 days before
  * the chain's clock. Its weight is 1, so it has 5 shares, and unstaking

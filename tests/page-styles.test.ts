@@ -17,13 +17,14 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { docsFilesIn, docsText } from "./helpers/docs-files.ts";
+import { docsFilesIn } from "./helpers/docs-files.ts";
 import {
   classesNamed,
   colorCodes,
   readStyles,
   type StyleDeclaration,
 } from "./helpers/page-styles.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The folder the pages and their stylesheet are written in. */
 const UI = "app/staking/ui";
@@ -60,7 +61,7 @@ function where(declaration: Placed): string {
  */
 function declarations(): Array<Placed> {
   return docsFilesIn(UI, ".css").flatMap((file) =>
-    readStyles(docsText(file)).declarations.map((declaration) => ({
+    readStyles(repositoryText(file)).declarations.map((declaration) => ({
       ...declaration,
       file,
     })),
@@ -106,7 +107,7 @@ describe("the pages' stylesheet", () => {
 
   test("names only classes that begin with the project's prefix", () => {
     const named = docsFilesIn(UI, ".css").flatMap((file) =>
-      readStyles(docsText(file)).preludes.flatMap((prelude) =>
+      readStyles(repositoryText(file)).preludes.flatMap((prelude) =>
         classesNamed(prelude.text).map((name) => ({
           name,
           at: `${file}:${prelude.line}`,
@@ -191,7 +192,7 @@ describe("the pages' one theme", () => {
 
   test("has no second theme beside it: nothing is styled by the color scheme a person prefers", () => {
     const byPreference = docsFilesIn(UI, ".css").flatMap((file) =>
-      readStyles(docsText(file))
+      readStyles(repositoryText(file))
         .preludes.filter((prelude) =>
           /prefers-color-scheme/i.test(prelude.text),
         )
@@ -220,7 +221,7 @@ describe("a custom property", () => {
   test("that the page's code reads is one the stylesheets set", () => {
     const set = propertiesSet();
     const read = docsFilesIn(UI, ".ts").flatMap((file) =>
-      [...docsText(file).matchAll(NAMED_IN_CODE)].map((match) => ({
+      [...repositoryText(file).matchAll(NAMED_IN_CODE)].map((match) => ({
         file,
         name: String(match[1]),
       })),

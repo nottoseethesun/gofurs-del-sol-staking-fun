@@ -1,8 +1,9 @@
 /**
  * Test helper: a made-up stake pool, made-up stakes, made-up prices,
  * and the page's own writers of amounts, for the tests of the two
- * timelines of stakes. Every address is a dummy one (`addresses.ts`). The staked
- * token has six decimal places, as GOFURS has, and SOL has nine.
+ * timelines of stakes. Every address is a dummy one (`addresses.ts`).
+ * The staked token has six decimal places, as GOFURS has, and SOL has
+ * nine.
  *
  * A time the page writes has two halves: UTC, and the time zone of the
  * machine the test runs on. A test names the UTC half in full. Of the
@@ -14,6 +15,7 @@
  * @module
  */
 import assert from "node:assert/strict";
+import type { Cell, Row } from "../../app/staking/ui/chart-figure.ts";
 import type { ClientInfo } from "../../app/staking/ui/client-info.ts";
 import { tokenMarks, type TokenMarks } from "../../app/staking/ui/marks.ts";
 import {
@@ -303,4 +305,17 @@ export function marksOf(pool: PoolView): TokenMarks {
  */
 export function wordsOf(pool: PoolView): AmountWords {
   return amountWords(marksOf(pool), pool, rewardPlaces(pool));
+}
+
+/**
+ * Reads a cell that holds text.
+ *
+ * @param row - The row.
+ * @param at - The cell's place in it.
+ * @returns The text.
+ */
+export function textAt(row: Row | undefined, at: number): string {
+  const cell: Cell | undefined = row?.cells[at];
+  assert.equal(typeof cell, "string");
+  return typeof cell === "string" ? cell : "";
 }

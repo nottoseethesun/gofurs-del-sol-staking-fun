@@ -240,26 +240,6 @@ export async function reserve(
 }
 
 /**
- * Serves a handler, and resolves once the server is listening.
- *
- * @param handler - The handler.
- * @param listen - The address and port, from config.
- * @param log - Where a request that could not be answered is logged.
- * @returns The listening server.
- * @throws {UserError} When it cannot listen, as on an address in use,
- *   naming the address.
- */
-export async function serve(
-  handler: Handler,
-  listen: ServerSettings,
-  log: Log,
-): Promise<Server> {
-  const reserved = await reserve(listen, log);
-  reserved.serve(handler);
-  return reserved.server;
-}
-
-/**
  * Starts closing a server gracefully, and hands back the wait for its
  * end. The two are apart so that a shutdown can stop the server
  * listening first, then end what holds its requests open, and only
@@ -268,7 +248,7 @@ export async function serve(
  * The server stops listening at once, and closes each connection that
  * has no request in flight. A request already being answered is
  * answered first. Its connection closes with that answer, for a server
- * that {@link reserve} or {@link serve} made.
+ * that {@link reserve} made.
  *
  * @param server - The server, listening.
  * @returns The wait: it resolves once every connection is closed, and

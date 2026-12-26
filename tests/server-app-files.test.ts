@@ -23,9 +23,9 @@ import {
   appFiles,
   readSavedLogo,
 } from "../app/staking/server/app-files.ts";
+import { isLogoAddress } from "../app/staking/ui/marks.ts";
 import { loadClientSettings } from "../lib/config/client-settings.ts";
 import { isMissing } from "../lib/storage/build-file.ts";
-import { isLogoAddress } from "../lib/token-logo/saved-logo.ts";
 import { overriding, shipped } from "./helpers/config.ts";
 import { settingsIn } from "./helpers/page-built.ts";
 

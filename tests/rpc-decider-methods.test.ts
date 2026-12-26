@@ -22,8 +22,8 @@ import {
   gapsOf,
   httpError,
   linesWith,
+  refusing,
   result,
-  rpcError,
   soon,
   timesOf,
   type Payload,
@@ -31,24 +31,6 @@ import {
 
 /** An account to read. */
 const ACCOUNT = anAccount();
-
-/**
- * Answers one method with a JSON-RPC error, and every other as a
- * healthy endpoint does.
- *
- * @param method - The method refused.
- * @param code - The error's code.
- * @param message - The error's message.
- * @returns The handler.
- */
-function refusing(
-  method: string,
-  code: number,
-  message: string,
-): (payload: Payload) => unknown {
-  return (payload) =>
-    payload.method === method ? rpcError(payload, code, message) : undefined;
-}
 
 /**
  * Answers one method with an empty list, and every other as a healthy

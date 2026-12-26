@@ -6,12 +6,19 @@
  * files from a map. {@link shipped} reads the real defaults with the
  * overrides held out. So a local override cannot change a result.
  * {@link overriding} puts one override of a test's own on top of those
- * defaults.
+ * defaults, and {@link rpcSettingsWith} loads `rpc.json` so.
  *
  * @module
  */
 import type { ConfigLayer, ReadConfigText } from "../../lib/config/load.ts";
 import { readConfigText } from "../../lib/config/read-config.ts";
+import {
+  loadRpcSettings,
+  type RpcSettings,
+} from "../../lib/config/rpc-settings.ts";
+
+/** The network the shipped `rpc.json` describes. */
+export const MAINNET = "solana-mainnet";
 
 /**
  * Builds a reader over in-memory files, keyed `layer/file`.
@@ -49,4 +56,15 @@ export function overriding(file: string, override: unknown): ReadConfigText {
         ? JSON.stringify(override)
         : null
       : shipped(layer, name);
+}
+
+/**
+ * Loads the shipped network's rpc settings, with one override of
+ * `rpc.json`.
+ *
+ * @param override - The override.
+ * @returns The settings.
+ */
+export function rpcSettingsWith(override: unknown): RpcSettings {
+  return loadRpcSettings(MAINNET, overriding("rpc.json", override));
 }

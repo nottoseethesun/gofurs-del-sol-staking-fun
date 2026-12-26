@@ -17,10 +17,7 @@ import {
   refusalOf,
   type WholeBounds,
 } from "./helpers/base-config-refusal.ts";
-import { overriding, shipped } from "./helpers/config.ts";
-
-/** The network the shipped file describes. */
-const MAINNET = "solana-mainnet";
+import { MAINNET, rpcSettingsWith, shipped } from "./helpers/config.ts";
 
 /** The whole numbers every network shares, each with its bounds. */
 const SHARED_BOUNDS: ReadonlyArray<WholeBounds> = [
@@ -46,23 +43,13 @@ const LIMIT_BOUNDS: ReadonlyArray<WholeBounds> = [
 ];
 
 /**
- * Loads the shipped network's settings with one override of `rpc.json`.
- *
- * @param override - The override.
- * @returns The settings.
- */
-function withOverride(override: unknown): ReturnType<typeof loadRpcSettings> {
-  return loadRpcSettings(MAINNET, overriding("rpc.json", override));
-}
-
-/**
  * Reads why `rpc.json` is refused with one override.
  *
  * @param override - The override.
  * @returns The refusal.
  */
 function refusal(override: unknown): string {
-  return refusalOf(() => withOverride(override));
+  return refusalOf(() => rpcSettingsWith(override));
 }
 
 /**
@@ -137,7 +124,7 @@ describe("loadRpcSettings refuses", () => {
   test("an empty list of endpoints, and a list of more than ten", () => {
     assert.equal(MAX_ENDPOINTS, 10);
     assert.equal(
-      withOverride({ [MAINNET]: { endpoints: manyEndpoints(10) } }).endpoints
+      rpcSettingsWith({ [MAINNET]: { endpoints: manyEndpoints(10) } }).endpoints
         .length,
       10,
     );
@@ -325,7 +312,7 @@ describe("loadRpcSettings refuses, among the providers of the chain's past", () 
       { ...keyed, name: "k".repeat(length) },
     ];
     assert.equal(
-      withOverride({
+      rpcSettingsWith({
         [MAINNET]: { historyEndpoints: named(LONGEST_NAME) },
       }).historyEndpoints.length,
       2,
@@ -341,7 +328,7 @@ describe("loadRpcSettings refuses, among the providers of the chain's past", () 
       `${LIST}" must hold an endpoint that needs no key`,
     );
     assert.equal(
-      withOverride({ [MAINNET]: { historyEndpoints: [keyed, open] } })
+      rpcSettingsWith({ [MAINNET]: { historyEndpoints: [keyed, open] } })
         .historyEndpoints.length,
       2,
     );

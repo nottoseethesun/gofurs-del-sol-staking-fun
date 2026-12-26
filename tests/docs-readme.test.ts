@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { loadServerSettings } from "../lib/config/settings.ts";
 import { shipped } from "./helpers/config.ts";
-import { docsFilesIn, docsPathKind, docsText } from "./helpers/docs-files.ts";
+import { docsFilesIn, docsPathKind } from "./helpers/docs-files.ts";
 import {
   docsCommands,
   docsHeadings,
@@ -23,6 +23,7 @@ import {
   docsSection,
   type DocsHeading,
 } from "./helpers/docs-markdown.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The README. */
 const README = "README.md";
@@ -105,7 +106,7 @@ function headingsIn(text: string, section: DocsHeading): Array<DocsHeading> {
 
 describe("the README's opening", () => {
   test("the banner is the only image above the first section", () => {
-    const text = docsText(README);
+    const text = repositoryText(README);
     const first = docsHeadings(text).find((one) => one.level === 2);
     assert.ok(first, "the README has no section");
     const above = docsLinks(text).filter(
@@ -128,7 +129,7 @@ describe("the README's opening", () => {
   });
 
   test("the scene shows its first paragraph, and folds the rest away until a reader asks for it", () => {
-    const text = docsText(README);
+    const text = repositoryText(README);
     const scene = docsSection(text, sectionNamed(text, SCENE)).trim();
     const [first, opening, next] = scene.split("\n\n");
     assert.match(first ?? "", /^It is evening in Monterey\b.*\.$/);
@@ -147,7 +148,7 @@ describe("the README's opening", () => {
 
 describe("the README's Install section", () => {
   test("gives the install from npm first, and recommends that one alone", () => {
-    const text = docsText(README);
+    const text = repositoryText(README);
     const ways = headingsIn(text, sectionNamed(text, "Install")).filter(
       (one) => one.level === 3,
     );
@@ -164,7 +165,7 @@ describe("the README's Install section", () => {
   });
 
   test("the recommended way gives the npm command that installs the app", () => {
-    const text = docsText(README);
+    const text = repositoryText(README);
     const [first] = headingsIn(text, sectionNamed(text, "Install"));
     assert.ok(first, "the Install section names no way to install");
     const commands = docsCommands(docsSection(text, first));
@@ -177,7 +178,7 @@ describe("the README's Install section", () => {
   });
 
   test("leads to the Prerequisites", () => {
-    const text = docsText(README);
+    const text = repositoryText(README);
     const prerequisites = sectionNamed(text, "Prerequisites");
     const install = sectionNamed(text, "Install");
     const links = docsLinks(docsSection(text, install)).map(
@@ -197,7 +198,7 @@ describe("the README's Install section", () => {
 describe("the README's Prerequisites", () => {
   for (const { computer, heading, command } of COVERED) {
     test(`cover ${computer}, with the command that installs`, () => {
-      const text = docsText(README);
+      const text = repositoryText(README);
       const section = headingsIn(
         text,
         sectionNamed(text, "Prerequisites"),
@@ -214,7 +215,7 @@ describe("the README's Prerequisites", () => {
 
 describe("the README's account of the settings", () => {
   test("its table has a row for every shipped settings file, and no other", () => {
-    const text = docsText(README);
+    const text = repositoryText(README);
     const rows = docsRows(docsSection(text, sectionNamed(text, "Configure")));
     const named = rows
       .map((cells) => /^`([^`]+\.json)`$/.exec(cells[0] ?? "")?.[1])
@@ -228,7 +229,7 @@ describe("the README's account of the settings", () => {
 
   test("the address it says the app opens at is the shipped one", () => {
     const { host, port } = loadServerSettings(shipped);
-    const named = docsText(README).match(LOCAL_ADDRESS) ?? [];
+    const named = repositoryText(README).match(LOCAL_ADDRESS) ?? [];
     assert.ok(named.length > 0, "the README names no address to open");
     for (const address of named) {
       assert.equal(address, `http://${host}:${port}`);

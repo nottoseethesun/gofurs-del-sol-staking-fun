@@ -246,3 +246,22 @@ export function pageTx(
     ...changes,
   };
 }
+
+/**
+ * Makes up what a transaction does.
+ *
+ * @param changes - The fields a test sets itself.
+ * @returns A claim for the wallet's first stake, which pays nothing.
+ */
+export function txSummary(changes: Partial<TxSummary>): TxSummary {
+  return {
+    kind: "claim",
+    nonce: 0,
+    tokens: null,
+    stakeTokens: null,
+    rewards: [],
+    lockupSeconds: null,
+    unwraps: false,
+    ...changes,
+  };
+}

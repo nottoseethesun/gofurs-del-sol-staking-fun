@@ -10,9 +10,10 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { docsFilesIn, docsText } from "./helpers/docs-files.ts";
+import { docsFilesIn } from "./helpers/docs-files.ts";
 import { wordsWithoutCapital } from "./helpers/docs-titles.ts";
 import { readMarkup, textOf } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The folder the pages and their code are written in. */
 const UI = "app/staking/ui";
@@ -36,7 +37,7 @@ interface Placed {
  */
 function headings(): Array<Placed> {
   return docsFilesIn(UI, ".html").flatMap((file) =>
-    readMarkup(docsText(file))
+    readMarkup(repositoryText(file))
       .elements.filter(({ name }) => HEADING.test(name))
       .map((heading) => ({
         at: `${file}:${heading.line}`,
@@ -52,7 +53,7 @@ function headings(): Array<Placed> {
  */
 function titlesInCode(): Array<Placed> {
   return docsFilesIn(UI, ".ts").flatMap((file) =>
-    [...docsText(file).matchAll(IN_CODE)].map((match) => ({
+    [...repositoryText(file).matchAll(IN_CODE)].map((match) => ({
       at: file,
       title: String(match[1]),
     })),

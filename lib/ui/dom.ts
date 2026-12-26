@@ -55,29 +55,3 @@ export function within<T extends Element>(
 export function setVisible(element: Element, visible: boolean): void {
   element.classList.toggle("gofurs-hidden", !visible);
 }
-
-/** One choice a select offers. */
-export interface Choice {
-  readonly value: string;
-  readonly label: string;
-}
-
-/**
- * Fills a select with its choices. It keeps the one chosen while that
- * is still offered. Otherwise the first is chosen.
- *
- * @param select - The select.
- * @param choices - What it offers, in order.
- */
-export function fillSelect(
-  select: HTMLSelectElement,
-  choices: ReadonlyArray<Choice>,
-): void {
-  const chosen = select.value;
-  select.replaceChildren(
-    ...choices.map((choice) => new Option(choice.label, choice.value)),
-  );
-  if (choices.some((choice) => choice.value === chosen)) {
-    select.value = chosen;
-  }
-}

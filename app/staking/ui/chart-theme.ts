@@ -258,3 +258,22 @@ export function tickLook(theme: ChartTheme): TickLook {
 export function axisNumber(value: number, largest: number): string {
   return largest >= SHORT_FROM ? SHORT.format(value) : FULL.format(value);
 }
+
+/**
+ * Writes the number of one tick, as Chart.js asks for it.
+ *
+ * @param value - The number.
+ * @param _index - The tick's place, which is not used.
+ * @param ticks - Every tick of the axis.
+ * @returns The number, written as the whole axis writes its numbers.
+ */
+export function numberTick(
+  value: string | number,
+  _index: number,
+  ticks: ReadonlyArray<{ readonly value: number }>,
+): string {
+  return axisNumber(
+    Number(value),
+    Math.max(...ticks.map((tick) => tick.value)),
+  );
+}

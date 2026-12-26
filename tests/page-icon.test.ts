@@ -23,9 +23,9 @@ import { describe, test } from "node:test";
 import { inflateSync } from "node:zlib";
 import { pngSize } from "../lib/token-logo/png.ts";
 import { bytesAt } from "./helpers/base-disk.ts";
-import { docsText } from "./helpers/docs-files.ts";
 import { readMarkup } from "./helpers/page-markup.ts";
 import { colorCodes, readStyles } from "./helpers/page-styles.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The folder the pages and their icon are in. */
 const UI = "app/staking/ui";
@@ -74,7 +74,7 @@ async function iconBytes(name: string): Promise<Buffer> {
  * @returns The color.
  */
 function paletteColor(name: string): Rgb {
-  const { declarations } = readStyles(docsText(`${UI}/styles.css`));
+  const { declarations } = readStyles(repositoryText(`${UI}/styles.css`));
   const value = declarations.find(({ property }) => property === name)?.value;
   const [code] = colorCodes(value ?? "");
   assert.ok(code !== undefined, `the stylesheet gives ${name} no color`);
@@ -99,7 +99,7 @@ function rgbOf(code: string): Rgb {
  * @returns The one gradient there that runs around a point.
  */
 function headerWheel(): Wheel {
-  const { declarations } = readStyles(docsText(`${UI}/styles.css`));
+  const { declarations } = readStyles(repositoryText(`${UI}/styles.css`));
   const wheels = declarations.flatMap(({ value }) => {
     const match = WHEEL.exec(value);
     return match === null ? [] : [match];
@@ -328,7 +328,7 @@ function showsWheelAlone(picture: Picture): void {
 describe("the app's icon", () => {
   test("is the header's color wheel, slice by slice", () => {
     const wheel = headerWheel();
-    const slices = [...docsText(`${UI}/favicon.svg`).matchAll(SLICE)];
+    const slices = [...repositoryText(`${UI}/favicon.svg`).matchAll(SLICE)];
     assert.equal(slices.length, SLICES);
     for (const [index, [, code = "", x = "", y = ""]] of slices.entries()) {
       const starts = wheel.from + (index * 360) / SLICES;
@@ -344,7 +344,7 @@ describe("the app's icon", () => {
   });
 
   test("fills its box, as a disc with nothing around it", () => {
-    const svg = docsText(`${UI}/favicon.svg`);
+    const svg = repositoryText(`${UI}/favicon.svg`);
     assert.match(svg, /^<svg [^>]*viewBox="0 0 64 64">/);
     assert.match(svg, /<mask id="disc"><circle cx="32" cy="32" r="32" /);
     assert.match(svg, /<g mask="url\(#disc\)"/);
@@ -389,7 +389,7 @@ describe("the app's icon", () => {
       ["user-manual.html", ""],
       ["disclosure.html", ""],
     ] as const) {
-      const links = readMarkup(docsText(`${UI}/${page}`))
+      const links = readMarkup(repositoryText(`${UI}/${page}`))
         .elements.filter(({ name, attributes }) => {
           const rel = attributes.get("rel") ?? "";
           return name === "link" && rel.includes("icon");

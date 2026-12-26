@@ -14,7 +14,7 @@
  */
 import assert from "node:assert/strict";
 import { includesOf, withIncludes } from "../../scripts/build-page/assemble.ts";
-import { docsText } from "./docs-files.ts";
+import { repositoryText } from "./scripts-repository.ts";
 
 /** The folder the page and the files it names are written in. */
 export const PAGE_FOLDER = "app/staking/ui";
@@ -25,7 +25,7 @@ export const PAGE_FOLDER = "app/staking/ui";
  * @returns The text of `index.html`, with its include marks.
  */
 export function pageSourceText(): string {
-  return docsText(`${PAGE_FOLDER}/index.html`);
+  return repositoryText(`${PAGE_FOLDER}/index.html`);
 }
 
 /**
@@ -38,7 +38,7 @@ export function pageBuiltText(): string {
   const parts = new Map(
     includesOf(source).map(({ file }) => [
       file,
-      docsText(`${PAGE_FOLDER}/${file}`),
+      repositoryText(`${PAGE_FOLDER}/${file}`),
     ]),
   );
   return withIncludes(source, parts);

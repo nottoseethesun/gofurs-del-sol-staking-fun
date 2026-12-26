@@ -50,6 +50,7 @@ import {
   solOf,
   staked,
   steadyLines,
+  textAt,
 } from "./helpers/timeline-stakes.ts";
 
 /** What stands before the time of today's row. */
@@ -82,19 +83,6 @@ function stretchOf(shown: Shown, at: number): Stretch {
   const stretch = shown.stretches[at];
   assert.ok(stretch !== undefined);
   return stretch;
-}
-
-/**
- * Reads a cell that holds text.
- *
- * @param row - The row.
- * @param at - The cell's place in it.
- * @returns The text.
- */
-function textAt(row: Row | undefined, at: number): string {
-  const cell: Cell | undefined = row?.cells[at];
-  assert.equal(typeof cell, "string");
-  return typeof cell === "string" ? cell : "";
 }
 
 /**
@@ -466,6 +454,6 @@ describe("summaryOf, of the pool", () => {
   });
 
   test("with no open stake the summary says that none is open", () => {
-    assert.equal(summaryOf(shownFor([])), "No stake is open.");
+    assert.equal(summaryOf(shownFor([])), "No stakes are open.");
   });
 });

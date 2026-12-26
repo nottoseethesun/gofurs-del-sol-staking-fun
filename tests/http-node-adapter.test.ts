@@ -17,13 +17,11 @@ import { Socket, connect } from "node:net";
 import { describe, test } from "node:test";
 import {
   closeServer,
-  serve,
   startClosing,
   toRequest,
   type ClientInfo,
 } from "../lib/http/node-adapter.ts";
 import { json } from "../lib/http/respond.ts";
-import { noLog } from "./helpers/base-log.ts";
 import {
   portOf,
   rawAnswer,
@@ -31,15 +29,13 @@ import {
   rawHeaders,
   rawRequest,
   rawStatus,
+  serving,
   withServer,
 } from "./helpers/http-listening.ts";
 import { SHARED_HEADERS } from "./helpers/http-requests.ts";
 
 /** The origin of a server the tests only speak of. */
 const BASE = "http://127.0.0.1:5151";
-
-/** Where a test's own server listens: this machine, on a free port. */
-const FREE_PORT = { host: "127.0.0.1", port: 0 };
 
 /**
  * Makes one of Node's requests in code, on a socket that is never
@@ -356,15 +352,11 @@ describe("closeServer", () => {
     const arriving = new Promise<void>((resolve) => {
       arrived = resolve;
     });
-    const server = await serve(
-      async () => {
-        arrived();
-        await held;
-        return json(200, { done: true });
-      },
-      FREE_PORT,
-      noLog(),
-    );
+    const server = await serving(async () => {
+      arrived();
+      await held;
+      return json(200, { done: true });
+    });
     const port = portOf(server);
     const inFlight = rawAnswer(
       port,
@@ -389,7 +381,7 @@ describe("closeServer", () => {
   });
 
   test("refuses a server that is not listening", async () => {
-    const server = await serve(async () => json(200, {}), FREE_PORT, noLog());
+    const server = await serving(async () => json(200, {}));
     await closeServer(server);
     await assert.rejects(closeServer(server), /not running/i);
   });
@@ -397,7 +389,7 @@ describe("closeServer", () => {
 
 describe("startClosing", () => {
   test("stops the server listening at once, before its wait is asked for", async () => {
-    const server = await serve(async () => json(200, {}), FREE_PORT, noLog());
+    const server = await serving(async () => json(200, {}));
     const port = portOf(server);
     const closed = startClosing(server);
     assert.equal(server.listening, false);
@@ -414,15 +406,11 @@ describe("startClosing", () => {
     const arriving = new Promise<void>((resolve) => {
       arrived = resolve;
     });
-    const server = await serve(
-      async () => {
-        arrived();
-        await held;
-        return json(200, { done: true });
-      },
-      FREE_PORT,
-      noLog(),
-    );
+    const server = await serving(async () => {
+      arrived();
+      await held;
+      return json(200, { done: true });
+    });
     /*- Left to itself, the server would keep this connection for an
         hour after its answer. A close that waited for that would run
         into the test's one-minute limit. */
@@ -445,7 +433,7 @@ describe("startClosing", () => {
   });
 
   test("hands back a wait that throws for a server that was not listening", async () => {
-    const server = await serve(async () => json(200, {}), FREE_PORT, noLog());
+    const server = await serving(async () => json(200, {}));
     await closeServer(server);
     const closed = startClosing(server);
     await assert.rejects(closed(), /not running/i);

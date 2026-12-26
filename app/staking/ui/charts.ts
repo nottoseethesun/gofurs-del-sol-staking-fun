@@ -33,12 +33,7 @@ import {
   PointElement,
   Tooltip,
 } from "chart.js";
-import type {
-  ChartConfiguration,
-  ChartDataset,
-  Tick,
-  TooltipItem,
-} from "chart.js";
+import type { ChartConfiguration, ChartDataset, TooltipItem } from "chart.js";
 import { MatrixController, MatrixElement } from "chartjs-chart-matrix";
 import Annotation from "chartjs-plugin-annotation";
 import type { StatsView } from "../../../lib/staking/stats.ts";
@@ -52,8 +47,8 @@ import {
 } from "./chart-bars.ts";
 import { createFigure } from "./chart-figure.ts";
 import {
-  axisNumber,
   motion,
+  numberTick,
   tickLook,
   tooltipLook,
   type ChartTheme,
@@ -125,25 +120,6 @@ export function setUpCharts(): void {
 }
 
 /**
- * Writes a number along an axis of values.
- *
- * @param value - The number.
- * @param _index - The tick's place, which is not used.
- * @param ticks - Every tick of the axis.
- * @returns The number, written as the whole axis writes its numbers.
- */
-function valueTick(
-  value: string | number,
-  _index: number,
-  ticks: ReadonlyArray<Tick>,
-): string {
-  return axisNumber(
-    Number(value),
-    Math.max(...ticks.map((tick) => tick.value)),
-  );
-}
-
-/**
  * Builds a bar chart's configuration.
  *
  * @param spec - What is fixed about the chart.
@@ -185,7 +161,7 @@ function configOf(
       ...ticks,
       maxTicksLimit: spec.sideways ? 5 : 6,
       ...(spec.counts ? { precision: 0 } : {}),
-      callback: valueTick,
+      callback: numberTick,
     },
   };
   return {

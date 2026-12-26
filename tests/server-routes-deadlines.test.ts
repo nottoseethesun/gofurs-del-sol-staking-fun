@@ -15,6 +15,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 import {
   SLOW_HISTORY,
   SLOW_PREPARE,
@@ -34,18 +35,6 @@ const SHORT_MS = 2;
  */
 function never<T>(): Promise<T> {
   return new Promise<T>(() => {});
-}
-
-/**
- * Waits a few milliseconds of real time.
- *
- * @param ms - How long.
- * @returns Once the time has passed.
- */
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 }
 
 /**

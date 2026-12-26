@@ -13,8 +13,9 @@
  * @module
  */
 import assert from "node:assert/strict";
-import { createServer, type IncomingMessage } from "node:http";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { text } from "node:stream/consumers";
 import { describe, test } from "node:test";
 import { inspect } from "node:util";
 import {
@@ -50,20 +51,6 @@ const KEY = "a-made-up-key";
 const ANSWER = `{"jsonrpc":"2.0","id":1,"result":{"slot":${LARGEST}}}`;
 
 /**
- * Reads a request's body.
- *
- * @param request - The request.
- * @returns Its text.
- */
-async function bodyOf(request: IncomingMessage): Promise<string> {
-  const chunks: Array<Buffer> = [];
-  for await (const chunk of request) {
-    chunks.push(chunk as Buffer);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-/**
  * Runs a test against a server of its own. The server answers a
  * request for `/silent` never, `/down` with 503, `/limited` with 429
  * and a `Retry-After`, `/moved/STATUS` by sending on to `/ok`,
@@ -79,7 +66,7 @@ async function withServer(
 ): Promise<void> {
   const received: Array<Received> = [];
   const server = createServer((request, response) => {
-    void bodyOf(request).then((body) => {
+    void text(request).then((body) => {
       received.push({
         path: request.url ?? "",
         body,

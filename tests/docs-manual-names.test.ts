@@ -15,9 +15,10 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { docsFilesIn, docsText } from "./helpers/docs-files.ts";
+import { docsFilesIn } from "./helpers/docs-files.ts";
 import { PAGE_FOLDER, pageSourceText } from "./helpers/page-built.ts";
 import { readMarkup, textOf } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The folders whose code writes words that the page shows. */
 const WORD_FOLDERS: ReadonlyArray<string> = [
@@ -76,7 +77,7 @@ function flat(text: string): string {
 function wordsOfPage(): string {
   const elements = [
     pageSourceText(),
-    docsText(`${PAGE_FOLDER}/disclosure.html`),
+    repositoryText(`${PAGE_FOLDER}/disclosure.html`),
   ].flatMap((html) => readMarkup(html).elements);
   return [
     ...elements.map(textOf),
@@ -84,9 +85,10 @@ function wordsOfPage(): string {
       NAMING.flatMap((name) => flat(element.attributes.get(name) ?? "")),
     ),
     ...WORD_FOLDERS.flatMap((folder) => docsFilesIn(folder, ".ts")).map(
-      (file) => flat(docsText(file).replace(COMMENT, " ").replace(JOINED, "")),
+      (file) =>
+        flat(repositoryText(file).replace(COMMENT, " ").replace(JOINED, "")),
     ),
-    ...docsFilesIn(SETTINGS, ".json").map((file) => flat(docsText(file))),
+    ...docsFilesIn(SETTINGS, ".json").map((file) => flat(repositoryText(file))),
   ].join("\n");
 }
 
@@ -97,7 +99,7 @@ function wordsOfPage(): string {
  */
 function namesInManual(): Map<string, Array<number>> {
   const names = new Map<string, Array<number>>();
-  const manual = readMarkup(docsText(`${PAGE_FOLDER}/user-manual.html`));
+  const manual = readMarkup(repositoryText(`${PAGE_FOLDER}/user-manual.html`));
   for (const element of manual.elements) {
     if (element.name === "em") {
       const name = textOf(element);

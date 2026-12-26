@@ -200,6 +200,24 @@ export function rpcError(
 }
 
 /**
+ * Answers one method with a JSON-RPC error, and every other as a
+ * healthy endpoint does.
+ *
+ * @param method - The method refused.
+ * @param code - The error's code.
+ * @param message - The error's message.
+ * @returns The handler.
+ */
+export function refusing(
+  method: string,
+  code: number,
+  message: string,
+): (payload: Payload) => unknown {
+  return (payload) =>
+    payload.method === method ? rpcError(payload, code, message) : undefined;
+}
+
+/**
  * Kit's error for an HTTP status.
  *
  * @param statusCode - The status.
@@ -424,6 +442,19 @@ export function deciderFixture(options: DeciderOptions = {}): DeciderFixture {
     advance,
     drive: drivenBy(advance),
   };
+}
+
+/**
+ * Starts a decider, and reads three balances. So one failure after
+ * them is under the rate, and selection stays where it is.
+ *
+ * @param fixture - The decider's fixture.
+ */
+export async function warmUp(fixture: DeciderFixture): Promise<void> {
+  await fixture.decider.start();
+  for (let n = 0; n < 3; n += 1) {
+    await fixture.decider.rpc.getBalance(anAccount()).send();
+  }
 }
 
 /**

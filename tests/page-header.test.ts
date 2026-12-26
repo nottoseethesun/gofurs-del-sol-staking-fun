@@ -9,36 +9,24 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { docsText } from "./helpers/docs-files.ts";
 import {
   classesOf,
   descendantsOf,
   readMarkup,
   textOf,
-  withId,
+  theElement,
   type MarkupElement,
 } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The app's page. */
-const PAGE = readMarkup(docsText("app/staking/ui/index.html"));
+const PAGE = readMarkup(repositoryText("app/staking/ui/index.html"));
 
 /** The header's buttons that show an icon and no words: id and name. */
 const ICONS: ReadonlyArray<readonly [id: string, name: string]> = [
   ["gofurs-help-button", "Help"],
   ["gofurs-settings-button", "Settings"],
 ];
-
-/**
- * Finds the one element of an id.
- *
- * @param id - The id.
- * @returns The element.
- */
-function the(id: string): MarkupElement {
-  const [element] = withId(PAGE, id);
-  assert.ok(element, `the page has no id "${id}"`);
-  return element;
-}
 
 /**
  * Finds the elements that carry a class.
@@ -69,7 +57,7 @@ function idsIn(
 
 describe("the header", () => {
   test("has the color wheel and the app's name as one link to the app's own address", () => {
-    const link = the("gofurs-home");
+    const link = theElement(PAGE, "gofurs-home");
     assert.equal(link.name, "a");
     assert.equal(link.attributes.get("href"), "/");
     assert.equal(link.attributes.has("target"), false);
@@ -84,7 +72,7 @@ describe("the header", () => {
 
   test("names each icon for a screen reader and for a pointer, and the icon itself is read by neither", () => {
     for (const [id, name] of ICONS) {
-      const button = the(id);
+      const button = theElement(PAGE, id);
       assert.equal(button.name, "button", id);
       assert.equal(button.attributes.get("aria-label"), name, id);
       assert.equal(button.attributes.get("title"), name, id);
@@ -118,7 +106,7 @@ describe("the line that says when figures were read", () => {
     ];
     const [head] = withClass("gofurs-card-head-reading");
     assert.deepEqual(idsIn(head, parts), parts);
-    const inner = descendantsOf(head ?? the("gofurs-stats-title"));
+    const inner = descendantsOf(head ?? theElement(PAGE, "gofurs-stats-title"));
     const at = (found: (element: MarkupElement) => boolean): number =>
       inner.findIndex(found);
     const circle = at((one) => one.attributes.get("data-help") === "stats");
@@ -131,7 +119,9 @@ describe("the page's cards", () => {
   test("stand one below the other, from the wallet's stakes to the figures of the pool", () => {
     const titles = withClass("gofurs-card")
       .filter((card) => card.name === "section")
-      .map((card) => textOf(the(card.attributes.get("aria-labelledby") ?? "")));
+      .map((card) =>
+        textOf(theElement(PAGE, card.attributes.get("aria-labelledby") ?? "")),
+      );
     assert.deepEqual(titles, [
       "Your Stakes",
       "Stake Gofurs del Sol",

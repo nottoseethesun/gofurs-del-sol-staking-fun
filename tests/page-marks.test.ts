@@ -38,6 +38,8 @@ describe("isLogoAddress", () => {
   test("takes anything else as the text that stands in for the logo", () => {
     assert.equal(isLogoAddress("$gofurs"), false);
     assert.equal(isLogoAddress("GOFURS"), false);
+    assert.equal(isLogoAddress("GOFURS/USD"), false);
+    assert.equal(isLogoAddress("token-logo.png"), false);
     assert.equal(isLogoAddress(""), false);
     assert.equal(isLogoAddress("https://logo.test/coin.png"), false);
     assert.equal(isLogoAddress(" /token-logo.png"), false);

@@ -21,6 +21,7 @@
  *
  * @module
  */
+import { isRecord } from "../is-record.ts";
 import {
   LONGEST_ADDRESS,
   LONGEST_NAME,
@@ -82,10 +83,7 @@ function isObjectOf(
   keys: ReadonlyArray<string>,
 ): value is Readonly<Record<string, unknown>> {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.keys(value).every((key) => keys.includes(key))
+    isRecord(value) && Object.keys(value).every((key) => keys.includes(key))
   );
 }
 

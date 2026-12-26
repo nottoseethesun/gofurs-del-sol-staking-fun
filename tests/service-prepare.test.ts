@@ -48,6 +48,7 @@ import {
 import {
   openUnlockedStake,
   receiptOf,
+  unlockedWorld,
   walletWorld,
   type WalletWorld,
 } from "./helpers/service-wallet.ts";
@@ -128,19 +129,6 @@ function rewardAccounts(made: WalletWorld) {
     { vault: made.world.tokenRewards.vault, ownerAccount: made.tokens },
     { vault: made.world.solRewards.vault, ownerAccount: made.wrappedSol },
   ];
-}
-
-/**
- * The hand-worked wallet's world at the moment its stake unlocks, with
- * the 20 sGOFURS its unstake burns in the wallet.
- *
- * @returns The world.
- */
-async function unlockedWorld(): Promise<WalletWorld> {
-  const made = await walletWorld();
-  made.world.setClock(made.stakedAt + 1_095n * DAY);
-  made.world.setAmount(made.stakeTokens, 2_000_000n);
-  return made;
 }
 
 /** What the hand-worked stake may claim: 0.2 GOFURS and 1 SOL. */

@@ -37,12 +37,12 @@ import {
   gapsOf,
   httpError,
   linesWith,
+  refusing,
   result,
   rpcError,
   soon,
   timesOf,
   type FakeEndpoint,
-  type Payload,
 } from "./helpers/rpc-fakes.ts";
 
 /** An account to read. */
@@ -65,24 +65,6 @@ function sendsOf(fake: FakeEndpoint): Array<ReadonlyArray<unknown>> {
   return fake.seen
     .filter(({ payload }) => payload.method === "sendTransaction")
     .map(({ payload }) => payload.params);
-}
-
-/**
- * Answers one method with a JSON-RPC error, and every other as a
- * healthy endpoint does.
- *
- * @param method - The method refused.
- * @param code - The error's code.
- * @param message - The error's message.
- * @returns The handler.
- */
-function refusing(
-  method: string,
-  code: number,
-  message: string,
-): (payload: Payload) => unknown {
-  return (payload) =>
-    payload.method === method ? rpcError(payload, code, message) : undefined;
 }
 
 describe("createRpcDecider: the start", () => {

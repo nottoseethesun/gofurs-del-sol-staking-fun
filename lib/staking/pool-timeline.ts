@@ -15,10 +15,9 @@
  *
  * @module
  */
-import { usedRewardPools, type StakeReceipt } from "./layouts.ts";
-import { claimableOf } from "./math.ts";
+import type { StakeReceipt } from "./layouts.ts";
 import type { PoolSnapshot } from "./pool-reader.ts";
-import { rewardsNow } from "./views.ts";
+import { claimablesOf, rewardsNow } from "./views.ts";
 
 /** Milliseconds in a second. */
 const MS = 1000;
@@ -47,7 +46,6 @@ export function poolTimelineOf(
   receipts: ReadonlyArray<StakeReceipt>,
 ): ReadonlyArray<PoolSpanView> {
   const now = rewardsNow(snapshot);
-  const used = usedRewardPools(snapshot.pool);
   return [...receipts]
     .sort((one, other) =>
       one.depositTimestamp === other.depositTimestamp
@@ -60,12 +58,6 @@ export function poolTimelineOf(
       depositedAt: Number(receipt.depositTimestamp) * MS,
       unlocksAt: Number(receipt.depositTimestamp + receipt.lockupDuration) * MS,
       amount: receipt.depositAmount.toString(),
-      claimable: used.map(({ index }, at) =>
-        claimableOf(
-          now[at] ?? 0n,
-          receipt.claimedAmounts[index] ?? 0n,
-          receipt.effectiveStake,
-        ).toString(),
-      ),
+      claimable: claimablesOf(receipt, snapshot.pool, now).map(String),
     }));
 }

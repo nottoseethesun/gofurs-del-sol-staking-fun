@@ -101,8 +101,9 @@ the tests.
 | `lib/error-message.ts`  | `messageOf`, `reasonOf`, `traceOf`, `withCauses`, `hasCode`: what was thrown, as text; the same with its causes; its stack; it and its causes, one by one; its code | Most folders of `lib/`, the page, the server's entry, `scripts/`                                                            |
 | `lib/recent.ts`         | `recentOf`: the few most recently used of many kept things                                                                                                          | `lib/staking/pool-reads.ts` and `wallet-pasts.ts`                                                                           |
 | `lib/format-amount.ts`  | `formatAmount`, `typedDigits`, `formatShare`: token amounts as text, in whole numbers                                                                               | The page; `lib/staking/calendar.ts`, `log-lines.ts` and `plan.ts`                                                           |
+| `lib/is-record.ts`      | `isRecord`: whether a value from outside is an object with keys                                                                                                     | `lib/config/load.ts` and `own-settings.ts`, `lib/http/body.ts`, the page's `kept-past.ts`, `scripts/unused-modules/`        |
 | `lib/settled-within.ts` | `settledWithin`: a wait for work, but only so long                                                                                                                  | `lib/staking/pasts.ts`, `lib/launcher/one-copy.ts`                                                                          |
-| `lib/shutdown.ts`       | `watchForShutdown`, `shutDownInOrder`, `finishFirst`, `exitCodeFor`, `STOP_SIGNALS`                                                                                 | The server's entry, `lib/launcher/launch.ts`, `scripts/spec/index.ts`, `scripts/test-install/index.ts`                      |
+| `lib/shutdown.ts`       | `watchForShutdown`, `shutDownInOrder`, `exitCodeFor`, `STOP_SIGNALS`                                                                                                | The server's entry, `lib/launcher/launch.ts`, `scripts/spec/index.ts`, `scripts/test-install/index.ts`                      |
 | `lib/user-error.ts`     | `UserError`: an error whose message is written for the person, with an HTTP status, 400 when none is given                                                          | Every layer that refuses something                                                                                          |
 
 ### The Chain Modules
@@ -128,7 +129,7 @@ how a file is checked.
 
 | Module                | What it exports                                                                                                                                                                                               | Who calls it                                                                                                        |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `load.ts`             | `loadConfigFile`, `deepMerge`, `stripDocKeys`, `parseConfigObject`, `ConfigError`                                                                                                                             | The settings modules below; the server's entry                                                                      |
+| `load.ts`             | `loadConfigFile`, `deepMerge`, `stripDocKeys`, `ConfigError`                                                                                                                                                  | The settings modules below; the server's entry                                                                      |
 | `json-mistake.ts`     | `jsonMistake`: the line and the column at which a text stops being JSON                                                                                                                                       | `load.ts`                                                                                                           |
 | `read-config.ts`      | `configReader`, `readConfigText`, `listConfigTree`: where the files are read from                                                                                                                             | The server's entry, the build, `scripts/spec/index.ts`, `scripts/test-install/index.ts`                             |
 | `schema.ts`           | `loadChecked`, `checked`, and the pieces every schema shares, such as `ADDRESS`, `HTTPS_URL`, `PORT`, `BIND_HOSTS`, `whole`, `strictObject`                                                                   | The settings modules below; `lib/rpc/provider-list.ts`, `lib/storage/run-record.ts`                                 |
@@ -147,18 +148,18 @@ how a file is checked.
 
 ### The HTTP Modules
 
-| Module            | What it exports                                                                                      | Who calls it                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `node-adapter.ts` | `reserve`, `serve`, `startClosing`, `closeServer`, `toRequest`, `writeResponse`, `AddressInUseError` | The server's entry; `lib/launcher/one-copy.ts`; `page-handler.ts`, for a type |
-| `page-handler.ts` | `createPageHandler`, and the `Route` and `PageFile` types                                            | The server's entry, routes and file map                                       |
-| `guard.ts`        | `checkSender`, `ACTION_HEADER`, `ALLOWED_METHODS`                                                    | `page-handler.ts`, the server's `starting.ts`                                 |
-| `authority.ts`    | `authorityOf`: the server's host and port as a URL writes them, such as `[::1]:4747`                 | `guard.ts`, `node-adapter.ts`, `lib/launcher/one-copy.ts`, the server's entry |
-| `respond.ts`      | `json`, `failure`, `secured`, `HttpError`, `PAGE_CSP`, `UNEXPECTED`                                  | The routes; every module here but `page-files.ts`                             |
-| `body.ts`         | `readJsonObject`, `readBody`, `MAX_JSON_BYTES` (16 KiB)                                              | The routes; `lib/staking/api-schema.ts`, for the limit                        |
-| `schema-body.ts`  | `validBody`, `describeSchemaError`                                                                   | `lib/staking/api-schema.ts`                                                   |
-| `deadline.ts`     | `withDeadline`: work bounded by a time limit, answered with status 503 past it                       | The routes                                                                    |
-| `id-path.ts`      | `idPath`, which makes a route's path pattern, and `idOf`, which reads the id a path carries          | The routes                                                                    |
-| `page-files.ts`   | `pageFiles`, `requirePageBuilt`                                                                      | `app/staking/server/app-files.ts`, the server's entry                         |
+| Module            | What it exports                                                                             | Who calls it                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `node-adapter.ts` | `reserve`, `startClosing`, `closeServer`, `toRequest`, `writeResponse`, `AddressInUseError` | The server's entry; `lib/launcher/one-copy.ts`; `page-handler.ts`, for a type |
+| `page-handler.ts` | `createPageHandler`, and the `Route` and `PageFile` types                                   | The server's entry, routes and file map                                       |
+| `guard.ts`        | `checkSender`, `ACTION_HEADER`, `ALLOWED_METHODS`                                           | `page-handler.ts`, the server's `starting.ts`                                 |
+| `authority.ts`    | `authorityOf`: the server's host and port as a URL writes them, such as `[::1]:4747`        | `guard.ts`, `node-adapter.ts`, `lib/launcher/one-copy.ts`, the server's entry |
+| `respond.ts`      | `json`, `failure`, `secured`, `HttpError`, `PAGE_CSP`, `UNEXPECTED`                         | The routes; every module here but `page-files.ts`                             |
+| `body.ts`         | `readJsonObject`, `readBody`, `MAX_JSON_BYTES` (16 KiB)                                     | The routes; `lib/staking/api-schema.ts`, for the limit                        |
+| `schema-body.ts`  | `validBody`, `describeSchemaError`                                                          | `lib/staking/api-schema.ts`                                                   |
+| `deadline.ts`     | `withDeadline`: work bounded by a time limit, answered with status 503 past it              | The routes                                                                    |
+| `id-path.ts`      | `idPath`, which makes a route's path pattern, and `idOf`, which reads the id a path carries | The routes                                                                    |
+| `page-files.ts`   | `pageFiles`, `requirePageBuilt`                                                             | `app/staking/server/app-files.ts`, the server's entry                         |
 
 ### The Desktop Icon Modules
 
@@ -303,7 +304,7 @@ how the modules work together.
 | --------------- | --------------------------------------------------------------------------------------- | ------------------------------------------- |
 | `fetch-logo.ts` | `fetchLogo`, `LogoError`: one request for the image, with a time limit and a size limit | The build                                   |
 | `png.ts`        | `pngSize`, `logoProblem`: whether bytes are a PNG image within the size allowed         | `fetch-logo.ts`, `saved-logo.ts`, the build |
-| `saved-logo.ts` | `tokenMarkGetter`, `isLogoAddress`: the look for the saved logo when the app starts     | The server's entry                          |
+| `saved-logo.ts` | `tokenMarkGetter`: the look for the saved logo when the app starts                      | The server's entry                          |
 
 ### The Update Modules
 
@@ -339,8 +340,9 @@ Manual and of the installation notes.
 | `uncaught.ts`      | `watchUncaught`: hears each error of the page that nothing caught, logs it, and has the person told                                      | `main.ts`                                                        |
 | `browser-store.ts` | `browserStore`, `localStorageOrNull`, `storageNews`, `storageManagerOrNull`, `askToPersist`: the page's one way to the browser's storage | `main.ts`; `kept-past.ts` and `local-settings.ts`, for the types |
 | `browser.ts`       | `isSafari`, `browserFacts`: whether the page is in Safari                                                                                | `main.ts`                                                        |
-| `dom.ts`           | `byId`, `within`, `setVisible`, `fillSelect`: typed lookups of elements                                                                  | Most page modules                                                |
+| `dom.ts`           | `byId`, `within`, `setVisible`: typed lookups of elements                                                                                | Most page modules                                                |
 | `latest.ts`        | `latest`: a read of which only the latest answer is drawn                                                                                | `main.ts`, and each page module with a read of its own           |
+| `next-read.ts`     | `nextRead`: the timer of a page's next read, which waits while the page is out of view                                                   | `main.ts`, `stats-panel.ts`                                      |
 | `rank-list.ts`     | `createRankList`: a list whose rows a person drags up and down, or moves with two buttons                                                | `rpc-dialog.ts`, `providers-dialog.ts`                           |
 | `rank-geometry.ts` | `landingPlace`, `landingLine`, `shiftWithin`, `scrollSpeed`: the arithmetic of such a drag                                               | `rank-list.ts`                                                   |
 | `template.ts`      | `cloneTemplate`, `part`                                                                                                                  | Every page module that makes elements                            |
