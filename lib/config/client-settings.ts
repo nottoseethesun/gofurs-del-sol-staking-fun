@@ -15,6 +15,7 @@
  * @module
  */
 import {
+  loadDonationAddress,
   loadHistorySettings,
   loadPriceSettings,
   type BrowserKeeping,
@@ -63,6 +64,8 @@ export interface ClientSettings {
   readonly keptPast: BrowserKeeping;
   /** How often the prices in US dollars are asked for, and the choices. */
   readonly prices: PriceChoices;
+  /** The address that a person can send a gift to. */
+  readonly donationAddress: string;
 }
 
 /**
@@ -93,5 +96,6 @@ export function loadClientSettings(read: ReadConfigText): ClientSettings {
       updateMinutes,
       updateChoices: updateChoices.toSorted((one, other) => one - other),
     },
+    donationAddress: loadDonationAddress(read),
   };
 }

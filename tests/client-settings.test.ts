@@ -12,12 +12,14 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { loadClientSettings } from "../lib/config/client-settings.ts";
+import { loadDonationAddress } from "../lib/config/feature-settings.ts";
 import type { ReadConfigText } from "../lib/config/load.ts";
 import { overriding, shipped } from "./helpers/config.ts";
 
 /** Every setting the client starts with, by name. */
 const NAMES = [
   "buy",
+  "donationAddress",
   "explorer",
   "keptPast",
   "lockupPresetDays",
@@ -50,7 +52,8 @@ describe("loadClientSettings", () => {
   });
 
   test("ships what the files say, each time in milliseconds", () => {
-    const { buy, explorer, ...rest } = loadClientSettings(shipped);
+    const { buy, donationAddress, explorer, ...rest } =
+      loadClientSettings(shipped);
     assert.deepEqual(rest, {
       network: "Solana Mainnet",
       walletChain: "solana:mainnet",
@@ -65,6 +68,7 @@ describe("loadClientSettings", () => {
     });
     assert.match(buy.url, /^https:\/\/raydium\.io\//);
     assert.equal(explorer.name, "Solscan");
+    assert.equal(donationAddress, loadDonationAddress(shipped));
   });
 
   test("takes an override of any of its files, so that the host of the app sets what each client starts with", () => {

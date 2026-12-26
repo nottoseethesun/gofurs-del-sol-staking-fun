@@ -278,6 +278,7 @@ export function appInfo(): ClientInfo {
     lockupPresetDays: [30, 365],
     keptPast: { wallets: 2, characters: 10_000 },
     prices: { updateMinutes: 20, updateChoices: [20, 40] },
+    donationAddress: dummyAddress(3),
   };
 }
 

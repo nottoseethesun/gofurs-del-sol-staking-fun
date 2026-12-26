@@ -2150,6 +2150,13 @@ tr[data-found="true"] > * {
   overflow-wrap: anywhere;
 }
 
+/* One press selects it all, so that no character is left out of a copy
+   made by hand. Safari does not know this, and selects it by a double
+   press. */
+.gofurs-selects-whole {
+  user-select: all;
+}
+
 /* ─── Written content: the Disclosure, and what a circle-i opens ── */
 
 .gofurs-document {

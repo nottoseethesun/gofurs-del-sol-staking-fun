@@ -36,6 +36,7 @@ chain's past. Their own browser keeps those
 - [Files](#files)
   - [calendar.json](#calendarjson)
   - [chains.json](#chainsjson)
+  - [donation.json](#donationjson)
   - [explorers.json](#explorersjson)
   - [history.json](#historyjson)
   - [logging.json](#loggingjson)
@@ -57,7 +58,7 @@ chain's past. Their own browser keeps those
 ```text
 config/
   README.md       this document
-  defaults/       the shipped settings: 15 JSON files, which git tracks
+  defaults/       the shipped settings: 16 JSON files, which git tracks
   overrides/      one machine's overrides, in a checkout: git ignores them
     README.md     the one file there that git tracks
 ```
@@ -228,7 +229,7 @@ once.
 ## Files
 
 `LAYERED_FILE_SCHEMAS` in `lib/config/file-schemas.ts` names the schema of each
-of the 15 files. In the tables below, **Shipped** is the value in
+of the 16 files. In the tables below, **Shipped** is the value in
 `config/defaults/`, and **Allowed** is what the schema takes. A range includes
 both of its ends, and its numbers are whole. Every key is required in the
 merged file unless its row says optional.
@@ -255,6 +256,14 @@ and the shipped one is `solana-mainnet`.
 | `genesisHash`          | The hash that tells the network apart. An rpc endpoint that answers with another is refused | `5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d` | base58, 32 bytes                  |
 | `walletChain`          | What a browser wallet calls the network: the Wallet Standard's chain id                     | `solana:mainnet`                               | `solana:`, then small letters     |
 | `geckoTerminalNetwork` | What the price service GeckoTerminal calls the network                                      | `solana`                                       | Small letters, digits and hyphens |
+
+### donation.json
+
+What the app's Donate dialog shows, under **Help**, then **Donate**.
+
+| Setting   | Meaning                                                                                                      | Shipped                                 | Allowed          |
+| --------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------- | ---------------- |
+| `address` | The Solana address that a person can send a gift to. The app shows it and copies it, and sends nothing there | The project's own, which the file names | A Solana address |
 
 ### explorers.json
 

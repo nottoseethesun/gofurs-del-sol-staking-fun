@@ -214,7 +214,7 @@ function run(ready: Ready): void {
       }
     },
   });
-  setUpHelpDialogs(info);
+  setUpHelpDialogs(info, copy);
   /*- The read last drawn; none yet. */
   let last: OverviewView | null = null;
   /*- Whether the latest read of the connected wallet failed. */

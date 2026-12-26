@@ -25,6 +25,7 @@ import {
 } from "./settings.ts";
 import {
   calendarFileSchema,
+  donationFileSchema,
   historyFileSchema,
   pricesFileSchema,
   updatesFileSchema,
@@ -43,6 +44,7 @@ export const LAYERED_FILE_SCHEMAS: Readonly<
 > = {
   "calendar.json": calendarFileSchema,
   "chains.json": chainsFileSchema,
+  "donation.json": donationFileSchema,
   "explorers.json": explorersFileSchema,
   "history.json": historyFileSchema,
   "logging.json": loggingFileSchema,

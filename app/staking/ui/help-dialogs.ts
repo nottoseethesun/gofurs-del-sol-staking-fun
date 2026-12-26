@@ -1,7 +1,10 @@
 /**
- * What the Help menu opens besides the User Manual: Check for Updates,
- * and About.
+ * What the Help menu opens besides the User Manual: Donate, Check for
+ * Updates, and About. Its Feedback is a link in the HTML, to the
+ * project's list of issues.
  *
+ * - **Donate** shows the address that a person can send a gift to, from
+ *   the app's settings, and copies it. The app sends nothing there.
  * - **Check for Updates** asks whether a newer release is out, each
  *   time it is opened, and never before that. The app's server asks
  *   GitHub (`lib/updates/release-check.ts`): the page itself reaches
@@ -19,6 +22,7 @@ import { byId, setVisible } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import type { ClientInfo } from "./client-info.ts";
+import type { Copier } from "./copy.ts";
 import { openDialog } from "./dialogs.ts";
 
 /** What is said when a check failed with no words of its own. */
@@ -48,13 +52,40 @@ export function updateWords(view: UpdateView): string {
 }
 
 /**
- * Sets up the two dialogs, and makes the Help menu's items open them.
+ * Sets up the Donate dialog, and makes its item of the Help menu open it.
  *
- * @param info - What the server told the page when it opened.
+ * @param address - The address that a person can send a gift to.
+ * @param copy - Copies a text to the clipboard.
+ */
+function setUpDonate(address: string, copy: Copier): void {
+  const dialog = byId("gofurs-donate", HTMLDialogElement);
+  const copied = byId("gofurs-donate-copied", HTMLSpanElement);
+  byId("gofurs-donate-address", HTMLSpanElement).textContent = address;
+  byId("gofurs-donate-copy", HTMLButtonElement).addEventListener(
+    "click",
+    () => {
+      void copy(address, "Address", copied);
+    },
+  );
+  byId("gofurs-open-donate", HTMLButtonElement).addEventListener(
+    "click",
+    () => {
+      openDialog(dialog);
+    },
+  );
+}
+
+/**
+ * Sets up the three dialogs, and makes the Help menu's items open them.
+ *
+ * @param info - What the client knows from the start.
+ * @param copy - Copies a text to the clipboard.
  */
 export function setUpHelpDialogs(
-  info: Pick<ClientInfo, "version" | "network">,
+  info: Pick<ClientInfo, "version" | "network" | "donationAddress">,
+  copy: Copier,
 ): void {
+  setUpDonate(info.donationAddress, copy);
   const updates = byId("gofurs-updates", HTMLDialogElement);
   const said = byId("gofurs-updates-said", HTMLSpanElement);
   const spinner = byId("gofurs-updates-spinner", HTMLSpanElement);

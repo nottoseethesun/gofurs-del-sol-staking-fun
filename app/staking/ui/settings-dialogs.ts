@@ -1,8 +1,9 @@
 /**
  * What the Settings menu opens: the contract addresses, the network
  * connection, and the Disclosure again. It also holds the Buy button,
- * which asks before it leaves the app. The menu's other two dialogs
- * have modules of their own (`providers-dialog.ts`, `kept-dialog.ts`).
+ * which asks before it leaves the app. The menu's other three dialogs
+ * have modules of their own (`providers-dialog.ts`, `kept-dialog.ts`,
+ * `local-settings-dialog.ts`).
  *
  * - **Contract Addresses** lists every account the app reads or names
  *   in a transaction, as the server gives them with each read of the

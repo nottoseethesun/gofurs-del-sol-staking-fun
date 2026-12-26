@@ -76,6 +76,7 @@ export function pageInfo(changes: Partial<ClientInfo> = {}): ClientInfo {
     lockupPresetDays: [90, 180, 365],
     keptPast: { wallets: 3, characters: 50_000 },
     prices: { updateMinutes: 15, updateChoices: [15, 45, 120] },
+    donationAddress: dummyAddress(4),
     ...changes,
   };
 }

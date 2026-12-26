@@ -123,6 +123,20 @@
               rel="noopener"
               >Troubleshooting</a
             >
+            <a
+              class="gofurs-menu-item"
+              href="https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Feedback</a
+            >
+            <button
+              type="button"
+              class="gofurs-menu-item"
+              id="gofurs-open-donate"
+            >
+              Donate
+            </button>
             <button
               type="button"
               class="gofurs-menu-item"
@@ -1514,6 +1528,63 @@
         >
           Clear local settings
         </button>
+        <button
+          type="submit"
+          class="gofurs-button gofurs-button-action"
+          value="close"
+          autofocus
+        >
+          Close
+        </button>
+      </form>
+    </dialog>
+
+    <!-- ═══ Help → Donate ═══ The address is one of the app's settings. -->
+    <dialog
+      class="gofurs-dialog"
+      id="gofurs-donate"
+      aria-labelledby="gofurs-donate-title"
+      closedby="any"
+    >
+      <div class="gofurs-card-head">
+        <h1 id="gofurs-donate-title">Donate</h1>
+        <button
+          type="button"
+          class="gofurs-info"
+          data-help="donate"
+          aria-label="About donations"
+        >
+          i
+        </button>
+      </div>
+      <div class="gofurs-dialog-body">
+        <p>Please note, donors must not have any expectation of any result.</p>
+        <p>Send Solana ($SOL), or the Solana token of your choice, to:</p>
+        <div class="gofurs-address-item">
+          <div class="gofurs-address-head">
+            <span class="gofurs-address-label">Address</span>
+            <span
+              class="gofurs-copy-status"
+              id="gofurs-donate-copied"
+              role="status"
+            ></span>
+            <button
+              type="button"
+              class="gofurs-button gofurs-button-quiet"
+              id="gofurs-donate-copy"
+            >
+              Copy<span class="gofurs-visually-hidden"> the address</span>
+            </button>
+          </div>
+          <span
+            class="gofurs-address gofurs-address-full gofurs-selects-whole"
+            id="gofurs-donate-address"
+            >---</span
+          >
+        </div>
+        <p><em>Thank you for your generosity!</em></p>
+      </div>
+      <form method="dialog" class="gofurs-dialog-foot">
         <button
           type="submit"
           class="gofurs-button gofurs-button-action"

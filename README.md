@@ -541,6 +541,7 @@ concern, and each file's `_about` says what its settings mean:
 | `rpc.json`          | The Solana rpc endpoints and the history providers, in failover order, and their pacing. |
 | `staking.json`      | The staking pool, its tokens, the Buy link, and the burn addresses.                      |
 | `chains.json`       | The networks, and how a wallet and the price service name them.                          |
+| `donation.json`     | The address that the Donate dialog shows.                                                |
 | `explorers.json`    | The block explorer the app links to.                                                     |
 | `transactions.json` | How a transaction is budgeted, sent and followed.                                        |
 | `page.json`         | How often the app reads the pool again, the lock-ups it offers, and how long it waits.   |

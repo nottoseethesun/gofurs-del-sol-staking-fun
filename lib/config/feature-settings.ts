@@ -1,11 +1,11 @@
 /**
- * The settings of four of the app's features:
+ * The settings of five of the app's features:
  * `config/defaults/prices.json` for prices in US dollars,
  * `config/defaults/calendar.json` for the calendar files of unlock
  * dates, `config/defaults/history.json` for the reads of the chain's
- * past, and `config/defaults/updates.json` for the check for a newer
- * version. Each has this machine's override merged, and is checked and
- * typed.
+ * past, `config/defaults/updates.json` for the check for a newer
+ * version, and `config/defaults/donation.json` for the Donate dialog.
+ * Each has this machine's override merged, and is checked and typed.
  *
  * @module
  */
@@ -13,6 +13,7 @@ import type { SchemaObject } from "ajv/dist/2020.js";
 import type { ReadConfigText } from "./load.ts";
 import { MOST_MINUTES } from "./own-settings.ts";
 import {
+  ADDRESS,
   HTTPS_URL,
   invalidValue,
   loadChecked,
@@ -166,6 +167,15 @@ export function updatesFileSchema(): SchemaObject {
 }
 
 /**
+ * `donation.json`'s schema.
+ *
+ * @returns The schema.
+ */
+export function donationFileSchema(): SchemaObject {
+  return strictObject({ address: ADDRESS });
+}
+
+/**
  * Loads the settings for prices in US dollars.
  *
  * @param read - Reads a config file's text.
@@ -271,4 +281,19 @@ export function loadUpdateSettings(read: ReadConfigText): UpdateSettings {
     cacheMs: file.cacheMinutes * 60_000,
     timeoutMs: file.timeoutSeconds * 1_000,
   };
+}
+
+/**
+ * Loads the address that a person can send a gift to.
+ *
+ * @param read - Reads a config file's text.
+ * @returns The address.
+ * @throws {ConfigError} When `donation.json` breaks its schema.
+ */
+export function loadDonationAddress(read: ReadConfigText): string {
+  return loadChecked<{ readonly address: string }>(
+    "donation.json",
+    donationFileSchema(),
+    read,
+  ).address;
 }
