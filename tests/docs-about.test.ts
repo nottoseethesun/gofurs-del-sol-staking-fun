@@ -90,7 +90,7 @@ describe("the Help menu", () => {
     const opener = PAGE.elements.find(
       (element) =>
         element.name === "button" &&
-        textOf(element) === "Help" &&
+        element.attributes.get("aria-label") === "Help" &&
         element.attributes.has("commandfor"),
     );
     assert.ok(opener, "the page has no Help menu");

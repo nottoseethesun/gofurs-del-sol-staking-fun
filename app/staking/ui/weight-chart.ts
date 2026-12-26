@@ -66,7 +66,7 @@ export interface WeightChart {
 }
 
 /** The figure's title. */
-const TITLE = "Weight by lock-up";
+const TITLE = "Weight by Lock-Up";
 
 /** The sentence under the title. */
 const NOTE =

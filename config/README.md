@@ -343,7 +343,7 @@ span of time.
 | Setting           | Meaning                                                                                        | Shipped       | Allowed                                         |
 | ----------------- | ---------------------------------------------------------------------------------------------- | ------------- | ----------------------------------------------- |
 | `updateMinutes`   | How often the prices are asked for, in minutes, unless a person sets another choice in the app | `10`          | 1 to 1,440, and one of `updateChoices`          |
-| `updateChoices`   | The choices the app offers under **Settings**, then **USD price updates**, in minutes          | `[5, 10, 60]` | 1 to 6 numbers, each from 1 to 1,440, each once |
+| `updateChoices`   | The choices the app offers under **Settings**, then **USD Price Updates**, in minutes          | `[5, 10, 60]` | 1 to 6 numbers, each from 1 to 1,440, each once |
 | `poolsConsidered` | How many of the pools GeckoTerminal lists first for a token are looked at                      | `5`           | 1 to 20                                         |
 | `poolsTried`      | How many of those, deepest first, are asked for a candle                                       | `3`           | 1 to 5                                          |
 | `minLiquidityUsd` | A pool that holds less than this, in US dollars, is left out                                   | `1000`        | 0 to 1,000,000,000                              |

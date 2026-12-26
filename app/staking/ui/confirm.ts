@@ -21,7 +21,7 @@ export interface ConfirmFact {
 
 /** What the page asks the person to confirm. */
 export interface Confirmation {
-  /** The dialog's title, such as `Confirm your stake`. */
+  /** The dialog's title, such as `Confirm Your Stake`. */
   readonly title: string;
   /** The action's facts, in order. */
   readonly facts: ReadonlyArray<ConfirmFact>;

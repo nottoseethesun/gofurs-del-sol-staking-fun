@@ -234,7 +234,7 @@ These rules bind every command-line tool — the app's own command, a `scripts/`
 ## UI & Display
 
 - **No skeuomorphic icons** — avoid emoji icons that mimic real-world objects. Use minimal inline SVG or Unicode geometric symbols. Icons should be abstract and consistent. A Sea Creature size is not an icon. It is shown as `crypto-price-fetchers` names it, such as "🐬 Dabbing Dolphin": the emoji is part of the size's name.
-- All date / time displays show both UTC and local time with timezone code.
+- All date / time displays show both UTC and local time with timezone code. The two lines that say when figures were read, at the top of the page and in its Stats section, are the exception: local time alone, with its code.
 - **A page's server is the source of truth for every data value.** A change a person asks for goes to the server first. The page shows it only once a server answer carries it. That means no optimistic display. It means no flag that makes the page skip a server answer. It also means no browser copy of a server value. The chain's final past is the one thing a browser keeps. The page never shows it from there: it hands it back to the server, which checks it and answers with the past ([CLAUDE.md § The Page](../../CLAUDE.md#the-page)).
 - **Never read rendered DOM to decide a page's state** — no `classList.contains(...)`. Read no computed style or `data-` attribute to choose what happens next. The DOM is an output of state, never an input to it; reading it back couples logic to presentation and breaks the moment a class is renamed. Keep state in the page code's own variables, and let the DOM render from them.
 - CSS and markup rules live in [CLAUDE-CODE-STYLE.md § CSS](CLAUDE-CODE-STYLE.md#css) — they are not repeated here.

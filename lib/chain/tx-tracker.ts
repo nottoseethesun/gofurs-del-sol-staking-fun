@@ -186,7 +186,7 @@ export interface TxTracker {
 /** What to say while a wallet's transaction is on its way. */
 export const IN_FLIGHT =
   "This wallet has a transaction on its way. Wait for it to finish; " +
-  "its progress is shown under Your transaction.";
+  "its progress is shown under Your Transaction.";
 
 /** What each state says while nothing more is known. */
 const STATUS: Readonly<Record<TxState, string>> = {
@@ -371,7 +371,7 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
     if (entry === undefined) {
       throw new UserError(
         "The app no longer remembers this transaction. It may have been " +
-          "restarted. The list under Your stakes shows what the network " +
+          "restarted. The list under Your Stakes shows what the network " +
           "holds.",
         404,
       );

@@ -1,5 +1,5 @@
 /**
- * The card "The staking pool": what the pool holds now, as the
+ * The card "The Staking Pool": what the pool holds now, as the
  * staking program's own accounts say it.
  *
  * It is drawn again at every read of the pool. The pool's switches
@@ -56,7 +56,7 @@ const FLAG_NOTES: ReadonlyArray<{
   },
 ];
 
-/** The card "The staking pool". */
+/** The card "The Staking Pool". */
 export interface PoolPanel {
   /**
    * Draws the pool.

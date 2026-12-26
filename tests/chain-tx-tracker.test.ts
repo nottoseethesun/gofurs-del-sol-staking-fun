@@ -35,7 +35,7 @@ import { soon } from "./helpers/rpc-fakes.ts";
 
 /** What an id the tracker does not know is answered with. */
 const FORGOTTEN =
-  "The app no longer remembers this transaction. It may have been restarted. The list under Your stakes shows what the network holds.";
+  "The app no longer remembers this transaction. It may have been restarted. The list under Your Stakes shows what the network holds.";
 
 /** What a transaction that no longer waits for its signature opens with. */
 const NOT_WAITING = "This transaction is no longer waiting for a signature.";
@@ -170,7 +170,7 @@ describe("createTxTracker: a prepared transaction", () => {
     const sending = await bench.send();
     assert.equal(
       IN_FLIGHT,
-      "This wallet has a transaction on its way. Wait for it to finish; its progress is shown under Your transaction.",
+      "This wallet has a transaction on its way. Wait for it to finish; its progress is shown under Your Transaction.",
     );
     assertRefused(() => bench.open(), 409, IN_FLIGHT);
     await bench.advance(250);

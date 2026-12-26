@@ -67,7 +67,7 @@ const ON_ITS_WAY = {
   name: "UserError",
   status: 409,
   message:
-    "This wallet has a transaction on its way. Wait for it to finish; its progress is shown under Your transaction.",
+    "This wallet has a transaction on its way. Wait for it to finish; its progress is shown under Your Transaction.",
 };
 
 /** What a person reads when the request for a transaction gave up. */

@@ -521,7 +521,7 @@ takes precedence over the first:
 
 2. **Each client can then override some of them, for itself.** You do that in
    the app, in its _Settings_ menu:
-   - _USD price updates_: how often the prices in US dollars are updated.
+   - _USD Price Updates_: how often the prices in US dollars are updated.
    - _History Providers_: the services that the network's past is read from,
      in the order you choose, and with your own keys.
 
@@ -675,7 +675,7 @@ message means. Two of its sections answer most questions:
 The manual's account of how staking works, and the figures the app shows,
 are a best effort. They have not been audited, and their accuracy cannot
 be guaranteed: see the manual's own notice,
-[A best effort, not an audit](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#accuracy).
+[A Best Effort, Not an Audit](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#accuracy).
 The circle-i beside the title of the app's Stats section shows that notice
 too.
 

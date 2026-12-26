@@ -4,7 +4,8 @@
  * weights, spans of time and shares.
  *
  * Every time is written twice, in UTC and in local time, each with
- * its zone's code. The tests name the local zone themselves, through
+ * its zone's code, but for the two lines that say when figures were
+ * read. The tests name the local zone themselves, through
  * the function's own `timeZone` option, so the machine's zone decides
  * nothing. One test leaves the zone out, and holds the local half to
  * the machine's own clock. A value the page does not have is `---`.
@@ -23,6 +24,7 @@ import {
   countText,
   daysText,
   elide,
+  localTime,
   shareText,
   sizeText,
   solText,
@@ -187,6 +189,28 @@ describe("bothTimes", () => {
   test("writes a time it does not have as missing", () => {
     assert.equal(bothTimes(Number.NaN), "---");
     assert.equal(bothTimes(Number.POSITIVE_INFINITY, NEW_YORK), "---");
+  });
+});
+
+describe("localTime", () => {
+  test("writes local time alone, with its zone's code", () => {
+    assert.equal(localTime(WINTER, NEW_YORK), "2026-12-25 10:42 EST");
+    assert.equal(
+      localTime(SUMMER, { ...NEW_YORK, seconds: true }),
+      "2026-07-03 20:05:09 EDT",
+    );
+  });
+
+  test("is the local half of both times", () => {
+    assert.equal(
+      bothTimes(WINTER),
+      `2026-12-25 15:42 UTC · ${localTime(WINTER)}`,
+    );
+  });
+
+  test("writes a time it does not have as missing", () => {
+    assert.equal(localTime(Number.NaN), "---");
+    assert.equal(localTime(Number.POSITIVE_INFINITY, NEW_YORK), "---");
   });
 });
 

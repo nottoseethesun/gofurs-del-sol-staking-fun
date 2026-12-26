@@ -20,12 +20,14 @@
     <a class="gofurs-skip" href="#gofurs-main">Skip to the content</a>
 
     <header class="gofurs-header">
-      <div class="gofurs-brand">
+      <!-- The way back to the app's own address, and to the top of the page. -->
+      <a class="gofurs-brand gofurs-brand-link" id="gofurs-home" href="/">
         <span class="gofurs-brand-mark" aria-hidden="true"></span>
         <h1 class="gofurs-brand-name">
           Gofurs del Sol <span class="gofurs-brand-app">Staking Fun</span>
         </h1>
-      </div>
+        <span class="gofurs-visually-hidden">(to the top of this page)</span>
+      </a>
       <div class="gofurs-header-tools">
         <button
           type="button"
@@ -82,16 +84,40 @@
           </div>
         </div>
 
+        <!-- An icon says what each of these two menus is. Its name is for a
+             screen reader, and for a pointer that rests on it. -->
         <button
           type="button"
-          class="gofurs-button gofurs-button-quiet"
+          class="gofurs-button gofurs-button-quiet gofurs-button-icon"
           id="gofurs-help-button"
+          title="Help"
+          aria-label="Help"
           aria-haspopup="menu"
           aria-expanded="false"
           commandfor="gofurs-help-menu"
           command="toggle-popover"
         >
-          Help
+          <svg
+            class="gofurs-icon"
+            viewBox="-1 -1 18 18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+            aria-hidden="true"
+          >
+            <circle cx="8" cy="8" r="7.6" />
+            <path
+              d="M5.6 6.2a2.4 2.4 0 1 1 3.7 2c-.8.5-1.3 1-1.3 1.9"
+              stroke-linecap="round"
+            />
+            <circle
+              cx="8"
+              cy="12.2"
+              r="0.8"
+              fill="currentColor"
+              stroke="none"
+            />
+          </svg>
         </button>
         <div class="gofurs-menu" id="gofurs-help-menu" popover>
           <div focusgroup="menu nomemory">
@@ -156,14 +182,28 @@
 
         <button
           type="button"
-          class="gofurs-button gofurs-button-quiet"
+          class="gofurs-button gofurs-button-quiet gofurs-button-icon"
           id="gofurs-settings-button"
+          title="Settings"
+          aria-label="Settings"
           aria-haspopup="menu"
           aria-expanded="false"
           commandfor="gofurs-settings-menu"
           command="toggle-popover"
         >
-          Settings
+          <svg
+            class="gofurs-icon"
+            viewBox="-1 -1 18 18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+            aria-hidden="true"
+          >
+            <path
+              d="M6.5.5h3l.4 1.8.9.4 1.6-.9 2.1 2.1-.9 1.6.4.9 1.8.4v3l-1.8.4-.4.9.9 1.6-2.1 2.1-1.6-.9-.9.4-.4 1.8h-3l-.4-1.8-.9-.4-1.6.9L1.5 12.6l.9-1.6-.4-.9L.2 9.7v-3l1.8-.4.4-.9-.9-1.6L3.6 1.7l1.6.9.9-.4z"
+            />
+            <circle cx="8" cy="8" r="2" />
+          </svg>
         </button>
         <div class="gofurs-menu" id="gofurs-settings-menu" popover>
           <div focusgroup="menu nomemory">
@@ -232,7 +272,7 @@
               aria-labelledby="gofurs-price-updates-title"
             >
               <div class="gofurs-menu-group-head">
-                <span id="gofurs-price-updates-title">USD price updates</span>
+                <span id="gofurs-price-updates-title">USD Price Updates</span>
                 <button
                   type="button"
                   class="gofurs-info"
@@ -257,29 +297,8 @@
     ></p>
 
     <main class="gofurs-main" id="gofurs-main">
-      <!-- Where the token can be bought: a link away from this app. -->
-      <div class="gofurs-buy-row">
-        <button
-          type="button"
-          class="gofurs-button gofurs-button-action gofurs-hidden"
-          id="gofurs-buy"
-        >
-          Buy Gofurs del Sol
-        </button>
-        <button
-          type="button"
-          class="gofurs-info"
-          data-help="buy"
-          aria-label="About buying Gofurs del Sol"
-        >
-          i
-        </button>
-      </div>
-
-      <!-- What the app is doing, and anything that went wrong. -->
-      <div class="gofurs-notices" id="gofurs-notices"></div>
-
-      <div class="gofurs-reading" id="gofurs-reading">
+      <div class="gofurs-top-row">
+        <!-- When the page read its figures, or what it is doing now. -->
         <p class="gofurs-status-line" id="gofurs-read-status" role="status">
           <span class="gofurs-spinner" aria-hidden="true"></span>
           <span id="gofurs-read-text">Starting…</span>
@@ -291,14 +310,32 @@
         >
           Read again now
         </button>
+        <!-- Where the token can be bought: a link away from this app. -->
+        <div class="gofurs-buy">
+          <button
+            type="button"
+            class="gofurs-button gofurs-button-action gofurs-hidden"
+            id="gofurs-buy"
+          >
+            Buy Gofurs del Sol
+          </button>
+          <button
+            type="button"
+            class="gofurs-info"
+            data-help="buy"
+            aria-label="About buying Gofurs del Sol"
+          >
+            i
+          </button>
+        </div>
       </div>
 
-      <section
-        class="gofurs-card gofurs-card-wide"
-        aria-labelledby="gofurs-stakes-title"
-      >
+      <!-- What the app is doing, and anything that went wrong. -->
+      <div class="gofurs-notices" id="gofurs-notices"></div>
+
+      <section class="gofurs-card" aria-labelledby="gofurs-stakes-title">
         <div class="gofurs-card-head">
-          <h2 id="gofurs-stakes-title">Your stakes</h2>
+          <h2 id="gofurs-stakes-title">Your Stakes</h2>
           <button
             type="button"
             class="gofurs-info"
@@ -309,7 +346,7 @@
           </button>
         </div>
 
-        <div id="gofurs-wallet-empty">
+        <div class="gofurs-stack" id="gofurs-wallet-empty">
           <p>
             Connect a Solana wallet to see your stakes, your GOFURS and your
             rewards, and to stake, claim or unstake. The app never sees your
@@ -472,7 +509,8 @@
           </div>
 
           <p id="gofurs-stakes-empty">
-            This wallet has no open stake. Use Stake GOFURS, below, to make one.
+            This wallet has no open stake. Use Stake Gofurs del Sol, below, to
+            make one.
           </p>
           <ul class="gofurs-stakes" id="gofurs-stakes"></ul>
 
@@ -552,9 +590,202 @@
         </div>
       </section>
 
+      <section class="gofurs-card" aria-labelledby="gofurs-stake-title">
+        <div class="gofurs-card-head">
+          <h2 id="gofurs-stake-title">Stake Gofurs del Sol</h2>
+          <button
+            type="button"
+            class="gofurs-info"
+            data-help="stake"
+            aria-label="About staking"
+          >
+            i
+          </button>
+        </div>
+        <form
+          class="gofurs-form gofurs-stake-form"
+          id="gofurs-stake-form"
+          novalidate
+        >
+          <!-- What the person enters. -->
+          <div class="gofurs-form">
+            <div class="gofurs-field">
+              <label for="gofurs-amount">Amount to stake</label>
+              <p class="gofurs-hint" id="gofurs-amount-hint">
+                Connect a wallet to see how much you can stake.
+              </p>
+              <div class="gofurs-input-row">
+                <input
+                  id="gofurs-amount"
+                  name="amount"
+                  type="text"
+                  inputmode="decimal"
+                  autocomplete="off"
+                  spellcheck="false"
+                  required
+                  aria-invalid="false"
+                  aria-describedby="gofurs-amount-hint"
+                />
+                <span class="gofurs-input-unit" id="gofurs-amount-unit"
+                  >GOFURS</span
+                >
+                <button
+                  type="button"
+                  class="gofurs-button gofurs-button-quiet"
+                  id="gofurs-amount-max"
+                >
+                  Max
+                </button>
+              </div>
+              <p
+                class="gofurs-field-error gofurs-hidden"
+                id="gofurs-amount-error"
+              ></p>
+            </div>
+
+            <div class="gofurs-field">
+              <div class="gofurs-label-row">
+                <label for="gofurs-lockup-days">Lock-up, in days</label>
+                <button
+                  type="button"
+                  class="gofurs-info"
+                  data-help="lockup"
+                  aria-label="About the lock-up"
+                >
+                  i
+                </button>
+              </div>
+              <p class="gofurs-hint" id="gofurs-lockup-hint">---</p>
+              <div class="gofurs-input-row">
+                <input
+                  id="gofurs-lockup-days"
+                  name="lockupDays"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  spellcheck="false"
+                  required
+                  aria-invalid="false"
+                  aria-describedby="gofurs-lockup-hint"
+                />
+                <span class="gofurs-input-unit">days</span>
+              </div>
+              <input
+                class="gofurs-slider"
+                id="gofurs-lockup-slider"
+                type="range"
+                step="1"
+                aria-label="Lock-up, in days"
+              />
+              <div class="gofurs-presets" id="gofurs-lockup-presets"></div>
+              <p
+                class="gofurs-field-error gofurs-hidden"
+                id="gofurs-lockup-error"
+              ></p>
+            </div>
+          </div>
+
+          <!-- What comes of it, and the button that starts it. -->
+          <div class="gofurs-form">
+            <div
+              class="gofurs-preview"
+              id="gofurs-preview"
+              role="group"
+              aria-labelledby="gofurs-preview-title"
+            >
+              <div class="gofurs-card-head">
+                <h3 id="gofurs-preview-title">What This Stake Would Be</h3>
+                <button
+                  type="button"
+                  class="gofurs-info"
+                  data-help="preview"
+                  aria-label="About the stake preview"
+                >
+                  i
+                </button>
+              </div>
+              <p
+                class="gofurs-status-line"
+                id="gofurs-preview-status"
+                role="status"
+              >
+                Enter an amount to see its weight, its shares and its Sea
+                Creature size.
+              </p>
+              <dl class="gofurs-facts gofurs-hidden" id="gofurs-preview-facts">
+                <div>
+                  <dt>
+                    Weight
+                    <button
+                      type="button"
+                      class="gofurs-info"
+                      data-help="weight"
+                      aria-label="About weight"
+                    >
+                      i
+                    </button>
+                  </dt>
+                  <dd id="gofurs-preview-weight">---</dd>
+                </div>
+                <div>
+                  <dt>Pool shares</dt>
+                  <dd id="gofurs-preview-shares">---</dd>
+                </div>
+                <div>
+                  <dt>You receive</dt>
+                  <dd id="gofurs-preview-stake-tokens">---</dd>
+                </div>
+                <div>
+                  <dt>Unlocks</dt>
+                  <dd id="gofurs-preview-unlocks">---</dd>
+                </div>
+                <div>
+                  <dt>
+                    Sea Creature size of this stake, of the circulating supply
+                    <button
+                      type="button"
+                      class="gofurs-info"
+                      data-help="sea-creature"
+                      aria-label="About Sea Creature sizes"
+                    >
+                      i
+                    </button>
+                  </dt>
+                  <dd id="gofurs-preview-of-supply">---</dd>
+                </div>
+                <div>
+                  <dt>Sea Creature size of this stake, of the staking pool</dt>
+                  <dd id="gofurs-preview-of-pool">---</dd>
+                </div>
+                <div id="gofurs-preview-wallet-row">
+                  <dt>
+                    Sea Creature size of your whole wallet's share of the pool,
+                    with this stake
+                  </dt>
+                  <dd id="gofurs-preview-wallet">---</dd>
+                  <dd class="gofurs-tile-note" id="gofurs-preview-wallet-now">
+                    ---
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <p class="gofurs-hint" id="gofurs-stake-hint"></p>
+            <button
+              type="submit"
+              class="gofurs-button gofurs-button-action gofurs-button-wide"
+              id="gofurs-stake-submit"
+              aria-describedby="gofurs-stake-hint"
+            >
+              Stake
+            </button>
+          </div>
+        </form>
+      </section>
+
       <section class="gofurs-card" aria-labelledby="gofurs-tx-title">
         <div class="gofurs-card-head">
-          <h2 id="gofurs-tx-title" tabindex="-1">Your transaction</h2>
+          <h2 id="gofurs-tx-title" tabindex="-1">Your Transaction</h2>
           <button
             type="button"
             class="gofurs-info"
@@ -580,7 +811,7 @@
             is not asked yet.</span
           >
         </p>
-        <div class="gofurs-hidden" id="gofurs-tx-full">
+        <div class="gofurs-stack gofurs-hidden" id="gofurs-tx-full">
           <p class="gofurs-tx-what" id="gofurs-tx-what"></p>
           <ol class="gofurs-steps" id="gofurs-tx-steps">
             <li data-step="prepared">Prepared</li>
@@ -651,195 +882,9 @@
         </div>
       </section>
 
-      <section class="gofurs-card" aria-labelledby="gofurs-stake-title">
+      <section class="gofurs-card" aria-labelledby="gofurs-pool-title">
         <div class="gofurs-card-head">
-          <h2 id="gofurs-stake-title">Stake GOFURS</h2>
-          <button
-            type="button"
-            class="gofurs-info"
-            data-help="stake"
-            aria-label="About staking"
-          >
-            i
-          </button>
-        </div>
-        <form class="gofurs-form" id="gofurs-stake-form" novalidate>
-          <div class="gofurs-field">
-            <label for="gofurs-amount">Amount to stake</label>
-            <p class="gofurs-hint" id="gofurs-amount-hint">
-              Connect a wallet to see how much you can stake.
-            </p>
-            <div class="gofurs-input-row">
-              <input
-                id="gofurs-amount"
-                name="amount"
-                type="text"
-                inputmode="decimal"
-                autocomplete="off"
-                spellcheck="false"
-                required
-                aria-invalid="false"
-                aria-describedby="gofurs-amount-hint"
-              />
-              <span class="gofurs-input-unit" id="gofurs-amount-unit"
-                >GOFURS</span
-              >
-              <button
-                type="button"
-                class="gofurs-button gofurs-button-quiet"
-                id="gofurs-amount-max"
-              >
-                Max
-              </button>
-            </div>
-            <p
-              class="gofurs-field-error gofurs-hidden"
-              id="gofurs-amount-error"
-            ></p>
-          </div>
-
-          <div class="gofurs-field">
-            <div class="gofurs-label-row">
-              <label for="gofurs-lockup-days">Lock-up, in days</label>
-              <button
-                type="button"
-                class="gofurs-info"
-                data-help="lockup"
-                aria-label="About the lock-up"
-              >
-                i
-              </button>
-            </div>
-            <p class="gofurs-hint" id="gofurs-lockup-hint">---</p>
-            <div class="gofurs-input-row">
-              <input
-                id="gofurs-lockup-days"
-                name="lockupDays"
-                type="text"
-                inputmode="numeric"
-                autocomplete="off"
-                spellcheck="false"
-                required
-                aria-invalid="false"
-                aria-describedby="gofurs-lockup-hint"
-              />
-              <span class="gofurs-input-unit">days</span>
-            </div>
-            <input
-              class="gofurs-slider"
-              id="gofurs-lockup-slider"
-              type="range"
-              step="1"
-              aria-label="Lock-up, in days"
-            />
-            <div class="gofurs-presets" id="gofurs-lockup-presets"></div>
-            <p
-              class="gofurs-field-error gofurs-hidden"
-              id="gofurs-lockup-error"
-            ></p>
-          </div>
-
-          <div
-            class="gofurs-preview"
-            id="gofurs-preview"
-            role="group"
-            aria-labelledby="gofurs-preview-title"
-          >
-            <div class="gofurs-card-head">
-              <h3 id="gofurs-preview-title">What this stake would be</h3>
-              <button
-                type="button"
-                class="gofurs-info"
-                data-help="preview"
-                aria-label="About the stake preview"
-              >
-                i
-              </button>
-            </div>
-            <p
-              class="gofurs-status-line"
-              id="gofurs-preview-status"
-              role="status"
-            >
-              Enter an amount to see its weight, its shares and its Sea Creature
-              size.
-            </p>
-            <dl class="gofurs-facts gofurs-hidden" id="gofurs-preview-facts">
-              <div>
-                <dt>
-                  Weight
-                  <button
-                    type="button"
-                    class="gofurs-info"
-                    data-help="weight"
-                    aria-label="About weight"
-                  >
-                    i
-                  </button>
-                </dt>
-                <dd id="gofurs-preview-weight">---</dd>
-              </div>
-              <div>
-                <dt>Pool shares</dt>
-                <dd id="gofurs-preview-shares">---</dd>
-              </div>
-              <div>
-                <dt>You receive</dt>
-                <dd id="gofurs-preview-stake-tokens">---</dd>
-              </div>
-              <div>
-                <dt>Unlocks</dt>
-                <dd id="gofurs-preview-unlocks">---</dd>
-              </div>
-              <div>
-                <dt>
-                  Sea Creature size of this stake, of the circulating supply
-                  <button
-                    type="button"
-                    class="gofurs-info"
-                    data-help="sea-creature"
-                    aria-label="About Sea Creature sizes"
-                  >
-                    i
-                  </button>
-                </dt>
-                <dd id="gofurs-preview-of-supply">---</dd>
-              </div>
-              <div>
-                <dt>Sea Creature size of this stake, of the staking pool</dt>
-                <dd id="gofurs-preview-of-pool">---</dd>
-              </div>
-              <div id="gofurs-preview-wallet-row">
-                <dt>
-                  Sea Creature size of your whole wallet's share of the pool,
-                  with this stake
-                </dt>
-                <dd id="gofurs-preview-wallet">---</dd>
-                <dd class="gofurs-tile-note" id="gofurs-preview-wallet-now">
-                  ---
-                </dd>
-              </div>
-            </dl>
-          </div>
-
-          <p class="gofurs-hint" id="gofurs-stake-hint"></p>
-          <button
-            type="submit"
-            class="gofurs-button gofurs-button-action gofurs-button-wide"
-            id="gofurs-stake-submit"
-            aria-describedby="gofurs-stake-hint"
-          >
-            Stake
-          </button>
-        </form>
-      </section>
-
-      <section
-        class="gofurs-card gofurs-card-wide"
-        aria-labelledby="gofurs-pool-title"
-      >
-        <div class="gofurs-card-head">
-          <h2 id="gofurs-pool-title">The staking pool</h2>
+          <h2 id="gofurs-pool-title">The Staking Pool</h2>
           <button
             type="button"
             class="gofurs-info"
@@ -919,7 +964,7 @@
       </section>
 
       <section class="gofurs-card" aria-labelledby="gofurs-stats-title">
-        <div class="gofurs-card-head">
+        <div class="gofurs-card-head gofurs-card-head-reading">
           <h2 id="gofurs-stats-title">Stats</h2>
           <button
             type="button"
@@ -929,19 +974,24 @@
           >
             i
           </button>
-        </div>
-        <div class="gofurs-reading">
-          <p class="gofurs-status-line" id="gofurs-stats-status" role="status">
-            <span class="gofurs-spinner" aria-hidden="true"></span>
-            <span>Reading every stake and every holder…</span>
-          </p>
-          <button
-            type="button"
-            class="gofurs-button gofurs-button-quiet"
-            id="gofurs-stats-refresh"
-          >
-            Read again now
-          </button>
+          <!-- When the figures were read, or what is being read now. -->
+          <div class="gofurs-reading">
+            <p
+              class="gofurs-status-line"
+              id="gofurs-stats-status"
+              role="status"
+            >
+              <span class="gofurs-spinner" aria-hidden="true"></span>
+              <span>Reading every stake and every holder…</span>
+            </p>
+            <button
+              type="button"
+              class="gofurs-button gofurs-button-quiet"
+              id="gofurs-stats-refresh"
+            >
+              Read again now
+            </button>
+          </div>
         </div>
         <div class="gofurs-hidden" id="gofurs-stats-notices"></div>
 
@@ -1048,7 +1098,7 @@
 
         <div class="gofurs-heatmaps">
           <div class="gofurs-card-head">
-            <h3 id="gofurs-heatmaps-title">The largest holders</h3>
+            <h3 id="gofurs-heatmaps-title">The Largest Holders</h3>
             <button
               type="button"
               class="gofurs-info"
@@ -1167,7 +1217,7 @@
       aria-labelledby="gofurs-exited-title"
       closedby="none"
     >
-      <h1 id="gofurs-exited-title">The app is closed</h1>
+      <h1 id="gofurs-exited-title">The App Is Closed</h1>
       <div class="gofurs-dialog-body">
         <p>
           Gofurs del Sol Staking Fun stays closed until its Disclosure is
@@ -1196,7 +1246,7 @@
       closedby="none"
     >
       <div class="gofurs-card-head">
-        <h1 id="gofurs-storage-notice-title">Stored in this browser</h1>
+        <h1 id="gofurs-storage-notice-title">Stored in This Browser</h1>
         <button
           type="button"
           class="gofurs-info"
@@ -1506,7 +1556,7 @@
         </p>
         <dl class="gofurs-facts">
           <div>
-            <dt>USD price updates</dt>
+            <dt>USD Price Updates</dt>
             <dd id="gofurs-local-settings-prices">---</dd>
           </div>
           <div>
@@ -1630,7 +1680,7 @@
             id="gofurs-updates-steps"
             aria-labelledby="gofurs-updates-steps-title"
           >
-            <h2 id="gofurs-updates-steps-title">Get the update</h2>
+            <h2 id="gofurs-updates-steps-title">Get the Update</h2>
             <ol>
               <li>
                 Stop the app: close the window it runs in, or press Ctrl+C
@@ -1692,7 +1742,7 @@
             Someone hosts this copy of the app for others, and it is they who
             update it. There is nothing for you to do. See
             <a href="/user-manual.html#hosted" target="_blank" rel="noopener"
-              >If someone else hosts the app</a
+              >If Someone Else Hosts the App</a
             >
             in the User Manual.
           </p>
@@ -1797,7 +1847,7 @@
       closedby="any"
     >
       <div class="gofurs-card-head">
-        <h1 id="gofurs-wallets-title">Connect a wallet</h1>
+        <h1 id="gofurs-wallets-title">Connect a Wallet</h1>
         <button
           type="button"
           class="gofurs-info"
@@ -1829,7 +1879,7 @@
       aria-labelledby="gofurs-buy-title"
       closedby="any"
     >
-      <h1 id="gofurs-buy-title">Before you leave this app</h1>
+      <h1 id="gofurs-buy-title">Before You Leave This App</h1>
       <div
         class="gofurs-dialog-body gofurs-document"
         id="gofurs-buy-body"
@@ -2164,7 +2214,7 @@
     <template id="gofurs-chart-template">
       <figure class="gofurs-figure">
         <figcaption class="gofurs-card-head">
-          <h3 data-part="title">A chart</h3>
+          <h3 data-part="title">A Chart</h3>
           <button type="button" class="gofurs-info" data-part="info">i</button>
         </figcaption>
         <p class="gofurs-hint" data-part="note"></p>
@@ -2308,7 +2358,7 @@
       <div class="gofurs-figure">
         <div class="gofurs-card-head">
           <h3 id="gofurs-staker-list-title" data-part="title">
-            The largest stakers
+            The Largest Stakers
           </h3>
           <button
             type="button"
@@ -2411,7 +2461,7 @@
         </div>
         <div class="gofurs-timeline-detail gofurs-hidden" data-part="detail">
           <div class="gofurs-timeline-detail-head">
-            <h4 data-part="title">A stake</h4>
+            <h4 data-part="title">A Stake</h4>
             <span class="gofurs-tag" data-part="state">---</span>
           </div>
           <dl class="gofurs-facts">
@@ -2495,7 +2545,7 @@
 
     <template id="gofurs-timeline-reward-template">
       <div class="gofurs-timeline-reward">
-        <h5 data-part="token">A reward</h5>
+        <h5 data-part="token">A Reward</h5>
         <dl class="gofurs-facts">
           <div>
             <dt>Paid so far</dt>

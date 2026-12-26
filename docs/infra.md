@@ -225,7 +225,7 @@ owner's projects, and it uses no API key.
 The server asks for the pools of two tokens, the staked token and
 wrapped SOL, and for the newest one-minute candle of up to `poolsTried`
 pools for each: 3 as shipped. It keeps what it was told for as long as the
-person set under **Settings**, then **USD price updates**: 5 minutes, 10
+person set under **Settings**, then **USD Price Updates**: 5 minutes, 10
 minutes or an hour. Where nothing is set, it is `updateMinutes` in
 `config/defaults/prices.json`: 10 as shipped. It asks again only when a page
 asks for figures and the kept prices are older than that. All clients share

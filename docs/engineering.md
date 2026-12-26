@@ -463,19 +463,19 @@ the Disclosure, reads the settings out of the HTML
 kept in the browser, behind a notice in Safari, and wires the modules
 below to the overview read. The modules, grouped by what the person sees:
 
-| What the person sees                | Modules in `app/staking/ui/`                                                                                                                                                                                                                                                                                                              |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The card "Your stakes"              | `stakes-panel.ts`, `stake-row.ts`, `wallet-unread.ts`, `calendar-download.ts`, `usd.ts`, `marks.ts`, `format.ts`                                                                                                                                                                                                                          |
-| The stake form, "Stake GOFURS"      | `stake-form.ts`, `stake-input.ts`; `actions.ts` and `confirm.ts`, which put each action to the person to confirm                                                                                                                                                                                                                          |
-| The card "Your transaction"         | `tx-flow.ts`, which prepares, has signed and follows a transaction; `tx-panel.ts`, which draws its five steps                                                                                                                                                                                                                             |
-| The timeline of the wallet's stakes | `history-loader.ts`, `stake-timeline.ts`, `timeline-layout.ts`, `timeline-chart.ts`, `timeline-rewards.ts`, `stake-facts.ts`, `stake-detail.ts`, `stake-worth.ts`                                                                                                                                                                         |
-| The card "The staking pool"         | `pool-panel.ts`                                                                                                                                                                                                                                                                                                                           |
-| The Stats section                   | `stats-panel.ts`, `charts.ts`, `chart-bars.ts`, `chart-figure.ts`, `chart-theme.ts`, `chart-words.ts`, `weight-chart.ts`, `activity-map.ts`, `activity-days.ts`, `pool-timeline.ts`, `heatmaps.ts`, `wallet-search.ts`, `staker-list.ts`                                                                                                  |
-| The dialogs and menus               | `dialogs.ts`, `menus.ts`, `settings-dialogs.ts`, `providers-dialog.ts` (History Providers), `price-updates.ts`, `local-settings-dialog.ts` (Clear Local Settings), `help-dialogs.ts` (Donate and About), `updates-dialog.ts` (Check for Updates), `endpoint-words.ts`, `disclosure.ts`, `notices.ts`, `copy.ts`, `links.ts`, `wallets.ts` |
-| What the person set                 | `local-settings.ts`, which keeps it in the browser and hands it to each request that needs it                                                                                                                                                                                                                                             |
-| What the browser keeps of the past  | `kept-past.ts`, which hands it to the server and keeps it; `kept-dialog.ts`, the dialog Stored History; `storage-notice.ts`, Safari's notice                                                                                                                                                                                              |
-| Help and the User Manual            | `help.ts`, with `user-manual.html`                                                                                                                                                                                                                                                                                                        |
-| The page's log, in the console      | `log-lines.ts`: what the log says of each answer of the server                                                                                                                                                                                                                                                                            |
+| What the person sees                  | Modules in `app/staking/ui/`                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The card "Your Stakes"                | `stakes-panel.ts`, `stake-row.ts`, `wallet-unread.ts`, `calendar-download.ts`, `usd.ts`, `marks.ts`, `format.ts`                                                                                                                                                                                                                                                                                                                   |
+| The card "Stake Gofurs del Sol"       | `stake-form.ts`, `stake-input.ts`; `actions.ts` and `confirm.ts`, which put each action to the person to confirm                                                                                                                                                                                                                                                                                                                   |
+| The card "Your Transaction"           | `tx-flow.ts`, which prepares, has signed and follows a transaction; `tx-panel.ts`, which draws its five steps                                                                                                                                                                                                                                                                                                                      |
+| The timeline of the wallet's stakes   | `history-loader.ts`, `stake-timeline.ts`, `timeline-layout.ts`, `timeline-chart.ts`, `timeline-rewards.ts`, `stake-facts.ts`, `stake-detail.ts`, `stake-worth.ts`                                                                                                                                                                                                                                                                  |
+| The card "The Staking Pool"           | `pool-panel.ts`                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| The Stats section                     | `stats-panel.ts`, `charts.ts`, `chart-bars.ts`, `chart-figure.ts`, `chart-theme.ts`, `chart-words.ts`, `weight-chart.ts`, `activity-map.ts`, `activity-days.ts`, `pool-timeline.ts`, `heatmaps.ts`, `wallet-search.ts`, `staker-list.ts`                                                                                                                                                                                           |
+| The header, the dialogs and the menus | `home-link.ts` (the color wheel and the app's name, which return the page to its start), `dialogs.ts`, `menus.ts`, `settings-dialogs.ts`, `providers-dialog.ts` (History Providers), `price-updates.ts`, `local-settings-dialog.ts` (Clear Local Settings), `help-dialogs.ts` (Donate and About), `updates-dialog.ts` (Check for Updates), `endpoint-words.ts`, `disclosure.ts`, `notices.ts`, `copy.ts`, `links.ts`, `wallets.ts` |
+| What the person set                   | `local-settings.ts`, which keeps it in the browser and hands it to each request that needs it                                                                                                                                                                                                                                                                                                                                      |
+| What the browser keeps of the past    | `kept-past.ts`, which hands it to the server and keeps it; `kept-dialog.ts`, the dialog Stored History; `storage-notice.ts`, Safari's notice                                                                                                                                                                                                                                                                                       |
+| Help and the User Manual              | `help.ts`, with `user-manual.html`                                                                                                                                                                                                                                                                                                                                                                                                 |
+| The page's log, in the console        | `log-lines.ts`: what the log says of each answer of the server                                                                                                                                                                                                                                                                                                                                                                     |
 
 The Stats section draws tiles, six charts, a map of the pool's activity
 day by day, the timeline of the pool's open stakes, two heat maps and a
@@ -589,7 +589,9 @@ the code keeps each one, and which tool checks it.
   `!important`.
 - **Dates in UTC and in local time.** `bothTimes` and `utcAndLocal` in
   `format.ts` write every time twice, each with its zone's code, such as
-  `2026-12-25 15:42 UTC · 2026-12-25 10:42 EST`.
+  `2026-12-25 15:42 UTC · 2026-12-25 10:42 EST`. The two lines that say
+  when figures were read, at the top of the page and in Stats, are the
+  exception: `localTime` writes theirs, in local time alone.
 - **`---` for missing data.** `MISSING` in `format.ts` is the text the
   page writes for a value it does not have.
 - **Help lives in the User Manual.** Each explanation is written once,
@@ -598,8 +600,8 @@ the code keeps each one, and which tool checks it.
   inside the template `gofurs-help-topics`. A circled "i" is a button
   that carries the same key, and `help.ts` opens the one help dialog
   with that topic and a link to it in the manual.
-- **The accuracy notice is written once.** The notice, "A best effort,
-  not an audit", is in the manual at `#accuracy`. The build copies it
+- **The accuracy notice is written once.** The notice, "A Best Effort,
+  Not an Audit", is in the manual at `#accuracy`. The build copies it
   into the app's page, inside the template `gofurs-accuracy-notice`. A
   help topic marks the place for the notice with `data-notice`, on the
   paragraph that links to it, and `showNotice` in `help.ts` puts a copy
@@ -778,7 +780,7 @@ The settings are in `config/defaults/transactions.json`.
 The plan states rules of staking as the code reads them from the staking
 program. How far to rely on that account is said once, in the User
 Manual's notice,
-[A best effort, not an audit](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#accuracy).
+[A Best Effort, Not an Audit](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#accuracy).
 
 ### Plan
 
@@ -1095,7 +1097,7 @@ same interval while it is in view.
 dollars: the staked token and wrapped SOL. No request of the page waits
 for a price. `known` answers at once with what is kept, and starts a
 round of asking in the background when that is older than the minutes the
-request names: those the person set under _Settings_, _USD price updates_.
+request names: those the person set under _Settings_, _USD Price Updates_.
 Where none are set, it is `updateMinutes`: 10 as shipped, in
 `config/defaults/prices.json`. The choices are `updateChoices`: 5, 10 and
 60 minutes. The prices are one for all clients. So the round starts as

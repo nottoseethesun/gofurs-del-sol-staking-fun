@@ -1,5 +1,5 @@
 /**
- * Settings → USD price updates: how often the app asks for the prices
+ * Settings → USD Price Updates: how often the app asks for the prices
  * in US dollars.
  *
  * The app's settings offer a few choices, and say which one holds unless

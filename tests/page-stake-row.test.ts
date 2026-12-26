@@ -1,5 +1,5 @@
 /**
- * Tests of what the card "Your stakes" works out for a stake and for
+ * Tests of what the card "Your Stakes" works out for a stake and for
  * a wallet, before any of it is drawn
  * (`app/staking/ui/stake-row.ts` and `app/staking/ui/stakes-panel.ts`):
  * what a stake may claim, why it cannot be unstaked yet, how much of

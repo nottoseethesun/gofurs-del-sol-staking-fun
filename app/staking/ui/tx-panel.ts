@@ -1,5 +1,5 @@
 /**
- * The card "Your transaction": the one transaction the page follows,
+ * The card "Your Transaction": the one transaction the page follows,
  * from the moment it is prepared until the network has settled it.
  *
  * The card says what the transaction does, shows how far it has got
@@ -48,7 +48,7 @@ export interface TxPanelActions {
   readonly cancel: () => void;
 }
 
-/** The card "Your transaction". */
+/** The card "Your Transaction". */
 export interface TxPanel {
   /** Draws the transaction; `null` for none. */
   readonly draw: (view: TxView | null, local: TxLocal) => void;

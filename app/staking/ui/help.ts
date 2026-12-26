@@ -14,8 +14,8 @@
  * opens the manual there, in a new browser tab, since the app's own
  * page has no such part.
  *
- * A topic can show the accuracy notice, "A best effort, not an
- * audit". The notice is written once too, in the manual, and the build
+ * A topic can show the accuracy notice, "A Best Effort, Not an
+ * Audit". The notice is written once too, in the manual, and the build
  * copies it into the page in a `<template>` of its own. A topic marks
  * the place for it with `data-notice`, on the paragraph that refers to
  * the notice. The dialog shows a copy of the notice before that

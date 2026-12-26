@@ -63,10 +63,11 @@ import { createConfirm } from "./confirm.ts";
 import { createCopier } from "./copy.ts";
 import { setUpDialogs } from "./dialogs.ts";
 import { createDisclosure, type Disclosure } from "./disclosure.ts";
-import { bothTimes } from "./format.ts";
+import { localTime } from "./format.ts";
 import { setUpHelpDialogs } from "./help-dialogs.ts";
 import { createHelp, type Help } from "./help.ts";
 import { createHistoryLoader } from "./history-loader.ts";
+import { setUpHomeLink } from "./home-link.ts";
 import { setUpKeptDialog } from "./kept-dialog.ts";
 import { createPastKeeper, KEPT_KEY, type PastKeeper } from "./kept-past.ts";
 import {
@@ -366,7 +367,7 @@ function run(ready: Ready): void {
       hasFailed = false;
       setVisible(spinner, false);
       again.disabled = false;
-      words.textContent = `Read ${bothTimes(view.pool.chainTime)} · slot ${view.pool.slot}`;
+      words.textContent = `Read ${localTime(view.pool.chainTime)} · slot ${view.pool.slot}`;
       notices.clear("read");
       drawRead();
       if (ask.wallet !== null) {
@@ -390,7 +391,7 @@ function run(ready: Ready): void {
       } else {
         words.textContent =
           `${message} These figures are from ` +
-          `${bothTimes(last.pool.chainTime)}.`;
+          `${localTime(last.pool.chainTime)}.`;
       }
       readConnections();
       arm();
@@ -517,6 +518,7 @@ async function main(): Promise<void> {
   setUpCharts();
   setUpDialogs();
   setUpMenus();
+  setUpHomeLink();
   const help = createHelp();
   const disclosure = createDisclosure();
   words.textContent = "Waiting for the Disclosure to be acknowledged.";

@@ -160,7 +160,7 @@ const STEM = 2;
 const STEM_CLEAR = 1;
 
 /** The figure's title. */
-const TITLE = "Your stakes over time";
+const TITLE = "Your Stakes Over Time";
 
 /** The sentences under the title. */
 const NOTE =

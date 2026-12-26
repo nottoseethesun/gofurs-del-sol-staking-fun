@@ -49,7 +49,7 @@ import { createCharts } from "./charts.ts";
 import type { ClientInfo } from "./client-info.ts";
 import {
   MISSING,
-  bothTimes,
+  localTime,
   countText,
   shareText,
   sizeText,
@@ -452,7 +452,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
       pageLog.info(statsLine(next));
       view = next;
       clearNotice();
-      words.textContent = `Read ${bothTimes(next.readAt)} · slot ${next.slot}`;
+      words.textContent = `Read ${localTime(next.readAt)} · slot ${next.slot}`;
       setBusy(false);
       tiles.stats(next);
       search.show(next.heatmap);
@@ -471,7 +471,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
         showNotice(message);
         say(NO_FIGURES);
       } else {
-        const from = bothTimes(view.readAt);
+        const from = localTime(view.readAt);
         words.textContent = `${message} These figures are from ${from}.`;
       }
       setBusy(false);

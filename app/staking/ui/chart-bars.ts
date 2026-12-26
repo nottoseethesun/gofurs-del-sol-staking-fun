@@ -355,7 +355,7 @@ function stakerBars(stats: StatsView, words: Words): BarView {
 export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
   {
     key: "chart-lockups",
-    title: "Staked tokens by length of lock-up",
+    title: "Staked Tokens by Length of Lock-Up",
     about: "About staked tokens by length of lock-up",
     note:
       "How the staked tokens are spread, from the shortest lock-ups to " +
@@ -374,7 +374,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
   },
   {
     key: "chart-unlocks",
-    title: "When stakes unlock",
+    title: "When Stakes Unlock",
     about: "About when stakes unlock",
     note:
       "The staked tokens, by the month their lock-up ends. Months are " +
@@ -387,7 +387,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
   },
   {
     key: "chart-deposits",
-    title: "Open stakes by the month they were made",
+    title: "Open Stakes by the Month They Were Made",
     about: "About open stakes by the month they were made",
     note:
       "The tokens of the stakes open today, by the month each was made. " +
@@ -400,7 +400,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
   },
   {
     key: "chart-sizes",
-    title: "Stakers by Sea Creature size",
+    title: "Stakers by Sea Creature Size",
     about: "About stakers by Sea Creature size",
     note:
       "How many stakers are of each size, by their share of the staking " +
@@ -417,7 +417,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
   },
   {
     key: "chart-top-stakers",
-    title: "The largest stakers",
+    title: "The Largest Stakers",
     about: "About the largest stakers",
     note:
       "The stakers with the largest shares of the staking pool, the " +

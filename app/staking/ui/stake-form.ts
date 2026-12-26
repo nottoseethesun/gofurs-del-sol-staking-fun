@@ -1,5 +1,5 @@
 /**
- * The card "Stake GOFURS": an amount, a lock-up, and a live picture of
+ * The card "Stake Gofurs del Sol": an amount, a lock-up, and a live picture of
  * what that stake would be.
  *
  * As the person types, or moves the lock-up slider, the form asks the
@@ -87,7 +87,7 @@ export interface StakeFormDeps {
   readonly lockupShown: (days: number | null) => void;
 }
 
-/** The card "Stake GOFURS". */
+/** The card "Stake Gofurs del Sol". */
 export interface StakeForm {
   /**
    * Takes a read of the pool and the wallet.
@@ -123,9 +123,6 @@ interface Field {
 /** What the preview says before there is an amount. */
 const PREVIEW_IDLE =
   "Enter an amount to see its weight, its shares and its Sea Creature size.";
-
-/** What the preview says while the server works it out. */
-const PREVIEW_WAITING = "Working it out…";
 
 /** What the preview says when the server could not be asked. */
 const PREVIEW_FAILED =
@@ -313,7 +310,7 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
       previewStatus.textContent = PREVIEW_IDLE;
       return;
     }
-    previewStatus.textContent = PREVIEW_WAITING;
+    /*- Seen only when the answer takes long (`styles.css`). */
     previewFacts.classList.add("gofurs-dimmed");
     waiting = window.setTimeout(() => {
       waiting = null;

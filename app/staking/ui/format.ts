@@ -3,8 +3,10 @@
  * lock-ups and Sea Creature sizes.
  *
  * Every time is written twice, in UTC and in the browser's own time
- * zone, each with its zone's code. A value the page does not have is
- * written as {@link MISSING}.
+ * zone, each with its zone's code. The two lines that say when figures
+ * were read are the exception, the one at the top of the page and the
+ * one of the Stats section: theirs is in local time alone. A value the
+ * page does not have is written as {@link MISSING}.
  *
  * @module
  */
@@ -110,6 +112,21 @@ export function bothTimes(
   options: { readonly seconds?: boolean; readonly timeZone?: string } = {},
 ): string {
   return utcAndLocal(ms, options)?.join(" · ") ?? MISSING;
+}
+
+/**
+ * Writes a time in local time alone, with its zone's code.
+ *
+ * @param ms - The time, in milliseconds since 1970.
+ * @param options - `seconds` writes the seconds; `timeZone` names the
+ *   local zone, which is the browser's own when omitted.
+ * @returns Such as `2026-12-25 10:42 EST`.
+ */
+export function localTime(
+  ms: number,
+  options: { readonly seconds?: boolean; readonly timeZone?: string } = {},
+): string {
+  return utcAndLocal(ms, options)?.[1] ?? MISSING;
 }
 
 /**

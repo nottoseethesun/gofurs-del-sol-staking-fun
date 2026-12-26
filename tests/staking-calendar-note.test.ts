@@ -5,7 +5,7 @@
  *
  * The note is read from the iCalendar file, as RFC 5545 says
  * (`helpers/staking-calendar.ts`). What it must give is what the User
- * Manual lists under "Calendar files of your unlock dates": the
+ * Manual lists under "Calendar Files of Your Unlock Dates": the
  * blockchain and the network, the token and its contract address, the
  * amount staked and the lock-up in days, when the stake was made and
  * when it unlocks, each in UTC and in the page's zone, the weight and

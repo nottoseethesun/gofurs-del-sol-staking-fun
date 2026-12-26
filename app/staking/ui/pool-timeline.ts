@@ -147,7 +147,7 @@ const OTHER_CLAIM = 2;
 const STAKED_SET = 2;
 
 /** The figure's title. */
-const TITLE = "The pool's open stakes over time";
+const TITLE = "The Pool's Open Stakes Over Time";
 
 /** The sentences under the title. */
 const NOTE =

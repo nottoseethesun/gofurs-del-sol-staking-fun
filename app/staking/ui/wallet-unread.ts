@@ -24,7 +24,7 @@ export type WalletUnread =
 /** What the parts of the page say in the place of a wallet's figures. */
 export interface UnreadWords {
   /**
-   * In the card "Your stakes"; empty with no wallet connected, when the
+   * In the card "Your Stakes"; empty with no wallet connected, when the
    * card's own markup says what connecting one shows.
    */
   readonly card: string;

@@ -166,7 +166,7 @@ describe("news of the transaction", () => {
       assert.equal(bench.card().view?.state, "sending");
       assert.equal(
         bench.flow.held(),
-        "A transaction is on its way. Its progress is under Your transaction.",
+        "A transaction is on its way. Its progress is under Your Transaction.",
       );
       await bench.pass(0);
       assert.deepEqual(bench.waiting(), [newsAfter(2)]);

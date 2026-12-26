@@ -1,5 +1,5 @@
 /**
- * The card "Your stakes", at the top of the page: the connected
+ * The card "Your Stakes", at the top of the page: the connected
  * wallet's totals, its Sea Creature sizes, and each of its open
  * stakes with what it may claim.
  *
@@ -59,7 +59,7 @@ export interface StakesPanelDeps {
   readonly held: () => string | null;
 }
 
-/** The card "Your stakes". */
+/** The card "Your Stakes". */
 export interface StakesPanel {
   /** Draws a read of the pool and the wallet. */
   readonly draw: (read: WalletRead) => void;

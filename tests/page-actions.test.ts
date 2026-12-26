@@ -166,7 +166,7 @@ describe("staking", () => {
     const unlocks = facts.find(([label]) => label === "Unlocks about");
     assert.match(unlocks?.[1] ?? "", /^2026-08-30 12:00 UTC · /);
     const [question] = outcome.asked;
-    assert.equal(question?.title, "Confirm your stake");
+    assert.equal(question?.title, "Confirm Your Stake");
     assert.match(
       question?.warning ?? "",
       /cannot be taken out before its lock-up ends/,
@@ -221,7 +221,7 @@ describe("claiming", () => {
       ["You claim", `$gofurs${TIED}7 · 0.00000042${TIED}SOL`],
     ]);
     const [question] = outcome.asked;
-    assert.equal(question?.title, "Claim the rewards of stake 1");
+    assert.equal(question?.title, "Claim the Rewards of Stake 1");
     assert.equal(question.warning, null);
   });
 
@@ -263,7 +263,7 @@ describe("unstaking", () => {
       ["You return", `1,500${TIED}sGOFURS`],
     ]);
     const [question] = outcome.asked;
-    assert.equal(question?.title, "Unstake stake 1");
+    assert.equal(question?.title, "Unstake Stake 1");
     assert.equal(
       question.warning,
       "Unstaking ends this stake: it earns no further rewards.",

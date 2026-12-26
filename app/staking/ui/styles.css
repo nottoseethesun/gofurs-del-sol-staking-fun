@@ -333,10 +333,10 @@ a:hover {
   color: var(--gofurs-action-lit);
 }
 
-/* In the User Manual the mark and the name are one link, to the top of
-   the page. They stand and look as they do elsewhere. The padding makes
-   the link tall enough for a finger, and leaves room for the ring of
-   :focus-visible. The margin takes the padding back. */
+/* In the app and in the User Manual the mark and the name are one link,
+   to the top of the page. They stand and look as they do elsewhere. The
+   padding makes the link tall enough for a finger, and leaves room for
+   the ring of :focus-visible. The margin takes the padding back. */
 .gofurs-brand-link {
   justify-self: start;
   max-width: 100%;
@@ -416,6 +416,22 @@ a:hover {
   background: transparent;
 }
 
+/* A button that shows an icon and no words: as wide as it is tall, and
+   the icon in the theme's green. */
+.gofurs-button-icon {
+  flex: none;
+  width: var(--gofurs-target);
+  padding: 0;
+  color: var(--gofurs-action);
+}
+
+/* Its lines take the color of the button's text. */
+.gofurs-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
 .gofurs-button-wide {
   width: 100%;
 }
@@ -463,14 +479,10 @@ a:hover {
 
 /* ─── Menus ──────────────────────────────────────────────────────── */
 
-/* A menu opens under its button. Where the browser cannot tie the two
-   together, the page's script sets the place (`menus.ts`), and until
-   it has, the menu stands under the header's right end. */
+/* A menu opens just under its button, which it is tied to. */
 .gofurs-menu {
   position: fixed;
   inset: auto;
-  top: 112px;
-  right: var(--gofurs-gap);
   min-width: 220px;
   max-width: calc(100vw - 2 * var(--gofurs-gap));
   margin: 0;
@@ -490,14 +502,30 @@ a:hover {
 
 @supports (position-area: block-end) {
   .gofurs-menu {
-    top: auto;
-    right: auto;
     margin-block-start: 6px;
     position-area: block-end span-inline-start;
     position-try-fallbacks:
       flip-inline,
       flip-block,
       flip-block flip-inline;
+  }
+}
+
+/* Where the browser cannot tie the two together, the page's script sets
+   the place (`menus.ts`). Until it has, the menu stands under the
+   header's right end. The header is one row less tall on a wide screen.
+   A browser that can tie them would count these distances from the
+   button, and open the menu far below it. */
+@supports not (position-area: block-end) {
+  .gofurs-menu {
+    top: 112px;
+    right: var(--gofurs-gap);
+  }
+
+  @media (width >= 760px) {
+    .gofurs-menu {
+      top: 68px;
+    }
   }
 }
 
@@ -578,13 +606,24 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
-/* ─── The Buy link, above the page's cards ─────────────────────────── */
+/* ─── Above the page's cards ───────────────────────────────────────── */
 
-.gofurs-buy-row {
+/* When the page read its figures, and at the other end of the row the
+   Buy button. On a narrow screen the line has a row of its own, and the
+   two buttons stand below it. */
+.gofurs-top-row {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+
+.gofurs-buy {
+  display: flex;
+  flex: none;
   gap: 8px;
   align-items: center;
-  justify-content: flex-end;
+  margin-inline-start: auto;
 }
 
 /* ─── An amount of the staked token, with the coin in front ───────── */
@@ -638,6 +677,13 @@ a:hover {
   min-width: 0;
 }
 
+/* Parts of a card that show and hide together, spaced as the card's own
+   parts are. */
+.gofurs-stack {
+  display: grid;
+  gap: var(--gofurs-gap);
+}
+
 .gofurs-card-head {
   display: flex;
   gap: 10px;
@@ -654,12 +700,18 @@ a:hover {
   min-width: 0;
 }
 
+/* A card's title with when its figures were read, and the button that
+   reads them again. On a narrow screen that stands below the title. */
+.gofurs-card-head-reading {
+  flex-wrap: wrap;
+}
+
 .gofurs-reading {
   display: flex;
+  flex: 1 0 100%;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 4px 8px;
   align-items: center;
-  justify-content: space-between;
 }
 
 .gofurs-status-line {
@@ -1151,6 +1203,7 @@ a:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  align-items: center;
 }
 
 .gofurs-actions:empty {
@@ -2299,16 +2352,31 @@ main.gofurs-document {
     flex: none;
   }
 
-  .gofurs-menu {
-    top: 68px;
-  }
-
   .gofurs-document [id] {
     scroll-margin-top: 84px;
   }
 
   .gofurs-main {
     padding: 20px;
+  }
+
+  /* A line too long for its row, as one that says what went wrong, goes
+     on below itself, and the buttons stay beside it. */
+  .gofurs-top-row,
+  .gofurs-reading,
+  .gofurs-card-head-reading {
+    flex-wrap: nowrap;
+  }
+
+  .gofurs-top-row > .gofurs-button,
+  .gofurs-reading > .gofurs-button {
+    flex: none;
+  }
+
+  /* To the right of the title and its circle-i, at the row's end. */
+  .gofurs-reading {
+    flex: 0 1 auto;
+    margin-inline-start: auto;
   }
 
   .gofurs-facts {
@@ -2325,16 +2393,12 @@ main.gofurs-document {
 }
 
 @media (width >= 1040px) {
-  .gofurs-main {
+  /* The stake form: what a person enters at the left, and at the right
+     what that stake would be, over the button that starts it. */
+  .gofurs-stake-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .gofurs-main > .gofurs-buy-row,
-  .gofurs-main > .gofurs-notices,
-  .gofurs-main > .gofurs-reading,
-  .gofurs-main > .gofurs-card-wide,
-  .gofurs-main > .gofurs-card:last-of-type {
-    grid-column: 1 / -1;
+    column-gap: 32px;
+    align-items: start;
   }
 
   .gofurs-charts {

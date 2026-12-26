@@ -25,7 +25,7 @@ import { soon } from "./helpers/rpc-fakes.ts";
 
 /** What an id the tracker does not know is answered with. */
 const FORGOTTEN =
-  "The app no longer remembers this transaction. It may have been restarted. The list under Your stakes shows what the network holds.";
+  "The app no longer remembers this transaction. It may have been restarted. The list under Your Stakes shows what the network holds.";
 
 /**
  * A page's request that stays open.

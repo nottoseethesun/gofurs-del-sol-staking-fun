@@ -125,7 +125,7 @@ function idsOf(file: string): Set<string> {
  * Finds the menu a button of the header opens.
  *
  * @param markup - The app's page.
- * @param label - What the button says.
+ * @param label - The button's name.
  * @returns The menu the button names.
  */
 function menuOf(markup: Markup, label: string): MarkupElement {
@@ -133,7 +133,7 @@ function menuOf(markup: Markup, label: string): MarkupElement {
     (element) =>
       element.name === "button" &&
       element.attributes.has("commandfor") &&
-      textOf(element) === label,
+      element.attributes.get("aria-label") === label,
   );
   assert.ok(button, `the page has no button "${label}" that opens a menu`);
   const [menu] = withId(markup, button.attributes.get("commandfor") ?? "");

@@ -91,7 +91,7 @@ export interface FlowBench {
   readonly connect: (wallet: string | null) => void;
   /** What the handling told the rest of the page, in order. */
   readonly told: ReadonlyArray<string>;
-  /** What the card "Your transaction" was last given to draw. */
+  /** What the card "Your Transaction" was last given to draw. */
   readonly card: () => {
     readonly view: TxView | null;
     readonly local: TxLocal;

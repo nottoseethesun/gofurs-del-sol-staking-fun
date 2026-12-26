@@ -132,10 +132,13 @@ stylesheet, and TypeScript modules with no framework. `main.ts` is the
 page's entry. The build bundles it, with everything it imports, into one
 script.
 
-The page shows five cards: "Your stakes", "Your transaction", "Stake
-GOFURS", "The staking pool" and "Stats". Its header has three menus:
-Help, Settings and the connected wallet's. Under Settings a person sets
-the providers of the chain's past and how often prices are updated, and
+The page shows five cards, one below the other: "Your Stakes", "Stake
+Gofurs del Sol", "Your Transaction", "The Staking Pool" and "Stats". Its
+header has three menus: Help, behind a question mark, Settings, behind a
+gear, and the connected wallet's. The color wheel and the app's name in
+the header return the page to its own address and to the top, and load
+nothing again. Under Settings a person sets the
+providers of the chain's past and how often prices are updated, and
 clears what they set. Under Help they find the User Manual, a check for a
 newer version, and what the app is. The page opens behind its
 Disclosure. Until the person acknowledges it, the page reads nothing
@@ -247,7 +250,7 @@ the client's settings into it
 Three parts of the page are each written once, in the Disclosure and the
 User Manual, and the build copies them into the app's page: the
 Disclosure's text, the manual's help topics, and the manual's accuracy
-notice, "A best effort, not an audit". Last, it fetches the coin's logo
+notice, "A Best Effort, Not an Audit". Last, it fetches the coin's logo
 and saves it beside the page. A logo that cannot be fetched does not fail
 the build.
 [The Build and the Package](engineering.md#the-build-and-the-package)
@@ -272,7 +275,7 @@ code. [docs/blockchain-contract-info.md](blockchain-contract-info.md)
 explains the program, its accounts and its license. How far to rely on
 this project's account of staking is said once, in the User Manual's
 notice,
-[A best effort, not an audit](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#accuracy).
+[A Best Effort, Not an Audit](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#accuracy).
 
 ## One Server, Any Number of Clients
 
@@ -676,7 +679,7 @@ A claim and an unstake take the same path from step 2 on, with
     that wallet and of the pool, so the page's next read comes from the
     chain.
 12. **The news.** The page waits on `/api/tx/{id}`, and each overview
-    carries the transaction too. The card "Your transaction" shows five
+    carries the transaction too. The card "Your Transaction" shows five
     steps: Prepared, Signed, Sent, Confirmed, Final
     (`app/staking/ui/tx-panel.ts`).
 
@@ -746,7 +749,7 @@ that it holds. Of the chain, one thing outlasts a run:
 the copy of the final past in the browser's local storage
 ([The Kept Past](#the-kept-past)), which only spares a read. The chain is
 the truth: a transaction on its way when the app stops still lands or
-expires on the chain, and after a restart the list under "Your stakes"
+expires on the chain, and after a restart the list under "Your Stakes"
 shows what the network holds. And the server is the page's source of
 truth: the page shows what the server says, and after each action it reads
 the state back from the server.

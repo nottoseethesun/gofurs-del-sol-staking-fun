@@ -4,7 +4,7 @@
  *
  * The file is read back as RFC 5545 says (`helpers/staking-calendar.ts`).
  * What it must hold is what the User Manual promises under "Calendar
- * files of your unlock dates": one entry for each stake at the moment
+ * Files of Your Unlock Dates": one entry for each stake at the moment
  * it unlocks, in UTC, lasting as long as the settings say, with a
  * reminder before it as an alarm. The note each entry carries has its
  * own tests, in `staking-calendar-note.test.ts`.

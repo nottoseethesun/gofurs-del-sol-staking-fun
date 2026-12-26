@@ -236,7 +236,7 @@ describe("tableOf, of the pool", () => {
     const table = tableFor();
     assert.equal(
       table.caption,
-      "The pool's open stakes over time, at the start of each month in " +
+      "The Pool's Open Stakes Over Time, at the start of each month in " +
         "UTC, and today. Values in US dollars are at today's prices",
     );
     assert.deepEqual(table.columns, [

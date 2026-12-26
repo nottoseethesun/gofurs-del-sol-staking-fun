@@ -1,6 +1,6 @@
 /**
  * One of the wallet's open stakes, as a row of the card "Your
- * stakes": what was staked, for how long, when, what it may claim,
+ * Stakes": what was staked, for how long, when, what it may claim,
  * and its two actions.
  *
  * A row is made once for a stake, from the page's own template, and

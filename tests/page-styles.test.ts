@@ -144,6 +144,42 @@ describe("the pages' stylesheet", () => {
   });
 });
 
+describe("a menu's place", () => {
+  /** What a browser that cannot tie a menu to its button goes by. */
+  const WITHOUT_TIES = "@supports not (position-area: block-end)";
+
+  /** The properties that would move a menu away from its button. */
+  const MOVES = /^(?:top|right|bottom|left|inset.*)$/;
+
+  /**
+   * Lists the declarations that move a menu.
+   *
+   * @returns Each one.
+   */
+  const moves = (): Array<Placed> =>
+    declarations().filter(
+      ({ property, within }) =>
+        MOVES.test(property) && within.at(-1) === ".gofurs-menu",
+    );
+
+  test("is right below its button: the stylesheet moves it nowhere else", () => {
+    const elsewhere = moves()
+      .filter(({ within, property, value }) => {
+        const isReset = property === "inset" && value === "auto";
+        return !isReset && !within.includes(WITHOUT_TIES);
+      })
+      .map((moved) => `${where(moved)} ${moved.property}: ${moved.value}`);
+    assert.deepEqual(elsewhere, []);
+  });
+
+  test("is written out for a browser that cannot tie a menu to its button", () => {
+    const written = moves()
+      .filter(({ within }) => within.includes(WITHOUT_TIES))
+      .map(({ property }) => property);
+    assert.ok(written.includes("top"), `only ${written.join(", ")}`);
+  });
+});
+
 describe("the pages' one theme", () => {
   test("is dark, and the stylesheet says so", () => {
     const schemes = declarations()

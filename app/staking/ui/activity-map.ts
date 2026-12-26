@@ -71,7 +71,7 @@ export interface ActivityMap {
 }
 
 /** The figure's title. */
-const TITLE = "Staking activity map";
+const TITLE = "Staking Activity Map";
 
 /** The key of the help topic the figure's circled "i" opens. */
 const HELP_KEY = "chart-activity";

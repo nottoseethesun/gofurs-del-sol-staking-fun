@@ -136,7 +136,7 @@ const PREPARING = "A transaction is being prepared.";
 
 /** What holds an action while a transaction is being sent. */
 const ON_ITS_WAY =
-  "A transaction is on its way. Its progress is under Your transaction.";
+  "A transaction is on its way. Its progress is under Your Transaction.";
 
 /** What the page says when the app forgot the transaction. */
 const FORGOTTEN =
@@ -162,7 +162,7 @@ const DECLINED =
 const NOT_HANDED =
   "The signed transaction could not be handed to the app, which is not " +
   "answering. It is kept on this page: once the app runs, press the " +
-  "button under Your transaction to hand it over. Nothing is signed twice.";
+  "button under Your Transaction to hand it over. Nothing is signed twice.";
 
 /**
  * Waits, unless the signal ends the wait first.

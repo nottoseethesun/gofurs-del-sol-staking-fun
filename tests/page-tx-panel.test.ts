@@ -1,5 +1,5 @@
 /**
- * Tests of what the card "Your transaction" works out before it draws
+ * Tests of what the card "Your Transaction" works out before it draws
  * (`app/staking/ui/tx-panel.ts`): how far a transaction has got, as
  * the state of each of its five steps, and what it does, in a line.
  *

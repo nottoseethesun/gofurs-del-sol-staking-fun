@@ -98,7 +98,7 @@ interface Line {
 const HELP_KEY = "staker-list";
 
 /** The list's title while it lists no one. */
-const TITLE = "The largest stakers, by share of the pool";
+const TITLE = "The Largest Stakers, by Share of the Pool";
 
 /** What stands in the list's place when the pool has no staker. */
 const NO_STAKES = "No stakes are open.";
@@ -116,15 +116,15 @@ const PLACES = 2;
  * Writes the list's title.
  *
  * @param listed - How many stakers are listed.
- * @returns Such as `The 100 largest stakers, by share of the pool`.
+ * @returns Such as `The 100 Largest Stakers, by Share of the Pool`.
  */
 function titleOf(listed: number): string {
   if (listed === 0) {
     return TITLE;
   }
   return listed === 1
-    ? "The largest staker, by share of the pool"
-    : `The ${countText(listed)} largest stakers, by share of the pool`;
+    ? "The Largest Staker, by Share of the Pool"
+    : `The ${countText(listed)} Largest Stakers, by Share of the Pool`;
 }
 
 /**

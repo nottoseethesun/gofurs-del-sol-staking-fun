@@ -136,8 +136,8 @@ export function createActions(deps: ActionsDeps): Actions {
     const go = await deps.confirm({
       title:
         kind === "claim"
-          ? `Claim the rewards of stake ${number}`
-          : `Unstake stake ${number}`,
+          ? `Claim the Rewards of Stake ${number}`
+          : `Unstake Stake ${number}`,
       facts: note === null ? facts : [...facts, note],
       warning: kind === "claim" ? null : early ? `${EARLY} ${ENDS}` : ENDS,
     });
@@ -158,7 +158,7 @@ export function createActions(deps: ActionsDeps): Actions {
     const { preview } = request;
     const nonce = read.wallet.freeNonce;
     const go = await deps.confirm({
-      title: "Confirm your stake",
+      title: "Confirm Your Stake",
       facts: [
         {
           label: "You stake",

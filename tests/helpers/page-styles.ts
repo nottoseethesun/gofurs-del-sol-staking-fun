@@ -27,6 +27,8 @@ export interface StyleDeclaration {
   readonly value: string;
   /** The line it begins on, counted from 1. */
   readonly line: number;
+  /** What it stands within: each prelude's text, the outermost first. */
+  readonly within: ReadonlyArray<string>;
 }
 
 /** A stylesheet, as read. */
@@ -74,6 +76,7 @@ export function readStyles(css: string): Styles {
   const text = readable(css);
   const preludes: Array<StylePrelude> = [];
   const declarations: Array<StyleDeclaration> = [];
+  const open: Array<string> = [];
   let start = 0;
   let line = 1;
   let startLine = 1;
@@ -91,6 +94,7 @@ export function readStyles(css: string): Styles {
         property: written.slice(0, colon).trim(),
         value: written.slice(colon + 1).trim(),
         line: startLine,
+        within: [...open],
       });
     }
   };
@@ -112,10 +116,14 @@ export function readStyles(css: string): Styles {
       depth -= 1;
     } else if (char === "{" && depth === 0) {
       preludes.push({ text: piece(at), line: startLine });
+      open.push(piece(at));
       restart(at);
     } else if ((char === ";" || char === "}") && depth === 0) {
       declare(at);
       restart(at);
+      if (char === "}") {
+        open.pop();
+      }
     }
   }
   return { preludes, declarations };

@@ -162,7 +162,7 @@ const NO_HOLDERS = "No wallet holds the token.";
 
 /** The map of all a wallet's tokens. */
 const HOLDINGS: MapSpec = {
-  title: "The largest holders, by all their tokens",
+  title: "The Largest Holders, by All Their Tokens",
   note:
     "One square for each wallet, the largest first, row by row. A " +
     "lighter square holds a larger share of the circulating supply.",
@@ -189,7 +189,7 @@ const HOLDINGS: MapSpec = {
 
 /** The map of a wallet's share of the staking pool. */
 const POOL: MapSpec = {
-  title: "The same wallets, by their share of the staking pool",
+  title: "The Same Wallets, by Their Share of the Staking Pool",
   note:
     "The same squares in the same places. A lighter square has a " +
     "larger share of the staking pool, and a dim one has no stake.",
@@ -273,7 +273,7 @@ function titleOf(heat: HeatmapView): string {
   const count = countText(heat.cells.length);
   return heat.cells.length === 1
     ? "The largest holder, by all its tokens"
-    : `The ${count} largest holders, by all their tokens`;
+    : `The ${count} Largest Holders, by All Their Tokens`;
 }
 
 /**
