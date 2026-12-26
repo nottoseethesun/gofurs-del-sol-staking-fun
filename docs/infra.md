@@ -289,6 +289,10 @@ each a file in `.github/workflows/`:
   <https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/disclosure.html>.
   A running app serves the same two pages itself, so it does not need
   the site.
+- **The Sponsor button** on the project's page leads to the README's
+  [Donations](../README.md#donations), which shows the project's address on
+  Solana. `.github/FUNDING.yml` holds that link, since GitHub takes the
+  addresses of web pages there, and no address of a wallet.
 - **npm** holds the released package, `gofurs-del-sol-staking-fun`.
 
 [docs/claude/CLAUDE-CI.md](claude/CLAUDE-CI.md) describes the gate and

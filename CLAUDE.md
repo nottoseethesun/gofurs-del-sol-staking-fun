@@ -139,6 +139,7 @@ gofurs-del-sol-staking-fun/
 ├── .secretlintrc.json            # secretlint's recommended preset
 ├── .githooks/pre-push            # Refuses a push to main, then runs the gate
 ├── .github/
+│   ├── FUNDING.yml               # The Sponsor button on GitHub, which leads to the README's Donations
 │   ├── workflows/                # ci.yml, security-audit.yml, pages.yml, publish.yml
 │   └── actions/install-workflow-linters/   # zizmor and actionlint for a CI runner
 ├── README.md                     # Overview, prerequisites, install, run, configure, develop
@@ -278,7 +279,7 @@ do, not the internals of third-party tools it runs.
 - **The accuracy notice is written once.** The User Manual's "A Best Effort, Not an Audit" (`#accuracy`) says that the app's account of how staking works, and the figures it shows, are a best effort, have not been audited, and cannot be guaranteed. Every description of the mechanics or the dynamics of staking refers to it by a link, and never repeats it: the manual's Staking Mechanics and Fees and Costs, its Frequently Asked Questions, and each help topic that states a rule of staking. A new such description gets the link in the same change. The circle-i of the page's Stats section shows the notice itself, and still without a second copy: the manual marks the notice as the region `accuracy-notice`, the build copies it into the page, and a help topic marks the place for it with `data-notice`
 - **The fees, said one way everywhere:** the only fees are those of the blockchain and of the on-chain staking program, and this front-end charges none. The Frequently Asked Questions' group on fees opens with that entry
 - An X handle is written in backticks, never as a bare `@name`. The third-party staking site and the staking token's metadata host are never linked
-- No real person's wallet address goes into the repository, with one exception by the owner's order: the address for donations, in `config/defaults/donation.json`, and in the fixture that a test holds it to. A test's real chain data lives in `tests/fixtures/*.json`, and is the pool's own. Test code makes its addresses up (`tests/helpers/addresses.ts`)
+- No real person's wallet address goes into the repository, with one exception by the owner's order: the address for donations. It is in `config/defaults/donation.json`, in the README's "Donations", where GitHub's Sponsor button leads (`.github/FUNDING.yml`), and in the fixture that a test holds both to. A test's real chain data lives in `tests/fixtures/*.json`, and is the pool's own. Test code makes its addresses up (`tests/helpers/addresses.ts`)
 
 ### Git and Releases
 

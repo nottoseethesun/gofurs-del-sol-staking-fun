@@ -1,11 +1,14 @@
 /**
  * Tests of how a person supports the project, and writes to it: the
- * Help menu's Donate and Feedback (`app/staking/ui/index.html`).
+ * Help menu's Donate and Feedback (`app/staking/ui/index.html`), and
+ * GitHub's Sponsor button (`.github/FUNDING.yml`), which leads to the
+ * README's Donations.
  *
  * The address that Donate shows is a setting,
- * `config/defaults/donation.json`. A gift sent to a wrong address cannot
- * be called back. So `tests/fixtures/donation-address.json` holds the
- * project's own a second time, and a change of one alone fails here.
+ * `config/defaults/donation.json`, and the README has it written in. A
+ * gift sent to a wrong address cannot be called back. So
+ * `tests/fixtures/donation-address.json` holds the project's own once
+ * more, and a change of one alone fails here.
  *
  * The page is read as text. No browser is used.
  *
@@ -18,7 +21,8 @@ import { loadDonationAddress } from "../lib/config/feature-settings.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { onlyFile, refusalOf } from "./helpers/base-config-refusal.ts";
 import { overriding, shipped } from "./helpers/config.ts";
-import { docsText } from "./helpers/docs-files.ts";
+import { docsRepositoryAddress, docsText } from "./helpers/docs-files.ts";
+import { docsHeadings, docsSection } from "./helpers/docs-markdown.ts";
 import {
   descendantsOf,
   readMarkup,
@@ -130,6 +134,44 @@ describe("Donate", () => {
     const said = byId("gofurs-donate-copied");
     assert.equal(said.attributes.get("role"), "status");
     assert.equal(textOf(said), "");
+  });
+});
+
+describe("GitHub's Sponsor button", () => {
+  /** The README's anchor that the button leads to. */
+  const ANCHOR = "donations";
+
+  /**
+   * Takes the README's section that the button leads to.
+   *
+   * @returns Its text.
+   */
+  const section = (): string => {
+    const readme = docsText("README.md");
+    const heading = docsHeadings(readme).find((one) => one.anchor === ANCHOR);
+    assert.ok(heading, `the README has no section "#${ANCHOR}"`);
+    return docsSection(readme, heading);
+  };
+
+  test("leads to the README's Donations, and nowhere else", () => {
+    const said = docsText(".github/FUNDING.yml")
+      .split("\n")
+      .filter((line) => line !== "" && !line.startsWith("#"));
+    const link = `${docsRepositoryAddress()}#${ANCHOR}`;
+    assert.deepEqual(said, ["custom:", `  - "${link}"`]);
+  });
+
+  test("shows the project's own address there, character by character, and no other", () => {
+    assert.deepEqual(section().match(/[1-9A-HJ-NP-Za-km-z]{32,}/g), [
+      PROJECTS_OWN,
+    ]);
+  });
+
+  test("says there what the app's own dialog says: a donor must not expect any result", () => {
+    assert.match(
+      section().replaceAll("\n", " "),
+      /Donors must not have any expectation of any result\./,
+    );
   });
 });
 

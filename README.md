@@ -99,6 +99,7 @@ There are two ways to have it:
   - [No Icon on the Desktop](#no-icon-on-the-desktop)
 - [User Manual](#user-manual)
 - [How It Works](#how-it-works)
+- [Donations](#donations)
 - [Develop](#develop)
   - [The Gate](#the-gate)
   - [The Install Test](#the-install-test)
@@ -716,6 +717,26 @@ The programs behind the pool have a document of their own:
 [The Blockchain Contracts](docs/blockchain-contract-info.md). It gives
 every address, teaches how stakes, weights and rewards work on the
 chain, and says who controls what.
+
+## Donations
+
+If you want to support the project, you can send a gift from your own
+wallet: Solana (`$SOL`), or the Solana token of your choice. This is the
+project's address, on the Solana network:
+
+```text
+HEbWubMmhSNNSGRB8MJLTo81MDztN3BtsmFq2XrZ4iaK
+```
+
+A donation is entirely optional. It is a gift, and no stake: it earns
+nothing, and cannot be called back. Donors must not have any expectation of
+any result. Compare the address in your wallet with this one before you
+approve, since malware on a computer can change what was copied.
+
+The app shows the same address, under **Help**, then **Donate**. Whoever
+hosts the app for others can set another one there.
+
+Thank you for your generosity!
 
 ## Develop
 
