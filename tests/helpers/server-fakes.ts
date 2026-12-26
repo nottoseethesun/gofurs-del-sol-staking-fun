@@ -154,11 +154,13 @@ export function sampleInfo(): AppInfo {
 /**
  * What a person set, as their browser sends it along.
  *
- * @returns A pick for the prices, and a list of their own.
+ * @returns A pick for the prices, an order of the rpc endpoints, and a
+ *   list of providers of their own.
  */
 export function sampleOwnSettings(): OwnSettings {
   return {
     usdPriceMinutes: 45,
+    rpcOrder: ["second", "first"],
     historyProviders: [
       { name: "rpc.mine.example", url: "https://rpc.mine.example/" },
       { name: "The Keyed One", key: "a-made-up-key" },
@@ -431,21 +433,21 @@ function fakeService(
       note("overview", withOwn([wallet, fresh], set));
       return answers.overview(wallet, fresh, set);
     },
-    preview: (wallet, amount, lockupSeconds) => {
-      note("preview", [wallet, amount, lockupSeconds]);
-      return answers.preview(wallet, amount, lockupSeconds);
+    preview: (wallet, amount, lockupSeconds, set) => {
+      note("preview", withOwn([wallet, amount, lockupSeconds], set));
+      return answers.preview(wallet, amount, lockupSeconds, set);
     },
-    prepareStake: (ask, gaveUp) => {
-      note("prepareStake", [ask, gaveUp]);
-      return answers.prepareStake(ask, gaveUp);
+    prepareStake: (ask, gaveUp, set) => {
+      note("prepareStake", withOwn([ask, gaveUp], set));
+      return answers.prepareStake(ask, gaveUp, set);
     },
-    prepareClaim: (ask, gaveUp) => {
-      note("prepareClaim", [ask, gaveUp]);
-      return answers.prepareClaim(ask, gaveUp);
+    prepareClaim: (ask, gaveUp, set) => {
+      note("prepareClaim", withOwn([ask, gaveUp], set));
+      return answers.prepareClaim(ask, gaveUp, set);
     },
-    prepareUnstake: (ask, gaveUp) => {
-      note("prepareUnstake", [ask, gaveUp]);
-      return answers.prepareUnstake(ask, gaveUp);
+    prepareUnstake: (ask, gaveUp, set) => {
+      note("prepareUnstake", withOwn([ask, gaveUp], set));
+      return answers.prepareUnstake(ask, gaveUp, set);
     },
     stats: (wallet, fresh, set) => {
       note("stats", withOwn([wallet, fresh], set));
@@ -503,9 +505,9 @@ function fakeTracker(
   };
   return {
     ...answers,
-    signed: (id, bytes) => {
-      note("signed", [id, bytes]);
-      return answers.signed(id, bytes);
+    signed: (id, bytes, order) => {
+      note("signed", order === undefined ? [id, bytes] : [id, bytes, order]);
+      return answers.signed(id, bytes, order);
     },
     declined: (id) => {
       note("declined", [id]);

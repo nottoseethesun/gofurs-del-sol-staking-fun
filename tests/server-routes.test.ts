@@ -21,7 +21,6 @@ import { apiRoutes } from "../app/staking/server/routes.ts";
 import { settingsRoutes } from "../app/staking/server/settings-routes.ts";
 import type { Handler } from "../lib/http/node-adapter.ts";
 import { createPageHandler } from "../lib/http/page-handler.ts";
-import { rpcRoutes } from "../lib/http/rpc-routes.ts";
 import { API_PATHS, txPath } from "../lib/staking/api-paths.ts";
 import { UserError } from "../lib/user-error.ts";
 import { noLog } from "./helpers/base-log.ts";
@@ -36,7 +35,6 @@ import {
   apiWorld,
   sampleInfo,
   sampleOwnSettings,
-  sampleRpcStatus,
   sampleWallet,
   type ApiWorld,
 } from "./helpers/server-fakes.ts";
@@ -106,7 +104,7 @@ function asTheClientAsks(
     historyProgress: pageChange(API_PATHS.historyProgress, { wallet }),
     handKept: pageChange(API_PATHS.handKept, { wallet }),
     takeKept: pageChange(API_PATHS.takeKept, { wallet }),
-    rpc: pageRead(API_PATHS.rpc),
+    rpc: pageChange(API_PATHS.rpc, {}),
     providers: pageChange(API_PATHS.providers, {}),
     addProvider: pageChange(API_PATHS.addProvider, {
       address: "https://rpc.mine.example",
@@ -115,15 +113,15 @@ function asTheClientAsks(
       name: "The Keyed One",
       key: "a-made-up-key",
     }),
-    firstProvider: pageChange(API_PATHS.firstProvider, { name: "One" }),
+    orderProviders: pageChange(API_PATHS.orderProviders, { names: ["One"] }),
     removeProvider: pageChange(API_PATHS.removeProvider, { name: "One" }),
     updates: pageRead(API_PATHS.updates),
   };
 }
 
 /**
- * Puts the API's routes, the rpc route and the routes of the history
- * providers behind one handler, as the app does.
+ * Puts the API's routes and those of the Settings menu behind one
+ * handler, as the app does.
  *
  * @param world - The fakes the API's routes reach.
  * @returns The handler.
@@ -135,11 +133,7 @@ function wholeApi(world: ApiWorld): Handler {
     read: async () => {
       throw new Error("no page file is served here");
     },
-    routes: [
-      ...apiRoutes(world.deps),
-      ...rpcRoutes({ status: sampleRpcStatus }),
-      ...settingsRoutes(settingsWorld().deps),
-    ],
+    routes: [...apiRoutes(world.deps), ...settingsRoutes(settingsWorld().deps)],
     log: noLog(),
   });
 }

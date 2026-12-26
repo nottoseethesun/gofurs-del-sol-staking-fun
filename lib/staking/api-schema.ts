@@ -32,6 +32,7 @@ import {
   CALENDAR_FORMATS,
   type AddProviderBody,
   type CalendarBody,
+  type EndpointsBody,
   type HandKeptBody,
   type HistoryBody,
   type OverviewBody,
@@ -39,7 +40,7 @@ import {
   type ProgressBody,
   type ProviderBody,
   type ProviderKeyBody,
-  type ProvidersBody,
+  type ProviderOrderBody,
   type SignedBody,
   type StakeActionBody,
   type StakeBody,
@@ -72,11 +73,22 @@ const NONCE = { type: "integer", minimum: 0, maximum: 10_000 } as const;
 /** Whether a read is to be made anew. */
 const FRESH = { type: "boolean", nullable: true } as const;
 
-/** A provider's name: a file's, or a host with a port and a number. */
-const PROVIDER_NAME = {
+/**
+ * The name of an rpc endpoint or a provider: a file's, or a host with a
+ * port and a number.
+ */
+const ENDPOINT_NAME = {
   type: "string",
   minLength: 1,
   maxLength: LONGEST_NAME,
+} as const;
+
+/** The names of a list's endpoints, in an order. */
+const ORDER = {
+  type: "array",
+  maxItems: MAX_ENDPOINTS,
+  items: ENDPOINT_NAME,
+  uniqueItems: true,
 } as const;
 
 /**
@@ -99,13 +111,14 @@ const OWN_SCHEMA: SchemaObject = {
   type: "object",
   properties: {
     usdPriceMinutes: { type: "integer", minimum: 1, maximum: MOST_MINUTES },
+    rpcOrder: ORDER,
     historyProviders: {
       type: "array",
       maxItems: MAX_ENDPOINTS,
       items: {
         type: "object",
         properties: {
-          name: PROVIDER_NAME,
+          name: ENDPOINT_NAME,
           url: {
             type: "string",
             maxLength: LONGEST_ADDRESS,
@@ -186,6 +199,7 @@ const PREVIEW_SCHEMA: JSONSchemaType<PreviewBody> = {
     wallet: { ...WALLET, nullable: true },
     amount: AMOUNT,
     lockupSeconds: LOCKUP,
+    own: OWN,
   },
   required: ["amount", "lockupSeconds"],
   additionalProperties: false,
@@ -199,6 +213,7 @@ const STAKE_SCHEMA: JSONSchemaType<StakeBody> = {
     amount: AMOUNT,
     lockupSeconds: LOCKUP,
     nonce: NONCE,
+    own: OWN,
   },
   required: ["wallet", "amount", "lockupSeconds", "nonce"],
   additionalProperties: false,
@@ -211,6 +226,7 @@ const ACTION_SCHEMA: JSONSchemaType<StakeActionBody> = {
     wallet: WALLET,
     nonce: NONCE,
     unwrap: { type: "boolean" },
+    own: OWN,
   },
   required: ["wallet", "nonce", "unwrap"],
   additionalProperties: false,
@@ -226,6 +242,7 @@ const SIGNED_SCHEMA: JSONSchemaType<SignedBody> = {
       maxLength: 1_700,
       pattern: "^[A-Za-z0-9+/]+={0,2}$",
     },
+    own: OWN,
   },
   required: ["transaction"],
   additionalProperties: false,
@@ -257,8 +274,8 @@ const TAKE_KEPT_SCHEMA: JSONSchemaType<TakeKeptBody> = {
   additionalProperties: false,
 };
 
-/** The schema of a read of how the providers of the chain's past stand. */
-const PROVIDERS_SCHEMA: JSONSchemaType<ProvidersBody> = {
+/** The schema of a read of how the endpoints of a list stand. */
+const ENDPOINTS_SCHEMA: JSONSchemaType<EndpointsBody> = {
   type: "object",
   properties: { own: OWN },
   required: [],
@@ -276,15 +293,23 @@ const ADD_PROVIDER_SCHEMA: JSONSchemaType<AddProviderBody> = {
 /** The schema of the person's key to a provider. */
 const PROVIDER_KEY_SCHEMA: JSONSchemaType<ProviderKeyBody> = {
   type: "object",
-  properties: { name: PROVIDER_NAME, key: TYPED, own: OWN },
+  properties: { name: ENDPOINT_NAME, key: TYPED, own: OWN },
   required: ["name", "key"],
+  additionalProperties: false,
+};
+
+/** The schema of another order of the providers. */
+const PROVIDER_ORDER_SCHEMA: JSONSchemaType<ProviderOrderBody> = {
+  type: "object",
+  properties: { names: ORDER, own: OWN },
+  required: ["names"],
   additionalProperties: false,
 };
 
 /** The schema of a provider in the list. */
 const PROVIDER_SCHEMA: JSONSchemaType<ProviderBody> = {
   type: "object",
-  properties: { name: PROVIDER_NAME, own: OWN },
+  properties: { name: ENDPOINT_NAME, own: OWN },
   required: ["name"],
   additionalProperties: false,
 };
@@ -313,12 +338,14 @@ export interface ApiBodies {
   readonly handKept: (body: unknown) => HandKeptBody;
   /** A question for what is worth keeping of it. */
   readonly takeKept: (body: unknown) => TakeKeptBody;
-  /** A read of how the providers of the chain's past stand. */
-  readonly providers: (body: unknown) => ProvidersBody;
+  /** A read of how the endpoints of a list stand. */
+  readonly endpoints: (body: unknown) => EndpointsBody;
   /** A provider of the chain's past to add. */
   readonly addProvider: (body: unknown) => AddProviderBody;
   /** The person's key to a provider. */
   readonly providerKey: (body: unknown) => ProviderKeyBody;
+  /** Another order of the providers. */
+  readonly providerOrder: (body: unknown) => ProviderOrderBody;
   /** A provider in the list. */
   readonly provider: (body: unknown) => ProviderBody;
 }
@@ -349,9 +376,10 @@ export function apiBodies(): ApiBodies {
     signed: checker(ajv.compile(SIGNED_SCHEMA)),
     handKept: checker(ajv.compile(HAND_KEPT_SCHEMA)),
     takeKept: checker(ajv.compile(TAKE_KEPT_SCHEMA)),
-    providers: checker(ajv.compile(PROVIDERS_SCHEMA)),
+    endpoints: checker(ajv.compile(ENDPOINTS_SCHEMA)),
     addProvider: checker(ajv.compile(ADD_PROVIDER_SCHEMA)),
     providerKey: checker(ajv.compile(PROVIDER_KEY_SCHEMA)),
+    providerOrder: checker(ajv.compile(PROVIDER_ORDER_SCHEMA)),
     provider: checker(ajv.compile(PROVIDER_SCHEMA)),
   };
 }

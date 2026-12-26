@@ -147,6 +147,28 @@ export const HOLDS: Readonly<Record<string, string>> = {
   stopNeedsDeletion:
     "a page stops storing only when the history was deleted while the page " +
     "was open",
+  otherTabStays:
+    "a changed list of history providers is stored only over the list it " +
+    "was made from",
+  clearedIsGone:
+    "once every tab has heard that the settings were cleared, no change " +
+    "asked for before is stored",
+  laterMoveHolds: "of two moves of a row, the later one holds",
+  failedGoesBack: "a row whose move failed goes back",
+  changeAnswered:
+    "each change of the list is made or refused with a word, but for a " +
+    "move that a newer one replaces",
+  drawnAsSet:
+    "a page draws how the rpc services stand in the order that its own " +
+    "person set last",
+  stopReachesAll:
+    "the app's stop ends whatever goes on through any order or list",
+  preparedIsKnown:
+    "a signed transaction is checked by an endpoint that knows the block " +
+    "it was prepared from",
+  readSinceLanding:
+    "no read made after a transaction settled shows the chain from before " +
+    "it, in any order",
   holdOnlyAllDown:
     "every rpc request is held only while no endpoint has passed its " +
     "latest check",
@@ -262,6 +284,41 @@ export const RACES: Readonly<Record<string, string>> = {
     "A page stopped storing though nothing had been deleted since it was " +
     "opened. The stop must end with the page, and an empty storage counts " +
     "as a deletion only to a page that had found something there.",
+  otherTabStays:
+    "A changed list of history providers was stored over one that another " +
+    "tab had set meanwhile. The list set must be compared, in the step " +
+    "that writes, with the one the change was made from.",
+  clearedIsGone:
+    "Every tab had heard that the settings were cleared, and a change " +
+    "asked for before was stored. A clearing must turn down each change " +
+    "under way, and a tab must remove a write that crossed it.",
+  laterMoveHolds:
+    "A row was moved twice, and the later move was turned down for the " +
+    "earlier. The answer to a move that a newer one replaced must store " +
+    "nothing.",
+  failedGoesBack:
+    "A row stayed where it was put though its move had failed. It must go " +
+    "back in the step that says so.",
+  changeAnswered:
+    "A change of the list was dropped without a word. A read must not take " +
+    "its place, only one change may wait for a move, and it is made " +
+    "however the move ends.",
+  drawnAsSet:
+    "A page drew an order that its person had not set, or had set before. " +
+    "The server must go by what each request brings, and the page ask " +
+    "again in the step that changes the order.",
+  stopReachesAll:
+    "Work went on after the app's stop. An order in use must be kept, a " +
+    "list that is let go must end its reads, and one opened after the stop " +
+    "must be told of it.",
+  preparedIsKnown:
+    "A signed transaction was checked by an endpoint behind the one it was " +
+    "prepared through, which finds it expired. A signature must bind the " +
+    "check to the newest slot seen.",
+  readSinceLanding:
+    "A read made after a transaction settled showed the chain from before " +
+    "it. As it settles, the slot it landed in must bind the reads of every " +
+    "order.",
   holdOnlyAllDown:
     "Every rpc request was held while an endpoint was known to answer. " +
     "A move and the return to the first endpoint must never overlap: " +

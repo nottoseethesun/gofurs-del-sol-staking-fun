@@ -1,11 +1,13 @@
 /**
- * Test helper: the routes of the providers of the chain's past
- * (`app/staking/server/settings-routes.ts`), over fakes.
+ * Test helper: the routes of the rpc endpoints, and of the providers of
+ * the chain's past (`app/staking/server/settings-routes.ts`), over
+ * fakes.
  *
- * The routes read a request, with the person's own list in it, ask what
- * makes the changes of a list, and answer in JSON. So a test of them
- * needs no provider: a fake notes each call and answers with a view of a
- * test's own. A test may replace any method, as with one that refuses.
+ * The routes read a request, with the person's own order or list in it,
+ * ask what tells how each stands or makes the changes of a list, and
+ * answer in JSON. So a test of them needs no endpoint: a fake notes each
+ * call and answers with a view of a test's own. A test may replace any
+ * method, as with one that refuses.
  *
  * Every name and address here is made up.
  *
@@ -25,12 +27,14 @@ import type {
 import { apiBodies } from "../../lib/staking/api-schema.ts";
 import { logInto } from "./base-log.ts";
 import { LISTEN } from "./http-requests.ts";
-import type { Call } from "./server-fakes.ts";
+import { sampleRpcStatus, type Call } from "./server-fakes.ts";
 
 /** What a test may set of the routes' surroundings. */
 export interface SettingsWorldOptions {
   /** Methods of the providers' list, in place of the fake's own. */
   readonly providers?: Partial<SettingsRouteDeps["providers"]>;
+  /** How the endpoints stand, in place of the sample status. */
+  readonly status?: SettingsRouteDeps["orders"]["status"];
 }
 
 /** The settings routes over fakes, and what a test hears from them. */
@@ -120,11 +124,18 @@ export function settingsWorld(
     view: sampleProviders,
     add: async () => sampleChange(),
     setKey: async () => sampleChange(),
-    useFirst: async () => sampleChange(),
+    setOrder: async () => sampleChange(),
     remove: async () => sampleChange(),
     ...options.providers,
   };
+  const status = options.status ?? (async () => sampleRpcStatus());
   const deps: SettingsRouteDeps = {
+    orders: {
+      status: async (order) => {
+        note("status", [order]);
+        return status(order);
+      },
+    },
     providers: {
       view: (own) => {
         note("view", [own]);
@@ -138,9 +149,9 @@ export function settingsWorld(
         note("setKey", [own, name, key]);
         return providers.setKey(own, name, key);
       },
-      useFirst: (own, name) => {
-        note("useFirst", [own, name]);
-        return providers.useFirst(own, name);
+      setOrder: (own, names) => {
+        note("setOrder", [own, names]);
+        return providers.setOrder(own, names);
       },
       remove: (own, name) => {
         note("remove", [own, name]);

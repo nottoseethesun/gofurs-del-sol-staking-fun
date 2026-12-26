@@ -17,6 +17,7 @@ import type {
 import type { PoolSnapshot } from "../../lib/staking/pool-reader.ts";
 import {
   createWalletPasts,
+  type PastRead,
   type WalletPasts,
 } from "../../lib/staking/wallet-pasts.ts";
 import { logInto } from "./base-log.ts";
@@ -50,6 +51,13 @@ export interface Keeper {
   readonly clock: FakeClock;
   /** The keeper. */
   readonly pasts: WalletPasts;
+  /**
+   * Reads a wallet's past, with the pool as {@link Keeper.pool} has it.
+   *
+   * @param wallet - The wallet.
+   * @param fresh - `true` for a read made after this ask.
+   */
+  readonly read: (wallet: Address, fresh: boolean) => Promise<PastRead>;
   /** The pool as a read finds it: a test may put another in its place. */
   readonly pool: { snapshot: PoolSnapshot };
   /** Every line it logged, in order. */
@@ -70,7 +78,6 @@ export function keeper(): Keeper {
   const logs: Array<string> = [];
   const pasts = createWalletPasts({
     chain: bench.client,
-    snapshotOf: () => Promise.resolve(pool.snapshot),
     slots: 6,
     walletsKept: 2,
     history: {
@@ -82,7 +89,9 @@ export function keeper(): Keeper {
     log: logInto(logs),
     now: clock.clock.now,
   });
-  return { bench, clock, pasts, pool, logs };
+  const read: Keeper["read"] = async (wallet, fresh) =>
+    pasts.read(wallet, fresh, async () => pool.snapshot);
+  return { bench, clock, pasts, read, pool, logs };
 }
 
 /**

@@ -11,14 +11,18 @@
  * - **Lists never mix.** What is worked out from the reads of a list is
  *   kept for that list alone (`lib/staking/pasts.ts`). So a provider
  *   that one person added never tells another person anything, and one
- *   person's key is never used for another.
+ *   person's key is never used for another. Two who set the very same
+ *   list, with no key or the same ones, share it.
  * - **The list of `rpc.json` is always open.** It is opened as the app
  *   starts, for everyone who set none.
  * - **Of the others, the most recently used stay open**, up to a set
  *   number. With one too many, the one used longest ago is let go. One
  *   that is being read through goes only when all of them are.
- * - **A list that its person changed is let go at once.** So a provider
- *   that was taken out is asked nothing more.
+ * - **A list that its person changed is let go at once**, and a read
+ *   under way through it is ended, with a word to try again. So a
+ *   provider that was taken out is asked nothing more, but for a request
+ *   that was on its way as the list changed: it opens the list before
+ *   once more, for that one read.
  *
  * A single provider can also be checked before it joins a list.
  *

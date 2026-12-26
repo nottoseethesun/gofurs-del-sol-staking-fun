@@ -119,11 +119,13 @@ first and a public one behind it:
 ```
 
 `endpoints` is an array, so it replaces the shipped list whole: list every
-endpoint the app may use, in failover order. `rateLimits` is not in the
+endpoint the app may use, in failover order. A person can set another order in
+the app, under **Settings**, then **Network Connection**. An endpoint that their
+order does not name yet comes after the others in it. `rateLimits` is not in the
 override, so the network's shipped limits stay, and each endpoint is paced by
 them. An endpoint with limits of its own takes a `rateLimits` beside its
-`name`. The log and the page call an endpoint by its `name`, and never show its
-URL.
+`name`. The log and the page call an endpoint by its `name`, which has 300
+characters at most, and never show its URL.
 
 These endpoints answer everything but the chain's past. A provider of the past
 needs no override: it is added in the app, under **Settings**, then **History
@@ -377,7 +379,7 @@ is so many requests in so many seconds, written
 
 | Setting                            | Meaning                                                                                                                                                            | Shipped                                                                                                       | Allowed                                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `endpoints`                        | The network's endpoints, in failover order. They answer everything but the chain's past                                                                            | `Solana Foundation public rpc`, then `PublicNode`, then `Pocket Network`                                      | 1 to 10 entries, no name or URL twice                                     |
+| `endpoints`                        | The network's endpoints, in failover order, unless a person sets another order in the app. They answer everything but the chain's past                             | `Solana Foundation public rpc`, then `PublicNode`, then `Pocket Network`                                      | 1 to 10 entries, no name or URL twice                                     |
 | `endpoints[].name`                 | What the log and the page call the endpoint                                                                                                                        | As above                                                                                                      | Text, not empty                                                           |
 | `endpoints[].http`                 | The endpoint's URL                                                                                                                                                 | `https://api.mainnet.solana.com`, `https://solana-rpc.publicnode.com` and `https://solana.api.pocket.network` | An https URL                                                              |
 | `endpoints[].unservedMethods`      | Optional. The methods the endpoint does not serve. A request for one goes to an endpoint that does                                                                 | For the second and the third: `getProgramAccounts`, `getTokenLargestAccounts`                                 | At most 100 names, each once                                              |

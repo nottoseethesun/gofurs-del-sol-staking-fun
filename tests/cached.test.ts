@@ -164,6 +164,37 @@ describe("one read at a time", () => {
   });
 });
 
+describe("what a read is made with", () => {
+  test("is what the request that began it brought, whoever shares it", async () => {
+    const reads = heldReads<string>();
+    const made: Array<string> = [];
+    const pool = cached<string, [string]>(
+      (brought) => {
+        made.push(brought);
+        return reads.load();
+      },
+      MAX_AGE_MS,
+      fakeClock().clock.now,
+    );
+    const first = pool.get(false, "one");
+    const second = pool.get(false, "two");
+    await settle();
+    assert.deepEqual(made, ["one"]);
+    /*- Two that ask for a fresh value during the read share the next
+        one, which is made with what the first of the two brought. */
+    const third = pool.get(true, "three");
+    const fourth = pool.get(true, "four");
+    reads.end(0, "a");
+    assert.deepEqual(await Promise.all([first, second]), ["a", "a"]);
+    await settle();
+    assert.deepEqual(made, ["one", "three"]);
+    reads.end(1, "b");
+    assert.deepEqual(await Promise.all([third, fourth]), ["b", "b"]);
+    assert.equal(await pool.get(false, "five"), "b");
+    assert.deepEqual(made, ["one", "three"]);
+  });
+});
+
 describe("a failed read", () => {
   test("gives its error to every request that waited for it", async () => {
     const reads = heldReads<string>();

@@ -1,7 +1,8 @@
 /**
  * What a person sets in the app's Settings menu: how often the prices
- * in US dollars are asked for, and the providers of the chain's past,
- * with the keys to those that need one.
+ * in US dollars are asked for, the order in which the app asks its rpc
+ * endpoints, and the providers of the chain's past, with the keys to
+ * those that need one.
  *
  * The settings a client starts with are the server's: the files in
  * `config/`, whose values are built into the client
@@ -45,6 +46,8 @@ export interface OwnProvider {
 export interface OwnSettings {
   /** How often the prices in US dollars are asked for, in minutes. */
   readonly usdPriceMinutes?: number;
+  /** The names of the rpc endpoints, in the person's own order. */
+  readonly rpcOrder?: ReadonlyArray<string>;
   /** The providers of the chain's past, in the person's own order. */
   readonly historyProviders?: ReadonlyArray<OwnProvider>;
 }
@@ -62,7 +65,8 @@ export const MOST_MINUTES = 1_440;
 
 /**
  * The most bytes the settings take in a request's body: a full list of
- * providers, each with the longest address and the longest name.
+ * providers, each with the longest address and the longest name, and a
+ * full order of the longest names.
  */
 export const OWN_SETTINGS_BYTES = 40 * 1_024;
 
@@ -86,6 +90,44 @@ function isObjectOf(
 }
 
 /**
+ * Tells whether a value is the name of an endpoint or a provider.
+ *
+ * @param value - The value.
+ * @returns Whether it is a text, neither empty nor too long.
+ */
+function isName(value: unknown): value is string {
+  return (
+    typeof value === "string" && value !== "" && value.length <= LONGEST_NAME
+  );
+}
+
+/**
+ * Tells whether each item of a list stands in it once.
+ *
+ * @param items - The list.
+ * @returns Whether none comes a second time.
+ */
+function isEachOnce(items: ReadonlyArray<string>): boolean {
+  return new Set(items).size === items.length;
+}
+
+/**
+ * Tells whether a value is an order of the rpc endpoints as a person set
+ * it.
+ *
+ * @param value - The value.
+ * @returns Whether it is a list of names: not too long, and none twice.
+ */
+function isOrder(value: unknown): value is ReadonlyArray<string> {
+  return (
+    Array.isArray(value) &&
+    value.length <= MAX_ENDPOINTS &&
+    value.every(isName) &&
+    isEachOnce(value)
+  );
+}
+
+/**
  * Tells whether a value is a provider as a person set one.
  *
  * @param value - The value.
@@ -96,8 +138,6 @@ function isOwnProvider(value: unknown): value is OwnProvider {
     return false;
   }
   const { name, url, key } = value;
-  const isNamed =
-    typeof name === "string" && name !== "" && name.length <= LONGEST_NAME;
   const isAddressed =
     url === undefined ||
     (typeof url === "string" &&
@@ -106,7 +146,7 @@ function isOwnProvider(value: unknown): value is OwnProvider {
   const isKeyed =
     key === undefined || (typeof key === "string" && isProviderKey(key));
   return (
-    isNamed &&
+    isName(name) &&
     isAddressed &&
     isKeyed &&
     !(url !== undefined && key !== undefined)
@@ -124,7 +164,7 @@ function isProviderList(value: unknown): value is ReadonlyArray<OwnProvider> {
     Array.isArray(value) &&
     value.length <= MAX_ENDPOINTS &&
     value.every(isOwnProvider) &&
-    new Set(value.map(({ name }) => name)).size === value.length
+    isEachOnce(value.map(({ name }) => name))
   );
 }
 
@@ -151,11 +191,14 @@ function isMinutes(value: unknown): value is number {
  *   client writes.
  */
 export function ownSettingsOf(value: unknown): OwnSettings | null {
-  if (!isObjectOf(value, ["usdPriceMinutes", "historyProviders"])) {
+  if (!isObjectOf(value, ["usdPriceMinutes", "rpcOrder", "historyProviders"])) {
     return null;
   }
-  const { usdPriceMinutes, historyProviders } = value;
+  const { usdPriceMinutes, rpcOrder, historyProviders } = value;
   if (usdPriceMinutes !== undefined && !isMinutes(usdPriceMinutes)) {
+    return null;
+  }
+  if (rpcOrder !== undefined && !isOrder(rpcOrder)) {
     return null;
   }
   if (historyProviders !== undefined && !isProviderList(historyProviders)) {
@@ -163,6 +206,7 @@ export function ownSettingsOf(value: unknown): OwnSettings | null {
   }
   return {
     ...(usdPriceMinutes === undefined ? {} : { usdPriceMinutes }),
+    ...(rpcOrder === undefined ? {} : { rpcOrder }),
     ...(historyProviders === undefined ? {} : { historyProviders }),
   };
 }

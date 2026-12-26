@@ -20,7 +20,7 @@ import type {
   Outcome,
   Progress,
 } from "../../lib/chain/follow.ts";
-import type { QueueClock } from "../../lib/rpc/request-queue.ts";
+import type { QueueClock } from "../../lib/rpc/lanes.ts";
 import type { ChainFailure } from "../../lib/staking/program-errors.ts";
 import { dummyAddress } from "./addresses.ts";
 import { logInto } from "./base-log.ts";

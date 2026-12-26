@@ -177,6 +177,13 @@ const METHODS: SchemaObject = {
 };
 
 /**
+ * The name of an endpoint, or of a provider of the chain's past. What a
+ * person set, which their browser keeps, names it too, and holds no
+ * longer name.
+ */
+const ENDPOINT_NAME: SchemaObject = { ...NAME, maxLength: LONGEST_NAME };
+
+/**
  * One endpoint in a network's list.
  *
  * @returns The schema.
@@ -184,7 +191,7 @@ const METHODS: SchemaObject = {
 function endpointSchema(): SchemaObject {
   return strictObject(
     {
-      name: NAME,
+      name: ENDPOINT_NAME,
       http: ENDPOINT_URL,
       rateLimits: rateLimitsSchema(),
       unservedMethods: METHODS,
@@ -192,12 +199,6 @@ function endpointSchema(): SchemaObject {
     ["rateLimits", "unservedMethods"],
   );
 }
-
-/**
- * The name of a provider of the chain's past. A person's own list, which
- * their browser keeps, names it too, and holds no longer name.
- */
-const PROVIDER_NAME: SchemaObject = { ...NAME, maxLength: LONGEST_NAME };
 
 /**
  * One provider of the chain's past. It has a template and the page on
@@ -213,7 +214,7 @@ function historyEndpointSchema(): SchemaObject {
     if: { properties: { httpTemplate: {} }, required: ["httpTemplate"] },
     then: strictObject(
       {
-        name: PROVIDER_NAME,
+        name: ENDPOINT_NAME,
         httpTemplate: KEY_URL_TEMPLATE,
         keyPage: HTTPS_URL,
         rateLimits: rateLimitsSchema(),
@@ -222,7 +223,7 @@ function historyEndpointSchema(): SchemaObject {
     ),
     else: strictObject(
       {
-        name: PROVIDER_NAME,
+        name: ENDPOINT_NAME,
         http: ENDPOINT_URL,
         rateLimits: rateLimitsSchema(),
       },

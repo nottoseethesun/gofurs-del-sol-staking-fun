@@ -1119,14 +1119,18 @@
       <h3 id="settings-files">Changing a Setting</h3>
       <p>
         The app works as installed. Its initial settings are in files that its
-        server reads, and come to your browser with the app. Two things you can
-        set in the app itself, in its Settings menu, and a change there holds at
-        once:
+        server reads, and come to your browser with the app. Three things you
+        can set in the app itself, in its Settings menu, and a change there
+        holds at once:
       </p>
       <ul>
         <li>
-          which services the app reads the network's past from:
-          <a href="#help-history-providers">History Providers</a>;
+          which network endpoint the app asks first, and which ones take over:
+          <a href="#help-rpc">Network Connection</a>;
+        </li>
+        <li>
+          which services the app reads the network's past from, and in which
+          order: <a href="#help-history-providers">History Providers</a>;
         </li>
         <li>
           how often the prices in US dollars are updated:
@@ -1173,12 +1177,13 @@
           <tr>
             <th scope="row"><code>rpc.json</code></th>
             <td>
-              The network endpoints, in the order the app turns to them, and how
-              fast it may ask them. There are two lists:
-              <code>endpoints</code>, for all but the network's past, and
-              <code>historyEndpoints</code>, the history providers the app comes
-              with. Under <code>failover</code>: when the app gives up on an
-              endpoint, which is when 50 percent of its requests have failed
+              The network endpoints, and how fast the app may ask them. There
+              are two lists: <code>endpoints</code>, for all but the network's
+              past, and <code>historyEndpoints</code>, the history providers the
+              app comes with. The app turns to each in the order of the file,
+              until you set another order in the Settings menu. Under
+              <code>failover</code>: when the app gives up on an endpoint, which
+              is when 50 percent of its requests have failed
               (<code>ratePercentage</code>) over 5 minutes
               (<code>rateDurationMinutes</code>); how long the next endpoint is
               then kept, which is 60 minutes (<code>stickyMinutes</code>); and
@@ -1334,8 +1339,10 @@
       </p>
       <p>
         The most common change in a file is a network endpoint of your own: see
-        <a href="#trouble-network">The Network Is Not Answering</a>. A provider
-        of the network's past needs no file: add it in the app, under
+        <a href="#trouble-network">The Network Is Not Answering</a>. Another
+        order of the endpoints needs no file: set it in the app, under
+        <a href="#help-rpc">Network Connection</a>. Nor does a provider of the
+        network's past: add it under
         <a href="#help-history-providers">History Providers</a>.
       </p>
 
@@ -3512,16 +3519,17 @@
         </dd>
         <dt>Network Connection</dt>
         <dd>
-          The network endpoints the app knows, by name, and the state of each. A
-          dot beside the menu entry shows the state at a glance. See
+          The network endpoints the app knows, by name, in the order it asks
+          them, and the state of each. Here you drag them into the order you
+          want. A dot beside the menu entry shows the state at a glance. See
           <a href="#help-rpc">Network Connection</a>.
         </dd>
         <dt>History Providers</dt>
         <dd>
           The services the app reads the network's past from, in the order it
-          asks them, and the state of each. Here you add a provider, give the
-          key that one needs, choose which is asked first, or take one out. A
-          dot beside the menu entry shows the state at a glance. See
+          asks them, and the state of each. Here you drag them into the order
+          you want, add a provider, give the key that one needs, or take one
+          out. A dot beside the menu entry shows the state at a glance. See
           <a href="#help-history-providers">History Providers</a>.
         </dd>
         <dt>Stored History</dt>
@@ -4800,8 +4808,8 @@
         <p>
           The app reaches the Solana network through RPC endpoints: servers that
           answer questions about the network and pass transactions on. The list
-          shows each endpoint by its name, never by its address, and how it
-          stands.
+          shows each endpoint by its name, never by its address, in the order
+          the app asks them, and how each one stands.
         </p>
         <dl>
           <dt>In use</dt>
@@ -4825,15 +4833,30 @@
           <dd>The app checks each endpoint before it uses it.</dd>
         </dl>
         <p>
-          When the endpoint in use fails too often, the app moves to the next
-          healthy one by itself.
+          The app asks the first endpoint in the list. When it fails too often,
+          the app moves to the next healthy one by itself. After an hour it
+          checks the first one again, and goes back to it if it is well.
+        </p>
+        <p>
+          <strong>To change the order,</strong> drag an endpoint up or down by
+          the six dots at its left. A line shows where it will land. Escape
+          gives the drag up. The two arrows at its right move it by one place.
+          The new order holds at once, for everything the app asks from then on.
+        </p>
+        <p>
+          Only this browser keeps your order. It takes precedence over the one
+          the app comes with, and
+          <a href="user-manual.html#help-local-settings"
+            >Clear Local Settings</a
+          >
+          takes it back. An endpoint that is added to the app's settings files
+          later comes after those in your order.
         </p>
         <p>
           As shipped, the endpoints are three public ones, listed in
           <code>config/defaults/rpc.json</code>. They are free, they limit how
           much they answer, and they see this computer's IP address and the
-          addresses the app reads. You can put an endpoint of your own first:
-          see
+          addresses the app reads. You can add an endpoint of your own: see
           <a href="user-manual.html#trouble-network"
             >The Network Is Not Answering</a
           >.
@@ -4866,12 +4889,20 @@
           history is missing meanwhile: you can stake, claim and unstake as
           before.
         </p>
+        <p>
+          <strong>To change the order,</strong> drag a provider up or down by
+          the six dots at its left. A line shows where it will land. Escape
+          gives the drag up. The two arrows at its right move it by one place. A
+          provider that needs a key can stand anywhere: until it has one, the
+          app passes over it.
+        </p>
         <p>The list as shipped:</p>
         <dl>
           <dt>Solana Foundation public rpc</dt>
           <dd>
             The network's own public endpoint. It is free, and needs no key. It
-            is asked first, and it always stays in the list.
+            is asked first until you change the order, and it always stays in
+            the list.
           </dd>
           <dt>Helius, and Alchemy</dt>
           <dd>
@@ -4907,10 +4938,6 @@
           app says what is wrong, and changes nothing.
         </p>
         <ul>
-          <li>
-            <em>Use first</em> puts a provider in front. The others keep their
-            order, and take over when it fails.
-          </li>
           <li><em>Remove</em> takes out a provider that you added.</li>
           <li>
             <em>Remove key</em> deletes your key. The service stays in the list,
@@ -5074,9 +5101,9 @@
         <p>
           The app starts with initial settings, which come with it. What you set
           in its Settings menu takes precedence over them: how often the prices
-          in US dollars are updated, and a list of history providers of your
-          own, with your keys to them. This dialog says what is set, and clears
-          it.
+          in US dollars are updated, the order of the network endpoints, and a
+          list of history providers of your own, with your keys to them. This
+          dialog says what is set, and clears it.
         </p>
         <p>
           Only this browser keeps what you set, in its local storage: a small
@@ -6597,7 +6624,9 @@
         The app reaches Solana through RPC endpoints. As shipped it knows three
         public ones, listed in <code>rpc.json</code>, and uses the first that is
         healthy. Public endpoints are free and shared: they limit how much they
-        answer, and they can be slow or out of reach.
+        answer, and they can be slow or out of reach. When the first one is
+        slow, put another in front of it: <em>Settings</em>, then
+        <a href="#help-rpc">Network Connection</a>.
       </p>
       <ul>
         <li>
@@ -6656,7 +6685,9 @@
           >README</a
         >
         shows such a file. An endpoint's address often holds a key: keep it in
-        your override, and share it with no one. Then restart the app.
+        your override, and share it with no one. Then restart the app. If you
+        set an order of your own under <em>Network Connection</em>, the new
+        endpoint comes last in it: put it in front there.
       </p>
       <p>
         That list answers all but the network's past, which has a list of its
@@ -7191,8 +7222,8 @@
         </li>
       </ul>
       <p>
-        If this goes on, use another provider: give Helius or Alchemy your key,
-        or add a provider of your own. See
+        If this goes on, use another provider: give Helius or Alchemy your key
+        and put that one in front, or add a provider of your own. See
         <a href="#help-history-providers">History Providers</a>.
       </p>
 

@@ -29,19 +29,25 @@
  * - **A failed read is forgotten.** Its error goes to the requests
  *   that waited for it. The next request starts a new read.
  *
+ * A request can bring what its read is to be made with, as the rpc
+ * endpoints in the order a person set. A read that several requests
+ * share is made with what the first of them brought. So this is only for
+ * what makes no difference to the value.
+ *
  * @module
  */
 
 /** A value kept for a while. */
-export interface Cached<T> {
+export interface Cached<T, Using extends ReadonlyArray<unknown> = []> {
   /**
    * The value.
    *
    * @param fresh - `true` for a value read after this ask, whatever is
    *   kept; otherwise the kept value while it is young enough.
+   * @param using - What a read that begins for this ask is made with.
    * @returns The value.
    */
-  readonly get: (fresh?: boolean) => Promise<T>;
+  readonly get: (fresh?: boolean, ...using: Using) => Promise<T>;
   /**
    * Forgets the kept value. Every request from now on is answered by a
    * read that begins after this call.
@@ -50,7 +56,9 @@ export interface Cached<T> {
 }
 
 /** The requests that wait for a read that has yet to begin. */
-interface Waiting<T> {
+interface Waiting<T, Using> {
+  /** What the read is to be made with. */
+  readonly using: Using;
   /** What each of them waits for: the read's value, or its failure. */
   readonly read: Promise<T>;
   /** Hands them the read, once it has begun. */
@@ -61,29 +69,30 @@ interface Waiting<T> {
  * Makes the place where requests wait for a read that has yet to
  * begin.
  *
+ * @param using - What the read is to be made with.
  * @returns The place.
  */
-function waitingFor<T>(): Waiting<T> {
+function waitingFor<T, Using>(using: Using): Waiting<T, Using> {
   let answer: (read: Promise<T>) => void = () => undefined;
   const read = new Promise<T>((resolve) => {
     answer = resolve;
   });
-  return { read, answer };
+  return { using, read, answer };
 }
 
 /**
  * Keeps a slow read's value.
  *
- * @param load - Reads the value.
+ * @param load - Reads the value, with what the request brought.
  * @param maxAgeMs - How long a value is kept, in milliseconds.
  * @param now - The time, in milliseconds; tests pass their own.
  * @returns The kept value.
  */
-export function cached<T>(
-  load: () => Promise<T>,
+export function cached<T, Using extends ReadonlyArray<unknown> = []>(
+  load: (...using: Using) => Promise<T>,
   maxAgeMs: number,
   now: () => number = Date.now,
-): Cached<T> {
+): Cached<T, Using> {
   /*- Each forgetting starts a new age. A read belongs to the age it
       began in, and so does the value it brings. Only a value, or a
       read, of the present age answers a request. */
@@ -96,12 +105,12 @@ export function cached<T>(
   let running: { readonly age: number; readonly read: Promise<T> } | null =
     null;
   /*- The requests that wait for the read after the one under way. */
-  let next: Waiting<T> | null = null;
-  const start = (): Promise<T> => {
+  let next: Waiting<T, Using> | null = null;
+  const start = (using: Using): Promise<T> => {
     const began = age;
     /*- A `load` that throws outright fails the read like any other. */
     const read: Promise<T> = new Promise<T>((resolve) => {
-      resolve(load());
+      resolve(load(...using));
     })
       .then((value) => {
         kept = { at: now(), age: began, value };
@@ -115,14 +124,14 @@ export function cached<T>(
         if (next !== null) {
           const waiting = next;
           next = null;
-          waiting.answer(start());
+          waiting.answer(start(waiting.using));
         }
       });
     running = { age: began, read };
     return read;
   };
   return {
-    get: async (fresh = false) => {
+    get: async (fresh = false, ...using) => {
       if (fresh) {
         age += 1;
       }
@@ -130,14 +139,14 @@ export function cached<T>(
         return kept.value;
       }
       if (running === null) {
-        return start();
+        return start(using);
       }
       if (running.age === age) {
         return running.read;
       }
       /*- A read is under way, and it began before the forgetting. Once
           it ends, one more is read for every request that waited. */
-      next ??= waitingFor<T>();
+      next ??= waitingFor<T, Using>(using);
       return next.read;
     },
     forget: () => {

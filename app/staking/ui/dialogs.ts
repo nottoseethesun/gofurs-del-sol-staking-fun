@@ -14,8 +14,22 @@
  * `none` (its buttons only). A browser that does not know `closedby`
  * gets the same behavior from {@link setUpDialogs}.
  *
+ * A dialog that shows how something stands now reads it again and again
+ * for as long as it is open ({@link whileOpen}).
+ *
  * @module
  */
+
+/** How often an open dialog reads again what it shows, in ms. */
+const AGAIN_MS = 3_000;
+
+/** The reads that an open dialog makes again and again. */
+export interface OpenReads {
+  /** Has the next read made in a few seconds, while the dialog is open. */
+  readonly arm: () => void;
+  /** Drops the next read, as when one is made already. */
+  readonly disarm: () => void;
+}
 
 /** Whether the browser knows a dialog's `closedby`. */
 function knowsClosedBy(): boolean {
@@ -68,6 +82,36 @@ export function setUpDialogs(): void {
       }
     });
   }
+}
+
+/**
+ * Has a dialog read again what it shows, for as long as it is open.
+ *
+ * @param dialog - The dialog.
+ * @param read - Makes the read, and arms the next one once it is over.
+ * @returns The reads, with none on its way.
+ */
+export function whileOpen(
+  dialog: HTMLDialogElement,
+  read: () => void,
+): OpenReads {
+  /*- The one timer: it waits for the next read. */
+  let timer: number | null = null;
+  const disarm = (): void => {
+    if (timer !== null) {
+      window.clearTimeout(timer);
+      timer = null;
+    }
+  };
+  return {
+    arm: () => {
+      disarm();
+      if (dialog.open) {
+        timer = window.setTimeout(read, AGAIN_MS);
+      }
+    },
+    disarm,
+  };
 }
 
 /**

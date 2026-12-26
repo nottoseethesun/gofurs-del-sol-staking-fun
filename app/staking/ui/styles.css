@@ -2146,9 +2146,12 @@ tr[data-found="true"] > * {
   border-top: 1px solid var(--gofurs-line);
 }
 
-/* What came of a press, in the foot, which is always in view. */
+/* What came of a press, in the foot, which is always in view. It has its
+   line also while it says nothing, so that no row moves under the
+   pointer once it does. */
 .gofurs-dialog-said {
   flex-basis: 100%;
+  min-height: 1lh;
 }
 
 /* Both rules stop a scroll in the dialog from moving the page under it. */
@@ -2189,6 +2192,149 @@ tr[data-found="true"] > * {
 .gofurs-endpoint-head {
   flex-wrap: wrap;
   gap: 4px 10px;
+}
+
+/* A list that a person ranks. The script writes how far the dragged row
+   has moved, and where in the list the line stands that shows its
+   place. */
+.gofurs-rank-list {
+  position: relative;
+
+  --gofurs-rank-shift: 0px;
+  --gofurs-rank-line: 0px;
+}
+
+/* A row's grip is at its start, and the two buttons that move it are at
+   its end. Its words stand between them, and what else is in the row
+   takes its whole width. */
+.gofurs-rank-item {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 8px;
+  scroll-margin-block: 16px;
+}
+
+.gofurs-rank-item > * {
+  grid-column: 1 / -1;
+}
+
+.gofurs-rank-item > .gofurs-address-head {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.gofurs-rank-item > .gofurs-address-head + .gofurs-hint {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+/* The grip reaches to the row's edges, so that a finger finds it. It
+   alone takes the touch from the scrolling: the rest of the row
+   scrolls as the page does. */
+.gofurs-rank-item > .gofurs-rank-grip {
+  display: grid;
+  grid-row: 1 / span 2;
+  grid-column: 1;
+  place-items: center;
+  width: 40px;
+  margin-block: -10px 0;
+  margin-inline-start: -12px;
+  border-radius: var(--gofurs-radius);
+  color: var(--gofurs-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.gofurs-rank-item > .gofurs-rank-grip:last-child,
+.gofurs-rank-item > .gofurs-rank-steps:last-child {
+  margin-block-end: -10px;
+}
+
+.gofurs-rank-grip:hover {
+  color: var(--gofurs-action-lit);
+}
+
+.gofurs-rank-grip > svg {
+  width: 13px;
+}
+
+.gofurs-rank-item > .gofurs-rank-steps {
+  display: grid;
+  grid-row: 1 / span 2;
+  grid-column: 3;
+  align-content: center;
+  margin-inline-end: -6px;
+}
+
+.gofurs-rank-step {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--gofurs-radius);
+  background: transparent;
+  color: var(--gofurs-action-lit);
+  cursor: pointer;
+}
+
+.gofurs-rank-step > svg {
+  width: 18px;
+}
+
+.gofurs-rank-step:hover {
+  border-color: var(--gofurs-action);
+}
+
+.gofurs-rank-step[aria-disabled="true"] {
+  border-color: transparent;
+  color: var(--gofurs-line);
+  cursor: not-allowed;
+}
+
+/* One row alone has no order. */
+.gofurs-rank-item:only-child > .gofurs-rank-grip,
+.gofurs-rank-item:only-child > .gofurs-rank-steps {
+  display: none;
+}
+
+/* The dragged row follows the pointer above the others. Its own place
+   stays empty. */
+.gofurs-rank-lifted {
+  position: relative;
+  z-index: 1;
+  border-color: var(--gofurs-action-lit);
+  box-shadow: 0 10px 28px var(--gofurs-page);
+  pointer-events: none;
+  translate: 0 var(--gofurs-rank-shift);
+  scale: 1.02;
+}
+
+.gofurs-rank-lifted > .gofurs-rank-grip {
+  color: var(--gofurs-action-lit);
+}
+
+.gofurs-rank-marked::after {
+  position: absolute;
+  z-index: 2;
+  inset: calc(var(--gofurs-rank-line) - 2px) 0 auto;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--gofurs-action-lit);
+  content: "";
+  pointer-events: none;
+}
+
+.gofurs-dragging,
+.gofurs-dragging * {
+  cursor: grabbing;
+}
+
+@media (forced-colors: active) {
+  .gofurs-rank-marked::after {
+    background: highlight;
+  }
 }
 
 .gofurs-address-label {

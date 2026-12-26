@@ -57,12 +57,26 @@ function listOf(count: number): ReadonlyArray<{ readonly name: string }> {
   }));
 }
 
+/**
+ * Makes up as many names as a list can hold, each as long as one can be.
+ *
+ * @returns The names; none comes twice.
+ */
+function longNames(): ReadonlyArray<string> {
+  return Array.from({ length: MAX_ENDPOINTS }, (_, index) =>
+    String(index).padEnd(LONGEST_NAME, "n"),
+  );
+}
+
 /** What a client may keep, and send along. */
 const FITS: Readonly<Record<string, OwnSettings>> = {
   "nothing at all": {},
   "how often the prices are updated": { usdPriceMinutes: 5 },
   "the least and the most minutes": { usdPriceMinutes: 1 },
   "a whole day": { usdPriceMinutes: MOST_MINUTES },
+  "an order that names no endpoint": { rpcOrder: [] },
+  "an order of the rpc endpoints": { rpcOrder: ["PublicNode", "Helius"] },
+  "a full order of the longest names": { rpcOrder: longNames() },
   "an empty list": { historyProviders: [] },
   "a provider of the app's": { historyProviders: [{ name: "Helius" }] },
   "one with the person's key": {
@@ -82,8 +96,9 @@ const FITS: Readonly<Record<string, OwnSettings>> = {
       { name: "n".repeat(LONGEST_NAME), url: addressOf(LONGEST_ADDRESS) },
     ],
   },
-  "both settings": {
+  "all settings": {
     usdPriceMinutes: 60,
+    rpcOrder: ["PublicNode"],
     historyProviders: [{ name: "Alchemy", key: "a2c4e6g8" }],
   },
 };
@@ -99,6 +114,19 @@ const DOES_NOT_FIT: Readonly<Record<string, unknown>> = {
   "part of a minute": { usdPriceMinutes: 2.5 },
   "more than a day": { usdPriceMinutes: MOST_MINUTES + 1 },
   "minutes that are null": { usdPriceMinutes: null },
+  "an order that is none": { rpcOrder: "PublicNode" },
+  "an order that is null": { rpcOrder: null },
+  "an order that is too long": {
+    rpcOrder: listOf(MAX_ENDPOINTS + 1).map(({ name }) => name),
+  },
+  "an order of endpoints instead of names": {
+    rpcOrder: [{ name: "PublicNode" }],
+  },
+  "an order with an empty name": { rpcOrder: [""] },
+  "an order with a name that is too long": {
+    rpcOrder: ["n".repeat(LONGEST_NAME + 1)],
+  },
+  "an order with a name twice": { rpcOrder: ["Helius", "One", "Helius"] },
   "a list that is none": { historyProviders: { name: "Helius" } },
   "a list that is null": { historyProviders: null },
   "a list that is too long": { historyProviders: listOf(MAX_ENDPOINTS + 1) },
@@ -168,7 +196,7 @@ describe("ownSettingsOf, and the server's check of the same settings", () => {
     }
   });
 
-  test("differ in one case alone: a name twice, which the client refuses, while the server passes over the later one", () => {
+  test("differ in one case alone: a provider twice, which the client refuses, while the server passes over the later one", () => {
     const twice = {
       historyProviders: [{ name: "Helius" }, { name: "Helius" }],
     };
@@ -179,8 +207,9 @@ describe("ownSettingsOf, and the server's check of the same settings", () => {
   test("a request has room for the longest settings there can be", () => {
     const longest: OwnSettings = {
       usdPriceMinutes: MOST_MINUTES,
-      historyProviders: Array.from({ length: MAX_ENDPOINTS }, (_, index) => ({
-        name: String(index).padEnd(LONGEST_NAME, "n"),
+      rpcOrder: longNames(),
+      historyProviders: longNames().map((name) => ({
+        name,
         url: addressOf(LONGEST_ADDRESS),
       })),
     };

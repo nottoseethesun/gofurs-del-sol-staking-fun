@@ -91,7 +91,8 @@ decided by the Rpc Decider (`lib/rpc/`), this project's module that
 every rpc call passes through.
 
 `endpoints` in `config/defaults/rpc.json` ships three for Solana's main
-network, in failover order:
+network, in failover order. A person can set another order in the app, under
+_Settings_, then _Network Connection_, which holds for their browser alone:
 
 | Order | Name                         | Address                             | What it does not serve                          |
 | ----- | ---------------------------- | ----------------------------------- | ----------------------------------------------- |

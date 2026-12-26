@@ -113,6 +113,22 @@ describe("what a person set, as this browser keeps it", () => {
     assert.deepEqual(settings.along(), { own: { usdPriceMinutes: 5 } });
   });
 
+  test("the order of the rpc endpoints goes along by itself where a request needs no more, with no key and no address", () => {
+    const settings = browserWith().tab();
+    assert.deepEqual(settings.orderAlong(), {});
+    settings.set(LIST);
+    assert.deepEqual(settings.orderAlong(), {});
+    settings.set({ rpcOrder: ["Two", "One"] });
+    assert.deepEqual(settings.orderAlong(), {
+      own: { rpcOrder: ["Two", "One"] },
+    });
+    assert.deepEqual(settings.along(), {
+      own: { ...LIST, rpcOrder: ["Two", "One"] },
+    });
+    settings.clear();
+    assert.deepEqual(settings.orderAlong(), {});
+  });
+
   test("setting one thing leaves the others as they are", () => {
     const settings = browserWith().tab();
     settings.set(LIST);
@@ -218,6 +234,10 @@ describe("the log of what is set", () => {
       setText({ ...LIST, usdPriceMinutes: 60 }),
       "USD prices every 60 minutes; 3 history providers, keys= 1",
     );
+    assert.equal(
+      setText({ rpcOrder: ["Two", "One"] }),
+      "rpc endpoints in the order Two, One",
+    );
   });
 
   test("has a line for each change, and says whether the browser stored it", () => {
@@ -292,6 +312,24 @@ describe("the words of Clear Local Settings", () => {
     assert.equal(
       prices({ usdPriceMinutes: 15 }),
       "Set to a choice the app no longer offers: updated every 10 minutes.",
+    );
+  });
+
+  test("say of the rpc endpoints whether their order is set, and what it is", () => {
+    const rpc = (rpcOrder: ReadonlyArray<string>): string =>
+      localSettingsWords({ rpcOrder }, PRICES).rpc;
+    assert.equal(
+      localSettingsWords(LIST, PRICES).rpc,
+      "Not set: the app's initial order.",
+    );
+    assert.equal(rpc(["Two"]), "Set: Two first.");
+    assert.equal(
+      rpc(["Two", "One", "Three"]),
+      "Set: Two first, then One, then Three.",
+    );
+    assert.equal(
+      rpc([]),
+      "Set, but it names none: the app's initial order holds.",
     );
   });
 

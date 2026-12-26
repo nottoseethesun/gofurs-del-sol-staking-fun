@@ -60,7 +60,7 @@ describe("the API's paths", () => {
       providers: "/api/history-providers",
       addProvider: "/api/history-providers/add",
       providerKey: "/api/history-providers/key",
-      firstProvider: "/api/history-providers/first",
+      orderProviders: "/api/history-providers/order",
       removeProvider: "/api/history-providers/remove",
       updates: "/api/updates",
     });

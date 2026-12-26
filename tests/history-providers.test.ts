@@ -369,20 +369,38 @@ describe("setting a key", () => {
 });
 
 describe("the order, and taking one out", () => {
-  test("a provider is moved to the front without a check", async () => {
+  test("the providers are put into the order asked for, each with its address or its key, without a check", async () => {
     const { providers, checked, replaced } = bench();
-    const { own } = await providers.useFirst([MINE], OPEN);
-    assert.deepEqual(providerNames(own).slice(0, 2), [OPEN, MINE.name]);
+    const before = [MINE, { name: IN_PATH, key: KEY }];
+    const { own, view } = await providers.setOrder(before, [
+      IN_QUERY,
+      IN_PATH,
+      OPEN,
+      MINE.name,
+    ]);
+    assert.deepEqual(own, [
+      { name: IN_QUERY },
+      { name: IN_PATH, key: KEY },
+      { name: OPEN },
+      MINE,
+    ]);
+    assert.deepEqual(
+      view.providers.map(({ name, state }) => [name, state]),
+      [
+        [IN_QUERY, "needs a key"],
+        [IN_PATH, "unchecked"],
+        [OPEN, "unchecked"],
+        [MINE.name, "unchecked"],
+      ],
+    );
     assert.deepEqual(checked, []);
-    assert.deepEqual(replaced, [{ before: [MINE], after: own }]);
+    assert.deepEqual(replaced, [{ before, after: own }]);
   });
 
-  test("a service that lacks its key cannot be first", async () => {
-    await assertRefused(
-      bench(),
-      ({ useFirst }) => useFirst([], IN_PATH),
-      `${IN_PATH} needs your key first.`,
-    );
+  test("a provider the order leaves out comes after the others as it stood, and a name that is not listed is passed over", async () => {
+    const { providers } = bench();
+    const { own } = await providers.setOrder([MINE], ["Gone", IN_QUERY]);
+    assert.deepEqual(providerNames(own), [IN_QUERY, MINE.name, OPEN, IN_PATH]);
   });
 
   test("a provider the person added is taken out, and a service's key is taken away", async () => {

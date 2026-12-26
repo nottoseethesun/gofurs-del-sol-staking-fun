@@ -521,9 +521,11 @@ takes precedence over the first:
 
 2. **Each client can then override some of them, for itself.** You do that in
    the app, in its _Settings_ menu:
-   - _USD Price Updates_: how often the prices in US dollars are updated.
+   - _Network Connection_: the order in which the app asks the network's rpc
+     endpoints. You drag them up and down.
    - _History Providers_: the services that the network's past is read from,
      in the order you choose, and with your own keys.
+   - _USD Price Updates_: how often the prices in US dollars are updated.
 
    What you set there is stored in your web browser's `localStorage`. It takes
    effect at once, and is still there when you open the app again. It holds
@@ -538,24 +540,24 @@ removes it.
 Every setting is in a JSON file under `config/defaults/`, one file for each
 concern, and each file's `_about` says what its settings mean:
 
-| File                | What it sets                                                                             |
-| ------------------- | ---------------------------------------------------------------------------------------- |
-| `server.json`       | The port the app listens on. The host is always this computer.                           |
-| `rpc.json`          | The Solana rpc endpoints and the history providers, in failover order, and their pacing. |
-| `staking.json`      | The staking pool, its tokens, the Buy link, and the burn addresses.                      |
-| `chains.json`       | The networks, and how a wallet and the price service name them.                          |
-| `donation.json`     | The address that the Donate dialog shows.                                                |
-| `explorers.json`    | The block explorer the app links to.                                                     |
-| `transactions.json` | How a transaction is budgeted, sent and followed.                                        |
-| `page.json`         | How often the app reads the pool again, the lock-ups it offers, and how long it waits.   |
-| `prices.json`       | How US dollar prices are asked for, and how old a price may be.                          |
-| `history.json`      | How far back the past is read, and how much of it the app stores in the browser.         |
-| `stats.json`        | How the Stats section is cut, how many wallets it lists, and how long it is kept.        |
-| `calendar.json`     | When a calendar reminder is set before a stake unlocks.                                  |
-| `token-logo.json`   | Where the coin's logo is fetched from, and the text used without it.                     |
-| `logging.json`      | Whether the log is kept in a file, the two logs' names, and how large each may grow.     |
-| `updates.json`      | Where the app looks for a newer version of itself.                                       |
-| `spin.json`         | How much memory the concurrency checks may use.                                          |
+| File                | What it sets                                                                                          |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| `server.json`       | The port the app listens on. The host is always this computer.                                        |
+| `rpc.json`          | The Solana rpc endpoints and the history providers, in the order the app asks them, and their pacing. |
+| `staking.json`      | The staking pool, its tokens, the Buy link, and the burn addresses.                                   |
+| `chains.json`       | The networks, and how a wallet and the price service name them.                                       |
+| `donation.json`     | The address that the Donate dialog shows.                                                             |
+| `explorers.json`    | The block explorer the app links to.                                                                  |
+| `transactions.json` | How a transaction is budgeted, sent and followed.                                                     |
+| `page.json`         | How often the app reads the pool again, the lock-ups it offers, and how long it waits.                |
+| `prices.json`       | How US dollar prices are asked for, and how old a price may be.                                       |
+| `history.json`      | How far back the past is read, and how much of it the app stores in the browser.                      |
+| `stats.json`        | How the Stats section is cut, how many wallets it lists, and how long it is kept.                     |
+| `calendar.json`     | When a calendar reminder is set before a stake unlocks.                                               |
+| `token-logo.json`   | Where the coin's logo is fetched from, and the text used without it.                                  |
+| `logging.json`      | Whether the log is kept in a file, the two logs' names, and how large each may grow.                  |
+| `updates.json`      | Where the app looks for a newer version of itself.                                                    |
+| `spin.json`         | How much memory the concurrency checks may use.                                                       |
 
 Never edit a default. To change a setting, write a file of the same name
 that holds only what you change. The app reads it at its next start, and it
@@ -599,7 +601,9 @@ ones behind it, write `rpc.json` in that folder:
 ```
 
 The address of an endpoint stays on the server. No client is ever sent it,
-since it can hold your key.
+since it can hold your key. If you have set an order of your own in the app,
+under _Settings_, then _Network Connection_, a new endpoint comes last in it:
+drag it to the front there.
 
 The Stats section reads every stake and every holder at once, which needs
 an endpoint that serves `getProgramAccounts`. Many free endpoints refuse

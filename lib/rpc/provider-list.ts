@@ -393,8 +393,8 @@ export function without(
   const { kind } = providerNamed(providers, name);
   if (kind === "open") {
     throw new UserError(
-      `${name} comes with the app and stays in the list. Use another one ` +
-        "first, and the app asks this one only when the others fail.",
+      `${name} comes with the app and stays in the list. Move it to the ` +
+        "end, and the app asks it only when the others fail.",
       REFUSED,
     );
   }

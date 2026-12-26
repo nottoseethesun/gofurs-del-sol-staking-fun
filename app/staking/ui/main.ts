@@ -83,6 +83,7 @@ import { createNotices, type Notices } from "./notices.ts";
 import { createPoolPanel } from "./pool-panel.ts";
 import { setUpPriceUpdates } from "./price-updates.ts";
 import { createProvidersDialog } from "./providers-dialog.ts";
+import { createRpcDialog } from "./rpc-dialog.ts";
 import { createSettingsDialogs } from "./settings-dialogs.ts";
 import { createStakeForm } from "./stake-form.ts";
 import { createStakeTimeline } from "./stake-timeline.ts";
@@ -198,6 +199,7 @@ function run(ready: Ready): void {
     stats.readPast();
     history.refresh(false);
   };
+  const rpc = createRpcDialog({ network: info.network, settings: local });
   const providers = createProvidersDialog({
     settings: local,
     notices,
@@ -209,6 +211,9 @@ function run(ready: Ready): void {
     prices: info.prices,
     settings: local,
     cleared: (before) => {
+      if (before.rpcOrder !== undefined) {
+        rpc.read();
+      }
       if (before.historyProviders !== undefined) {
         providers.read();
         providersChanged();
@@ -249,6 +254,7 @@ function run(ready: Ready): void {
     },
   });
   const flow: TxFlow = createTxFlow({
+    settings: local,
     notices,
     wallets,
     draw: panel.draw,
@@ -280,6 +286,7 @@ function run(ready: Ready): void {
   });
   const form = createStakeForm({
     info,
+    settings: local,
     marks,
     announce: notices.announce,
     held,
@@ -344,7 +351,7 @@ function run(ready: Ready): void {
 
   /*- How the endpoints stand, for the dots in the Settings menu. */
   const readConnections = (): void => {
-    settings.readRpc();
+    rpc.read();
     providers.read();
   };
 
@@ -532,7 +539,9 @@ async function main(): Promise<void> {
       `${info.network}, reads again every ${info.refreshMs / 1_000} s`,
   );
   const storage = localStorageOrNull();
-  const local = createLocalSettings(browserStore(storage, SETTINGS_KEY));
+  const local = createLocalSettings(
+    browserStore(storage, SETTINGS_KEY, storageNews()),
+  );
   const keeper = await pastKeeper(info, storage, local, notices, words);
   run({ info, notices, help, disclosure, local, keeper });
 }

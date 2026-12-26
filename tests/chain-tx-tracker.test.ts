@@ -249,6 +249,23 @@ describe("createTxTracker: the signed bytes", () => {
     assert.deepEqual(bench.chain.sent, [wire]);
   });
 
+  test("are followed in the order of the rpc endpoints that came with them, with every order held to the slot the app has seen", async (t) => {
+    const bench = await trackerBench(t);
+    const view = bench.open();
+    const bytes = await bench.sign(view);
+    const { used, raised, underWay } = bench.orders;
+    assert.deepEqual([used, raised], [[], []]);
+    bench.tracker.signed(view.id, bytes, ["Two", "One"]);
+    assert.deepEqual(used, [["Two", "One"]]);
+    /*- Raised in the same step, before the follower was at work: an
+        endpoint that is behind would not know the blockhash. */
+    assert.deepEqual(raised, [0]);
+    assert.equal(underWay(), 1);
+    bench.tracker.signed(view.id, bytes, ["One", "Two"]);
+    assert.deepEqual(used, [["Two", "One"]]);
+    assert.deepEqual(raised, [0]);
+  });
+
   test("that are not the prepared transaction are refused, and nothing is checked or sent", async (t) => {
     const bench = await trackerBench(t);
     const view = bench.open();

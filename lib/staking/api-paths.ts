@@ -52,7 +52,7 @@ export const API_PATHS = {
   handKept: "/api/kept/hand",
   /** POST: what is worth keeping of the chain's past now. */
   takeKept: "/api/kept/take",
-  /** GET: the rpc endpoints, and which one is in use. */
+  /** POST: the rpc endpoints, in the order they are asked, and their state. */
   rpc: "/api/rpc-endpoints",
   /** POST: the providers of the chain's past, in the order they are asked. */
   providers: "/api/history-providers",
@@ -60,8 +60,8 @@ export const API_PATHS = {
   addProvider: "/api/history-providers/add",
   /** POST: sets the person's key to a provider that needs one. */
   providerKey: "/api/history-providers/key",
-  /** POST: moves a provider to the front. */
-  firstProvider: "/api/history-providers/first",
+  /** POST: puts the providers into another order. */
+  orderProviders: "/api/history-providers/order",
   /** POST: takes out a provider the person added, or a provider's key. */
   removeProvider: "/api/history-providers/remove",
   /** GET: whether a newer version of the app is out, and how to get it. */
@@ -135,7 +135,7 @@ export interface CalendarBody extends OwnBody {
 }
 
 /** A stake being considered. */
-export interface PreviewBody {
+export interface PreviewBody extends OwnBody {
   /** The wallet, when one is connected. */
   readonly wallet?: string;
   /** The tokens to stake, in the token's smallest unit: digits only. */
@@ -145,7 +145,7 @@ export interface PreviewBody {
 }
 
 /** A new stake. */
-export interface StakeBody {
+export interface StakeBody extends OwnBody {
   /** The wallet. */
   readonly wallet: string;
   /** The tokens to stake, in the token's smallest unit: digits only. */
@@ -157,7 +157,7 @@ export interface StakeBody {
 }
 
 /** A claim or an unstake. */
-export interface StakeActionBody {
+export interface StakeActionBody extends OwnBody {
   /** The wallet. */
   readonly wallet: string;
   /** The stake's number among the wallet's stakes. */
@@ -167,13 +167,16 @@ export interface StakeActionBody {
 }
 
 /** A transaction, as the wallet signed it. */
-export interface SignedBody {
+export interface SignedBody extends OwnBody {
   /** The signed transaction, in base64. */
   readonly transaction: string;
 }
 
-/** A read of how the providers of the chain's past stand. */
-export type ProvidersBody = OwnBody;
+/**
+ * A read of how the endpoints of a list stand: the app's rpc endpoints,
+ * or the providers of the chain's past.
+ */
+export type EndpointsBody = OwnBody;
 
 /** A provider of the chain's past to add. */
 export interface AddProviderBody extends OwnBody {
@@ -187,6 +190,12 @@ export interface ProviderKeyBody extends OwnBody {
   readonly name: string;
   /** The key, or an address with the key in it, as the person typed it. */
   readonly key: string;
+}
+
+/** Another order of the providers of the chain's past. */
+export interface ProviderOrderBody extends OwnBody {
+  /** Their names, in the new order. */
+  readonly names: ReadonlyArray<string>;
 }
 
 /** A provider in the list. */

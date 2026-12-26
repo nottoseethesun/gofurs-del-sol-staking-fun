@@ -8,6 +8,10 @@
  * clear it, so the dialog asks nothing more. Once it is cleared the
  * initial settings hold again at once, in every tab of the browser.
  *
+ * While the dialog is open it looks again every few seconds at what is
+ * set. Another tab may set something meanwhile, and so may a check of a
+ * history provider that the person had asked for before they came here.
+ *
  * The stored history is no setting, and stays. It has a dialog of its
  * own (`kept-dialog.ts`).
  *
@@ -20,7 +24,7 @@ import {
   type PriceChoices,
 } from "../../../lib/config/own-settings.ts";
 import { byId, within } from "../../../lib/ui/dom.ts";
-import { openDialog } from "./dialogs.ts";
+import { openDialog, whileOpen } from "./dialogs.ts";
 import type { LocalSettings } from "./local-settings.ts";
 import { everyText } from "./price-updates.ts";
 
@@ -38,6 +42,8 @@ export interface LocalSettingsDialogDeps {
 export interface LocalSettingsWords {
   /** How often the prices are updated. */
   readonly prices: string;
+  /** In which order the app asks the rpc endpoints. */
+  readonly rpc: string;
   /** Which history providers the app asks. */
   readonly providers: string;
 }
@@ -68,6 +74,22 @@ function pricesWords(own: OwnSettings, prices: PriceChoices): string {
   return prices.updateChoices.includes(usdPriceMinutes)
     ? `Set: ${often}.`
     : `Set to a choice the app no longer offers: ${often}.`;
+}
+
+/**
+ * Words in which order the app asks the rpc endpoints.
+ *
+ * @param order - The person's own order; missing when none is set.
+ * @returns A sentence.
+ */
+function rpcWords(order: ReadonlyArray<string> | undefined): string {
+  if (order === undefined) {
+    return "Not set: the app's initial order.";
+  }
+  const [first, ...others] = order;
+  return first === undefined
+    ? "Set, but it names none: the app's initial order holds."
+    : `Set: ${[`${first} first`, ...others].join(", then ")}.`;
 }
 
 /**
@@ -106,6 +128,7 @@ export function localSettingsWords(
 ): LocalSettingsWords {
   return {
     prices: pricesWords(own, prices),
+    rpc: rpcWords(own.rpcOrder),
     providers: providersWords(own.historyProviders),
   };
 }
@@ -121,32 +144,49 @@ export function setUpLocalSettingsDialog(deps: LocalSettingsDialogDeps): void {
   const status = byId("gofurs-local-settings-status", HTMLParagraphElement);
   const clear = byId("gofurs-local-settings-clear", HTMLButtonElement);
   const close = within(dialog, "button[value=close]", HTMLButtonElement);
+  /*- What came of the last clearing. It holds while nothing is set. */
+  let said = "";
 
-  const draw = (said: string): void => {
+  const draw = (): void => {
     const own = settings.current();
+    const isNothingSet = Object.keys(own).length === 0;
     const words = localSettingsWords(own, prices);
     byId("gofurs-local-settings-prices", HTMLElement).textContent =
       words.prices;
+    byId("gofurs-local-settings-rpc", HTMLElement).textContent = words.rpc;
     byId("gofurs-local-settings-providers", HTMLElement).textContent =
       words.providers;
-    status.textContent = said;
-    clear.disabled = Object.keys(own).length === 0;
+    said = isNothingSet ? said : "";
+    /*- A screen reader may read the line out each time it is written. */
+    if (status.textContent !== said) {
+      status.textContent = said;
+    }
+    /*- The button is off while nothing is set, and would drop the
+        focus. */
+    if (isNothingSet && document.activeElement === clear) {
+      close.focus();
+    }
+    clear.disabled = isNothingSet;
+    again.arm();
   };
+  const again = whileOpen(dialog, draw);
 
   clear.addEventListener("click", () => {
     const before = settings.current();
-    const outcome = settings.clear();
-    /*- The button is off once nothing is set, and would drop the
-        focus. */
+    said = settings.clear() === "kept" ? CLEARED : REFUSED;
+    /*- Safari gives a pressed button no focus, and takes it from the
+        one that had it. */
     close.focus();
-    draw(outcome === "kept" ? CLEARED : REFUSED);
+    draw();
     deps.cleared(before);
   });
+  dialog.addEventListener("close", again.disarm);
   byId("gofurs-open-local-settings", HTMLButtonElement).addEventListener(
     "click",
     () => {
-      draw("");
+      said = "";
       openDialog(dialog);
+      draw();
     },
   );
 }

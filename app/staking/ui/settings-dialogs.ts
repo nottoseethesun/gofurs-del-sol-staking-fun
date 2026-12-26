@@ -1,35 +1,26 @@
 /**
- * What the Settings menu opens: the contract addresses, the network
- * connection, and the Disclosure again. It also holds the Buy button,
- * which asks before it leaves the app. The menu's other three dialogs
- * have modules of their own (`providers-dialog.ts`, `kept-dialog.ts`,
+ * What the Settings menu opens: the contract addresses, and the
+ * Disclosure again. It also holds the Buy button, which asks before it
+ * leaves the app. The menu's other four dialogs have modules of their
+ * own (`rpc-dialog.ts`, `providers-dialog.ts`, `kept-dialog.ts`,
  * `local-settings-dialog.ts`).
  *
  * - **Contract Addresses** lists every account the app reads or names
  *   in a transaction, as the server gives them with each read of the
  *   pool. Each opens on the block explorer, and can be copied.
- * - **Network Connection** lists the rpc endpoints by name, which one
- *   is in use, and how each one's last check went
- *   (`lib/rpc/rpc-decider.ts`). A dot on the menu item gives the gist.
  * - **Buy** first shows what the person should know before they go:
  *   the linked site is not this app's, and other exchanges exist. Only
  *   the dialog's own link leaves, in a new browser tab.
  *
  * @module
  */
-import type { RpcStatus } from "../../../lib/rpc/rpc-decider.ts";
-import { API_PATHS } from "../../../lib/staking/api-paths.ts";
 import type { NamedAccount } from "../../../lib/staking/named-accounts.ts";
-import { getJson } from "../../../lib/ui/api.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
-import { latest } from "../../../lib/ui/latest.ts";
-import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import type { ClientInfo } from "./client-info.ts";
 import type { Copier } from "./copy.ts";
 import { openDialog } from "./dialogs.ts";
 import type { Disclosure } from "./disclosure.ts";
-import { endpointWords, showDot, type DotWords } from "./endpoint-words.ts";
 import type { Help } from "./help.ts";
 import { showAddress } from "./links.ts";
 
@@ -49,57 +40,6 @@ export interface SettingsDeps {
 export interface SettingsDialogs {
   /** Takes the accounts of the latest read of the pool. */
   readonly setAccounts: (accounts: ReadonlyArray<NamedAccount>) => void;
-  /** Reads the network connection again. */
-  readonly readRpc: () => void;
-}
-
-/** What the dialog says when the connection could not be read. */
-const RPC_NOT_READ: DotWords = {
-  dot: "gofurs-dot-warning",
-  says:
-    "The app's server did not answer, so the network connection is not " +
-    "known.",
-};
-
-/**
- * The gist of the network connection.
- *
- * @param status - The rpc endpoints, as the server gives them.
- * @param network - The network's name, as the page shows it.
- * @returns The dot's class, and a sentence.
- */
-export function rpcGist(status: RpcStatus, network: string): DotWords {
-  if (status.holdRemainingMs > 0) {
-    const seconds = Math.ceil(status.holdRemainingMs / 1_000);
-    return {
-      dot: "gofurs-dot-error",
-      says:
-        `No endpoint of ${network} answers. The app tries again ` +
-        `in ${seconds} s. Nothing is lost meanwhile.`,
-    };
-  }
-  const inUse = status.endpoints.find(({ name }) => name === status.current);
-  if (inUse !== undefined && inUse.why !== null) {
-    return {
-      dot: "gofurs-dot-warning",
-      says:
-        `The app reads ${network} through ${status.current}, which fails ` +
-        "now. It keeps trying.",
-    };
-  }
-  const first = status.endpoints.find((endpoint) => endpoint.primary);
-  if (first !== undefined && first.name !== status.current) {
-    return {
-      dot: "gofurs-dot-warning",
-      says:
-        `Connected to ${network} through ${status.current}, a ` +
-        `standby: ${first.name} was failing.`,
-    };
-  }
-  return {
-    dot: "gofurs-dot-good",
-    says: `Connected to ${network} through ${status.current}.`,
-  };
 }
 
 /**
@@ -113,57 +53,11 @@ export function createSettingsDialogs(deps: SettingsDeps): SettingsDialogs {
   const { info } = deps;
   const addresses = byId("gofurs-addresses", HTMLDialogElement);
   const addressList = byId("gofurs-address-list", HTMLUListElement);
-  const rpc = byId("gofurs-rpc", HTMLDialogElement);
-  const rpcStatus = byId("gofurs-rpc-status", HTMLParagraphElement);
-  const rpcList = byId("gofurs-rpc-list", HTMLUListElement);
-  const dot = byId("gofurs-rpc-dot", HTMLSpanElement);
-  const dotText = byId("gofurs-rpc-dot-text", HTMLSpanElement);
   const buy = byId("gofurs-buy", HTMLButtonElement);
   const buyDialog = byId("gofurs-buy-dialog", HTMLDialogElement);
   const buyGo = byId("gofurs-buy-go", HTMLAnchorElement);
   /*- The accounts the list was last written for. */
   let listed = "";
-  /*- The provider the app was last known to use. */
-  let current = "";
-
-  const showGist = (gist: DotWords): void => {
-    showDot(dot, gist);
-    dotText.textContent = ` (${gist.says})`;
-    rpcStatus.textContent = gist.says;
-  };
-
-  const drawRpc = (status: RpcStatus): void => {
-    if (status.current !== current) {
-      ({ current } = status);
-      pageLog.info(`[rpc] the app reads the chain through ${current}`);
-    }
-    showGist(rpcGist(status, info.network));
-    rpcList.replaceChildren(
-      ...status.endpoints.map((endpoint) => {
-        const item = cloneTemplate("gofurs-rpc-template", HTMLLIElement);
-        const state = endpointWords(endpoint);
-        showDot(part(item, "dot", HTMLSpanElement), state);
-        part(item, "name", HTMLSpanElement).textContent = endpoint.name;
-        const tag = part(item, "tag", HTMLSpanElement);
-        tag.textContent = endpoint.primary ? "first choice" : "standby";
-        part(item, "state", HTMLParagraphElement).textContent = state.says;
-        return item;
-      }),
-    );
-  };
-
-  const rpcReader = latest<null, RpcStatus>({
-    tag: "rpc",
-    what: "how the app's providers stand",
-    load: (_ask, signal) => getJson<RpcStatus>(API_PATHS.rpc, signal),
-    draw: drawRpc,
-    fail: () => {
-      showGist(RPC_NOT_READ);
-    },
-  });
-  const readRpc = (): void => {
-    void rpcReader.ask(null);
-  };
 
   const drawAccounts = (accounts: ReadonlyArray<NamedAccount>): void => {
     addressList.replaceChildren(
@@ -194,10 +88,6 @@ export function createSettingsDialogs(deps: SettingsDeps): SettingsDialogs {
       openDialog(addresses);
     },
   );
-  byId("gofurs-open-rpc", HTMLButtonElement).addEventListener("click", () => {
-    readRpc();
-    openDialog(rpc);
-  });
   byId("gofurs-open-disclosure", HTMLButtonElement).addEventListener(
     "click",
     deps.disclosure.show,
@@ -230,6 +120,5 @@ export function createSettingsDialogs(deps: SettingsDeps): SettingsDialogs {
         drawAccounts(accounts);
       }
     },
-    readRpc,
   };
 }

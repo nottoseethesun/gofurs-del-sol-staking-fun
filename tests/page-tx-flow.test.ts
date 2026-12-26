@@ -63,6 +63,18 @@ describe("preparing a transaction", () => {
       assert.equal(bench.flow.held(), null);
     }));
 
+  test("brings along the order of the rpc endpoints that holds as the button is clicked", () =>
+    flowBench(async (bench) => {
+      bench.rank(["Two", "One"]);
+      void bench.flow.prepare(API_PATHS.stake, STAKE_BODY);
+      await settleAll();
+      assert.deepEqual(bench.sent[0]?.body, {
+        ...STAKE_BODY,
+        own: { rpcOrder: ["Two", "One"] },
+      });
+      await bench.answer(PREPARE, flowTx());
+    }));
+
   test("takes the transaction up and asks for the overview again, before the wallet is asked", () =>
     flowBench(async (bench) => {
       await preparesStake(bench);

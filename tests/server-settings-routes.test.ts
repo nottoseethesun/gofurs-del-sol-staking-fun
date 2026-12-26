@@ -1,9 +1,9 @@
 /**
- * Tests of the routes of the providers of the chain's past
- * (`app/staking/server/settings-routes.ts`).
+ * Tests of the routes of the rpc endpoints and of the providers of the
+ * chain's past (`app/staking/server/settings-routes.ts`).
  *
- * Each request brings the person's own list along, since only their
- * browser keeps it. A read answers with how that list stands. A change
+ * Each request brings the person's own order or list along, since only
+ * their browser keeps it. A read answers with how that one stands. A change
  * hands on exactly what the client sent, once it fits its schema, and
  * answers with the new list: once as it is to be kept, and once as it is
  * shown. A change that is refused reaches the client as its sentence.
@@ -14,6 +14,8 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { MAX_ENDPOINTS } from "../lib/config/provider-shape.ts";
+import type { RpcStatus } from "../lib/rpc/rpc-decider.ts";
 import { API_PATHS } from "../lib/staking/api-paths.ts";
 import { UserError } from "../lib/user-error.ts";
 import {
@@ -24,6 +26,7 @@ import {
   pagePost,
   pageRead,
 } from "./helpers/http-requests.ts";
+import { sampleRpcStatus } from "./helpers/server-fakes.ts";
 import {
   sampleChange,
   sampleOwn,
@@ -59,10 +62,10 @@ const CHANGES: ReadonlyArray<
     ["The Keyed One", KEY],
   ],
   [
-    API_PATHS.firstProvider,
-    { name: "The Open One" },
-    "useFirst",
-    ["The Open One"],
+    API_PATHS.orderProviders,
+    { names: ["The Open One", "rpc.mine.example"] },
+    "setOrder",
+    [["The Open One", "rpc.mine.example"]],
   ],
   [
     API_PATHS.removeProvider,
@@ -71,6 +74,77 @@ const CHANGES: ReadonlyArray<
     ["rpc.mine.example"],
   ],
 ];
+
+describe("the rpc endpoints", () => {
+  test("are answered as they stand, for the order the request brings along", async () => {
+    const order = ["second", "first"];
+    for (const [body, asked] of [
+      [{ own: { rpcOrder: order } }, order],
+      [{ own: { usdPriceMinutes: 5 } }, []],
+      [{}, []],
+    ] as const) {
+      const world = settingsWorld();
+      const response = await world.handler(pageChange(API_PATHS.rpc, body));
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), sampleRpcStatus());
+      assert.deepEqual(world.calls, [{ name: "status", args: [asked] }]);
+    }
+  });
+
+  test("are asked for afresh with each request", async () => {
+    const failedOver: RpcStatus = {
+      network: "testnet",
+      current: "second",
+      holdRemainingMs: 1_500,
+      endpoints: [
+        { name: "first", primary: true, state: "down", why: "no answer" },
+        { name: "second", primary: false, state: "in use", why: null },
+      ],
+    };
+    const statuses = [sampleRpcStatus(), failedOver];
+    const { handler } = settingsWorld({
+      status: async () => statuses.shift() ?? failedOver,
+    });
+    for (const expected of [sampleRpcStatus(), failedOver]) {
+      const response = await handler(pageChange(API_PATHS.rpc, {}));
+      assert.deepEqual(await response.json(), expected);
+    }
+  });
+
+  test("an order that no browser of the app would send is refused, and nothing is asked", async () => {
+    const world = settingsWorld();
+    const refused: ReadonlyArray<readonly [unknown, string]> = [
+      ["first", '"own/rpcOrder" must be array.'],
+      [
+        ["first", ""],
+        '"own/rpcOrder/1" must NOT have fewer than 1 characters.',
+      ],
+      [
+        Array.from({ length: MAX_ENDPOINTS + 1 }, (_, at) => `rpc ${at}`),
+        `"own/rpcOrder" must NOT have more than ${MAX_ENDPOINTS} items.`,
+      ],
+    ];
+    for (const [rpcOrder, sentence] of refused) {
+      const response = await world.handler(
+        pageChange(API_PATHS.rpc, { own: { rpcOrder } }),
+      );
+      assert.equal(response.status, 400, sentence);
+      assert.equal(await errorOf(response), sentence);
+    }
+    assert.deepEqual(world.calls, []);
+  });
+
+  test("are told to the app's own client alone, in the answer to a request that holds the order", async () => {
+    const world = settingsWorld();
+    const elsewhere = await world.handler(
+      pagePost(API_PATHS.rpc, "{}", { origin: "https://elsewhere.example" }),
+    );
+    assert.equal(elsewhere.status, 403);
+    const asRead = await world.handler(pageRead(API_PATHS.rpc));
+    assert.equal(asRead.status, 404);
+    assert.deepEqual(world.calls, []);
+  });
+});
 
 describe("the providers of the chain's past", () => {
   test("are answered as they stand, for the list the request brings along", async () => {
@@ -147,7 +221,12 @@ describe("the providers of the chain's past", () => {
         { name: "The Keyed One" },
         'The request needs "key".',
       ],
-      [API_PATHS.firstProvider, {}, 'The request needs "name".'],
+      [API_PATHS.orderProviders, {}, 'The request needs "names".'],
+      [
+        API_PATHS.orderProviders,
+        { names: "The Open One" },
+        '"names" must be array.',
+      ],
       [
         API_PATHS.removeProvider,
         { name: "rpc.mine.example", force: true },

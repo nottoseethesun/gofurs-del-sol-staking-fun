@@ -48,6 +48,7 @@ import {
   keptChecker,
   type KeptChecker,
 } from "../../lib/staking/kept-schema.ts";
+import type { PoolSnapshot } from "../../lib/staking/pool-reader.ts";
 import { walletAddress } from "../../lib/staking/service.ts";
 import type { KeptView } from "../../lib/staking/view-types.ts";
 import {
@@ -147,6 +148,16 @@ const LIMITS = { wallets: 3, characters: 2_000_000 };
 const MOST_IN_A_SLOT = 20;
 
 /**
+ * Reads the pool as it is now, with the wallet's open stakes: the same
+ * at every visit.
+ *
+ * @returns What the read gives.
+ */
+async function poolRead(): Promise<PoolSnapshot> {
+  return modelSnapshot();
+}
+
+/**
  * Starts the app, holding nothing.
  *
  * @param bench - The chain, the checks and the clock.
@@ -154,7 +165,6 @@ const MOST_IN_A_SLOT = 20;
  */
 function start(bench: Bench): App {
   const { chain, checker, clock } = bench;
-  const snapshotOf = () => Promise.resolve(modelSnapshot());
   const now = (): number => clock.now;
   const log = noLog();
   const history = createPoolHistory({
@@ -168,7 +178,6 @@ function start(bench: Bench): App {
   });
   const pasts = createWalletPasts({
     chain: chain.client,
-    snapshotOf,
     slots: 8,
     walletsKept: 1,
     history: {
@@ -187,7 +196,6 @@ function start(bench: Bench): App {
     stakePool: AT.stakePool,
     history,
     walletPasts: pasts,
-    snapshotOf,
     spansOf: (_snapshot, wallet, past, readAt) => ({
       wallet,
       chainTime: 0,
@@ -413,6 +421,7 @@ async function visitOnce(
       wallet: AT.wallet,
       walletPast: copy.wallet,
     }),
+    poolRead,
   );
   const had = givenBy(app);
   compareKept(
@@ -429,7 +438,9 @@ async function visitOnce(
       compareList(had, chain, visit);
     }
   }
-  const read = await app.pasts.read(AT.wallet, true).catch(() => null);
+  const read = await app.pasts
+    .read(AT.wallet, true, poolRead)
+    .catch(() => null);
   const isTold = read === null || compareWallet(read, chain);
   compareAsked(had, app, chain, read !== null);
   const given = givenBy(app);

@@ -41,6 +41,18 @@ describe("the word limit", () => {
   );
 
   /**
+   * The first of them, as many as nearly fill a summary: its other words
+   * take less than the fifty that are left.
+   */
+  const someRaces = everyRace.slice(
+    0,
+    Object.values(RACES).findIndex(
+      (_race, at, races) =>
+        wordCount(races.slice(0, at + 1).join(" ")) > MAX_WORDS - 50,
+    ),
+  );
+
+  /**
    * How many known races a summary explains.
    *
    * @param paragraphs - The summary.
@@ -51,14 +63,16 @@ describe("the word limit", () => {
     return paragraphs.filter((paragraph) => races.has(paragraph)).length;
   }
 
-  test("is 1,000 words", () => {
+  test("is 1,000 words, and there are more known races than fit it", () => {
     assert.equal(MAX_WORDS, 1000);
+    assert.ok(someRaces.length > 1, `${someRaces.length} races`);
+    assert.ok(someRaces.length < everyRace.length);
   });
 
   test("leaves every known race explained while the summary fits", () => {
-    const paragraphs = summaryOf(everyRace, FACTS);
+    const paragraphs = summaryOf(someRaces, FACTS);
     assert.ok(wordCount(paragraphs.join(" ")) <= MAX_WORDS);
-    assert.equal(explained(paragraphs), everyRace.length);
+    assert.equal(explained(paragraphs), someRaces.length);
     assert.doesNotMatch(paragraphs.join(" "), /more known races?:/);
   });
 
@@ -100,16 +114,16 @@ describe("the word limit", () => {
   });
 
   test("counts one race left out in the singular", () => {
-    /*- All the races bring the summary near its limit. It passes it by
-        ten words through the account of a search that did not settle.
-        With a shorter account every race must still be explained: a
-        summary that is cut already shows nothing here. */
+    /*- The summary passes its limit by ten words, through the account of
+        a search that did not settle. With a shorter account every race
+        must still be explained: a summary that is cut already shows
+        nothing here. */
     const outcomes = (why: string): Array<Outcome> => [
       made("oneOnItsWay", "unsettled", { why, run: "smaller" }),
-      ...everyRace,
+      ...someRaces,
     ];
     const before = summaryOf(outcomes("so"), FACTS);
-    assert.equal(explained(before), everyRace.length, "cut before the filling");
+    assert.equal(explained(before), someRaces.length, "cut before the filling");
     const unpadded = wordCount(text(outcomes("so")));
     assert.ok(unpadded <= MAX_WORDS, `${unpadded} words before the filling`);
     const padding = MAX_WORDS + 10 - unpadded + 1;
@@ -119,7 +133,7 @@ describe("the word limit", () => {
     assert.doesNotMatch(all, /cut short/);
     assert.deepEqual(paragraphs.slice(1), [
       "The known races still show:",
-      ...Object.values(RACES).slice(0, -1),
+      ...Object.values(RACES).slice(0, someRaces.length - 1),
       "1 more known race: spec/README.md explains it.",
       TAIL,
     ]);

@@ -263,8 +263,8 @@ describe("the changes of the list", () => {
       refusalOf(() => without(listOf(), OPEN)),
       {
         message:
-          `${OPEN} comes with the app and stays in the list. Use another one ` +
-          "first, and the app asks this one only when the others fail.",
+          `${OPEN} comes with the app and stays in the list. Move it to the ` +
+          "end, and the app asks it only when the others fail.",
         status: 422,
       },
     );

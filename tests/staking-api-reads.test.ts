@@ -2,7 +2,8 @@
  * Tests for the check of the bodies that bring along what a person set in
  * their browser (`lib/staking/api-schema.ts`): the reads of the pool, of
  * the figures and of a wallet's past, a calendar file, what is worth
- * keeping, and the changes to the person's list of providers.
+ * keeping, how the rpc endpoints stand, and the changes to the person's
+ * list of providers.
  *
  * What comes along, as `own`, is tested in `own-settings.test.ts`, and
  * the paths and the other bodies in `staking-api.test.ts`.
@@ -134,18 +135,23 @@ describe("the body of a calendar file to make", () => {
   });
 });
 
-describe("the bodies on the providers of the chain's past", () => {
-  const { providers, addProvider, providerKey, provider } = apiBodies();
+describe("the bodies on the rpc endpoints and the providers of the chain's past", () => {
+  const { endpoints, addProvider, providerKey, provider, providerOrder } =
+    apiBodies();
 
   test("each takes what it needs, and the body is handed back", () => {
     const none = {};
-    assert.equal(providers(none), none);
+    assert.equal(endpoints(none), none);
     const added = { address: "https://rpc.example/" };
     assert.equal(addProvider(added), added);
     const keyed = { name: "A provider", key: "a-made-up-key" };
     assert.equal(providerKey(keyed), keyed);
     const named = { name: "A provider" };
     assert.equal(provider(named), named);
+    for (const names of [["Two", "One"], []]) {
+      const order = { names };
+      assert.equal(providerOrder(order), order);
+    }
   });
 
   test("a body without a field it needs is refused, and the field named", () => {
@@ -160,6 +166,27 @@ describe("the bodies on the providers of the chain's past", () => {
     assert.throws(
       () => provider({}),
       refusal('The request needs "name".', 400),
+    );
+    assert.throws(
+      () => providerOrder({}),
+      refusal('The request needs "names".', 400),
+    );
+  });
+
+  test("an order is up to ten names, each a provider's, and none of them twice", () => {
+    const names = Array.from({ length: 10 }, (_, at) => `Provider ${at}`);
+    assert.deepEqual(providerOrder({ names }).names, names);
+    for (const [wrong, field] of [
+      [[...names, "One more"], "names"],
+      [["One", "One"], "names"],
+      [["One", ""], "names/1"],
+      [["n".repeat(301)], "names/0"],
+    ] as const) {
+      assert.throws(() => providerOrder({ names: wrong }), refusedFor(field));
+    }
+    assert.throws(
+      () => providerOrder({ names: "One" }),
+      refusal('"names" must be array.', 400),
     );
   });
 

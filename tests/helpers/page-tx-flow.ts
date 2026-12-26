@@ -23,7 +23,11 @@ import { createTxFlow, type TxFlow } from "../../app/staking/ui/tx-flow.ts";
 import type { TxLocal } from "../../app/staking/ui/tx-panel.ts";
 import { base64Of } from "../../lib/base64.ts";
 import type { TxView } from "../../lib/chain/tx-tracker.ts";
-import { API_PATHS, type StakeBody } from "../../lib/staking/api-paths.ts";
+import {
+  API_PATHS,
+  type OwnBody,
+  type StakeBody,
+} from "../../lib/staking/api-paths.ts";
 import type { TxSummary } from "../../lib/staking/plan.ts";
 import { dummyAddress } from "./addresses.ts";
 import { fakeClock, settleAll } from "./fake-clock.ts";
@@ -89,6 +93,8 @@ export interface FlowBench {
   readonly flow: TxFlow;
   /** Connects another wallet, or none, as the header's menu would. */
   readonly connect: (wallet: string | null) => void;
+  /** Sets the order of the rpc endpoints, as the Settings menu would. */
+  readonly rank: (order: ReadonlyArray<string>) => void;
   /** What the handling told the rest of the page, in order. */
   readonly told: ReadonlyArray<string>;
   /** What the card "Your Transaction" was last given to draw. */
@@ -208,9 +214,11 @@ export async function flowBench(
   const shown = new Map<string, ShownNotice>();
   const windows: Array<WalletWindow> = [];
   let connected: string | null = FLOW_WALLET;
+  let ranked: OwnBody = {};
   let card: ReturnType<FlowBench["card"]> | null = null;
 
   const flow = createTxFlow({
+    settings: { orderAlong: () => ranked },
     notices: {
       show: (kind, message, key = "") => {
         shown.set(key, { kind, message });
@@ -270,6 +278,9 @@ export async function flowBench(
           connect: (wallet) => {
             connected = wallet;
             flow.walletChanged();
+          },
+          rank: (rpcOrder) => {
+            ranked = { own: { rpcOrder } };
           },
           told,
           card: () => {

@@ -25,7 +25,7 @@ import type {
   RpcSettings,
 } from "../../lib/config/rpc-settings.ts";
 import type { AttemptFactory } from "../../lib/rpc/endpoint.ts";
-import type { QueueClock } from "../../lib/rpc/request-queue.ts";
+import type { QueueClock } from "../../lib/rpc/lanes.ts";
 import {
   createRpcDecider,
   type RpcDecider,
@@ -359,6 +359,38 @@ export function fakeEndpoints(clock: QueueClock): FakeEndpoints {
 }
 
 /**
+ * Makes the way a test moves the clock until a request settles.
+ *
+ * What can run before the clock moves runs first. So each request is
+ * sent at the time it was given its turn. When the steps do not settle
+ * the request, the test fails, rather than hang.
+ *
+ * @param advance - Moves the clock.
+ * @returns The way, as {@link DeciderFixture.drive}.
+ */
+export function drivenBy(
+  advance: (ms: number) => Promise<void>,
+): DeciderFixture["drive"] {
+  return async <T>(pending: Promise<T>, stepMs = 250): Promise<T> => {
+    let done = false;
+    const tracked = pending.finally(() => {
+      done = true;
+    });
+    tracked.catch(() => undefined);
+    await settleAll();
+    for (let step = 0; step < DRIVE_STEPS && !done; step += 1) {
+      await advance(stepMs);
+    }
+    if (!done) {
+      throw new Error(
+        `still pending after ${DRIVE_STEPS * stepMs} ms of fake time`,
+      );
+    }
+    return tracked;
+  };
+}
+
+/**
  * A decider over fake endpoints, on a fake clock. Each endpoint's URL
  * carries a key.
  *
@@ -383,27 +415,15 @@ export function deciderFixture(options: DeciderOptions = {}): DeciderFixture {
     clock,
     attemptFor,
   });
-  /*- What can run before the clock moves runs first. So each request
-      is sent at the time it was given its turn. When the steps do not
-      settle the request, the test fails, rather than hang. */
-  const drive = async <T>(pending: Promise<T>, stepMs = 250): Promise<T> => {
-    let done = false;
-    const tracked = pending.finally(() => {
-      done = true;
-    });
-    tracked.catch(() => undefined);
-    await settleAll();
-    for (let step = 0; step < DRIVE_STEPS && !done; step += 1) {
-      await advance(stepMs);
-    }
-    if (!done) {
-      throw new Error(
-        `still pending after ${DRIVE_STEPS * stepMs} ms of fake time`,
-      );
-    }
-    return tracked;
+  return {
+    decider,
+    settings,
+    fake,
+    lines,
+    clock,
+    advance,
+    drive: drivenBy(advance),
   };
-  return { decider, settings, fake, lines, clock, advance, drive };
 }
 
 /**

@@ -108,6 +108,20 @@ describe("an approval in the wallet", () => {
       assert.equal(bench.notice("sign"), null);
     }));
 
+  test("is handed over with the order of the rpc endpoints that holds by then: the app sends it that way", () =>
+    flowBench(async (bench) => {
+      await preparesStake(bench);
+      bench.rank(["Two", "One"]);
+      await walletWindow(bench).approve();
+      assert.deepEqual(sentTo(bench, HAND), [
+        {
+          transaction: base64Of(SIGNED),
+          own: { rpcOrder: ["Two", "One"] },
+        },
+      ]);
+      await bench.answer(HAND, flowSending());
+    }));
+
   test("reaches the app though the page now shows another wallet", () =>
     flowBench(async (bench) => {
       await preparesStake(bench);

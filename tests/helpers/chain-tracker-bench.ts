@@ -42,6 +42,7 @@ import {
 } from "./chain-signing.ts";
 import { fakeChain, type FakeChain } from "./fake-chain.ts";
 import { fakeClock, settle } from "./fake-clock.ts";
+import { fakeOrders, type FakeOrders } from "./fake-orders.ts";
 
 /** How the bench's tracker runs: no figure is the shipped one. */
 const TRACKER_SETTINGS: TrackerSettings = {
@@ -62,6 +63,8 @@ export interface TrackerBench {
   readonly tracker: TxTracker;
   /** The chain held in memory. */
   readonly chain: FakeChain;
+  /** The orders in which the tracker asked its rpc endpoints. */
+  readonly orders: FakeOrders;
   /** The wallet most tests prepare for: its key is made as the test runs. */
   readonly wallet: TestWallet;
   /** Every line logged, in order. */
@@ -187,13 +190,14 @@ export async function trackerBench(
   options: TrackerBenchOptions = {},
 ): Promise<TrackerBench> {
   const chain = fakeChain();
+  const orders = fakeOrders(chain.client);
   const { clock, advance: move } = fakeClock();
   const wallet = await testWallet();
   const lines: Array<string> = [];
   const trouble: Array<string> = [];
   let opened = 0;
   const tracker = createTxTracker({
-    chain: chain.client,
+    orders: orders.orders,
     settings: { ...TRACKER_SETTINGS, ...options.settings },
     explain: explained,
     describe: ({ kind }, by) => `${kind} for ${by}`,
@@ -220,6 +224,7 @@ export async function trackerBench(
   return {
     tracker,
     chain,
+    orders,
     wallet,
     lines,
     trouble,

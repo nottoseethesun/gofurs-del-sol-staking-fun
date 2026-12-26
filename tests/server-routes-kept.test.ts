@@ -21,7 +21,6 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { MAX_JSON_BYTES } from "../lib/http/body.ts";
 import { API_PATHS } from "../lib/staking/api-paths.ts";
 import { WITH_OWN_BYTES } from "../lib/staking/api-schema.ts";
 import { UserError } from "../lib/user-error.ts";
@@ -167,7 +166,7 @@ describe("the size of a hand-over", () => {
       nonce: 3,
     });
     const response = await world.handler(
-      pagePost(API_PATHS.stake, stake.padEnd(MAX_JSON_BYTES + 1, " ")),
+      pagePost(API_PATHS.stake, stake.padEnd(WITH_OWN_BYTES + 1, " ")),
     );
     assert.equal(response.status, 413);
     assert.deepEqual(world.calls, []);

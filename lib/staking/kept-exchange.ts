@@ -41,7 +41,11 @@ import type { KeptChecker } from "./kept-schema.ts";
 import type { PoolSnapshot } from "./pool-reader.ts";
 import type { HistoryView, KeptTakenView, KeptView } from "./view-types.ts";
 import type { WalletPast } from "./wallet-history.ts";
-import { pastOfKept, type WalletPasts } from "./wallet-pasts.ts";
+import {
+  pastOfKept,
+  type SnapshotOf,
+  type WalletPasts,
+} from "./wallet-pasts.ts";
 
 /** What the exchange uses. */
 export interface KeptExchangeDeps {
@@ -57,8 +61,6 @@ export interface KeptExchangeDeps {
   readonly history: Pick<PoolHistory, "seed" | "kept">;
   /** The wallets' pasts, as the app holds them. */
   readonly walletPasts: Pick<WalletPasts, "seed" | "kept">;
-  /** Reads the pool and a wallet's stakes, as they are now. */
-  readonly snapshotOf: (wallet: Address) => Promise<PoolSnapshot>;
   /** Tells a wallet's stakes over time from its past. */
   readonly spansOf: (
     snapshot: PoolSnapshot,
@@ -79,10 +81,14 @@ export interface KeptExchange {
    *
    * @param handed - The pool's past, a wallet, and the wallet's past:
    *   each may be left out.
+   * @param snapshotOf - Tells the pool with the wallet's open stakes.
    * @returns The wallet's stakes over time as the app holds them now,
    *   with no read of the wallet's past; `null` when it holds none.
    */
-  readonly take: (handed: HandKeptBody) => Promise<KeptTakenView>;
+  readonly take: (
+    handed: HandKeptBody,
+    snapshotOf: SnapshotOf,
+  ) => Promise<KeptTakenView>;
   /**
    * Gives what is worth keeping.
    *
@@ -135,8 +141,9 @@ export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
   const takeWallet = async (
     wallet: Address,
     handed: unknown,
+    snapshotOf: SnapshotOf,
   ): Promise<HistoryView | null> => {
-    const snapshot = await deps.snapshotOf(wallet);
+    const snapshot = await snapshotOf(wallet);
     const kept = handed === null ? null : checker.wallet(handed);
     const taken =
       kept === null
@@ -162,7 +169,7 @@ export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
   };
 
   return {
-    take: async (handed) => {
+    take: async (handed, snapshotOf) => {
       /*- The check of a body lets `null` stand for a part left out. */
       const wallet = handed.wallet ?? null;
       const { pool = null, walletPast = null } = deps.takes ? handed : {};
@@ -173,7 +180,11 @@ export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
         history:
           wallet === null
             ? null
-            : await takeWallet(deps.walletAddress(wallet), walletPast),
+            : await takeWallet(
+                deps.walletAddress(wallet),
+                walletPast,
+                snapshotOf,
+              ),
       };
     },
     give: (wallet) => {

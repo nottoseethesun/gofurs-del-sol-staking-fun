@@ -5,6 +5,10 @@
  * - **At start**, every endpoint is checked. One serving another
  *   network is set aside for the run. The first healthy one is used,
  *   and none means no start ({@link RpcUnavailableError}).
+ * - **An order that a person set starts from the top.** Its endpoints
+ *   are checked one by one, only until one is healthy. How the others
+ *   stand is known already, from the app's own start
+ *   (`endpoint-records.ts`).
  * - **A failure is a report, not a verdict.** Selection moves off an
  *   endpoint only once it is out of service. The failure rate
  *   (`outcome-window.ts`) says so. The endpoint must also still be the
@@ -40,6 +44,7 @@
  */
 import type { FailoverSettings } from "../config/rpc-settings.ts";
 import type { Log } from "../log/log.ts";
+import { newStanding, type EndpointStanding } from "./endpoint-records.ts";
 import type { Endpoint } from "./endpoint.ts";
 import { describeHealth, type Health } from "./health.ts";
 import type { OutcomeWindow } from "./outcome-window.ts";
@@ -56,6 +61,11 @@ export interface SelectionDeps {
   readonly queue: Pick<RequestQueue, "hold">;
   /** Checks one endpoint's health. */
   readonly probe: (endpoint: Endpoint) => Promise<Health>;
+  /**
+   * How the endpoints were found to stand, by every selection that has
+   * them; a record of its own when omitted.
+   */
+  readonly standing?: EndpointStanding;
   /** When to move, and for how long. */
   readonly failover: FailoverSettings;
   /** The clock, in milliseconds. */
@@ -106,6 +116,15 @@ export interface Selection {
    * @throws {RpcStoppedError} When it is stopped meanwhile.
    */
   readonly start: () => Promise<void>;
+  /**
+   * Checks the endpoints in order until one is healthy, and picks it.
+   *
+   * @throws {RpcUnavailableError} When none is healthy.
+   * @throws {RpcStoppedError} When it is stopped meanwhile.
+   */
+  readonly startFromTop: () => Promise<void>;
+  /** Whether an endpoint was picked. */
+  readonly isStarted: () => boolean;
   /** The endpoints, in order. */
   readonly endpoints: () => ReadonlyArray<Endpoint>;
   /** The endpoints not set aside for serving another network, in order. */
@@ -120,7 +139,8 @@ export interface Selection {
  * Makes the selection over a list.
  *
  * @param initial - The endpoints, in failover order; at least one.
- * @param deps - The rate, the queue, the health check, the settings.
+ * @param deps - The rate, the queue, the health check, the settings,
+ *   and what is known of the endpoints.
  * @returns The selection, on the first endpoint until started.
  * @throws When the list is empty.
  */
@@ -137,7 +157,14 @@ export function createSelection(
   /*- Whether one was picked. Before that, `active` is only a place to
    *  start from, and the status says that none is in use. */
   let picked = false;
-  const excluded = new Map<string, string>();
+  /*- What was found wrong with each endpoint when it was last checked,
+   *  or left: for the status alone. */
+  const standing = deps.standing ?? newStanding();
+  const { wrong } = standing;
+  /*- The endpoints of another network: those known at first, and those
+   *  this selection finds. So the one in use is never set aside by what
+   *  another selection found. */
+  const excluded = new Map(standing.excluded);
   let stickyUntil = 0;
   let restart = false;
   let moving: Promise<void> | null = null;
@@ -146,11 +173,7 @@ export function createSelection(
   const stickyMs = deps.failover.stickyMinutes * 60_000;
   const { log } = deps;
 
-  /*- For the status alone. What was found wrong with each endpoint
-   *  when it was last checked, or left: `null` for nothing, and no
-   *  entry before its first check. And why a request to it last
-   *  failed. */
-  const wrong = new Map<string, string | null>();
+  /*- Why a request to each endpoint last failed: for the status. */
   const lastFailure = new Map<string, string>();
   const check = async (endpoint: Endpoint): Promise<Health> => {
     const health = await deps.probe(endpoint);
@@ -188,6 +211,7 @@ export function createSelection(
   const first = (): Endpoint => usable()[0] ?? active;
   const exclude = (endpoint: Endpoint, genesis: string): void => {
     excluded.set(endpoint.id, genesis);
+    standing.excluded.set(endpoint.id, genesis);
     log.warn(
       `[rpc] ${endpoint.name} serves another network (genesis ${genesis}), ` +
         `not ${deps.network}: not used`,
@@ -307,29 +331,61 @@ export function createSelection(
     );
   };
 
+  /** Checks an endpoint for a start, and says whether it is healthy. */
+  const passes = async (endpoint: Endpoint): Promise<boolean> => {
+    const health = await check(endpoint);
+    if (stopped) {
+      throw new RpcStoppedError();
+    }
+    if (health.kind === "wrong-network") {
+      exclude(endpoint, health.genesis);
+      return false;
+    }
+    const found = `[rpc] ${endpoint.name}: ${describeHealth(health)}`;
+    if (health.kind !== "healthy") {
+      log.warn(found);
+      return false;
+    }
+    /*- A start that found none healthy can be made again. */
+    excluded.delete(endpoint.id);
+    standing.excluded.delete(endpoint.id);
+    log.info(found);
+    return true;
+  };
+
   /** Checks every endpoint in order; picks the first healthy one. */
   const pick = async (): Promise<Endpoint | null> => {
     let chosen: Endpoint | null = null;
     for (const endpoint of list) {
-      const health = await check(endpoint);
-      if (stopped) {
-        throw new RpcStoppedError();
-      }
-      if (health.kind === "wrong-network") {
-        exclude(endpoint, health.genesis);
-        continue;
-      }
-      const found = `[rpc] ${endpoint.name}: ${describeHealth(health)}`;
-      if (health.kind === "healthy") {
-        /*- A start that found none healthy can be made again. */
-        excluded.delete(endpoint.id);
-        log.info(found);
+      if (await passes(endpoint)) {
         chosen ??= endpoint;
-      } else {
-        log.warn(found);
       }
     }
     return chosen;
+  };
+
+  /** Checks the endpoints in order, until one is healthy. */
+  const pickFirst = async (): Promise<Endpoint | null> => {
+    for (const endpoint of usable()) {
+      if (await passes(endpoint)) {
+        return endpoint;
+      }
+    }
+    return null;
+  };
+
+  /** Puts the endpoint that was picked in use, if there is one. */
+  const begin = (chosen: Endpoint | null): void => {
+    if (chosen === null) {
+      throw new RpcUnavailableError(
+        `No rpc endpoint for ${deps.network} answered as a healthy node ` +
+          `of that network: tried ${list.length}. Check this machine's ` +
+          "connection, then the endpoints in config/defaults/rpc.json.",
+      );
+    }
+    use(chosen);
+    picked = true;
+    log.info(`[rpc] using ${chosen.name}`);
   };
 
   return {
@@ -373,18 +429,12 @@ export function createSelection(
       wrong.set(endpoint.id, null);
     },
     start: async () => {
-      const chosen = await pick();
-      if (chosen === null) {
-        throw new RpcUnavailableError(
-          `No rpc endpoint for ${deps.network} answered as a healthy node ` +
-            `of that network: tried ${list.length}. Check this machine's ` +
-            "connection, then the endpoints in config/defaults/rpc.json.",
-        );
-      }
-      use(chosen);
-      picked = true;
-      log.info(`[rpc] using ${chosen.name}`);
+      begin(await pick());
     },
+    startFromTop: async () => {
+      begin(await pickFirst());
+    },
+    isStarted: () => picked,
     endpoints: listed,
     usable,
     status: () =>

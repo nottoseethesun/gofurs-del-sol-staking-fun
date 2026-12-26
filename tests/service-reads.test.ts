@@ -24,6 +24,7 @@ import { createStakingService, walletAddress } from "../lib/staking/service.ts";
 import { UserError } from "../lib/user-error.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { noLog } from "./helpers/base-log.ts";
+import { fakeOrders } from "./helpers/fake-orders.ts";
 import {
   fakeCreatures,
   fakeHistory,
@@ -302,7 +303,7 @@ describe("how long a read is kept", () => {
     /*- An hour, so that the computer's clock cannot run it out between
         the two requests. */
     const service = createStakingService({
-      chain: world.chain.client,
+      orders: fakeOrders(world.chain.client).orders,
       lists: oneList(pastReadsOf(world.chain.client)),
       poolHistoryOf: () => fakeHistory().history,
       settings: { ...serviceSettings(world), overviewCacheMs: 3_600_000 },

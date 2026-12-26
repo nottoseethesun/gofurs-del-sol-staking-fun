@@ -46,6 +46,7 @@ import {
   tokenText,
   weightText,
 } from "./format.ts";
+import type { LocalSettings } from "./local-settings.ts";
 import type { TokenMarks } from "./marks.ts";
 import {
   amountAsTyped,
@@ -73,6 +74,8 @@ export interface StakeRequest {
 export interface StakeFormDeps {
   /** What the server told the page when it opened. */
   readonly info: ClientInfo;
+  /** What the person set: a preview brings the rpc order along. */
+  readonly settings: Pick<LocalSettings, "orderAlong">;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** Says something once to a screen reader. */
@@ -266,7 +269,11 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
     tag: "stake",
     what: "a preview of the stake",
     load: (body, signal) =>
-      postJson<PreviewView>(API_PATHS.preview, body, signal),
+      postJson<PreviewView>(
+        API_PATHS.preview,
+        { ...body, ...deps.settings.orderAlong() },
+        signal,
+      ),
     draw: (view, body) => {
       failed = false;
       preview = { asked: JSON.stringify(body), view };

@@ -67,10 +67,11 @@ const CHANGES: ReadonlyArray<string> = [
   txPath(API_PATHS.declined, "tx-1"),
   API_PATHS.handKept,
   API_PATHS.takeKept,
+  API_PATHS.rpc,
   API_PATHS.providers,
   API_PATHS.addProvider,
   API_PATHS.providerKey,
-  API_PATHS.firstProvider,
+  API_PATHS.orderProviders,
   API_PATHS.removeProvider,
 ];
 

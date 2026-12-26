@@ -6,14 +6,16 @@
  *
  * The server's routes (`app/staking/server/routes.ts`) call this and
  * nothing else. Each read of the chain is kept for a short while
- * (`lib/cached.ts`), so that the client's parts share one read. A read
+ * (`pool-reads.ts`), so that the client's parts share one read. A read
  * made for a transaction, or after one, is always fresh.
  *
  * What a person set in the app comes along with each call whose answer
- * goes by it (`lib/config/own-settings.ts`): how old a price may be, and
- * the list of providers the chain's past is read through. The service
- * keeps none of it. What it holds of the past, it holds for each list
- * apart (`pasts.ts`).
+ * goes by it (`lib/config/own-settings.ts`): how old a price may be, the
+ * order in which the rpc endpoints are asked, and the list of providers
+ * the chain's past is read through. The service keeps none of it. What
+ * it holds of the past, it holds for each list apart (`pasts.ts`). What
+ * it holds of the pool as it is now is one for all: the endpoints are
+ * the same in every order.
  *
  * A transaction is prepared in three steps: read the wallet fresh,
  * plan the instructions (`plan.ts`), and try the transaction out
@@ -24,9 +26,9 @@
  * @module
  */
 import { address as toAddress, isAddress, type Address } from "@solana/kit";
-import { cached, type Cached } from "../cached.ts";
 import { buildTransaction, type BuildSettings } from "../chain/build.ts";
 import type { ChainClient } from "../chain/chain-client.ts";
+import type { ChainOrders } from "../chain/chain-orders.ts";
 import type { PastReads } from "../chain/past-chain.ts";
 import type { PastLists } from "../chain/past-lists.ts";
 import { IN_FLIGHT, type TxTracker, type TxView } from "../chain/tx-tracker.ts";
@@ -37,7 +39,6 @@ import {
 } from "../config/own-settings.ts";
 import type { Log } from "../log/log.ts";
 import type { SeaCreatures } from "../prices/sea-creature.ts";
-import { recentOf } from "../recent.ts";
 import { UserError } from "../user-error.ts";
 import type { CalendarFormat, HandKeptBody } from "./api-paths.ts";
 import { assertZone } from "./calendar.ts";
@@ -45,25 +46,12 @@ import type { Explain } from "./explain.ts";
 import { historyViewOf } from "./history-view.ts";
 import { createKeptExchange } from "./kept-exchange.ts";
 import type { KeptChecker } from "./kept-schema.ts";
-import { statsLine, walletLine } from "./log-lines.ts";
 import { namedAccounts, type NamedAccount } from "./named-accounts.ts";
 import { createPasts, type PoolKeeper } from "./pasts.ts";
 import { planClaim, planStake, planUnstake, type TxPlan } from "./plan.ts";
-import {
-  ShapeChangedError,
-  readShape,
-  readSnapshot,
-  type PoolSettings,
-  type PoolShape,
-  type PoolSnapshot,
-} from "./pool-reader.ts";
-import {
-  readStats,
-  statsViewOf,
-  type StatsData,
-  type StatsOptions,
-  type StatsView,
-} from "./stats.ts";
+import type { PoolSettings, PoolSnapshot } from "./pool-reader.ts";
+import { createPoolReads } from "./pool-reads.ts";
+import { statsViewOf, type StatsOptions, type StatsView } from "./stats.ts";
 import type {
   CalendarFileView,
   HistoryProgressView,
@@ -152,8 +140,8 @@ export interface ServiceSettings extends CalendarHouse {
 
 /** What the service uses from outside. */
 export interface ServiceDeps {
-  /** The chain client: every read but those of the past. */
-  readonly chain: ChainClient;
+  /** The chain, with its endpoints in the order each person set. */
+  readonly orders: Pick<ChainOrders, "use" | "raiseFloor">;
   /** The lists of providers through which the chain's past is read. */
   readonly lists: Pick<PastLists, "use">;
   /** Opens what the chain's past says of the pool, as one list tells it. */
@@ -217,21 +205,25 @@ export interface StakingService {
     wallet: string | null,
     amount: bigint,
     lockupSeconds: bigint,
+    own?: OwnSettings,
   ) => Promise<PreviewView>;
   /** Prepares a new stake for the wallet to sign. */
   readonly prepareStake: (
     ask: StakeAsk,
     gaveUp: AbortSignal,
+    own?: OwnSettings,
   ) => Promise<TxView>;
   /** Prepares a claim of a stake's rewards. */
   readonly prepareClaim: (
     ask: StakeAction,
     gaveUp: AbortSignal,
+    own?: OwnSettings,
   ) => Promise<TxView>;
   /** Prepares an unstake. */
   readonly prepareUnstake: (
     ask: StakeAction,
     gaveUp: AbortSignal,
+    own?: OwnSettings,
   ) => Promise<TxView>;
   /** Reads the Stats section's figures. */
   readonly stats: (
@@ -297,11 +289,11 @@ export function walletAddress(text: string): Address {
 /**
  * Builds the service.
  *
- * @param deps - The chain client, the configuration and the tracker.
+ * @param deps - The chain, the configuration and the tracker.
  * @returns The service.
  */
 export function createStakingService(deps: ServiceDeps): StakingService {
-  const { chain, settings, creatures, tracker, explain } = deps;
+  const { settings, creatures, tracker, explain } = deps;
   const now = deps.now ?? Date.now;
   const pool: PoolSettings = {
     program: toAddress(settings.staking.program),
@@ -322,96 +314,22 @@ export function createStakingService(deps: ServiceDeps): StakingService {
     labels: settings.staking.holderLabels,
   };
 
-  const shape: Cached<PoolShape> = cached(
-    async () => readShape(chain, pool),
-    Number.POSITIVE_INFINITY,
+  const reads = createPoolReads({
+    pool,
+    statsOptions,
+    statsCacheMs: settings.stats.cacheMs,
+    overviewCacheMs: settings.overviewCacheMs,
+    walletsKept: settings.walletsKept,
+    creatures,
+    log: deps.log,
     now,
-  );
-  const snapshots = new Map<string, Cached<PoolSnapshot>>();
-  /*- How many reads of the figures have begun: a list's past is brought
-      up to date with each. */
-  let figuresRead = 0;
-  const statsData: Cached<StatsData> = cached(
-    async () => {
-      figuresRead += 1;
-      const began = now();
-      const data = await readStats(
-        chain,
-        pool,
-        await shape.get(),
-        statsOptions,
-        creatures,
-        now,
-      );
-      deps.log.info(statsLine(data, data.readAt - began));
-      /*- Counted from the ask, before the pool's shape was read. A past
-          that is brought up to date beside the figures began then too. */
-      return { ...data, beganAt: began };
-    },
-    settings.stats.cacheMs,
-    now,
-  );
+  });
 
-  /**
-   * The kept reads of the pool with one wallet. The first read of a
-   * wallet says in the log what the wallet has. The ones after it say
-   * so only when every small step is asked for: a page reads again
-   * and again.
-   */
-  const readsOf = (wallet: Address | null): Cached<PoolSnapshot> =>
-    recentOf(
-      snapshots,
-      wallet ?? "",
-      () => {
-        let write = deps.log.info;
-        return cached(
-          async () => {
-            const read = await readSnapshot(
-              chain,
-              pool,
-              await shape.get(),
-              wallet,
-            );
-            if (read.wallet !== null) {
-              write(walletLine(read, read.wallet));
-              write = deps.log.verbose;
-            }
-            return read;
-          },
-          settings.overviewCacheMs,
-          now,
-        );
-      },
-      settings.walletsKept,
-    );
-
-  /**
-   * Runs a read; when the pool names other accounts than before, reads
-   * its shape again and runs the read once more.
-   */
-  const withShape = async <T>(
-    read: (fresh: boolean) => Promise<T>,
-    fresh: boolean,
-  ): Promise<T> => {
-    try {
-      return await read(fresh);
-    } catch (error) {
-      if (!(error instanceof ShapeChangedError)) {
-        throw error;
-      }
-      deps.log.info(
-        "[staking] the pool names other accounts than before: read again",
-      );
-      await shape.get(true);
-      return read(true);
-    }
-  };
-
-  const snapshotOf = async (
-    wallet: Address | null,
-    fresh: boolean,
-  ): Promise<PoolSnapshot> =>
-    withShape(async (again) => readsOf(wallet).get(again), fresh);
+  /** Does work with the chain, its endpoints in the order a person set. */
+  const withChain = async <T>(
+    own: OwnSettings,
+    work: (chain: ChainClient) => Promise<T>,
+  ): Promise<T> => deps.orders.use(own.rpcOrder ?? [], work);
 
   /** A wallet's stakes over time: its open stakes, with a past. */
   const spansOf = (
@@ -435,12 +353,15 @@ export function createStakingService(deps: ServiceDeps): StakingService {
       stake that is open is in the past too, unless the past could not
       be read whole. */
   const historyOf = async (
+    chain: ChainClient,
     wallets: WalletPasts,
     wallet: Address,
     fresh: boolean,
   ): Promise<HistoryView> => {
-    const snapshot = await snapshotOf(wallet, fresh);
-    const { past, readAt } = await wallets.read(wallet, fresh);
+    const snapshot = await reads.snapshot(chain, wallet, fresh);
+    const { past, readAt } = await wallets.read(wallet, fresh, async (one) =>
+      reads.snapshot(chain, one, false),
+    );
     return spansOf(snapshot, wallet, past, readAt);
   };
 
@@ -451,7 +372,6 @@ export function createStakingService(deps: ServiceDeps): StakingService {
       const history = deps.poolHistoryOf(past);
       const wallets = createWalletPasts({
         chain: past,
-        snapshotOf: async (wallet) => snapshotOf(wallet, false),
         slots: pool.receiptSlots,
         walletsKept: settings.walletsKept,
         history: settings.history,
@@ -465,7 +385,6 @@ export function createStakingService(deps: ServiceDeps): StakingService {
         stakePool: pool.stakePool,
         history,
         walletPasts: wallets,
-        snapshotOf: async (wallet) => snapshotOf(wallet, false),
         spansOf,
         walletAddress,
         log: deps.log,
@@ -478,18 +397,22 @@ export function createStakingService(deps: ServiceDeps): StakingService {
   const prepare = async (
     walletText: string,
     gaveUp: AbortSignal,
+    own: OwnSettings,
     plan: (snapshot: PoolSnapshot) => Promise<TxPlan> | TxPlan,
   ): Promise<TxView> => {
     const wallet = walletAddress(walletText);
     if (tracker.inFlight(wallet)) {
       throw new UserError(IN_FLIGHT, 409);
     }
-    const planned = await plan(await snapshotOf(wallet, true));
-    const built = await buildTransaction(
-      { chain, settings: settings.build, explain, log: deps.log },
-      wallet,
-      planned.instructions,
-    );
+    const { planned, built } = await withChain(own, async (chain) => {
+      const planned = await plan(await reads.snapshot(chain, wallet, true));
+      const built = await buildTransaction(
+        { chain, settings: settings.build, explain, log: deps.log },
+        wallet,
+        planned.instructions,
+      );
+      return { planned, built };
+    });
     /*- The request that asked gave up waiting, and its page was told
      *  so. A transaction registered now would be one nobody asked to
      *  see. */
@@ -508,12 +431,12 @@ export function createStakingService(deps: ServiceDeps): StakingService {
       balances and stakes, and the pool's totals. What was read before
       it is forgotten in the same step in which the transaction's state
       changes. So no request is told the transaction settled beside
-      figures from before it (`spec/cache.pml`). */
+      figures from before it (`spec/cache.pml`). An endpoint that has not
+      got as far as the transaction is not read from, in any order. */
   tracker.whenSettled((wallet) => {
-    snapshots.get(wallet)?.forget();
-    snapshots.get("")?.forget();
+    deps.orders.raiseFloor();
+    reads.forget(wallet);
     pasts.forget(wallet);
-    statsData.forget();
   });
 
   return {
@@ -522,7 +445,9 @@ export function createStakingService(deps: ServiceDeps): StakingService {
       /*- The transaction's state is taken before the read is waited
           for. So the state is never newer than the figures beside it. */
       const transaction = wallet === null ? null : tracker.latest(wallet);
-      const snapshot = await snapshotOf(wallet, fresh);
+      const snapshot = await withChain(own, async (chain) =>
+        reads.snapshot(chain, wallet, fresh),
+      );
       const opened = await pasts.use(own, async ({ history }) =>
         history.openedAt(),
       );
@@ -544,9 +469,11 @@ export function createStakingService(deps: ServiceDeps): StakingService {
         ),
       };
     },
-    preview: async (walletText, amount, lockupSeconds) => {
+    preview: async (walletText, amount, lockupSeconds, own = {}) => {
       const wallet = walletText === null ? null : walletAddress(walletText);
-      const snapshot = await snapshotOf(wallet, false);
+      const snapshot = await withChain(own, async (chain) =>
+        reads.snapshot(chain, wallet, false),
+      );
       if (
         amount <= 0n ||
         lockupSeconds < snapshot.pool.minDuration ||
@@ -559,8 +486,8 @@ export function createStakingService(deps: ServiceDeps): StakingService {
       }
       return previewOf(snapshot, amount, lockupSeconds, creatures);
     },
-    prepareStake: async (ask, gaveUp) =>
-      prepare(ask.wallet, gaveUp, async (snapshot) =>
+    prepareStake: async (ask, gaveUp, own = {}) =>
+      prepare(ask.wallet, gaveUp, own, async (snapshot) =>
         planStake(
           snapshot,
           {
@@ -571,12 +498,12 @@ export function createStakingService(deps: ServiceDeps): StakingService {
           planSettings,
         ),
       ),
-    prepareClaim: async (ask, gaveUp) =>
-      prepare(ask.wallet, gaveUp, (snapshot) =>
+    prepareClaim: async (ask, gaveUp, own = {}) =>
+      prepare(ask.wallet, gaveUp, own, (snapshot) =>
         planClaim(snapshot, ask.nonce, ask.unwrap, planSettings),
       ),
-    prepareUnstake: async (ask, gaveUp) =>
-      prepare(ask.wallet, gaveUp, (snapshot) =>
+    prepareUnstake: async (ask, gaveUp, own = {}) =>
+      prepare(ask.wallet, gaveUp, own, (snapshot) =>
         planUnstake(snapshot, ask.nonce, ask.unwrap, planSettings),
       ),
     stats: async (wallet, fresh, own = {}) =>
@@ -585,9 +512,14 @@ export function createStakingService(deps: ServiceDeps): StakingService {
             count is known in the next line. The past is brought up to
             date beside it. One that must wait for the read under way to
             end begins only then, and the past follows it. */
-        const figures = withShape(async (again) => statsData.get(again), fresh);
-        const [data] = await Promise.all([figures, state.keepUp(figuresRead)]);
-        await state.keepUp(figuresRead);
+        const figures = withChain(own, async (chain) =>
+          reads.figures(chain, fresh),
+        );
+        const [data] = await Promise.all([
+          figures,
+          state.keepUp(reads.figuresRead()),
+        ]);
+        await state.keepUp(reads.figuresRead());
         return statsViewOf(
           data,
           statsOptions,
@@ -597,36 +529,45 @@ export function createStakingService(deps: ServiceDeps): StakingService {
       }),
     history: async (walletText, fresh, own = {}) => {
       const wallet = walletAddress(walletText);
-      return pasts.use(own, async ({ wallets }) =>
-        historyOf(wallets, wallet, fresh),
+      return withChain(own, async (chain) =>
+        pasts.use(own, async ({ wallets }) =>
+          historyOf(chain, wallets, wallet, fresh),
+        ),
       );
     },
     historyProgress: async (walletText, own = {}) => {
       const wallet = walletAddress(walletText);
       return pasts.use(own, async ({ wallets }) => wallets.progress(wallet));
     },
-    handKept: async (handed) =>
-      pasts.use(handed.own ?? {}, async ({ exchange }) =>
-        exchange.take(handed),
-      ),
+    handKept: async (handed) => {
+      const own = handed.own ?? {};
+      return withChain(own, async (chain) =>
+        pasts.use(own, async ({ exchange }) =>
+          exchange.take(handed, async (wallet) =>
+            reads.snapshot(chain, wallet, false),
+          ),
+        ),
+      );
+    },
     takeKept: async (wallet, own = {}) =>
       pasts.use(own, async ({ exchange }) => exchange.give(wallet)),
     calendar: async (walletText, format, zone, own = {}) => {
       const wallet = walletAddress(walletText);
       assertZone(zone);
-      const snapshot = await snapshotOf(wallet, false);
-      return walletCalendar(settings, {
-        wallet,
-        snapshot,
-        history: async () =>
-          pasts.use(own, async ({ wallets }) =>
-            historyOf(wallets, wallet, false),
-          ),
-        format,
-        zone,
-        generatedAt: now(),
-        log: deps.log,
-      });
+      return withChain(own, async (chain) =>
+        walletCalendar(settings, {
+          wallet,
+          snapshot: await reads.snapshot(chain, wallet, false),
+          history: async () =>
+            pasts.use(own, async ({ wallets }) =>
+              historyOf(chain, wallets, wallet, false),
+            ),
+          format,
+          zone,
+          generatedAt: now(),
+          log: deps.log,
+        }),
+      );
     },
   };
 }

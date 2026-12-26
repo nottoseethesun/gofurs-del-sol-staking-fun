@@ -11,14 +11,13 @@
  *
  * - **A provider is checked before it is added**, and so is a key. One
  *   that cannot be used is refused, with the reason, and nothing is
- *   changed. Moving a provider to the front, or taking one out, is done
+ *   changed. Another order, or a provider taken out, is a change
  *   without a check: the list's providers are checked in the
  *   background then, and the person sees how each one stands.
  * - **A check takes only so long.** Past its limit it is ended, and the
  *   provider is refused.
  * - **The new list takes over at once.** The list before it is let go,
- *   so a provider that was taken out is asked nothing more
- *   (`lib/chain/past-lists.ts`).
+ *   and what is read through it is ended (`lib/chain/past-lists.ts`).
  *
  * A view has each provider's name, and never its address or its key:
  * either can let another person use the service. Only the list that is
@@ -44,6 +43,7 @@ import {
   type ProviderKind,
   type ProviderSettings,
 } from "./provider-list.ts";
+import { ranked } from "./ranked.ts";
 import type { RpcStatus } from "./rpc-decider.ts";
 import { RpcStoppedError } from "./rpc-errors.ts";
 import type { EndpointStatus } from "./selection.ts";
@@ -111,8 +111,15 @@ export interface HistoryProviders {
     name: string,
     key: string,
   ) => Promise<ProvidersChange>;
-  /** Moves a listed provider to the front. */
-  readonly useFirst: (own: OwnList, name: string) => Promise<ProvidersChange>;
+  /**
+   * Puts the listed providers into another order: the ones named, and
+   * then any others, as they stood. One that needs a key has its place
+   * too, and is asked once it has the key.
+   */
+  readonly setOrder: (
+    own: OwnList,
+    names: ReadonlyArray<string>,
+  ) => Promise<ProvidersChange>;
   /**
    * Takes out a provider the person added, or the key of a service
    * that needs one.
@@ -317,13 +324,11 @@ export function createHistoryProviders(
         toCheck: name,
       }));
     },
-    useFirst: async (own, name) =>
-      change(own, (providers) => {
-        if (providerNamed(providers, name).endpoint === null) {
-          throw new UserError(`${name} needs your key first.`, REFUSED);
-        }
-        return { own: withFirst(providers, name), toCheck: null };
-      }),
+    setOrder: async (own, names) =>
+      change(own, (providers) => ({
+        own: ranked(providers, names).map((provider) => provider.own),
+        toCheck: null,
+      })),
     remove: async (own, name) =>
       change(own, (providers) => ({
         own: without(providers, name),

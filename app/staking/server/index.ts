@@ -48,8 +48,11 @@ import { APP_NAME } from "../../../lib/app-name.ts";
 import {
   FEWEST_PER_READ,
   SIGNATURES_PER_READ,
-  connectChain,
 } from "../../../lib/chain/chain-client.ts";
+import {
+  createChainOrders,
+  type ChainOrders,
+} from "../../../lib/chain/chain-orders.ts";
 import {
   createPastLists,
   type PastLists,
@@ -70,7 +73,6 @@ import {
 } from "../../../lib/http/node-adapter.ts";
 import { createPageHandler } from "../../../lib/http/page-handler.ts";
 import { requirePageBuilt } from "../../../lib/http/page-files.ts";
-import { rpcRoutes } from "../../../lib/http/rpc-routes.ts";
 import {
   deferTo,
   oneCopy,
@@ -94,10 +96,7 @@ import {
   type UsdPrices,
 } from "../../../lib/prices/usd-prices.ts";
 import { createHistoryProviders } from "../../../lib/rpc/history-providers.ts";
-import {
-  createRpcDecider,
-  type RpcDecider,
-} from "../../../lib/rpc/rpc-decider.ts";
+import { createRpcDecider } from "../../../lib/rpc/rpc-decider.ts";
 import {
   exitCodeFor,
   shutDownInOrder,
@@ -178,7 +177,7 @@ function openPastLists(
 
 /** What runs while the app serves. */
 interface Serving {
-  readonly decider: RpcDecider;
+  readonly orders: ChainOrders;
   readonly lists: PastLists;
   readonly server: Server;
   readonly tracker: TxTracker;
@@ -209,7 +208,7 @@ async function shutDown(
     signal,
     [
       ["the page's waits for news", async () => app.tracker.stop()],
-      ["the rpc waits", async () => app.decider.stopWaiting()],
+      ["the rpc waits", async () => app.orders.stopWaiting()],
       ["the reads of the chain's past", async () => app.lists.stopWaiting()],
       [
         "the requests for prices and updates",
@@ -251,12 +250,18 @@ async function start(
   const files = appFiles(settings.client);
   await requirePageBuilt(files.isBuilt, "build");
   const { server, staking, network, tx, page, logo } = settings;
-  const decider = createRpcDecider({
+  const orders = createChainOrders({
     settings: settings.rpc,
-    genesisHash: network.genesisHash,
+    deciderFor: (rpc, records, say) =>
+      createRpcDecider({
+        settings: rpc,
+        genesisHash: network.genesisHash,
+        records,
+        log: say,
+      }),
     log,
   });
-  const lists = openPastLists(settings, decider.slotFloor, log);
+  const lists = openPastLists(settings, orders.slotSeen, log);
   /*- The one look for the coin's saved logo. Its answer stands until
       the app stops. */
   const tokenMark = await tokenMarkGetter({
@@ -283,16 +288,15 @@ async function start(
   listening();
   let creatures: SeaCreatures | null = null;
   try {
-    await decider.start();
+    await orders.start();
     /*- The providers of the chain's past are checked in the background.
         The app can be used without them. */
     lists.start();
-    const chain = connectChain(decider);
     const explain = failureExplainer(staking.program);
     const opened = await openSeaCreatures();
     creatures = opened;
     const tracker = createTxTracker({
-      chain,
+      orders,
       settings: tx,
       explain,
       describe: txDescriber({
@@ -320,7 +324,7 @@ async function start(
       log,
     });
     const service = createStakingService({
-      chain,
+      orders,
       lists,
       poolHistoryOf: (past) =>
         createPoolHistory({
@@ -383,8 +387,8 @@ async function start(
             historyDeadlineMs: page.historyDeadlineMs,
             keptCharacters: settings.history.browser.characters,
           }),
-          ...rpcRoutes({ status: decider.status }),
           ...settingsRoutes({
+            orders,
             providers: createHistoryProviders({
               settings: settings.rpc,
               checkMs: page.readDeadlineMs,
@@ -398,7 +402,7 @@ async function start(
     /*- The app runs. What the runs before it left goes only now, so
         that a start that fails leaves the reason of an earlier end. */
     logs.begin();
-    log.info(`[staking] rpc= ${decider.status().current}`);
+    log.info(`[staking] rpc= ${(await orders.status([])).current}`);
     log.info(
       `[staking] ${APP_NAME} ${version}: open ` +
         `http://${authorityOf(server)} in your browser. Ctrl+C, or ` +
@@ -406,7 +410,7 @@ async function start(
     );
     return {
       app: {
-        decider,
+        orders,
         lists,
         server: port.server,
         tracker,

@@ -28,7 +28,8 @@
  *   replaced one can never be sent.
  * - **One follower.** The signed bytes arriving a second time, as when
  *   the page repeats a request whose answer was lost, start nothing
- *   new and get the same answer.
+ *   new and get the same answer. It asks the rpc endpoints in the order
+ *   that came with the signed bytes, for as long as it follows.
  * - **A settled state stays.** Nothing changes `landed`, `failed`,
  *   `expired`, `declined` or `replaced`.
  *
@@ -55,11 +56,12 @@ import type { TxKind, TxSummary } from "../staking/plan.ts";
 import type { ChainFailure } from "../staking/program-errors.ts";
 import { UserError } from "../user-error.ts";
 import type { Built } from "./build.ts";
-import type { ChainClient } from "./chain-client.ts";
+import type { ChainOrders, OwnOrder } from "./chain-orders.ts";
 import {
   NOT_CHECKED,
   follow,
   type FollowClock,
+  type FollowDeps,
   type FollowSettings,
   type Outcome,
   type Progress,
@@ -124,8 +126,8 @@ export interface TrackerSettings extends FollowSettings {
 
 /** What the tracker uses from outside. */
 export interface TrackerDeps {
-  /** The chain client. */
-  readonly chain: Pick<ChainClient, "simulate" | "send" | "status" | "tip">;
+  /** The chain, with its endpoints in the order a person set. */
+  readonly orders: Pick<ChainOrders, "raiseFloor" | "use">;
   /** How transactions are followed and remembered. */
   readonly settings: TrackerSettings;
   /** Explains a failure, given the failed instruction's program. */
@@ -161,12 +163,12 @@ export interface TxTracker {
   readonly latest: (wallet: string) => TxView | null;
   /**
    * Takes the transaction as the wallet signed it, and starts sending
-   * it.
+   * it, through the rpc endpoints in the order the person set.
    *
    * @throws {UserError} When there is no such transaction, it is not
    *   waiting for its signature, or the bytes are not what was prepared.
    */
-  readonly signed: (id: string, bytes: Uint8Array) => TxView;
+  readonly signed: (id: string, bytes: Uint8Array, order?: OwnOrder) => TxView;
   /** Records that it was turned down, unsigned. */
   readonly declined: (id: string) => TxView;
   /**
@@ -333,7 +335,7 @@ function progressStatus(news: Progress): string | null {
 /**
  * Builds the tracker.
  *
- * @param deps - The chain client, the settings and the log.
+ * @param deps - The chain, the settings and the log.
  * @returns The tracker.
  */
 export function createTxTracker(deps: TrackerDeps): TxTracker {
@@ -466,9 +468,14 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
     changed(entry);
   };
 
-  const start = (entry: Entry, signed: SignedTransaction): void => {
+  /** Follows a signed transaction until it has settled. */
+  const followOne = async (
+    entry: Entry,
+    signed: SignedTransaction,
+    chain: FollowDeps["chain"],
+  ): Promise<void> => {
     const sameBlockhash = signed.blockhash === entry.built.lifetime.blockhash;
-    void follow(
+    await follow(
       {
         signed,
         lastValidBlockHeight: sameBlockhash
@@ -476,7 +483,7 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
           : null,
       },
       {
-        chain: deps.chain,
+        chain,
         settings: deps.settings,
         explain: deps.explain,
         log: deps.log,
@@ -491,19 +498,18 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
           changed(entry);
         },
       },
-    ).then(() => {
-      /*- The follower has ended: unless the app is stopping, nothing
-          about the transaction changes again. A landed one whose block
-          was not seen to be final by then says so. */
-      if (!stopping.signal.aborted && !entry.done) {
-        entry.done = entry.state !== "sending";
-        if (entry.state === "landed" && !entry.finalized) {
-          entry.status = UNWATCHED;
-          deps.log.info(lineOf(entry, "landed, and watched no longer"));
-        }
-        changed(entry);
+    );
+    /*- The follower has ended: unless the app is stopping, nothing
+        about the transaction changes again. A landed one whose block
+        was not seen to be final by then says so. */
+    if (!stopping.signal.aborted && !entry.done) {
+      entry.done = entry.state !== "sending";
+      if (entry.state === "landed" && !entry.finalized) {
+        entry.status = UNWATCHED;
+        deps.log.info(lineOf(entry, "landed, and watched no longer"));
       }
-    });
+      changed(entry);
+    }
   };
 
   return {
@@ -555,7 +561,7 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
       const entry = latestOf.get(wallet);
       return entry === undefined ? null : viewOf(entry);
     },
-    signed: (id, bytes) => {
+    signed: (id, bytes, order = []) => {
       const entry = need(id);
       const signed = readSigned(bytes, entry.wallet, entry.built.instructions);
       if (entry.state !== "awaiting-signature") {
@@ -574,7 +580,13 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
       entry.status = STATUS.sending;
       deps.log.info(lineOf(entry, "signed", `, id= ${entry.id}`));
       changed(entry);
-      start(entry, signed);
+      /*- The person may have set another order since the transaction was
+          prepared. An endpoint that is behind the one it was prepared
+          through would not know its blockhash, and find it expired. */
+      deps.orders.raiseFloor();
+      void deps.orders.use(order, async (chain) =>
+        followOne(entry, signed, chain),
+      );
       return viewOf(entry);
     },
     declined: (id) => {

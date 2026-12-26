@@ -78,7 +78,7 @@ work without `run`.
 | `audit:secrets`       | Audits        | secretlint: no token of an outside service, and no private key, in any file          |
 | `audit:keys`          | Audits        | Names each Solana keypair and seed phrase written in the repository                  |
 | `audit:security`      | Audits        | ESLint's security pass, `eslint-security.config.ts`                                  |
-| `spec`                | The models    | Checks the five concurrency models with Spin                                         |
+| `spec`                | The models    | Checks the six concurrency models with Spin                                          |
 | `postinstall`         | Other         | The build, then the icon of an installed app. npm runs it at the end of an install   |
 | `prepack`             | Other         | The build without the logo, with the installed command. npm runs it before it packs  |
 | `prepare`             | Other         | Points git at the hooks in `.githooks/`. npm runs it at the end of `npm install`     |
@@ -401,7 +401,7 @@ says how an advisory is handled.
 
 ### The Concurrency Models: npm run spec
 
-`npm run spec` runs `scripts/spec/index.ts`. It checks the five models
+`npm run spec` runs `scripts/spec/index.ts`. It checks the six models
 in `spec/` with Spin, an outside party's model checker: every order of
 events of the page's requests, the wallet, the chain and the clock.
 It takes the models one at a time. For each, it first runs the model's
@@ -410,13 +410,13 @@ design rule switched off, and it must break the properties that the rule
 guards. Then it makes a full search of each of the model's
 configurations in `scripts/spec/runs.ts`. One search runs at a time.
 
-| Option              | What it does                                                                                     |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| `--model <name>`    | Checks only this model: `transaction`, `cache`, `pages`, `stored-history` or `rpc-failover`      |
-| `--property <name>` | Checks only this property                                                                        |
-| `--spin-run`        | Checks the models, also after `--no-spin-run`                                                    |
-| `--no-spin-run`     | Checks nothing and says so. `npm run check` passes it, since the models are optional in the gate |
-| `-h`, `--help`      | Prints the help                                                                                  |
+| Option              | What it does                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `--model <name>`    | Checks only this model: `transaction`, `cache`, `pages`, `stored-history`, `settings` or `rpc-failover` |
+| `--property <name>` | Checks only this property                                                                               |
+| `--spin-run`        | Checks the models, also after `--no-spin-run`                                                           |
+| `--no-spin-run`     | Checks nothing and says so. `npm run check` passes it, since the models are optional in the gate        |
+| `-h`, `--help`      | Prints the help                                                                                         |
 
 ```bash
 npm run spec

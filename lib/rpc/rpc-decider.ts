@@ -33,10 +33,11 @@
  * caller may poll for the chain to change. But a call this loop hands
  * back failed is final.
  *
- * The decider also keeps the highest slot seen in a confirmed answer.
- * The chain client passes that slot as `minContextSlot`. So a node that
- * is behind answers "not yet" instead of stale data. And the decider
- * checks an endpoint's health (`health.ts`) for selection.
+ * The decider also keeps the highest slot that an answer showed to be
+ * confirmed (`answer-slot.ts`). The chain client passes that slot as
+ * `minContextSlot`. So a node that is behind answers "not yet" instead of
+ * stale data. And the decider checks an endpoint's health (`health.ts`)
+ * for selection.
  *
  * A request's retries are logged. Then one line says how the request
  * was answered in the end. A log that takes the `verbose` lines has one
@@ -45,9 +46,13 @@
  * {@link RpcDecider.stopWaiting} ends holds, retries and health checks
  * for a shutdown.
  *
- * A decider's endpoint list is fixed. The providers of the chain's past
- * are a list that a person can change, so they have deciders of their
- * own, one for each list in use (`lib/chain/past-lists.ts`).
+ * A decider's endpoint list is fixed, and so is its order. A person can
+ * rank the endpoints as they like, so there is a decider for each order
+ * in use (`lib/chain/chain-orders.ts`), and one for each list of the
+ * past's providers (`lib/chain/past-lists.ts`). The deciders of the
+ * endpoints' orders share what is known of the endpoints themselves
+ * (`endpoint-records.ts`). So together they stay under each endpoint's
+ * limits.
  *
  * @module
  */
@@ -59,6 +64,7 @@ import {
 } from "@solana/kit";
 import type { RpcSettings } from "../config/rpc-settings.ts";
 import type { Log } from "../log/log.ts";
+import { confirmedSlotOf } from "./answer-slot.ts";
 import {
   classifyResponse,
   classifyThrown,
@@ -67,6 +73,10 @@ import {
   thrownText,
   type Verdict,
 } from "./classify.ts";
+import {
+  createEndpointRecords,
+  type EndpointRecords,
+} from "./endpoint-records.ts";
 import {
   HTTP_ATTEMPTS,
   endpointFrom,
@@ -78,14 +88,10 @@ import {
   checkHealth,
   type Health,
   type PastCheck,
-  type SlotReading,
 } from "./health.ts";
+import { SYSTEM_CLOCK, type QueueClock } from "./lanes.ts";
 import { createOutcomeWindow } from "./outcome-window.ts";
-import {
-  SYSTEM_CLOCK,
-  createRequestQueue,
-  type QueueClock,
-} from "./request-queue.ts";
+import { createRequestQueue } from "./request-queue.ts";
 import {
   NOT_RPC,
   RpcMethodUnservedError,
@@ -110,6 +116,13 @@ export interface RpcDeciderDeps {
    * behind this decider's own does. The reads are not held to it.
    */
   readonly seenElsewhere?: () => bigint;
+  /**
+   * What is known of the endpoints, shared with other deciders that ask
+   * the same ones; records of its own when omitted. A decider that
+   * shares them starts itself with its first request, unless it was
+   * started before.
+   */
+  readonly records?: EndpointRecords;
   /** The log. */
   readonly log: Log;
   /** The clock and timers; tests pass their own. */
@@ -134,6 +147,11 @@ export interface RpcDecider {
   readonly rpc: Rpc<SolanaRpcApi>;
   /** Checks every endpoint, and picks one; throws when none is healthy. */
   readonly start: () => Promise<void>;
+  /**
+   * Checks the endpoints in order until one is healthy, and picks it,
+   * unless one was picked already; throws when none is healthy.
+   */
+  readonly begin: () => Promise<void>;
   /** The highest slot seen in a confirmed answer; 0 before any. */
   readonly slotFloor: () => bigint;
   readonly status: () => RpcStatus;
@@ -159,14 +177,6 @@ type Outcome = { readonly askedAt: number; readonly verdict: Verdict } & (
   | { readonly kind: "error"; readonly error: unknown }
 );
 
-/** The wait an endpoint asked for with a rate limit. */
-interface Penalty {
-  /** The refusals in a row, each after the wait of the one before. */
-  readonly streak: number;
-  /** When the wait is over, in the clock's milliseconds. */
-  readonly until: number;
-}
-
 /** Failed attempts logged one by one; after these, one in fifty. */
 const ATTEMPTS_LOGGED = 5;
 const LOG_EVERY = 50;
@@ -180,43 +190,6 @@ const LOG_EVERY = 50;
 function methodOf(payload: unknown): string {
   const method = (payload as { readonly method?: unknown } | null)?.method;
   return typeof method === "string" ? method : "request";
-}
-
-/**
- * Reports whether a request reads at `confirmed` or `finalized`. Only
- * such answers raise the slot floor. Confirmed reads are held to that
- * floor.
- *
- * @param payload - The JSON-RPC payload.
- * @returns Whether its config names one of those commitments.
- */
-function readsConfirmed(payload: unknown): boolean {
-  const params = (payload as { readonly params?: unknown } | null)?.params;
-  return (
-    Array.isArray(params) &&
-    params.some((param: unknown) => {
-      const commitment = (param as { readonly commitment?: unknown } | null)
-        ?.commitment;
-      return commitment === "confirmed" || commitment === "finalized";
-    })
-  );
-}
-
-/**
- * Reads the slot an answer was given at.
- *
- * @param response - The JSON-RPC envelope.
- * @returns Its `result.context.slot`, or `null`.
- */
-function contextSlotOf(response: unknown): bigint | null {
-  const slot = (
-    response as {
-      readonly result?: { readonly context?: { readonly slot?: unknown } };
-    } | null
-  )?.result?.context?.slot;
-  return typeof slot === "bigint" || typeof slot === "number"
-    ? BigInt(slot)
-    : null;
 }
 
 /**
@@ -234,7 +207,8 @@ function later(one: bigint, other: bigint): bigint {
  * Makes the decider for one network.
  *
  * @param deps - The settings, the genesis hash, the log, and the seams.
- * @returns The decider; call {@link RpcDecider.start} before using it.
+ * @returns The decider. Call {@link RpcDecider.start} before using it,
+ *   unless it shares its records.
  */
 export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
   const { settings, log } = deps;
@@ -243,22 +217,32 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
   const endpoints = settings.endpoints.map((config) =>
     endpointFrom(config, settings.requests, attemptFor),
   );
-  const queue = createRequestQueue(clock, () => {
-    log.info("[rpc] the hold is over: requests resume");
-  });
+  const records = deps.records ?? createEndpointRecords(clock);
+  const { penalties, readings } = records;
+  const queue = createRequestQueue(
+    clock,
+    () => {
+      log.info("[rpc] the hold is over: requests resume");
+    },
+    records.lanes,
+  );
   const window = createOutcomeWindow({
     windowMinutes: settings.failover.rateDurationMinutes,
     thresholdPercent: settings.failover.ratePercentage,
     now: clock.now,
   });
-  const readings = new Map<string, SlotReading>();
-  const penalties = new Map<string, Penalty>();
   const sleepers = new Set<(error: unknown) => void>();
   /*- Ends the health checks under way once the decider is stopped. */
   const stopping = new AbortController();
   let floor = 0n;
   let probeId = 0;
   let stopped = false;
+
+  /*- Raises the slot that reads must not go behind. */
+  const reached = (slot: bigint): void => {
+    floor = later(floor, slot);
+    records.sawSlot(slot);
+  };
 
   /*- Waits, ending early on the caller's abort or a stop. */
   const pause = (ms: number, signal: AbortSignal | undefined) =>
@@ -333,7 +317,7 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
       {
         genesisHash: deps.genesisHash,
         maxSlotLag: settings.health.maxSlotLag,
-        floor: later(floor, deps.seenElsewhere?.() ?? 0n),
+        floor: later(records.slotSeen(), deps.seenElsewhere?.() ?? 0n),
         past: deps.past ?? null,
         now: clock.now,
       },
@@ -342,7 +326,7 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
     if (reading !== null) {
       readings.set(endpoint.id, reading);
       if (health.kind === "healthy") {
-        floor = later(floor, reading.slot);
+        reached(reading.slot);
       }
     }
     return health;
@@ -353,10 +337,39 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
     window,
     queue,
     probe,
+    standing: records.standing,
     failover: settings.failover,
     now: clock.now,
     log,
   });
+
+  /*- Requests that arrive together share one start. One that found no
+   *  endpoint healthy is forgotten, so the next request has them
+   *  checked again. */
+  let starting: Promise<void> | null = null;
+  const begin = async (): Promise<void> => {
+    if (!selection.isStarted()) {
+      starting ??= selection.startFromTop().finally(() => {
+        starting = null;
+      });
+      await starting;
+    }
+  };
+
+  /*- Waits for that start, ending early on the caller's abort. The
+   *  start goes on for the others that wait for it. */
+  const begunFor = (signal: AbortSignal | undefined): Promise<void> =>
+    new Promise((resolve, reject) => {
+      const onAbort = (): void => reject(signal?.reason);
+      if (signal?.aborted === true) {
+        onAbort();
+        return;
+      }
+      signal?.addEventListener("abort", onAbort, { once: true });
+      begin()
+        .then(resolve, reject)
+        .finally(() => signal?.removeEventListener("abort", onAbort));
+    });
 
   /*- Whether an endpoint is known not to serve this request's method:
    *  `rpc.json` says so, or the endpoint itself just did. */
@@ -481,8 +494,8 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
     if (outcome.askedAt >= (penalties.get(endpoint.id)?.until ?? 0)) {
       penalties.delete(endpoint.id);
     }
-    if (outcome.kind === "response" && readsConfirmed(run.payload)) {
-      floor = later(floor, contextSlotOf(outcome.response) ?? 0n);
+    if (outcome.kind === "response") {
+      reached(confirmedSlotOf(run.payload, outcome.response));
     }
     if (run.failures > 0) {
       const after =
@@ -552,6 +565,9 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
       lastError: undefined,
       refused: new Set(),
     };
+    if (deps.records !== undefined && !selection.isStarted()) {
+      await begunFor(signal);
+    }
     for (;;) {
       const endpoint = next(run);
       /*- No endpoint in use serves the method: the request fails,
@@ -587,6 +603,7 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
   return {
     rpc: createSolanaRpcFromTransport(transport),
     start: () => selection.start(),
+    begin,
     slotFloor: () => floor,
     status: () => ({
       network: settings.network,

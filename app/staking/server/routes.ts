@@ -148,12 +148,13 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
       method: "POST",
       path: idPath(API_PATHS.preview),
       handle: async (request) => {
-        const body = bodies.preview(await readJsonObject(request));
+        const body = bodies.preview(await withOwn(request));
         return read(async () =>
           service.preview(
             body.wallet ?? null,
             BigInt(body.amount),
             BigInt(body.lockupSeconds),
+            body.own,
           ),
         );
       },
@@ -162,7 +163,7 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
       method: "POST",
       path: idPath(API_PATHS.stake),
       handle: async (request) => {
-        const body = bodies.stake(await readJsonObject(request));
+        const body = bodies.stake(await withOwn(request));
         return prepare(async (gaveUp) =>
           service.prepareStake(
             {
@@ -172,6 +173,7 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
               nonce: body.nonce,
             },
             gaveUp,
+            body.own,
           ),
         );
       },
@@ -180,28 +182,33 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
       method: "POST",
       path: idPath(API_PATHS.claim),
       handle: async (request) => {
-        const body = bodies.action(await readJsonObject(request));
-        return prepare(async (gaveUp) => service.prepareClaim(body, gaveUp));
+        const { own, ...ask } = bodies.action(await withOwn(request));
+        return prepare(async (gaveUp) =>
+          service.prepareClaim(ask, gaveUp, own),
+        );
       },
     },
     {
       method: "POST",
       path: idPath(API_PATHS.unstake),
       handle: async (request) => {
-        const body = bodies.action(await readJsonObject(request));
-        return prepare(async (gaveUp) => service.prepareUnstake(body, gaveUp));
+        const { own, ...ask } = bodies.action(await withOwn(request));
+        return prepare(async (gaveUp) =>
+          service.prepareUnstake(ask, gaveUp, own),
+        );
       },
     },
     {
       method: "POST",
       path: idPath(API_PATHS.signed),
       handle: async (request, match) => {
-        const body = bodies.signed(await readJsonObject(request));
+        const body = bodies.signed(await withOwn(request));
         return json(
           200,
           tracker.signed(
             idOf(match, NO_TRANSACTION),
             Uint8Array.from(getBase64Encoder().encode(body.transaction)),
+            body.own?.rpcOrder,
           ),
         );
       },

@@ -1,15 +1,16 @@
 /**
  * How the page words where an rpc endpoint stands: the color of its
- * dot, and a sentence.
+ * dot, a sentence, and its rank.
  *
  * Two dialogs list endpoints: Network Connection, for the pool as it
  * is now, and History Providers, for the chain's past. An endpoint can
- * stand in the same ways in both (`lib/rpc/selection.ts`), so the words
- * are here once.
+ * stand in the same ways in both (`lib/rpc/selection.ts`), and a person
+ * ranks both lists. So the words are here once.
  *
  * @module
  */
 import type { HistoryProviderView } from "../../../lib/rpc/history-providers.ts";
+import { part } from "../../../lib/ui/template.ts";
 
 /** Where an endpoint can stand. */
 export type EndpointState = HistoryProviderView["state"];
@@ -21,6 +22,23 @@ export interface DotWords {
   /** A sentence. */
   readonly says: string;
 }
+
+/** What is said once a person has given up a drag. */
+export const GIVEN_UP = "The order stays as it was.";
+
+/** The places of a list, in words: a list holds ten at most. */
+const PLACES = [
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+  "tenth",
+] as const;
 
 /** What is said of each state. */
 const STATES: Readonly<Record<EndpointState, DotWords>> = {
@@ -68,6 +86,40 @@ export function endpointWords(endpoint: {
           "keeps trying.",
       }
     : { ...words, says: `Down. When last asked: ${why}.` };
+}
+
+/**
+ * Words a place in a list.
+ *
+ * @param place - The place; 1 is the first.
+ * @returns Such as `first`; past the tenth, such as `number 11`.
+ */
+export function placeWord(place: number): string {
+  return PLACES[place - 1] ?? `number ${place}`;
+}
+
+/**
+ * Words the rank of an endpoint, for the tag on its row.
+ *
+ * @param place - Its place among those that can be asked.
+ * @returns Such as `first choice`.
+ */
+export function choiceTag(place: number): string {
+  return `${placeWord(place)} choice`;
+}
+
+/**
+ * Names the two buttons that move a row by what each of them moves.
+ *
+ * @param row - The row.
+ * @param name - The name of the endpoint in it.
+ */
+export function nameMoves(row: Element, name: string): void {
+  for (const way of ["up", "down"]) {
+    const button = part(row, way, HTMLButtonElement);
+    button.title = `Move ${name} ${way}`;
+    button.setAttribute("aria-label", button.title);
+  }
 }
 
 /**

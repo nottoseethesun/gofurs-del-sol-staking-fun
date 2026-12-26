@@ -1,7 +1,7 @@
 /**
  * Tests of the gist of the network connection, as the Network
  * Connection dialog words it (`rpcGist` of
- * `app/staking/ui/settings-dialogs.ts`).
+ * `app/staking/ui/rpc-dialog.ts`).
  *
  * The gist is a dot and a sentence: connected through the first
  * endpoint, connected through a standby because the first was
@@ -15,7 +15,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { rpcGist } from "../app/staking/ui/settings-dialogs.ts";
+import { rpcGist } from "../app/staking/ui/rpc-dialog.ts";
 import type { RpcStatus } from "../lib/rpc/rpc-decider.ts";
 
 /** The network's name, as the page shows it. */

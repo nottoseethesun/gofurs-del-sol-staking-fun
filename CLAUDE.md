@@ -80,7 +80,7 @@ devDependency, so it never runs through `npx`.
 - **Prices and Sea Creature sizes:** `crypto-price-fetchers`. Nothing it offers is written again here. What it lacks is reported to the project's owner as an addition to that package
 - **Calendar files:** `ical-generator` for iCalendar, and `csv-stringify` for the Google Calendar and Outlook CSV files
 - **Settings:** JSON files in `config/defaults/`, one for each concern, each checked against a JSON Schema (draft 2020-12) by Ajv in strict mode. They are the initial settings of every client: the build puts those that the client uses into it, and the server puts its own in their place as it serves it (`lib/config/client-settings.ts`, `lib/config/settings-block.ts`). What a person sets in the app's own menu is kept in their browser's `localStorage`, and takes precedence (`lib/config/own-settings.ts`)
-- **rpc:** every call goes through the Rpc Decider in `lib/rpc/`. It fails over between the endpoints in `config/defaults/rpc.json` once 50% or more of an endpoint's requests fail within 5 minutes. It paces requests under each endpoint's limits, and it holds every request for a pause when all endpoints fail. The app runs one decider for the live figures and the transactions, and one for each list of providers of the chain's past in use: the list of `rpc.json` (`historyEndpoints`), and each that a person set in the app (`lib/rpc/history-providers.ts`, `lib/chain/past-lists.ts`)
+- **rpc:** every call goes through the Rpc Decider in `lib/rpc/`. It fails over between the endpoints in `config/defaults/rpc.json` once 50% or more of an endpoint's requests fail within 5 minutes. It paces requests under each endpoint's limits, and it holds every request for a pause when all endpoints fail. A person ranks the endpoints in the app, and each request brings their order along. The app runs one decider for each order in use, that of `rpc.json` and each that a person set (`lib/chain/chain-orders.ts`), and all of them share one pace for each endpoint. It runs one more for each list of providers of the chain's past in use: the list of `rpc.json` (`historyEndpoints`), and each that a person set in the app (`lib/rpc/history-providers.ts`, `lib/chain/past-lists.ts`)
 - **The icon and the browser:** `create-desktop-shortcuts` makes the icon on the desktop, `open` opens the page in the default browser, and `env-paths` names the folders each system keeps a program's data and logs in
 - **The check for a newer version:** npm's registry for a copy that npm installed, and GitHub's API for one that runs from source, asked by the server only when the person opens _Check for Updates_; and `semver` to compare the versions (`lib/updates/`). The dialog shows the commands that update the copy, for the way it was installed. The app installs nothing itself
 - **Logs:** the project's own, `lib/log/`, with the levels, the colors and the error log of LP Ranger's
@@ -151,7 +151,7 @@ gofurs-del-sol-staking-fun/
 │   │                             #   styles.css, the icon's files, main.ts (entry point) and its modules
 │   └── dist/                     # Built: main.js, index.html, launcher.js, token-logo.png (gitignored)
 ├── lib/                          # Everything reusable, one functionality per module
-│   ├── chain/                    # The chain client, building, sending and following a transaction, the tracker, the list of an address's past
+│   ├── chain/                    # The chain client, the endpoints in each person's order, building, sending and following a transaction, the tracker, the list of an address's past
 │   ├── config/                   # Reading, merging and checking settings; one loader per concern; what a client starts with, and what a person set
 │   ├── desktop-icon/             # The icon on the desktop: what it starts, its file on each system, whose it is
 │   ├── http/                     # The page handler, the guard, bodies, deadlines, responses, route paths
@@ -162,7 +162,7 @@ gofurs-del-sol-staking-fun/
 │   ├── staking/                  # The pool: layouts, math, instructions, plans, views, history, the kept past, stats, calendar, the API's paths and schemas
 │   ├── storage/                  # The app's folders, the note of the copy that runs, the build's files, the repository's files for the gate's checks
 │   ├── token-logo/               # Fetching, checking and finding the coin's logo
-│   ├── ui/                       # The page's shared parts: api.ts, browser-store.ts, browser.ts, dom.ts, latest.ts, page-log.ts, template.ts, uncaught.ts
+│   ├── ui/                       # The page's shared parts: api.ts, browser-store.ts, browser.ts, dom.ts, latest.ts, page-log.ts, rank-geometry.ts, rank-list.ts, template.ts, uncaught.ts
 │   ├── updates/                  # Whether a newer version is out, and the commands that install it
 │   └── *.ts                      # app-name, base64, cached, error-message, format-amount, recent, settled-within, shutdown, user-error
 ├── scripts/                      # Tools an npm script runs, each with index.ts (entry point) and cli.ts
@@ -176,7 +176,7 @@ gofurs-del-sol-staking-fun/
 │   ├── unused-modules/           # npm run lint:unused-modules
 │   ├── solana-key-scan/          # npm run audit:keys
 │   └── eslint-rules/             # This project's own ESLint rules
-├── spec/                         # The Promela models: cache, pages, rpc-failover, stored-history, transaction
+├── spec/                         # The Promela models: cache, pages, rpc-failover, settings, stored-history, transaction
 ├── config/
 │   ├── README.md                 # The layout, the merge rules, and every setting
 │   ├── defaults/                 # Shipped settings, one JSON file per concern

@@ -25,6 +25,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { Address } from "@solana/kit";
 import { receiptAddress } from "../lib/staking/addresses.ts";
+import type { HandKeptBody } from "../lib/staking/api-paths.ts";
 import {
   createKeptExchange,
   type KeptExchange,
@@ -33,7 +34,7 @@ import type { WalletKept } from "../lib/staking/kept-past.ts";
 import { keptChecker } from "../lib/staking/kept-schema.ts";
 import type { PoolSnapshot } from "../lib/staking/pool-reader.ts";
 import { walletAddress } from "../lib/staking/service.ts";
-import type { HistoryView } from "../lib/staking/view-types.ts";
+import type { HistoryView, KeptTakenView } from "../lib/staking/view-types.ts";
 import type { WalletPast } from "../lib/staking/wallet-history.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { logInto } from "./helpers/base-log.ts";
@@ -97,6 +98,11 @@ interface Told {
 interface Bench {
   /** The exchange under test. */
   readonly exchange: KeptExchange;
+  /**
+   * Hands over what a browser kept. The pool is read as the bench was
+   * made with it, and each such read is noted.
+   */
+  readonly take: (handed: HandKeptBody) => Promise<KeptTakenView>;
   /** The keeper of the pool's past. */
   readonly history: FakeHistory;
   /** What is held of each wallet's past, which a test may set. */
@@ -146,10 +152,6 @@ function bench(snapshot: PoolSnapshot = modelSnapshot(), takes = true): Bench {
       },
       kept: (wallet) => held.get(wallet) ?? null,
     },
-    snapshotOf: (wallet) => {
-      read.push(wallet);
-      return Promise.resolve(snapshot);
-    },
     spansOf: (from, wallet, past, readAt) => {
       const view: HistoryView = {
         wallet,
@@ -165,7 +167,12 @@ function bench(snapshot: PoolSnapshot = modelSnapshot(), takes = true): Bench {
     walletAddress,
     log: logInto(logs),
   });
-  return { exchange, history, held, offered, read, told, logs };
+  const take: Bench["take"] = async (handed) =>
+    exchange.take(handed, async (wallet) => {
+      read.push(wallet);
+      return snapshot;
+    });
+  return { exchange, take, history, held, offered, read, told, logs };
 }
 
 /**
@@ -196,7 +203,7 @@ async function ownRead(): Promise<WalletKept> {
 describe("the pool's past, handed over", () => {
   test("one that fits is given to the keeper of the pool's past as the app holds it, and the log says as of when it was read", async () => {
     const at = bench();
-    const answer = await at.exchange.take(handedOver({ pool: storedPool() }));
+    const answer = await at.take(handedOver({ pool: storedPool() }));
     assert.deepEqual(answer, { history: null });
     assert.deepEqual(at.history.seeded, [samplePoolPast()]);
     assert.deepEqual(at.logs, [tookLine("the pool's past")]);
@@ -206,7 +213,7 @@ describe("the pool's past, handed over", () => {
   test("one the keeper does not take, having read the pool's past itself, is passed over without a word", async () => {
     const at = bench();
     at.history.takes = false;
-    await at.exchange.take(handedOver({ pool: storedPool() }));
+    await at.take(handedOver({ pool: storedPool() }));
     assert.deepEqual(at.history.seeded, [samplePoolPast()]);
     assert.deepEqual(at.logs, []);
   });
@@ -221,7 +228,7 @@ describe("the pool's past, handed over", () => {
       { ...storedPool(), stakePool: dummyAddress(62) },
     ];
     for (const pool of unfit) {
-      assert.deepEqual(await at.exchange.take(handedOver({ pool })), {
+      assert.deepEqual(await at.take(handedOver({ pool })), {
         history: null,
       });
     }
@@ -231,8 +238,8 @@ describe("the pool's past, handed over", () => {
 
   test("one that is left out, or null, is not looked at", async () => {
     const at = bench();
-    await at.exchange.take(handedOver({}));
-    await at.exchange.take(handedOver({ pool: null }));
+    await at.take(handedOver({}));
+    await at.take(handedOver({ pool: null }));
     assert.deepEqual(at.history.seeded, []);
     assert.deepEqual(at.logs, []);
   });
@@ -242,7 +249,7 @@ describe("a wallet's past, handed over", () => {
   test("one that fits is held from then on, and the log says as of when it was read", async () => {
     const at = bench();
     const { wallet } = model();
-    await at.exchange.take(handedOver({ wallet, walletPast: storedWallet() }));
+    await at.take(handedOver({ wallet, walletPast: storedWallet() }));
     assert.deepEqual(at.offered, [{ wallet, kept: await sampleWalletKept() }]);
     assert.deepEqual(at.held.get(wallet), await sampleWalletKept());
     assert.deepEqual(at.logs, [tookLine(`the past of ${wallet}`)]);
@@ -253,7 +260,7 @@ describe("a wallet's past, handed over", () => {
     const snapshot = modelSnapshot();
     const at = bench(snapshot);
     const { wallet } = model();
-    const answer = await at.exchange.take(
+    const answer = await at.take(
       handedOver({ wallet, walletPast: storedWallet() }),
     );
     const held = await sampleWalletKept();
@@ -277,9 +284,7 @@ describe("a wallet's past, handed over", () => {
 
   test("with nothing held and nothing handed, the answer is no history", async () => {
     const at = bench();
-    const answer = await at.exchange.take(
-      handedOver({ wallet: model().wallet }),
-    );
+    const answer = await at.take(handedOver({ wallet: model().wallet }));
     assert.deepEqual(answer, { history: null });
     assert.deepEqual(at.told, []);
     assert.deepEqual(at.offered, []);
@@ -291,7 +296,7 @@ describe("a wallet's past, handed over", () => {
     const { wallet } = model();
     const own = await ownRead();
     at.held.set(wallet, own);
-    const answer = await at.exchange.take(
+    const answer = await at.take(
       handedOver({ wallet, walletPast: storedWallet() }),
     );
     assert.equal(at.held.get(wallet), own);
@@ -306,7 +311,7 @@ describe("a wallet's past, handed over", () => {
     const at = bench();
     const { wallet } = model();
     at.held.set(wallet, await sampleWalletKept());
-    const answer = await at.exchange.take(handedOver({ wallet }));
+    const answer = await at.take(handedOver({ wallet }));
     assert.equal(answer.history?.readAt, SAMPLE_READ_AT);
     assert.equal(answer.history?.numbersRead, 3);
     assert.deepEqual(at.offered, []);
@@ -327,10 +332,9 @@ describe("a wallet's past, handed over", () => {
       { ...storedWallet(), numbers: [two, zero] },
     ];
     for (const walletPast of unfit) {
-      assert.deepEqual(
-        await at.exchange.take(handedOver({ wallet, walletPast })),
-        { history: null },
-      );
+      assert.deepEqual(await at.take(handedOver({ wallet, walletPast })), {
+        history: null,
+      });
     }
     assert.deepEqual(at.offered, []);
     assert.deepEqual(at.logs, [UNFIT_WALLET]);
@@ -341,7 +345,7 @@ describe("a wallet's past, handed over", () => {
     const { wallet } = model();
     const own = await ownRead();
     at.held.set(wallet, own);
-    const answer = await at.exchange.take(
+    const answer = await at.take(
       handedOver({ wallet, walletPast: { stray: 1 } }),
     );
     assert.equal(answer.history, at.told[0]?.view);
@@ -356,7 +360,7 @@ describe("a wallet's past, handed over", () => {
       rewards: [{ index: 0, vault: tokenRewards, token }],
     });
     const at = bench(modelSnapshot({ shape }));
-    const answer = await at.exchange.take(
+    const answer = await at.take(
       handedOver({ wallet, walletPast: storedWallet() }),
     );
     assert.deepEqual(answer, { history: null });
@@ -368,7 +372,7 @@ describe("a wallet's past, handed over", () => {
     const { wallet, stakePool } = model();
     const program = dummyAddress(63);
     const at = bench(modelSnapshot({ shape: modelShape({ program }) }));
-    await at.exchange.take(handedOver({ wallet, walletPast: storedWallet() }));
+    await at.take(handedOver({ wallet, walletPast: storedWallet() }));
     const receipts = at.offered[0]?.kept.numbers.map(
       (number): Address | null => number?.stakes[0]?.receipt ?? null,
     );
@@ -383,7 +387,7 @@ describe("a wallet's past, handed over", () => {
     const at = bench();
     const { wallet } = model();
     const whole = { pool: storedPool(), wallet, walletPast: storedWallet() };
-    const first = await at.exchange.take(handedOver(whole));
+    const first = await at.take(handedOver(whole));
     assert.equal(first.history?.readAt, SAMPLE_READ_AT);
     assert.deepEqual(at.logs, [
       tookLine("the pool's past"),
@@ -393,7 +397,7 @@ describe("a wallet's past, handed over", () => {
         keeper is offered it again, and says whether it takes it. The
         wallet's past is held by now, so nothing more is said of it. */
     at.history.takes = false;
-    const second = await at.exchange.take(handedOver(whole));
+    const second = await at.take(handedOver(whole));
     assert.equal(second.history?.readAt, SAMPLE_READ_AT);
     assert.equal(at.logs.length, 2);
   });
@@ -402,16 +406,13 @@ describe("a wallet's past, handed over", () => {
     const at = bench();
     const { wallet } = model();
     assert.deepEqual(
-      await at.exchange.take(
-        handedOver({ pool: null, wallet: null, walletPast: null }),
-      ),
+      await at.take(handedOver({ pool: null, wallet: null, walletPast: null })),
       { history: null },
     );
     assert.deepEqual(at.read, [], "with no wallet named, nothing is read");
-    assert.deepEqual(
-      await at.exchange.take(handedOver({ wallet, walletPast: null })),
-      { history: null },
-    );
+    assert.deepEqual(await at.take(handedOver({ wallet, walletPast: null })), {
+      history: null,
+    });
     assert.deepEqual(at.history.seeded, []);
     assert.deepEqual(at.offered, []);
     assert.deepEqual(at.logs, []);
@@ -420,7 +421,7 @@ describe("a wallet's past, handed over", () => {
   test("a wallet's past with no wallet named is not taken, and is no error", async () => {
     const at = bench();
     assert.deepEqual(
-      await at.exchange.take(handedOver({ walletPast: storedWallet() })),
+      await at.take(handedOver({ walletPast: storedWallet() })),
       { history: null },
     );
     assert.deepEqual(at.offered, []);
@@ -430,9 +431,7 @@ describe("a wallet's past, handed over", () => {
   test("a wallet that is no address is refused as any request's is, and nothing is read", async () => {
     const at = bench();
     await assert.rejects(
-      at.exchange.take(
-        handedOver({ wallet: NO_ADDRESS, walletPast: storedWallet() }),
-      ),
+      at.take(handedOver({ wallet: NO_ADDRESS, walletPast: storedWallet() })),
       NOT_A_WALLET,
     );
     assert.deepEqual(at.read, []);
@@ -446,12 +445,12 @@ describe("an app that takes nothing from a browser", () => {
     const at = bench(modelSnapshot(), false);
     const { wallet } = model();
     const whole = { pool: storedPool(), wallet, walletPast: storedWallet() };
-    assert.deepEqual(await at.exchange.take(handedOver(whole)), {
+    assert.deepEqual(await at.take(handedOver(whole)), {
       history: null,
     });
     const own = await ownRead();
     at.held.set(wallet, own);
-    const answer = await at.exchange.take(handedOver(whole));
+    const answer = await at.take(handedOver(whole));
     assert.equal(answer.history?.readAt, SAMPLE_READ_AT - 5_000);
     assert.equal(at.held.get(wallet), own);
     assert.deepEqual(at.history.seeded, []);
@@ -462,7 +461,7 @@ describe("an app that takes nothing from a browser", () => {
   test("still refuses a wallet that is no address", async () => {
     const at = bench(modelSnapshot(), false);
     await assert.rejects(
-      at.exchange.take(handedOver({ wallet: NO_ADDRESS })),
+      at.take(handedOver({ wallet: NO_ADDRESS })),
       NOT_A_WALLET,
     );
     assert.deepEqual(at.read, []);
@@ -520,7 +519,7 @@ describe("what is worth keeping, given out", () => {
     giver.held.set(wallet, await sampleWalletKept());
     const given = giver.exchange.give(wallet);
     const taker = bench();
-    await taker.exchange.take(
+    await taker.take(
       handedOver({ pool: given.pool, wallet, walletPast: given.wallet }),
     );
     assert.deepEqual(taker.history.seeded, [samplePoolPast()]);

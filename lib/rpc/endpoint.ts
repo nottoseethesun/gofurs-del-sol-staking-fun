@@ -24,7 +24,7 @@ import {
   redact,
   type Attempt,
 } from "./endpoint-transport.ts";
-import { pacingFor, type Pacing } from "./request-queue.ts";
+import { pacingFor, type Pacing } from "./lanes.ts";
 
 /** An endpoint, ready to take requests. */
 export interface Endpoint {

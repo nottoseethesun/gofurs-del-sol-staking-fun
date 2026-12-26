@@ -59,6 +59,7 @@ import {
 } from "../../../lib/ui/api.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { elide } from "./format.ts";
+import type { LocalSettings } from "./local-settings.ts";
 import { txLine } from "./log-lines.ts";
 import type { Notices } from "./notices.ts";
 import type { TxLocal } from "./tx-panel.ts";
@@ -69,6 +70,8 @@ export type PreparePath = (typeof API_PATHS)["stake" | "claim" | "unstake"];
 
 /** What the flow uses from the rest of the page. */
 export interface TxFlowDeps {
+  /** What the person set: each request brings the rpc order along. */
+  readonly settings: Pick<LocalSettings, "orderAlong">;
   /** The page's notices. */
   readonly notices: Notices;
   /** The browser wallet. */
@@ -388,7 +391,10 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     }
     handing.add(id);
     try {
-      const body: SignedBody = { transaction: bytes };
+      const body: SignedBody = {
+        transaction: bytes,
+        ...deps.settings.orderAlong(),
+      };
       const view = await postJson<TxView>(txPath(API_PATHS.signed, id), body);
       kept.delete(id);
       notices.clear("sign");
@@ -497,7 +503,10 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       pageLog.info(`[tx] the app is asked to prepare one, at ${path}`);
       let view: TxView;
       try {
-        view = await postJson<TxView>(path, body);
+        view = await postJson<TxView>(path, {
+          ...body,
+          ...deps.settings.orderAlong(),
+        });
       } catch (error) {
         busy = false;
         logFailed(`[tx] the app prepared none, at ${path}`, error);

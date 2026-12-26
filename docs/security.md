@@ -590,7 +590,9 @@ is kept, when, and what is handed to the app, and
 `tests/page-kept-facts.test.ts` that a deletion stops the writing, and for how
 long. `tests/page-kept-crossing.test.ts` covers a write that crosses a deletion,
 and `spec/stored-history.pml` checks the rules of writing, deleting and stopping
-in two tabs, in every order of events. `tests/ui-browser.test.ts` covers which
+in two tabs, in every order of events. `tests/page-settings-clearing.test.ts`
+and `spec/settings.pml` do so for the settings: once they are cleared, no key
+that was on its way is stored. `tests/ui-browser.test.ts` covers which
 browsers see the notice, and `tests/kept-schema.test.ts`,
 `tests/kept-past.test.ts` and `tests/kept-exchange.test.ts` the server's checks.
 

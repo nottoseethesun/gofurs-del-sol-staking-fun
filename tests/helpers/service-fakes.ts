@@ -38,6 +38,7 @@ import type { PriceView } from "../../lib/staking/view-types.ts";
 import { UserError } from "../../lib/user-error.ts";
 import { logInto } from "./base-log.ts";
 import { fakeClock, type FakeClock } from "./fake-clock.ts";
+import { fakeOrders, type FakeOrders } from "./fake-orders.ts";
 import type { ServiceWorld } from "./service-world.ts";
 
 /** Names shares, and keeps each share it was asked to name. */
@@ -304,6 +305,8 @@ export interface ServiceHarness {
   readonly service: StakingService;
   /** The clock the service reads. */
   readonly clock: FakeClock;
+  /** The orders in which the service asked its rpc endpoints. */
+  readonly orders: FakeOrders;
   /** The record of transactions, when the harness made a stand-in. */
   readonly tracker: FakeTracker;
   /** The namer of shares. */
@@ -371,8 +374,9 @@ export function serviceHarness(
   const prices: Record<string, PriceView> = {};
   const priceAges: Array<number> = [];
   const chain = options.chain ?? world.chain.client;
+  const orders = fakeOrders(chain);
   const service = createStakingService({
-    chain,
+    orders: orders.orders,
     lists: options.lists ?? oneList(options.past ?? pastReadsOf(chain)),
     poolHistoryOf: options.poolHistoryOf ?? (() => history.history),
     settings: options.settings ?? serviceSettings(world),
@@ -392,6 +396,7 @@ export function serviceHarness(
   return {
     service,
     clock,
+    orders,
     tracker,
     creatures,
     history,
@@ -441,7 +446,7 @@ export function heldTracker(
       }),
   };
   const tracker = createTxTracker({
-    chain,
+    orders: fakeOrders(chain).orders,
     settings: {
       resendMs: 2_000,
       statusMs: 500,
