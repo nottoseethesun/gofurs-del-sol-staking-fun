@@ -1,5 +1,5 @@
 /*
- * Gofurs del Sol Staking: a slow read's kept value, under requests that
+ * Gofurs del Sol Staking Fun: a slow read's kept value, under requests that
  * arrive at any moment, a transaction that changes what the chain holds
  * and then settles, and a read that fails.
  *

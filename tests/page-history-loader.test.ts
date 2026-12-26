@@ -9,10 +9,11 @@
  * claim now, and a stake made since the past was read stands with
  * what it was paid not yet known. A stake the past has as open, and
  * the latest read no longer has, was unstaked since: it stands as
- * unstaked at a time not known. A stake number is used again once
- * its stake is unstaked, and its receipt's address with it, so one
- * address may hold a stake of the past and an open one. A past that
- * was read no earlier than the open stakes has the later word on
+ * unstaked, and neither the time nor what it was paid is known, since
+ * an unstake pays the stake's last rewards. A stake number is used
+ * again once its stake is unstaked, and its receipt's address with it,
+ * so one address may hold a stake of the past and an open one. A past
+ * that was read no earlier than the open stakes has the later word on
  * them, and is shown as it is.
  *
  * The stakes are made up (`helpers/page-views.ts`).
@@ -170,24 +171,23 @@ describe("timelineSpans", () => {
     assert.deepEqual(past, PAST);
   });
 
-  test("shows a stake the past has as open as unstaked at a time not known, once the latest read no longer has it", () => {
+  test("shows a stake the past has as open as unstaked, with the time and what it was paid not known, once the latest read no longer has it", () => {
     const spans = timelineSpans(historyOf([SECOND_AS_READ]), [], LATER);
     assert.deepEqual(spans, [
       {
         ...SECOND_AS_READ,
         open: false,
         endedAt: null,
+        paid: null,
         claimable: ["0", "0"],
+        claims: null,
       },
     ]);
   });
 
-  test("keeps what such a stake was paid, its claims and its transaction", () => {
+  test("keeps the transaction that made such a stake, and knows none that unstaked it", () => {
     const [ended] = timelineSpans(historyOf([SECOND_AS_READ]), [], LATER);
-    assert.deepEqual(
-      [ended?.paid, ended?.claims, ended?.depositSignature],
-      [["3000", "0"], 1, "made-up-second-deposit"],
-    );
+    assert.equal(ended?.depositSignature, "made-up-second-deposit");
     assert.equal(ended?.withdrawSignature, null);
   });
 
@@ -255,7 +255,7 @@ describe("timelineSpans", () => {
         span.paid,
       ]),
       [
-        [SECOND.depositedAt, false, ["0", "0"], ["3000", "0"]],
+        [SECOND.depositedAt, false, ["0", "0"], null],
         [again.depositedAt, true, ["5", "0"], null],
       ],
     );

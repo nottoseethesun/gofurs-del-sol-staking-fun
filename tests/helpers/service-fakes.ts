@@ -15,6 +15,7 @@ import { bytesOfBase64 } from "../../lib/base64.ts";
 import type { Built } from "../../lib/chain/build.ts";
 import type { ChainClient } from "../../lib/chain/chain-client.ts";
 import type { FollowClock } from "../../lib/chain/follow.ts";
+import type { PastReads } from "../../lib/chain/past-chain.ts";
 import {
   IN_FLIGHT,
   createTxTracker,
@@ -38,6 +39,7 @@ import {
 } from "../../lib/staking/service.ts";
 import type { PriceView } from "../../lib/staking/view-types.ts";
 import { UserError } from "../../lib/user-error.ts";
+import { logInto } from "./base-log.ts";
 import { fakeClock, type FakeClock } from "./fake-clock.ts";
 import type { ServiceWorld } from "./service-world.ts";
 
@@ -174,6 +176,10 @@ export interface FakeHistory {
   activity: PoolActivity | null;
   /** How many times the service brought the pool's past up to date. */
   catchUps: number;
+  /**
+   * What each such read waits for; `null` for one that is over at once.
+   */
+  reading: (() => Promise<void>) | null;
   /** The final part of the pool's past: what `kept` answers. */
   kept: PoolPast | null;
   /** Whether a past handed over is taken: what `seed` answers. */
@@ -192,6 +198,7 @@ export function fakeHistory(): FakeHistory {
     opened: null,
     activity: null,
     catchUps: 0,
+    reading: null,
     kept: null,
     takes: true,
     seeded: [],
@@ -200,7 +207,7 @@ export function fakeHistory(): FakeHistory {
       activity: () => fake.activity,
       catchUp: () => {
         fake.catchUps += 1;
-        return Promise.resolve();
+        return fake.reading?.() ?? Promise.resolve();
       },
       seed: (past) => {
         fake.seeded.push(past);
@@ -257,10 +264,29 @@ export function serviceSettings(world: ServiceWorld): ServiceSettings {
     calendar: { reminderMs: 6 * 3_600_000, eventMs: 15 * 60_000 },
     history: {
       maxPages: 3,
+      statsWaitMs: 5_000,
       emptyRun: 1,
       cacheMs: 60_000,
       transactionsKept: 50,
     },
+  };
+}
+
+/**
+ * Takes the reads of the chain's past from a chain client, as a
+ * provider of the past that is never behind the chain.
+ *
+ * @param chain - The chain client.
+ * @returns The reads.
+ */
+export function pastReadsOf(
+  chain: Pick<ChainClient, "signatures" | "transaction" | "tip">,
+): PastReads {
+  return {
+    signatures: chain.signatures,
+    transaction: chain.transaction,
+    tip: chain.tip,
+    reach: () => Promise.resolve(),
   };
 }
 
@@ -281,6 +307,8 @@ export interface ServiceHarness {
   readonly history: FakeHistory;
   /** Every line the service logged, in order. */
   readonly logs: Array<string>;
+  /** Those of them that tell of trouble. */
+  readonly trouble: Array<string>;
   /** The prices the service hands on; a test may add to them. */
   readonly prices: Record<string, PriceView>;
 }
@@ -291,6 +319,11 @@ export interface HarnessOptions {
   readonly settings?: ServiceSettings;
   /** The chain client; the world's own when omitted. */
   readonly chain?: ChainClient;
+  /**
+   * The reads of the chain's past; those of the chain client, which
+   * has always caught up, when omitted.
+   */
+  readonly past?: PastReads;
   /** The record of transactions; a stand-in when omitted. */
   readonly tracker?: TxTracker;
   /** The clock; a new one when omitted. */
@@ -321,9 +354,12 @@ export function serviceHarness(
   const creatures = fakeCreatures(options.nameOf);
   const history = fakeHistory();
   const logs: Array<string> = [];
+  const trouble: Array<string> = [];
   const prices: Record<string, PriceView> = {};
+  const chain = options.chain ?? world.chain.client;
   const service = createStakingService({
-    chain: options.chain ?? world.chain.client,
+    chain,
+    past: options.past ?? pastReadsOf(chain),
     settings: options.settings ?? serviceSettings(world),
     creatures: creatures.creatures,
     tracker: options.tracker ?? tracker.tracker,
@@ -331,12 +367,19 @@ export function serviceHarness(
     prices: { known: () => prices },
     history: options.history ?? history.history,
     kept: keptChecker(),
-    log: (line) => {
-      logs.push(line);
-    },
+    log: logInto(logs, trouble),
     now: clock.clock.now,
   });
-  return { service, clock, tracker, creatures, history, logs, prices };
+  return {
+    service,
+    clock,
+    tracker,
+    creatures,
+    history,
+    logs,
+    trouble,
+    prices,
+  };
 }
 
 /** The app's own record of transactions, with its followers held. */
@@ -389,9 +432,8 @@ export function heldTracker(
       remembered: 10,
     },
     explain: failureExplainer(program),
-    log: (line) => {
-      logs.push(line);
-    },
+    describe: ({ kind }, by) => `${kind} for ${by}`,
+    log: logInto(logs),
     clock: held,
     newId: () => {
       made += 1;

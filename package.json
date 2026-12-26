@@ -2,7 +2,7 @@
   "name": "gofurs-del-sol-staking-fun",
   "version": "0.1.0",
   "type": "module",
-  "description": "Gofurs del Sol Staking: a web front-end, run on your own machine, for the GOFURS staking pool on Solana.",
+  "description": "Gofurs del Sol Staking Fun: a self-hosted web app for the GOFURS staking pool on Solana.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -32,13 +32,13 @@
     "app/staking/launcher/",
     "app/staking/server/",
     "app/staking/ui/",
-    "assets/images/x-posts-staking-rewards_2024-05-31.jpg",
     "config/README.md",
     "config/defaults/",
     "config/overrides/README.md",
     "docs/blockchain-contract-info.md",
     "lib/",
     "scripts/build-page/",
+    "scripts/desktop-icon/",
     "tsconfig.json"
   ],
   "publishConfig": {
@@ -48,10 +48,11 @@
     "node": ">=26"
   },
   "scripts": {
-    "start": "node --import tsx app/staking/server/index.ts",
+    "start": "exec node --import tsx app/staking/server/index.ts",
     "build": "node --import tsx scripts/build-page/index.ts",
     "build:page": "node --import tsx scripts/build-page/index.ts --no-logo",
-    "postinstall": "node --import tsx scripts/build-page/index.ts",
+    "desktop-icon": "node --import tsx scripts/desktop-icon/index.ts",
+    "postinstall": "node --import tsx scripts/build-page/index.ts && tsx scripts/desktop-icon/index.ts --install",
     "prepack": "node --import tsx scripts/build-page/index.ts --no-logo --launcher",
     "lint": "run-p lint:js lint:apps lint:md lint:unused lint:github-actions",
     "lint:fix": "npm-run-all -s lint:js:fix lint:css:fix format",
@@ -73,7 +74,9 @@
     "format:check": "prettier --check \"**/*.{ts,js,json,md,yaml,yml}\"",
     "typecheck": "tsc -p tsconfig.json",
     "test": "tsx --test --test-timeout=60000 \"tests/**/*.test.ts\"",
+    "test:coverage": "tsx scripts/test-coverage/index.ts",
     "test:folders-kept": "tsx scripts/folders-kept/index.ts",
+    "test-install": "exec node --import tsx scripts/test-install/index.ts",
     "audit:npm": "npm audit --audit-level=high --omit=dev",
     "audit:keys": "tsx scripts/solana-key-scan/index.ts",
     "audit:secrets": "secretlint \"**/*\" --secretlintignore .gitignore",
@@ -83,7 +86,7 @@
     "web-guidance": "modern-web-guidance",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "build:pages": "node --import tsx scripts/build-pages-site/index.ts",
-    "spec": "node --import tsx scripts/spec/index.ts",
+    "spec": "exec node --import tsx scripts/spec/index.ts",
     "check:ci": "npm-run-all -s lint typecheck format:check test:folders-kept audit"
   },
   "dependencies": {
@@ -91,7 +94,7 @@
     "@solana-program/system": "^0.16.0",
     "@solana-program/token": "^0.19.0",
     "@solana/kit": "^8.5.0",
-    "@solana/rpc-transport-http": "^8.5.0",
+    "@solana/rpc-spec-types": "^8.5.0",
     "@solana/sysvars": "^8.5.0",
     "@solana/wallet-standard-features": "^1.3.0",
     "@wallet-standard/app": "^1.1.0",
@@ -102,17 +105,24 @@
     "chartjs-chart-matrix": "^3.1.1",
     "chartjs-plugin-annotation": "^3.1.0",
     "commander": "^15.0.0",
+    "create-desktop-shortcuts": "^1.12.0",
     "crypto-price-fetchers": "^2.6.2",
     "csv-stringify": "^6.9.0",
+    "env-paths": "^4.0.0",
     "esbuild": "^0.28.2",
     "ical-generator": "^11.1.5",
+    "open": "^11.0.4",
+    "semver": "^7.8.6",
     "tsx": "^4.19.0"
   },
   "devDependencies": {
+    "@bcoe/v8-coverage": "^1.0.2",
     "@eslint/js": "^9.0.0",
     "@scure/bip39": "^2.5.0",
     "@secretlint/secretlint-rule-preset-recommend": "^9.0.0",
+    "@types/istanbul-lib-coverage": "^2.0.6",
     "@types/node": "^26.6.12",
+    "@types/semver": "^7.8.0",
     "eslint": "^9.0.0",
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-n": "^17.0.0",
@@ -120,6 +130,7 @@
     "eslint-plugin-security": "^3.0.0",
     "globals": "^15.0.0",
     "html-validate": "^11.28.0",
+    "istanbul-lib-coverage": "^3.2.2",
     "knip": "^6.39.0",
     "markdownlint-cli2": "^0.24.2",
     "modern-web-guidance": "^1.0.5",
@@ -129,7 +140,8 @@
     "stylelint": "^16.0.0",
     "stylelint-config-standard": "^36.0.0",
     "typescript": "^5.7.0",
-    "typescript-eslint": "^8.0.0"
+    "typescript-eslint": "^8.0.0",
+    "v8-to-istanbul": "^9.3.0"
   },
   "allowScripts": {
     "esbuild": false

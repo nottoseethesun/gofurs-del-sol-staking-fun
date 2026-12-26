@@ -27,8 +27,12 @@ import {
   type Answers,
 } from "./helpers/chain-endpoint.ts";
 import { dummySignature } from "./helpers/chain-signing.ts";
-import type { FakeEndpoint } from "./helpers/rpc-fakes.ts";
-import { soon } from "./helpers/rpc-fakes.ts";
+import {
+  result,
+  rpcError,
+  soon,
+  type FakeEndpoint,
+} from "./helpers/rpc-fakes.ts";
 
 /** A signed transaction's bytes, as base64; the endpoint never reads them. */
 const WIRE = "AQID" as Base64EncodedWireTransaction;
@@ -156,6 +160,91 @@ describe("chain client: an address's past transactions", () => {
         [dummySignature(8), dummySignature(3)],
       ],
     );
+  });
+
+  /** One transaction of an address, as an endpoint lists it. */
+  const ENTRY = {
+    signature: dummySignature(1),
+    slot: 50n,
+    blockTime: 1_700_000_000n,
+    err: null,
+    memo: null,
+    confirmationStatus: "finalized",
+  };
+
+  /**
+   * A client over an endpoint that refuses each list with a place to
+   * stop, and gives {@link ENTRY} for a list with none.
+   *
+   * @param code - The JSON-RPC code of the refusal.
+   * @returns The client, and the endpoint.
+   */
+  async function refusingStops(code: number): ReturnType<typeof clientOver> {
+    const made = await clientOver({});
+    made.fake.handle = (payload) => {
+      if (payload.method !== "getSignaturesForAddress") {
+        return undefined;
+      }
+      return "until" in optionsOf(payload.params, 1)
+        ? rpcError(payload, code, "Transaction 5x5 not found")
+        : result(payload, [ENTRY]);
+    };
+    return made;
+  }
+
+  test("an endpoint that has no record of the place to stop is asked again, for the list with none", async () => {
+    const { client, fake } = await refusingStops(-32020);
+    const listed = await soon(
+      client.signatures(dummyAddress(1), {
+        before: dummySignature(8),
+        until: dummySignature(3),
+      }),
+    );
+    assert.deepEqual(
+      listed.map(({ signature }) => signature),
+      [ENTRY.signature],
+    );
+    assert.deepEqual(
+      askedOf(fake, "getSignaturesForAddress").map((params) => {
+        const { before, until } = optionsOf(params, 1);
+        return [before, until];
+      }),
+      [
+        [dummySignature(8), dummySignature(3)],
+        [dummySignature(8), undefined],
+      ],
+    );
+  });
+
+  test("any other refusal of a list with a place to stop is handed on, and the list is not asked for again", async () => {
+    const { client, fake } = await refusingStops(-32602);
+    await assert.rejects(
+      soon(
+        client.signatures(dummyAddress(1), {
+          before: null,
+          until: dummySignature(3),
+        }),
+      ),
+      /Transaction 5x5 not found/,
+    );
+    assert.equal(askedOf(fake, "getSignaturesForAddress").length, 1);
+  });
+
+  test("a list with no place to stop is asked for once, whatever the endpoint has no record of", async () => {
+    const { client, fake } = await clientOver({});
+    fake.handle = (payload) =>
+      payload.method === "getSignaturesForAddress"
+        ? rpcError(payload, -32020, "Transaction 5x5 not found")
+        : undefined;
+    await assert.rejects(
+      soon(
+        client.signatures(dummyAddress(1), {
+          before: dummySignature(8),
+          until: null,
+        }),
+      ),
+    );
+    assert.equal(askedOf(fake, "getSignaturesForAddress").length, 1);
   });
 
   test("a bound that is no signature is refused, and nothing is asked", async () => {

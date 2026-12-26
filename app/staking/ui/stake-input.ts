@@ -1,6 +1,7 @@
 /**
  * What the person types into the stake form, read and checked: an
- * amount of the token, and a lock-up in days.
+ * amount of the token, and a lock-up in days. It also holds what the
+ * server is asked about the stake the two make up.
  *
  * Each check ends in the value, or in a sentence that says what to
  * change. An amount is read as written, digit for digit, and never
@@ -13,6 +14,7 @@
  * @module
  */
 import { formatAmount, typedDigits } from "../../../lib/format-amount.ts";
+import type { PreviewBody } from "../../../lib/staking/api-paths.ts";
 import { DAY_SECONDS, countText } from "./format.ts";
 
 /** A value that was read, or why it could not be. */
@@ -128,6 +130,35 @@ export function readDays(text: string, range: DaysRange): Read<number> {
     );
   }
   return { ok: true, value: days };
+}
+
+/**
+ * What the server is asked about the stake the form shows.
+ *
+ * What the wallet holds has no say here. The person may weigh up a stake
+ * of tokens they do not hold, or whose tokens are in another stake. The
+ * form takes no such stake, and says so under the amount.
+ *
+ * @param typed - The two fields, as typed.
+ * @param pool - The pool's token, and the lock-ups it takes.
+ * @param wallet - The connected wallet's address; `null` for none.
+ * @returns The question; `null` when a field cannot be read.
+ */
+export function previewAsked(
+  typed: { readonly amount: string; readonly days: string },
+  pool: { readonly token: InputToken; readonly range: DaysRange },
+  wallet: string | null,
+): PreviewBody | null {
+  const amount = readAmount(typed.amount, pool.token, null);
+  const days = readDays(typed.days, pool.range);
+  if (!amount.ok || !days.ok) {
+    return null;
+  }
+  return {
+    ...(wallet === null ? {} : { wallet }),
+    amount: amount.value.toString(),
+    lockupSeconds: days.value * DAY_SECONDS,
+  };
 }
 
 /**

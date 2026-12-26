@@ -1,7 +1,7 @@
 /**
  * The site GitHub Pages serves: the User Manual and the Disclosure,
  * from the same files the app serves, with the stylesheet and the icon
- * they name.
+ * files they name.
  *
  * The pages link to each other and to their stylesheet by plain file
  * names, so they work unchanged from any folder of any host. The
@@ -29,6 +29,8 @@ export const SITE_FILES: ReadonlyArray<SiteFile> = [
   { from: "disclosure.html", to: "disclosure.html" },
   { from: "styles.css", to: "styles.css" },
   { from: "favicon.svg", to: "favicon.svg" },
+  { from: "favicon.ico", to: "favicon.ico" },
+  { from: "apple-touch-icon.png", to: "apple-touch-icon.png" },
 ];
 
 /** How the builder reaches the disk. */

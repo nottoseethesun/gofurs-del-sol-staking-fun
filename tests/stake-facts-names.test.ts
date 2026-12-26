@@ -26,6 +26,7 @@ import {
   DAY,
   gofurs,
   poolOf,
+  pricesToday,
   sol,
   stakeOf,
 } from "./helpers/timeline-stakes.ts";
@@ -38,6 +39,9 @@ const HOUR = 3_600_000;
 
 /** The pool: it pays the staked token, and SOL. */
 const POOL = poolOf([gofurs(), sol()]);
+
+/** Today's prices. */
+const PRICES = pricesToday();
 
 /**
  * Names a moment of a day: 15:42 in UTC.
@@ -58,7 +62,9 @@ function on(year: number, month: number, day: number): number {
  * @returns Each stake's name, in the stakes' order.
  */
 function namesOf(stakes: ReadonlyArray<StakeSpanView>): Array<string> {
-  return drawnStakes(POOL, stakes, NOW).stakes.map((facts) => facts.name);
+  return drawnStakes(POOL, stakes, NOW, PRICES).stakes.map(
+    (facts) => facts.name,
+  );
 }
 
 describe("keyOf", () => {
@@ -175,7 +181,7 @@ describe("drawnStakes, naming the stakes", () => {
       stakeOf(0, on(2024, 11, 25)),
       stakeOf(1, on(2024, 12, 15)),
     ];
-    const drawn = drawnStakes(POOL, stakes, NOW);
+    const drawn = drawnStakes(POOL, stakes, NOW, PRICES);
     assert.deepEqual(
       drawn.stakes.map((facts) => facts.name),
       [
@@ -198,17 +204,18 @@ describe("drawnStakes, naming the stakes", () => {
 
 describe("drawnStakes, working out each stake", () => {
   test("a draw of no stakes keeps the pool, the clock and the places of its rewards", () => {
-    assert.deepEqual(drawnStakes(POOL, [], NOW), {
+    assert.deepEqual(drawnStakes(POOL, [], NOW, PRICES), {
       pool: POOL,
       now: NOW,
       places: { same: 0, other: 1, otherToken: sol() },
+      prices: PRICES,
       stakes: [],
     });
   });
 
   test("an open stake is locked until its lock-up ends, and its bar ends then", () => {
     const stake = stakeOf(0, NOW - 10 * DAY, { unlocksAt: NOW + 1 });
-    const [facts] = drawnStakes(POOL, [stake], NOW).stakes;
+    const [facts] = drawnStakes(POOL, [stake], NOW, PRICES).stakes;
     assert.equal(facts?.state, "locked");
     assert.equal(facts?.end, NOW + 1);
   });
@@ -221,6 +228,7 @@ describe("drawnStakes, working out each stake", () => {
         stakeOf(1, NOW - 90 * DAY, { unlocksAt: NOW - 60 * DAY }),
       ],
       NOW,
+      PRICES,
     );
     assert.deepEqual(
       drawn.stakes.map((facts) => [facts.state, facts.end]),
@@ -247,6 +255,7 @@ describe("drawnStakes, working out each stake", () => {
         }),
       ],
       NOW,
+      PRICES,
     );
     assert.deepEqual(
       drawn.stakes.map((facts) => [facts.state, facts.end]),
@@ -259,7 +268,7 @@ describe("drawnStakes, working out each stake", () => {
 
   test("a stake that is no longer open, whose unstake was not found, is unstaked and ends now", () => {
     const stake = stakeOf(0, NOW - 100 * DAY, { open: false, endedAt: null });
-    const [facts] = drawnStakes(POOL, [stake], NOW).stakes;
+    const [facts] = drawnStakes(POOL, [stake], NOW, PRICES).stakes;
     assert.equal(facts?.state, "unstaked");
     assert.equal(facts?.end, NOW);
   });
@@ -269,7 +278,7 @@ describe("drawnStakes, working out each stake", () => {
       paid: ["250000", "3000000"],
       claimable: ["60000", "100000"],
     });
-    const [facts] = drawnStakes(POOL, [stake], NOW).stakes;
+    const [facts] = drawnStakes(POOL, [stake], NOW, PRICES).stakes;
     assert.equal(facts?.earned, 310_000n);
     assert.equal(facts?.other, 3_100_000n);
   });
@@ -279,9 +288,20 @@ describe("drawnStakes, working out each stake", () => {
       paid: null,
       claimable: ["60000", "100000"],
     });
-    const [facts] = drawnStakes(POOL, [stake], NOW).stakes;
+    const [facts] = drawnStakes(POOL, [stake], NOW, PRICES).stakes;
     assert.equal(facts?.earned, 60_000n);
     assert.equal(facts?.other, 100_000n);
+  });
+
+  test("what an unstaked stake earned is not known while its payments are not", () => {
+    const stake = stakeOf(0, NOW - 100 * DAY, {
+      open: false,
+      endedAt: null,
+      paid: null,
+    });
+    const [facts] = drawnStakes(POOL, [stake], NOW, PRICES).stakes;
+    assert.equal(facts?.earned, null);
+    assert.equal(facts?.other, null);
   });
 
   test("each token's amounts are read at its vault's place in the pool's order", () => {
@@ -290,7 +310,7 @@ describe("drawnStakes, working out each stake", () => {
       claimable: ["100000", "60000"],
     });
     const turned = poolOf([sol(), gofurs()]);
-    const [facts] = drawnStakes(turned, [stake], NOW).stakes;
+    const [facts] = drawnStakes(turned, [stake], NOW, PRICES).stakes;
     assert.equal(facts?.earned, 310_000n);
     assert.equal(facts?.other, 3_100_000n);
   });
@@ -300,7 +320,7 @@ describe("drawnStakes, working out each stake", () => {
       paid: ["250000"],
       claimable: [],
     });
-    const [facts] = drawnStakes(POOL, [stake], NOW).stakes;
+    const [facts] = drawnStakes(POOL, [stake], NOW, PRICES).stakes;
     assert.equal(facts?.earned, 250_000n);
     assert.equal(facts?.other, 0n);
   });
@@ -310,7 +330,7 @@ describe("drawnStakes, working out each stake", () => {
       paid: ["250000", "3000000"],
       claimable: ["60000", "100000"],
     });
-    const [facts] = drawnStakes(poolOf([]), [stake], NOW).stakes;
+    const [facts] = drawnStakes(poolOf([]), [stake], NOW, PRICES).stakes;
     assert.equal(facts?.earned, 0n);
     assert.equal(facts?.other, 0n);
   });
@@ -320,7 +340,7 @@ describe("drawnStakes, working out each stake", () => {
       paid: ["9007199254740993", "0"],
       claimable: ["2", "0"],
     });
-    const [facts] = drawnStakes(POOL, [stake], NOW).stakes;
+    const [facts] = drawnStakes(POOL, [stake], NOW, PRICES).stakes;
     assert.equal(facts?.earned, 9_007_199_254_740_995n);
   });
 });
@@ -333,7 +353,7 @@ describe("spansOf", () => {
    * @returns Where its bar lies.
    */
   const spanOf = (stake: StakeSpanView): unknown =>
-    spansOf(drawnStakes(POOL, [stake], NOW))[0];
+    spansOf(drawnStakes(POOL, [stake], NOW, PRICES))[0];
 
   test("a stake unstaked before today lies from the day it was made to its unstake, with no days to come", () => {
     const stake = stakeOf(0, NOW - 100 * DAY, {
@@ -420,7 +440,7 @@ describe("spansOf", () => {
       paid: ["250000", "3000000"],
       claimable: ["60000", "100000"],
     });
-    const [span] = spansOf(drawnStakes(POOL, [stake], NOW));
+    const [span] = spansOf(drawnStakes(POOL, [stake], NOW, PRICES));
     assert.equal(span?.height, 2.31);
   });
 
@@ -430,8 +450,18 @@ describe("spansOf", () => {
       paid: null,
       claimable: ["500000", "100000"],
     });
-    const [span] = spansOf(drawnStakes(POOL, [stake], NOW));
+    const [span] = spansOf(drawnStakes(POOL, [stake], NOW, PRICES));
     assert.equal(span?.height, 3.75);
+  });
+
+  test("the bar of an unstaked stake whose payments are not known is what was staked", () => {
+    const stake = stakeOf(0, NOW - 100 * DAY, {
+      open: false,
+      endedAt: null,
+      paid: null,
+    });
+    const [span] = spansOf(drawnStakes(POOL, [stake], NOW, PRICES));
+    assert.equal(span?.height, 2);
   });
 
   test("each stake has a span, in the stakes' order, ranked by its number", () => {
@@ -439,6 +469,7 @@ describe("spansOf", () => {
       POOL,
       [stakeOf(3, NOW - 50 * DAY), stakeOf(0, NOW - 20 * DAY)],
       NOW,
+      PRICES,
     );
     assert.deepEqual(
       spansOf(drawn).map((span) => [span.from, span.rank]),
@@ -447,7 +478,7 @@ describe("spansOf", () => {
         [NOW - 20 * DAY, 0],
       ],
     );
-    assert.deepEqual(spansOf(drawnStakes(POOL, [], NOW)), []);
+    assert.deepEqual(spansOf(drawnStakes(POOL, [], NOW, PRICES)), []);
   });
 });
 
@@ -456,25 +487,30 @@ describe("paidKnown and earnedWord", () => {
   const unread = stakeOf(1, NOW - 20 * DAY, { paid: null });
 
   test("when every stake's past is read, all is known, and the figures are what the stakes earned", () => {
-    const drawn = drawnStakes(POOL, [read, stakeOf(2, NOW - 5 * DAY)], NOW);
+    const drawn = drawnStakes(
+      POOL,
+      [read, stakeOf(2, NOW - 5 * DAY)],
+      NOW,
+      PRICES,
+    );
     assert.equal(paidKnown(drawn), "all");
     assert.equal(earnedWord(drawn), "earned");
   });
 
   test("when no stake's past is read, none is known, and the figures are what the stakes may claim now", () => {
-    const drawn = drawnStakes(POOL, [unread], NOW);
+    const drawn = drawnStakes(POOL, [unread], NOW, PRICES);
     assert.equal(paidKnown(drawn), "none");
     assert.equal(earnedWord(drawn), "to claim now");
   });
 
   test("when some stakes' past is read, some is known, and the figures are still called earned", () => {
-    const drawn = drawnStakes(POOL, [read, unread], NOW);
+    const drawn = drawnStakes(POOL, [read, unread], NOW, PRICES);
     assert.equal(paidKnown(drawn), "some");
     assert.equal(earnedWord(drawn), "earned");
   });
 
   test("of no stakes all is known", () => {
-    const drawn = drawnStakes(POOL, [], NOW);
+    const drawn = drawnStakes(POOL, [], NOW, PRICES);
     assert.equal(paidKnown(drawn), "all");
     assert.equal(earnedWord(drawn), "earned");
   });

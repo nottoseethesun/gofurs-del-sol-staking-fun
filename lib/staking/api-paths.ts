@@ -54,6 +54,23 @@ export const API_PATHS = {
   kept: "/api/kept",
   /** GET: the rpc endpoints, and which one is in use. */
   rpc: "/api/rpc-endpoints",
+  /** GET: the providers of the chain's past, in the order they are asked. */
+  providers: "/api/history-providers",
+  /** POST: adds a provider by its address, in front. */
+  addProvider: "/api/history-providers/add",
+  /** POST: sets the person's key to a provider that needs one. */
+  providerKey: "/api/history-providers/key",
+  /** POST: moves a provider to the front. */
+  firstProvider: "/api/history-providers/first",
+  /** POST: takes out a provider the person added, or a provider's key. */
+  removeProvider: "/api/history-providers/remove",
+  /**
+   * How often the prices in US dollars are asked for. GET: what stands
+   * now, and the choices. POST: picks another of them.
+   */
+  priceFrequency: "/api/price-frequency",
+  /** GET: whether a newer release of the app is out. */
+  updates: "/api/updates",
 } as const;
 
 /** The calendar formats the app writes, as `?format=` names them. */
@@ -112,6 +129,32 @@ export interface StakeActionBody {
 export interface SignedBody {
   /** The signed transaction, in base64. */
   readonly transaction: string;
+}
+
+/** A provider of the chain's past to add. */
+export interface AddProviderBody {
+  /** Its https address, as the person typed it. It can hold a key. */
+  readonly address: string;
+}
+
+/** The person's key to a provider that needs one. */
+export interface ProviderKeyBody {
+  /** The provider's name. */
+  readonly name: string;
+  /** The key, or an address with the key in it, as the person typed it. */
+  readonly key: string;
+}
+
+/** A provider in the list. */
+export interface ProviderBody {
+  /** Its name. */
+  readonly name: string;
+}
+
+/** How often the prices in US dollars are to be asked for. */
+export interface PriceFrequencyBody {
+  /** The minutes from one asking to the next: one of the choices. */
+  readonly minutes: number;
 }
 
 /** What the page hands back of the chain's past, as its browser kept it. */

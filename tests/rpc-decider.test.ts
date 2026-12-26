@@ -23,7 +23,8 @@ import {
   isSolanaError,
   type Base64EncodedWireTransaction,
 } from "@solana/kit";
-import { RpcUnavailableError } from "../lib/rpc/rpc-errors.ts";
+import { messageOf, traceOf } from "../lib/error-message.ts";
+import { NOT_RPC, RpcUnavailableError } from "../lib/rpc/rpc-errors.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import {
   FIRST_SLOT,
@@ -94,8 +95,8 @@ describe("createRpcDecider: the start", () => {
       current: "a",
       holdRemainingMs: 0,
       endpoints: [
-        { name: "a", primary: true, state: "in use" },
-        { name: "b", primary: false, state: "standby" },
+        { name: "a", primary: true, state: "in use", why: null },
+        { name: "b", primary: false, state: "standby", why: null },
       ],
     });
     assert.ok(!JSON.stringify(decider.status()).includes("key-"));
@@ -121,8 +122,8 @@ describe("createRpcDecider: the start", () => {
       return true;
     });
     assert.deepEqual(lines, [
-      "[rpc] a: unreachable: fetch failed",
-      "[rpc] b: unreachable: fetch failed",
+      "[rpc] a: unreachable: fetch failed: connect ECONNREFUSED a",
+      "[rpc] b: unreachable: fetch failed: connect ECONNREFUSED b",
     ]);
   });
 
@@ -138,9 +139,29 @@ describe("createRpcDecider: the start", () => {
       "[rpc] using a",
     ]);
     assert.deepEqual(decider.status().endpoints, [
-      { name: "a", primary: true, state: "in use" },
-      { name: "b", primary: false, state: "other network" },
+      { name: "a", primary: true, state: "in use", why: null },
+      { name: "b", primary: false, state: "other network", why: null },
     ]);
+  });
+
+  test("an endpoint that no rpc service answers at is down, and not one of another network", async () => {
+    const { decider, fake } = deciderFixture();
+    fake("a").handle = () => ({ message: "Service temporarily unavailable" });
+    await decider.start();
+    assert.deepEqual(decider.status().endpoints, [
+      { name: "a", primary: true, state: "down", why: NOT_RPC },
+      { name: "b", primary: false, state: "in use", why: null },
+    ]);
+  });
+
+  test("an endpoint far behind what was seen elsewhere fails its check, and the reads are not held to that slot", async () => {
+    /*- The fixture allows an endpoint to trail by 50 slots. */
+    const behind = deciderFixture({ seenElsewhere: FIRST_SLOT + 51n });
+    await assert.rejects(behind.decider.start(), RpcUnavailableError);
+    assert.equal(behind.decider.status().endpoints[0]?.why, "51 slots behind");
+    const near = deciderFixture({ seenElsewhere: FIRST_SLOT + 50n });
+    await near.decider.start();
+    assert.equal(near.decider.slotFloor(), FIRST_SLOT);
   });
 
   test("a node that says it is unhealthy is not used; a gateway without getHealth is", async () => {
@@ -158,8 +179,13 @@ describe("createRpcDecider: the start", () => {
       "[rpc] using b",
     ]);
     assert.deepEqual(decider.status().endpoints, [
-      { name: "a", primary: true, state: "down" },
-      { name: "b", primary: false, state: "in use" },
+      {
+        name: "a",
+        primary: true,
+        state: "down",
+        why: "Node is behind by 300 slots",
+      },
+      { name: "b", primary: false, state: "in use", why: null },
     ]);
   });
 
@@ -287,6 +313,19 @@ describe("createRpcDecider: an endpoint's fault", () => {
     ]);
   });
 
+  test("an answer that is JSON, and no rpc service's, is a fault and never a result", async () => {
+    const { decider, fake, lines } = deciderFixture();
+    await decider.start();
+    fake("a").handle = (payload) =>
+      payload.method === "getBalance" ? { error: "Overloaded" } : undefined;
+    const { value } = await soon(decider.rpc.getBalance(ACCOUNT).send());
+    assert.equal(value, 5n);
+    assert.equal(decider.status().current, "b");
+    assert.deepEqual(linesWith(lines, "failed (attempt"), [
+      `[rpc] getBalance on a failed (attempt 1): ${NOT_RPC}`,
+    ]);
+  });
+
   test("fails over once the rate says so, and asks the next endpoint at once", async () => {
     const { decider, fake, lines } = deciderFixture();
     await decider.start();
@@ -303,8 +342,13 @@ describe("createRpcDecider: an endpoint's fault", () => {
       current: "b",
       holdRemainingMs: 0,
       endpoints: [
-        { name: "a", primary: true, state: "standby" },
-        { name: "b", primary: false, state: "in use" },
+        {
+          name: "a",
+          primary: true,
+          state: "down",
+          why: "fetch failed: connect ECONNREFUSED a",
+        },
+        { name: "b", primary: false, state: "in use", why: null },
       ],
     });
     assertNoKeys(lines);
@@ -421,6 +465,25 @@ describe("createRpcDecider: the request's own answer", () => {
     fake("a").handle = failOnce(httpError(503));
     await drive(decider.rpc.getBalance(ACCOUNT).send());
     assert.equal(decider.status().current, "a");
+  });
+
+  test("an answer that repeats the endpoint's key is told with the endpoint's name in its place", async () => {
+    const { decider, fake } = deciderFixture({ names: ["keyed-node"] });
+    await decider.start();
+    fake("keyed-node").handle = refusing(
+      "getBalance",
+      -32052,
+      "API key key-keyed-node may not call this method",
+    );
+    await assert.rejects(
+      soon(decider.rpc.getBalance(ACCOUNT).send()),
+      (error: unknown) => {
+        const told = `${messageOf(error)}\n${traceOf(error)}`;
+        assert.ok(told.includes("API key keyed-node may not call"), told);
+        assert.equal(told.includes("key-keyed-node"), false, told);
+        return true;
+      },
+    );
   });
 
   test("hands back an HTTP 400 as it came, and asks once", async () => {

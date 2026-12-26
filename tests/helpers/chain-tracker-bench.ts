@@ -27,6 +27,7 @@ import {
 } from "../../lib/chain/tx-tracker.ts";
 import type { TxKind, TxSummary } from "../../lib/staking/plan.ts";
 import { dummyAddress } from "./addresses.ts";
+import { logInto } from "./base-log.ts";
 import {
   FOLLOW_SETTINGS,
   explained,
@@ -65,6 +66,8 @@ export interface TrackerBench {
   readonly wallet: TestWallet;
   /** Every line logged, in order. */
   readonly lines: Array<string>;
+  /** Those of them that tell of trouble. */
+  readonly trouble: Array<string>;
   /**
    * Lets the followers run as far as their next wait, then moves the
    * clock, running each wait as it comes due.
@@ -187,12 +190,14 @@ export async function trackerBench(
   const { clock, advance: move } = fakeClock();
   const wallet = await testWallet();
   const lines: Array<string> = [];
+  const trouble: Array<string> = [];
   let opened = 0;
   const tracker = createTxTracker({
     chain: chain.client,
     settings: { ...TRACKER_SETTINGS, ...options.settings },
     explain: explained,
-    log: (line) => lines.push(line),
+    describe: ({ kind }, by) => `${kind} for ${by}`,
+    log: logInto(lines, trouble),
     ...(options.ownClock === true
       ? {}
       : {
@@ -217,6 +222,7 @@ export async function trackerBench(
     chain,
     wallet,
     lines,
+    trouble,
     advance: async (ms) => {
       await settle();
       await move(ms);

@@ -1,5 +1,5 @@
 /*
- * Gofurs del Sol Staking: the page's reads and actions in flight at
+ * Gofurs del Sol Staking Fun: the page's reads and actions in flight at
  * once: reads whose answers cross; a button clicked twice; news of a
  * transaction arriving two ways; a newer transaction taking an older
  * one's place; two browser tabs on one wallet; and the wallet changed

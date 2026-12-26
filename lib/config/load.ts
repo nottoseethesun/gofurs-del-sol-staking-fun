@@ -19,10 +19,11 @@
  * the app up reads them.
  *
  * A caller gets the merged file, frozen, or an error that names the
- * file.
+ * file. The error never quotes the file: an override can hold a key.
  *
  * @module
  */
+import { jsonMistake } from "./json-mistake.ts";
 
 /** A parsed JSON value. */
 export type Json =
@@ -144,9 +145,8 @@ function parseObject(label: string, text: string): Json {
   let parsed: Json;
   try {
     parsed = JSON.parse(text) as Json;
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new ConfigError(`${label} is not JSON: ${reason}`);
+  } catch {
+    throw new ConfigError(`${label} is not JSON: ${jsonMistake(text)}`);
   }
   if (!isJsonObject(parsed)) {
     throw new ConfigError(`${label} must hold a JSON object`);

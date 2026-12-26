@@ -24,6 +24,7 @@
  * @module
  */
 import { byId } from "../../../lib/ui/dom.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
 import { openDialog } from "./dialogs.ts";
 
 /** Where the User Manual is served. */
@@ -114,6 +115,7 @@ export function createHelp(): Help {
     title.textContent = heading?.textContent?.trim() ?? "Help";
     heading?.remove();
     if (copy === null) {
+      pageLog.error(`[page] no help topic has the key "${key}"`);
       body.replaceChildren(NO_TOPIC);
       more.href = MANUAL;
     } else {

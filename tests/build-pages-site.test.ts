@@ -140,7 +140,7 @@ test("a stylesheet's text is not read for links", async () => {
   assert.equal(written.size, 1);
 });
 
-test("the site is the manual, twice, the Disclosure, the stylesheet and the icon", () => {
+test("the site is the manual, twice, the Disclosure, the stylesheet and the icon's three files", () => {
   assert.deepEqual(
     SITE_FILES.map(({ from, to }) => `${from} -> ${to}`),
     [
@@ -149,6 +149,8 @@ test("the site is the manual, twice, the Disclosure, the stylesheet and the icon
       "disclosure.html -> disclosure.html",
       "styles.css -> styles.css",
       "favicon.svg -> favicon.svg",
+      "favicon.ico -> favicon.ico",
+      "apple-touch-icon.png -> apple-touch-icon.png",
     ],
   );
 });

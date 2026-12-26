@@ -6,38 +6,22 @@
  * A read asks for the newest final slot, then lists each stake
  * number's transactions. What it found final is held, and the next
  * read of that wallet lists only what is newer. What is held can be
- * handed in from outside, and is taken only for a wallet of which
- * nothing is held. It is counted by the pool's reward vaults, so it is
- * dropped when the pool names others.
+ * handed in from outside: how the two are joined is tested in
+ * `wallet-pasts-join.test.ts`. It is counted by the pool's reward
+ * vaults, so it is dropped when the pool names others.
  *
- * The pool is the model one (`helpers/staking-model.ts`), and the
- * chain is held in memory, each transaction in a slot the test states
- * (`helpers/past-bench.ts`, `helpers/past-slots.ts`).
+ * The pool is the model one, and the chain is held in memory, each
+ * transaction in a slot the test states (`helpers/past-wallets.ts`).
  *
  * @module
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { Address } from "@solana/kit";
-import type {
-  PastTransaction,
-  PastTransfer,
-} from "../lib/chain/past-transaction.ts";
 import type { WalletKept } from "../lib/staking/kept-past.ts";
-import type { PoolSnapshot } from "../lib/staking/pool-reader.ts";
 import type { HistoryProgressView } from "../lib/staking/view-types.ts";
-import {
-  createWalletPasts,
-  pastOfKept,
-  type WalletPasts,
-} from "../lib/staking/wallet-pasts.ts";
+import { pastOfKept } from "../lib/staking/wallet-pasts.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
-import {
-  CLOCK_START,
-  fakeClock,
-  type FakeClock,
-} from "./helpers/fake-clock.ts";
-import { pastBench, type PastBench } from "./helpers/past-bench.ts";
+import { CLOCK_START, settleAll } from "./helpers/fake-clock.ts";
 import {
   claimIn,
   stakeIn,
@@ -45,30 +29,23 @@ import {
   timeOf,
   unstakeIn,
 } from "./helpers/past-slots.ts";
+import {
+  AT,
+  CACHE_MS,
+  OWNER,
+  VAULTS,
+  keeper,
+  oneStake,
+  sol,
+  staked,
+} from "./helpers/past-wallets.ts";
 import { transferFrom, type PastAbout } from "./helpers/service-past.ts";
 import {
-  model,
   modelShape,
   modelSnapshot,
   modelStake,
   walletSnapshot,
 } from "./helpers/staking-model.ts";
-
-/** The model pool's accounts, and its one wallet. */
-const AT = model();
-
-/** The program, the pool, and the wallet whose past is read. */
-const OWNER = {
-  program: AT.program,
-  stakePool: AT.stakePool,
-  wallet: AT.wallet,
-};
-
-/** The model pool's reward vaults, in the pool's order. */
-const VAULTS = [AT.tokenRewards, AT.solRewards];
-
-/** How long a wallet's past is kept, in ms: not the shipped time. */
-const CACHE_MS = 60_000;
 
 /** A keeper that is reading nothing, as it tells its progress. */
 const IDLE: HistoryProgressView = {
@@ -76,85 +53,6 @@ const IDLE: HistoryProgressView = {
   numbers: 0,
   transactions: 0,
 };
-
-/** A keeper of the wallets' pasts over a chain held in memory. */
-interface Keeper {
-  /** The chain, and the noted reads of it. */
-  readonly bench: PastBench;
-  /** The clock the keeper reads. */
-  readonly clock: FakeClock;
-  /** The keeper. */
-  readonly pasts: WalletPasts;
-  /** The pool as a read finds it: a test may put another in its place. */
-  readonly pool: { snapshot: PoolSnapshot };
-}
-
-/**
- * Makes a keeper of the wallets' pasts. It holds two wallets' pasts at
- * most, and its look for stakes ends after one number never used:
- * neither is the shipped value.
- *
- * @returns The keeper, and what a test reads and changes.
- */
-function keeper(): Keeper {
-  const bench = pastBench(OWNER);
-  const clock = fakeClock();
-  const pool = { snapshot: modelSnapshot() };
-  const pasts = createWalletPasts({
-    chain: bench.client,
-    snapshotOf: () => Promise.resolve(pool.snapshot),
-    slots: 6,
-    walletsKept: 2,
-    history: {
-      maxPages: 3,
-      emptyRun: 1,
-      cacheMs: CACHE_MS,
-      transactionsKept: 50,
-    },
-    now: clock.clock.now,
-  });
-  return { bench, clock, pasts, pool };
-}
-
-/**
- * What a call paid out of the model pool's second reward vault.
- *
- * @param amount - How much, in the token's smallest unit.
- * @returns The one transfer.
- */
-function sol(amount: bigint): ReadonlyArray<PastTransfer> {
-  return [transferFrom(AT.solRewards, amount)];
-}
-
-/**
- * The past of a stake number that holds one stake, made in slot 100.
- *
- * @param signature - The signature of the transaction that made it.
- * @returns The number's transactions, given its accounts.
- */
-function oneStake(
-  signature: string,
-): (about: PastAbout) => Array<PastTransaction> {
-  return (about) => [stakeIn(100n, signature, about, 0)];
-}
-
-/**
- * Puts on the chain a stake number 0 that holds one stake, made in
- * slot 100, with slot 500 the newest final one.
- *
- * @param bench - The chain.
- * @param signature - The signature of the transaction that made it.
- * @param wallet - The wallet, when it is not the model's.
- * @returns The number's accounts.
- */
-async function staked(
-  bench: PastBench,
-  signature = "made",
-  wallet?: Address,
-): Promise<PastAbout> {
-  bench.makeFinal(500n);
-  return bench.tell(0, oneStake(signature), wallet);
-}
 
 describe("createWalletPasts: a read", () => {
   test("a read asks for the newest final slot before it lists anything, and holds what it found final", async () => {
@@ -184,6 +82,29 @@ describe("createWalletPasts: a read", () => {
       numbers,
       readAt: CLOCK_START,
     });
+  });
+
+  test("a read waits until the provider of the past has got as far as the pool was read, and asks it nothing before", async () => {
+    const { bench, pasts, pool } = keeper();
+    await staked(bench);
+    let caughtUp: () => void = () => undefined;
+    bench.watch.reach = () =>
+      new Promise((resolve) => {
+        caughtUp = resolve;
+      });
+    const reading = pasts.read(AT.wallet, false);
+    await settleAll();
+    assert.deepEqual(bench.waits, [pool.snapshot.slot]);
+    assert.deepEqual(bench.chain.asked, []);
+    caughtUp();
+    assert.equal((await reading).past.stakes.length, 1);
+    /*- The wait is for the slot of the pool's read, so a stake that
+        read saw open is in the past too. The next read waits for its
+        own. */
+    bench.watch.reach = null;
+    pool.snapshot = { ...pool.snapshot, slot: pool.snapshot.slot + 40n };
+    await pasts.read(AT.wallet, true);
+    assert.deepEqual(bench.waits.at(-1), pool.snapshot.slot);
   });
 
   test("a read asked for again while it is young enough asks the chain nothing", async () => {
@@ -426,42 +347,6 @@ describe("createWalletPasts: what is held", () => {
       ],
       readAt: CLOCK_START,
     });
-  });
-
-  test("what was kept elsewhere is not taken for a wallet whose past the app has read itself", async () => {
-    const { bench, pasts } = keeper();
-    await staked(bench);
-    await pasts.read(AT.wallet, false);
-    const held = pasts.kept(AT.wallet);
-    const older: WalletKept = { rewardVaults: VAULTS, numbers: [], readAt: 0 };
-    assert.equal(pasts.seed(AT.wallet, older), false);
-    assert.equal(pasts.kept(AT.wallet), held);
-    assert.equal(held?.numbers.length, 1);
-  });
-
-  test("what was kept elsewhere is taken once for a wallet, and for each wallet by itself", () => {
-    const { pasts } = keeper();
-    const other = dummyAddress(71);
-    const first: WalletKept = { rewardVaults: VAULTS, numbers: [], readAt: 1 };
-    const second: WalletKept = { rewardVaults: VAULTS, numbers: [], readAt: 2 };
-    assert.equal(pasts.seed(AT.wallet, first), true);
-    assert.equal(pasts.seed(AT.wallet, second), false);
-    assert.equal(pasts.kept(AT.wallet), first);
-    assert.equal(pasts.kept(other), null);
-    assert.equal(pasts.seed(other, second), true);
-    assert.equal(pasts.kept(other), second);
-  });
-
-  test("what was kept elsewhere is still taken after a read that failed", async () => {
-    const { bench, pasts } = keeper();
-    await staked(bench);
-    bench.chain.state.failure = (method) =>
-      method === "tip" ? new Error("no answer") : null;
-    await assert.rejects(pasts.read(AT.wallet, false), {
-      message: "no answer",
-    });
-    const kept: WalletKept = { rewardVaults: VAULTS, numbers: [], readAt: 1 };
-    assert.equal(pasts.seed(AT.wallet, kept), true);
   });
 
   test("no more wallets' pasts are held than the configured number: the one read longest ago is let go", async () => {

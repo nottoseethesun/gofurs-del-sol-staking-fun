@@ -94,14 +94,24 @@ describe("createRpcDecider: the hold", () => {
     assert.equal(decider.status().holdRemainingMs, HOLD_MS);
     assert.deepEqual(lines.slice(3), [
       "[rpc] getBalance on a failed (attempt 1): fetch failed: connect ECONNREFUSED a",
-      "[rpc] b cannot take over: unreachable: fetch failed",
+      "[rpc] b cannot take over: unreachable: fetch failed: connect ECONNREFUSED b",
       "[rpc] ALL 2 RPC ENDPOINT(S) FAILED; LAST WAS a. HOLDING EVERY RPC " +
         "REQUEST FOR 7 MIN, UNTIL 2026-10-07T12:07:00.000Z, THEN STARTING " +
         "OVER FROM a.",
     ]);
     assert.deepEqual(decider.status().endpoints, [
-      { name: "a", primary: true, state: "in use" },
-      { name: "b", primary: false, state: "down" },
+      {
+        name: "a",
+        primary: true,
+        state: "in use",
+        why: "fetch failed: connect ECONNREFUSED a",
+      },
+      {
+        name: "b",
+        primary: false,
+        state: "down",
+        why: "fetch failed: connect ECONNREFUSED b",
+      },
     ]);
     fake("a").down = false;
     const asked = [fake("a").seen.length, fake("b").seen.length];
@@ -120,7 +130,39 @@ describe("createRpcDecider: the hold", () => {
       "[rpc] getBalance answered by a after 1 failed attempt(s); a recovered",
     ]);
     assert.equal(decider.status().holdRemainingMs, 0);
+    assert.equal(decider.status().endpoints[0]?.why, null);
     assertNoKeys(lines);
+  });
+
+  test("a request that fails while the others are held moves nothing: the list starts over", async () => {
+    const fixture = deciderFixture();
+    const { decider, fake, lines, advance } = fixture;
+    await decider.start();
+    let hangUp = (): void => {};
+    const slow = new Promise<never>((_, reject) => {
+      hangUp = () => reject(httpError(503));
+    });
+    fake("a").handle = answerOnce(() => slow);
+    const early = ask(fixture);
+    await settleAll();
+    fake("a").down = true;
+    fake("b").down = true;
+    const later = ask(fixture);
+    await settleAll();
+    assert.equal(decider.status().holdRemainingMs, HOLD_MS);
+    hangUp();
+    await settleAll();
+    fake("a").down = false;
+    fake("b").down = false;
+    await advance(HOLD_MS);
+    const answers = await soon(Promise.all([early, later]));
+    assert.deepEqual(
+      answers.map(({ value }) => value),
+      [5n, 5n],
+    );
+    assert.equal(decider.status().current, "a");
+    assert.deepEqual(timesOf(fake("b"), "getBalance"), []);
+    assert.deepEqual(linesWith(lines, "FAILOVER"), []);
   });
 
   test("holds nothing while the failing endpoint still passes its check", async () => {
@@ -134,7 +176,7 @@ describe("createRpcDecider: the hold", () => {
     assert.equal(decider.status().holdRemainingMs, 0);
     assert.deepEqual(lines.slice(3), [
       "[rpc] getBalance on a failed (attempt 1): HTTP 503",
-      "[rpc] b cannot take over: unreachable: fetch failed",
+      "[rpc] b cannot take over: unreachable: fetch failed: connect ECONNREFUSED b",
       "[rpc] no other endpoint is healthy; staying on a, which passes its health check",
     ]);
     fake("a").handle = null;
@@ -306,6 +348,20 @@ describe("createRpcDecider: a caller that gives up", () => {
 });
 
 describe("createRpcDecider: a shutdown", () => {
+  test("stopWaiting ends the start, with the health check under way, and logs no failure of the endpoint", async () => {
+    const { decider, fake, lines } = deciderFixture();
+    fake("a").handle = () => new Promise(() => undefined);
+    const heard = assert.rejects(decider.start(), RpcStoppedError);
+    await settleAll();
+    assert.equal(fake("a").seen.length, 1);
+    decider.stopWaiting();
+    await soon(heard);
+    assert.deepEqual(fake("b").seen, []);
+    assert.deepEqual(lines, [
+      "[rpc] stopped waiting: no more holds or retries",
+    ]);
+  });
+
   test("stopWaiting releases a request held because every endpoint failed", async () => {
     const fixture = deciderFixture();
     const { decider, fake, lines, advance } = fixture;

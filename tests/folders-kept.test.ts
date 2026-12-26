@@ -352,7 +352,7 @@ describe("the command of npm run test:folders-kept", () => {
       "compares what config/ held before them with what it holds after",
       "never writes config/, even to put it back: such a write fails the run, naming each file made, removed or written.",
       "npm run test:folders-kept",
-      "Exit codes: 0 the tests passed and changed nothing kept, 1 bad arguments, 2 a test failed, 3 the tests passed but changed what is kept.",
+      "Exit codes: 0 the tests passed and changed nothing kept, 1 bad arguments, 2 a test failed or the tests ran too little of the code, 3 the tests passed but changed what is kept.",
     ]) {
       assert.ok(help.includes(phrase), `the help says: ${phrase}`);
     }

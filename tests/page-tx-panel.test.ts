@@ -93,14 +93,17 @@ function lineOf(changes: Partial<TxSummary>): string {
  * @param state - The state.
  * @param sent - Whether it was handed to the network.
  * @param finalized - Whether its block is final.
+ * @param done - Whether nothing more is to come: once the block is
+ *   final, unless a test says otherwise.
  * @returns The state of Prepared, Signed, Sent, Confirmed and Final.
  */
 function steps(
   state: TxState,
   sent = false,
   finalized = false,
+  done = finalized,
 ): ReadonlyArray<string> {
-  return stepStates({ state, sent, finalized });
+  return stepStates({ state, sent, finalized, done });
 }
 
 describe("stepStates", () => {
@@ -141,6 +144,16 @@ describe("stepStates", () => {
       "done",
       "done",
       "current",
+    ]);
+  });
+
+  test("waits at no step once a landed transaction is watched no longer", () => {
+    assert.deepEqual(steps("landed", true, false, true), [
+      "done",
+      "done",
+      "done",
+      "done",
+      "todo",
     ]);
   });
 

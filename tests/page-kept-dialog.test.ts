@@ -114,7 +114,7 @@ describe("keptWords", () => {
 
   test("says that the stored history was deleted, and that nothing more is stored, once it was", () => {
     const deleted =
-      "The stored history was deleted, in this tab or in another tab of the app. This page stores nothing more until it is opened again.";
+      "The stored history was deleted, in this tab or elsewhere in this browser. This page stores nothing more until it is reloaded or opened again.";
     assert.deepEqual(keptWords(factsOf({ deleted: true }), when), {
       about: deleted,
       pool: "Not stored yet.",

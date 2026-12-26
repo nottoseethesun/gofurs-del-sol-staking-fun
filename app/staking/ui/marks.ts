@@ -14,6 +14,7 @@
  * @module
  */
 import { formatAmount } from "../../../lib/format-amount.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 
 /** A token, as far as writing an amount of it needs. */
@@ -135,7 +136,18 @@ export function tokenMarks(mark: string, text: string): TokenMarks {
     }
     words.remove();
     logo.alt = text;
-    logo.addEventListener("error", useText, { once: true });
+    logo.addEventListener(
+      "error",
+      () => {
+        if (!logoFailed) {
+          pageLog.warn(
+            `[page] the coin's logo did not load, so amounts show ${text}`,
+          );
+        }
+        useText();
+      },
+      { once: true },
+    );
     logo.src = mark;
     return root;
   };

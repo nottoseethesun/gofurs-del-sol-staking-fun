@@ -5,6 +5,10 @@
  * transactions, and what it earned in each of the pool's reward
  * tokens. A value the page does not have is written as `---`.
  *
+ * Each amount has its value in US dollars, at today's prices whatever
+ * the stake's days are. In these tests a GOFURS is worth 2 dollars,
+ * and a SOL 100.
+ *
  * The panel that puts this text in the page needs a page, and is not
  * tested here.
  *
@@ -14,17 +18,22 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { detailOf, type StakeDetail } from "../app/staking/ui/stake-detail.ts";
 import { drawnStakes } from "../app/staking/ui/stake-facts.ts";
+import type { Prices } from "../app/staking/ui/usd.ts";
 import type { PoolView, StakeSpanView } from "../lib/staking/view-types.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import {
   DAY_SECONDS,
+  PRICE_SOURCE,
   STAKED_TEXT,
   assertBothZones,
+  cents,
   gofurs,
   poolOf,
+  pricesToday,
   sol,
   stakeOf,
 } from "./helpers/timeline-stakes.ts";
+import { lostStake } from "./helpers/timeline-wallet.ts";
 
 /** The chain's clock: 2026-12-25 12:00 UTC. */
 const NOW = Date.UTC(2026, 11, 25, 12);
@@ -58,12 +67,18 @@ const LOCKED = stakeOf(2, Date.UTC(2026, 11, 10, 20, 15), {
  *
  * @param stake - The stake.
  * @param pool - The pool.
+ * @param prices - Today's prices.
  * @returns The stake's facts, as text.
  */
-function detail(stake: StakeSpanView, pool: PoolView = POOL): StakeDetail {
-  const [facts] = drawnStakes(pool, [stake], NOW).stakes;
+function detail(
+  stake: StakeSpanView,
+  pool: PoolView = POOL,
+  prices: Prices = pricesToday(),
+): StakeDetail {
+  const drawn = drawnStakes(pool, [stake], NOW, prices);
+  const [facts] = drawn.stakes;
   assert.ok(facts !== undefined);
-  return detailOf(facts, pool, STAKED_TEXT);
+  return detailOf(facts, drawn, STAKED_TEXT);
 }
 
 describe("detailOf, of a stake whose every fact is known", () => {
@@ -166,15 +181,22 @@ describe("detailOf, of what the page does not have", () => {
     assert.equal(shown.claims, "---");
   });
 
-  test("an unstaked stake with no unstake found has missing values for its time and its transaction", () => {
-    const shown = detail(
-      stakeOf(0, Date.UTC(2025, 0, 10, 8, 30), { open: false, endedAt: null }),
-    );
+  test("an unstaked stake with no unstake found has missing values for its time, its transaction and what it was paid", () => {
+    const shown = detail(lostStake());
     assert.equal(shown.state, "unstaked");
     assert.equal(shown.ended, "---");
     assert.equal(shown.withdraw, null);
     assert.equal(shown.noWithdraw, "---");
     assert.equal(shown.deposit, null);
+    assert.equal(shown.claims, "---");
+    assert.equal(shown.paidKnown, false);
+    assert.deepEqual(
+      shown.rewards.map(({ paid, earned }) => [paid, earned]),
+      [
+        [null, null],
+        [null, null],
+      ],
+    );
   });
 
   test("while a stake's past is not read, what it was paid and what it earned are not known", () => {
@@ -218,6 +240,87 @@ describe("detailOf, of what the page does not have", () => {
   });
 });
 
+describe("detailOf, of what the amounts are worth", () => {
+  /** What stands before the prices the values use. */
+  const LEAD =
+    "Values in US dollars use today's prices, whatever the stake's dates: ";
+
+  test("a stake of the past is valued at today's prices, each amount on its own", () => {
+    /*- 2 tokens; 0.25 paid and nothing to claim; 0.003 SOL paid and
+        nothing to claim. */
+    const { worth } = detail(PAST);
+    assert.equal(worth.amount, "≈ $4.00");
+    assert.deepEqual(worth.rewards, [
+      { paid: "≈ $0.50", claimable: "≈ $0.00", earned: "≈ $0.50" },
+      { paid: "≈ $0.30", claimable: "≈ $0.00", earned: "≈ $0.30" },
+    ]);
+  });
+
+  test("so are an open stake, and one with days still to come", () => {
+    const open = stakeOf(1, Date.UTC(2026, 5, 1, 8), {
+      amount: "3500000",
+      paid: ["100000", "0"],
+      claimable: ["60000", "5000000"],
+    });
+    const { worth } = detail(open);
+    assert.equal(worth.amount, "≈ $7.00");
+    assert.deepEqual(worth.rewards, [
+      { paid: "≈ $0.20", claimable: "≈ $0.12", earned: "≈ $0.32" },
+      { paid: "≈ $0.00", claimable: "≈ $0.50", earned: "≈ $0.50" },
+    ]);
+    const locked = detail(LOCKED).worth;
+    assert.equal(locked.amount, "≈ $4.00");
+    assert.equal(locked.rewards[0]?.earned, "≈ <$0.01");
+  });
+
+  test("the panel names each price it uses, and when they are from", () => {
+    const { prices } = detail(PAST).worth;
+    const read =
+      `1 GOFURS ≈ $2.00 (${PRICE_SOURCE}) · 1 SOL ≈ $100.00 ` +
+      `(${PRICE_SOURCE}) · prices from `;
+    assert.ok(prices.startsWith(`${LEAD}${read}`), prices);
+    assert.ok(prices.endsWith("."), prices);
+    assertBothZones(
+      prices.slice(LEAD.length + read.length, -1),
+      "2026-12-25 11:00 UTC",
+    );
+  });
+
+  test("an amount that is not known has no value", () => {
+    const { worth } = detail(
+      stakeOf(0, NOW, { paid: null, claimable: ["60000", "5000000"] }),
+    );
+    assert.deepEqual(worth.rewards, [
+      { paid: "---", claimable: "≈ $0.12", earned: "---" },
+      { paid: "---", claimable: "≈ $0.50", earned: "---" },
+    ]);
+  });
+
+  test("a token with no price has no value, and the panel says which", () => {
+    const pool = poolOf([cents()]);
+    const { worth } = detail(
+      stakeOf(0, NOW, { paid: ["700"], claimable: ["0"] }),
+      pool,
+    );
+    assert.equal(worth.amount, "≈ $4.00");
+    /*- Nothing at all is worth nothing, whatever its price is. */
+    assert.deepEqual(worth.rewards, [
+      { paid: "---", claimable: "≈ $0.00", earned: "---" },
+    ]);
+    assert.match(worth.prices, /· no price for CENT ·/);
+  });
+
+  test("with no price read, the panel says so in place of the prices", () => {
+    const { worth } = detail(PAST, POOL, {});
+    assert.equal(worth.amount, "---");
+    assert.equal(
+      worth.prices,
+      "No price could be read, so no value in US dollars is shown. " +
+        "Staking works the same without it.",
+    );
+  });
+});
+
 describe("detailOf, of other pools and figures", () => {
   test("the rewards follow the pool's order of vaults, and a pool with none has none", () => {
     const stake = stakeOf(0, NOW, {
@@ -236,9 +339,10 @@ describe("detailOf, of other pools and figures", () => {
   });
 
   test("the staked token's rewards are headed with the name the page gives the token", () => {
-    const [facts] = drawnStakes(POOL, [LOCKED], NOW).stakes;
+    const drawn = drawnStakes(POOL, [LOCKED], NOW, pricesToday());
+    const [facts] = drawn.stakes;
     assert.ok(facts !== undefined);
-    const shown = detailOf(facts, POOL, "the staked token");
+    const shown = detailOf(facts, drawn, "the staked token");
     assert.deepEqual(
       shown.rewards.map((reward) => reward.heading),
       ["Rewards in the staked token", "Rewards in SOL"],

@@ -1,0 +1,159 @@
+/**
+ * Tests of what the install test reads from the README
+ * (`scripts/test-install/readme.ts`): that the real README has every
+ * command and both logs' places as the install test reads them, so that
+ * a change there which it cannot follow fails the gate; and that a
+ * README which lacks one is refused with a sentence that says which.
+ *
+ * @module
+ */
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { APP_PACKAGE } from "../lib/app-name.ts";
+import { loadLogSettings } from "../lib/config/log-settings.ts";
+import {
+  clonedAddress,
+  readmeCommands,
+} from "../scripts/test-install/readme.ts";
+import { shipped } from "./helpers/config.ts";
+import { packageField, repositoryText } from "./helpers/scripts-repository.ts";
+
+/** The README. */
+const README = repositoryText("README.md");
+
+/**
+ * Changes the README's text, which must hold what is changed.
+ *
+ * @param from - What is replaced, once.
+ * @param to - What stands there instead.
+ * @returns The changed text.
+ */
+function changed(from: string, to: string): string {
+  assert.ok(README.includes(from), `the README has: ${from}`);
+  return README.replace(from, to);
+}
+
+describe("what the install test reads from the real README", () => {
+  test("is a command for each step from npm, with sudo, since Linux needs it", () => {
+    const { npm } = readmeCommands(README);
+    const allowed = `--global --allow-scripts=${APP_PACKAGE} ${APP_PACKAGE}`;
+    assert.equal(npm.install, `sudo npm install ${allowed}`);
+    assert.equal(npm.start, APP_PACKAGE);
+    assert.equal(npm.update, `sudo npm install ${allowed}@latest`);
+    assert.equal(npm.uninstall, `sudo npm uninstall --global ${APP_PACKAGE}`);
+  });
+
+  test("is a command for each step from source, without the last, which starts the app", () => {
+    const { git } = readmeCommands(README);
+    const lines = git.install
+      .split("\n")
+      .map((line) => line.replace(/\s+#.*$/, ""));
+    const repository = packageField("repository");
+    assert.ok(
+      typeof repository === "object" &&
+        repository !== null &&
+        "url" in repository,
+    );
+    assert.deepEqual(lines, [
+      `git clone ${String(repository.url).replace(/^git\+/, "")}`,
+      `cd ${APP_PACKAGE}`,
+      "npm install",
+      "npm run build",
+    ]);
+    assert.equal(git.folder, APP_PACKAGE);
+    assert.equal(git.icon, "npm run desktop-icon");
+    assert.equal(git.start, "npm start");
+    assert.equal(git.update, "git pull\nnpm install");
+    assert.equal(
+      clonedAddress(git.install),
+      `https://github.com/nottoseethesun/${APP_PACKAGE}.git`,
+    );
+  });
+
+  test("is how Ubuntu gets Node.js, and how to check it", () => {
+    const { prerequisites, check } = readmeCommands(README);
+    assert.match(prerequisites, /^sudo apt update\n/);
+    assert.match(prerequisites, /\nsudo apt install -y nodejs$/);
+    assert.equal(check, "node --version\nnpm --version");
+  });
+
+  test("is where the logs are, under the names the settings give them", () => {
+    const { npm, git } = readmeCommands(README);
+    const { file, errorFile } = loadLogSettings(shipped);
+    const installed = `~/.local/state/${APP_PACKAGE}`;
+    assert.deepEqual(npm.logs, {
+      regular: `${installed}/${file}`,
+      errors: `${installed}/${errorFile}`,
+    });
+    assert.deepEqual(git.logs, {
+      regular: `logs/${file}`,
+      errors: `logs/${errorFile}`,
+    });
+  });
+});
+
+describe("a README the install test cannot follow is refused", () => {
+  const refused: ReadonlyArray<readonly [string, string, RegExp]> = [
+    [
+      "for a heading that is gone",
+      changed("#### Check\n", "#### Look\n"),
+      /has 0 blocks of commands under "#### Check" that begin with "node "/,
+    ],
+    [
+      "for a command that is gone",
+      changed("sudo npm uninstall", "npm uninstall"),
+      /has 0 blocks of commands under "## Uninstall" that begin with "sudo npm uninstall "/,
+    ],
+    [
+      "for a command that stands there twice",
+      changed(
+        "### Commandline\n",
+        "```bash\nnpm start -- --open\n```\n\n### Commandline\n",
+      ),
+      /has 2 blocks of commands under "## Run" that begin with "npm start"/,
+    ],
+    [
+      "for steps from source that do not end with the start",
+      changed("npm start        # serves the app\n", ""),
+      /steps from source must end with "npm start"/,
+    ],
+    [
+      "for steps from source that go into no folder",
+      changed(`cd ${APP_PACKAGE}\n`, ""),
+      /steps from source go into no folder/,
+    ],
+    [
+      "for logs of Linux that are not told",
+      changed("| Linux   | `~/.local/state", "| Unix    | `~/.local/state"),
+      /has no row for Linux under "### Where the Logs Are" that names both logs/,
+    ],
+    [
+      "for logs of a checkout that are not told",
+      changed("`logs/error.log`", "another"),
+      /must name two logs in logs\/ under "### Where the Logs Are"/,
+    ],
+  ];
+  for (const [name, text, says] of refused) {
+    test(name, () => {
+      assert.throws(() => readmeCommands(text), says);
+    });
+  }
+
+  test("for steps from source that clone nothing", () => {
+    assert.throws(
+      () => clonedAddress("npm install"),
+      /steps from source clone no address/,
+    );
+  });
+
+  test("but not for a number sign in a block, which is a comment and no heading", () => {
+    const text = changed(
+      "```bash\nnode --version\n",
+      "```bash\nnode --version\n# npm comes with it\n",
+    );
+    assert.equal(
+      readmeCommands(text).check,
+      "node --version\n# npm comes with it\nnpm --version",
+    );
+  });
+});

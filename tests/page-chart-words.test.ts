@@ -48,6 +48,7 @@ const THEME: ChartTheme = {
   ink: "ink",
   dark: "dark",
   surface: "surface",
+  usd: "usd",
   heatNone: "heat-none",
   heatHoldings: "heat-holdings",
   heatHoldingsLow: "heat-holdings-low",

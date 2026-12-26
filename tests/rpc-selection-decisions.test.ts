@@ -3,14 +3,15 @@
  * (`lib/rpc/selection.ts`, modeled in `spec/rpc-failover.pml`). A move
  * off a failing endpoint and the return to the first endpoint never
  * overlap. Many failures start one move, and many requests start one
- * return. A shutdown stops both, and ends the hold's restart. Any one
- * health check can be made to wait, so that the other decision can be
- * tried meanwhile.
+ * return. A shutdown stops both, ends the start, and ends the hold's
+ * restart. Any one health check can be made to wait, so that the other
+ * decision can be tried meanwhile.
  *
  * @module
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { RpcStoppedError } from "../lib/rpc/rpc-errors.ts";
 import { settle, settleAll } from "./helpers/fake-clock.ts";
 import {
   DOWN,
@@ -138,6 +139,31 @@ describe("createSelection: a move and the return never overlap", () => {
     assert.equal(selection.current().name, "c");
   });
 
+  test("while every request is held, a failure starts no move: the list is to start over", async () => {
+    const { selection, health, fail, probed, holds, advance } =
+      selectionFixture();
+    await selection.start();
+    for (const name of ["a", "b", "c"]) {
+      health.set(name, DOWN);
+    }
+    await fail("a");
+    assert.equal(holds.length, 1);
+    probed.length = 0;
+    /*- A request that was under way when the hold began fails now. */
+    for (const name of ["a", "b", "c"]) {
+      health.set(name, HEALTHY);
+    }
+    await advance(HOLD_MS - 1);
+    await fail("a");
+    assert.deepEqual(probed, []);
+    assert.equal(selection.current().name, "a");
+    /*- Once the hold is over, a failure moves selection as before. */
+    await advance(1);
+    await fail("a");
+    assert.deepEqual(probed, ["b"]);
+    assert.equal(selection.current().name, "b");
+  });
+
   test("while a move runs, no return starts", async () => {
     const { selection, fail, pause, advance, probed, lines } =
       selectionFixture();
@@ -180,6 +206,18 @@ describe("createSelection: a move and the return never overlap", () => {
 });
 
 describe("createSelection: a shutdown", () => {
+  test("a stop during the start's checks ends the start, and no endpoint is checked after it", async () => {
+    const { selection, pause, probed, lines } = selectionFixture();
+    const second = pause("b");
+    const heard = assert.rejects(selection.start(), RpcStoppedError);
+    await second.reached;
+    selection.stop();
+    second.release();
+    await heard;
+    assert.deepEqual(probed, ["a", "b"]);
+    assert.equal(count(lines, "using"), 0);
+  });
+
   test("after a stop, a failure moves nothing", async () => {
     const { selection, fail, probed } = selectionFixture();
     await selection.start();

@@ -32,6 +32,7 @@ import type {
 } from "../../lib/chain/past-transaction.ts";
 import { createPoolHistory } from "../../lib/staking/history.ts";
 import type { StakingService } from "../../lib/staking/service.ts";
+import { logInto } from "./base-log.ts";
 import { fakeClock, type FakeClock } from "./fake-clock.ts";
 import { dummySignature } from "./kept-samples.ts";
 import { serviceHarness, serviceSettings } from "./service-fakes.ts";
@@ -107,6 +108,8 @@ export interface KeptService {
   readonly heard: Heard;
   /** Every line the service logged, in order. */
   readonly logs: Array<string>;
+  /** Those of them that tell of trouble. */
+  readonly trouble: Array<string>;
   /** Every line the keeper of the pool's past logged, in order. */
   readonly poolLogs: Array<string>;
   /** Tells the service that a transaction of a wallet has settled. */
@@ -269,15 +272,14 @@ export function keptService(
   const history = createPoolHistory({
     chain: heard.chain,
     stakePool: world.pool.stakePool,
+    firstTransaction: dummySignature(101),
     maxPages: 3,
     retryMs: 5_000,
-    log: (line) => {
-      poolLogs.push(line);
-    },
+    log: logInto(poolLogs),
     now: clock.clock.now,
   });
   const settings = serviceSettings(world);
-  const { service, logs, tracker } = serviceHarness(world, {
+  const { service, logs, trouble, tracker } = serviceHarness(world, {
     chain: heard.chain,
     clock,
     history,
@@ -286,5 +288,13 @@ export function keptService(
       genesisHash: options.genesisHash ?? settings.genesisHash,
     },
   });
-  return { service, clock, heard, logs, poolLogs, settle: tracker.settle };
+  return {
+    service,
+    clock,
+    heard,
+    logs,
+    trouble,
+    poolLogs,
+    settle: tracker.settle,
+  };
 }

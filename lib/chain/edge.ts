@@ -18,10 +18,16 @@
  *   edge's and the edge does not name it.
  * - **A list is read back to the edge, wherever the endpoint stops.**
  *   The first transaction the edge names is given to the endpoint as
- *   the place to stop. An endpoint that does not know it lists on, and
- *   the reader stops at the first transaction below the edge. Whatever
- *   the list then holds of the edge's slot, a transaction the edge
- *   names is passed over.
+ *   the place to stop. An endpoint that has no record of it is asked
+ *   again with no such place (`chain-client.ts`), and lists on. The
+ *   reader then stops at the first transaction below the edge
+ *   (`past-list.ts`). Whatever the list holds of the edge's slot, a
+ *   transaction the edge names is passed over.
+ * - **A long list is read a whole slot at a time.** A page may end in
+ *   the middle of a slot, and another endpoint, with another order,
+ *   may answer the next one. So the next page begins above the slot
+ *   the last one ended in ({@link nextPage}). It lists that slot
+ *   again, whole, and the reader passes over what it has.
  *
  * @module
  */
@@ -67,6 +73,21 @@ export function isTaken(edge: Edge | null, entry: Listed): boolean {
     (entry.slot < edge.slot ||
       (entry.slot === edge.slot && edge.signatures.includes(entry.signature)))
   );
+}
+
+/**
+ * Finds where the page of a list after this one begins, so that no
+ * slot is ever read in two halves.
+ *
+ * @param page - The page, newest first.
+ * @returns The transaction the next page is to begin after: the last
+ *   one above the slot this page ends in. It is the page's own last
+ *   when the whole page is of one slot, and `null` for an empty page.
+ */
+export function nextPage(page: ReadonlyArray<Listed>): string | null {
+  const last = page.at(-1);
+  const above = page.findLast((entry) => entry.slot !== last?.slot);
+  return (above ?? last)?.signature ?? null;
 }
 
 /**

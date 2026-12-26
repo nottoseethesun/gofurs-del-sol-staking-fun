@@ -1,4 +1,4 @@
-# Gofurs del Sol Staking — The Blockchain Contracts
+# Gofurs del Sol Staking Fun — The Blockchain Contracts
 
 This document names the programs on Solana that the staking of Gofurs
 del Sol runs on. It teaches how they work, says who controls them, and
@@ -227,7 +227,26 @@ An example. The pool's stakes add up to 1,000 shares, and 50 SOL
 arrive in the SOL vault. The count rises by 0.05 SOL a share. A stake
 of 12.946859 shares may then claim 0.647343 SOL.
 
-Four things follow from this:
+**Nothing watches the vaults.** On Solana, a program runs only when a
+transaction calls it, and the SPL Token program tells no other program
+of a transfer. So the staking program has no part in paying a reward
+in: it finds the reward in the vault's balance, the next time it looks.
+It has no instruction that takes a reward in, and none that gives one
+back. Whoever sends tokens to a reward vault gives them to the stakers
+for good.
+
+**The SOL vault counts wrapped SOL only.** Plain SOL sent to its
+address raises the account's lamports, but not its token balance. The
+program does not see it until someone calls the SPL Token program's
+`SyncNative` on the vault, which anyone may.
+
+**A reward vault is a token account, and not a wallet.** An app that
+takes its address for a wallet opens a new token account in the
+vault's name instead. No key exists for that name, and the program has
+no instruction that moves what goes there. 2 GOFURS went into such an
+account on 2024-04-16, and they are still there.
+
+Four things follow from the way the program counts:
 
 - **A stake earns only from rewards that arrive after it is made.** A
   reward goes to the stakes that are open when it arrives.
@@ -347,9 +366,18 @@ What this project did check:
 - The pool and its 226 receipts decode with the account layouts in the
   published source. The receipts' amounts add up to what the vault
   holds, and their shares to the pool's own total, to the last digit.
+- The code on the chain names nine instructions of its own. They are
+  the nine in the published source.
 - Real transactions carry the published source's instruction markers.
   Of 235 instructions read back from the chain, sent between 2024 and
   2026, every one matched `deposit`, `claim_all` or `withdraw`.
+- The program counts what is in a vault, however it got there. On
+  2026-12-25 a node of the network tried out transfers to the reward
+  vaults, each with a real stake's claim after it. None was signed or
+  sent. After 1 GOFURS or 1 wrapped SOL, the claim paid the stake's
+  share of it. After 1 plain SOL it paid nothing more, until
+  `SyncNative` ran as well. A stake made after a reward arrived took no
+  part of it.
 - The app tries every transaction out on the network before it asks
   for a signature, and again before it sends it.
 
@@ -358,14 +386,11 @@ audit report is in the repository, and this project has not read one.
 
 ## A Pay Day on the Public Record
 
-![A screenshot of three posts on X, dated May 31, 2024. The GOFURS account says that 876 GOFURS Del Sol are staked, and that 116 thousand dollars of SOL has been rewarded to stakers. The Dip Catcher account quotes the second post. Its picture shows cartoon gophers in sunglasses and gold chains, standing in gold coins under falling banknotes.](../assets/images/x-posts-staking-rewards_2024-05-31.jpg)
-
-_Three posts on X, found with
-[a search for "gofurs del sol" on the Latest tab](https://x.com/search?q=%22gofurs+del+sol%22&src=recent_search_click&f=live).
-X may ask a reader to sign in before it shows a search. The dates are
-as X showed them._
-
-The posts say, in their own words:
+Three posts on X from May 31, 2024 tell how much was staked then, and
+of a reward paid to the pool's stakers.
+[A search for "gofurs del sol" on the Latest tab](https://x.com/search?q=%22gofurs+del+sol%22&src=recent_search_click&f=live)
+finds them. X may ask a reader to sign in before it shows a search. The
+dates are as X showed them. The posts say, in their own words:
 
 GOFURS (`@GOFURS404`), May 31, 2024:
 
@@ -413,10 +438,10 @@ owners.
 
 Two cautions:
 
-- The posts and the picture belong to their authors. They are shown
-  here as a record of what was said. This project's license does not
-  cover them, and the project has not checked what they say beyond the
-  three points above.
+- The posts belong to their authors. They are quoted here as a record
+  of what was said. This project's license does not cover them, and
+  the project has not checked what they say beyond the three points
+  above.
 - One post names a website. This document does not link to it. Who
   runs that address today, this project has not checked.
 

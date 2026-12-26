@@ -19,6 +19,7 @@ import {
   type JSONSchemaType,
   type ValidateFunction,
 } from "ajv/dist/2020.js";
+import { LAST_MOMENT } from "./kept-join.ts";
 import type {
   KeptEdge,
   KeptNumber,
@@ -60,7 +61,7 @@ const SECONDS = {
 const MILLISECONDS = {
   type: "integer",
   minimum: 0,
-  maximum: 100_000_000_000_000,
+  maximum: LAST_MOMENT,
 } as const;
 
 /** The most reward vaults a pool has. */
@@ -85,7 +86,7 @@ const POOL_SCHEMA: JSONSchemaType<KeptPool> = {
     stakePool: ADDRESS,
     at: MILLISECONDS,
     edge: EDGE_SCHEMA,
-    opened: { ...SECONDS, nullable: true },
+    opened: SECONDS,
     from: { type: "integer", minimum: 0, maximum: 1_000_000 },
     counts: {
       type: "array",
@@ -93,7 +94,7 @@ const POOL_SCHEMA: JSONSchemaType<KeptPool> = {
       maxItems: 40_000,
     },
   },
-  required: ["genesis", "stakePool", "at", "edge", "from", "counts"],
+  required: ["genesis", "stakePool", "at", "edge", "opened", "from", "counts"],
   additionalProperties: false,
 };
 

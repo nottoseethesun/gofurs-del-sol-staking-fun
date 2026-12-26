@@ -16,6 +16,7 @@
  * @module
  */
 import type { ServerSettings } from "../../lib/config/settings.ts";
+import type { Handler } from "../../lib/http/node-adapter.ts";
 
 /** Where the tests' server is said to listen: not the shipped port. */
 export const LISTEN: ServerSettings = { host: "127.0.0.1", port: 5151 };
@@ -128,4 +129,22 @@ export async function errorOf(response: Response): Promise<string | null> {
     return null;
   }
   return typeof body.error === "string" ? body.error : null;
+}
+
+/**
+ * Asks a handler a list of reads, one after another.
+ *
+ * @param handler - The handler.
+ * @param paths - Each read's path, with its query.
+ * @returns Each answer's status, in order.
+ */
+export async function statusesOf(
+  handler: Handler,
+  paths: ReadonlyArray<string>,
+): Promise<Array<number>> {
+  const statuses: Array<number> = [];
+  for (const path of paths) {
+    statuses.push((await handler(pageRead(path))).status);
+  }
+  return statuses;
 }

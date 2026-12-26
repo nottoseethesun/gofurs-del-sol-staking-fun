@@ -8,8 +8,9 @@
  * switches a rule off in a comment.
  *
  * The bans, and where each holds, are tested in
- * `lint-config-bans.test.ts`. The CSS and HTML lints are tested in
- * `lint-config-markup.test.ts`, and the security pass in
+ * `lint-config-bans.test.ts`, and what page code may reach through one
+ * module alone in `lint-page-doors.test.ts`. The CSS and HTML lints are
+ * tested in `lint-config-markup.test.ts`, and the security pass in
  * `lint-config-security.test.ts`.
  *
  * @module
@@ -226,13 +227,13 @@ describe("the main pass's TypeScript rules", () => {
     );
   });
 
-  test("warn of a console call that is no log, warning, error or note, outside the tests", async () => {
-    const reports = await reportsOf(pass, LIB_FILE, "console.debug(1);");
+  test("warn of a console call that writes no line at a level, outside the tests", async () => {
+    const reports = await reportsOf(pass, LIB_FILE, "console.table(1);");
     assert.deepEqual(
       reports.map(({ rule, error }) => ({ rule, error })),
       [{ rule: "no-console", error: false }],
     );
-    for (const call of ["log", "warn", "error", "info"]) {
+    for (const call of ["log", "warn", "error", "info", "debug"]) {
       assert.deepEqual(
         await rulesBroken(pass, LIB_FILE, `console.${call}(1);`),
         [],
@@ -240,7 +241,7 @@ describe("the main pass's TypeScript rules", () => {
       );
     }
     assert.deepEqual(
-      await rulesBroken(pass, "tests/sample.test.ts", "console.debug(1);"),
+      await rulesBroken(pass, "tests/sample.test.ts", "console.table(1);"),
       [],
     );
   });

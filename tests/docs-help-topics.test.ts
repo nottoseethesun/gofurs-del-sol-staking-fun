@@ -186,3 +186,26 @@ describe("the help topics the page asks for", () => {
     assert.deepEqual(faults, []);
   });
 });
+
+describe("the help topics of the two charts of stakes over time", () => {
+  /*- The keys as `stake-timeline.ts` and `pool-timeline.ts` write
+      them. */
+  for (const key of ["timeline", "chart-pool-timeline"]) {
+    test(`"${key}" says that values are in US dollars, at today's prices on every day`, () => {
+      assert.ok(keysInCode().has(key), `no chart asks for the topic "${key}"`);
+      const [topic] = topicsFor(builtPage(), key);
+      assert.ok(topic, `the page has no topic "${key}"`);
+      const part = descendantsOf(topic).find(
+        (element) =>
+          element.name === "p" &&
+          textOf(element).startsWith("Values are in US dollars (USD)"),
+      );
+      assert.ok(part, `the topic "${key}" does not say what its values are in`);
+      const said = textOf(part);
+      assert.match(said, /at today's prices/);
+      assert.match(said, /past (?:stakes|days)/);
+      assert.match(said, /present ones|for today/);
+      assert.match(said, /days still to come/);
+    });
+  }
+});

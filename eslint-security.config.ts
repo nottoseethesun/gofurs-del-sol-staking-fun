@@ -67,10 +67,12 @@ export default tseslint.config(
       "security/detect-unsafe-regex": "warn",
       "security/detect-non-literal-regexp": "warn",
       /*- Generic class: path traversal. ON, so that a path built from
-       *  a value is looked at wherever it appears. No request, and no
-       *  command-line argument, reaches a filesystem path in this
-       *  project. The few modules that open a path held in a variable
-       *  are exempt below, each with its reason. */
+       *  a value is looked at wherever it appears. No request reaches a
+       *  filesystem path in this project. The person who starts the app
+       *  may name a folder or a file on the command line (--data,
+       *  --overrides, --log-file), and no one else. The few modules
+       *  that open a path held in a variable are exempt below, each
+       *  with its reason. */
       "security/detect-non-literal-fs-filename": "warn",
       "security/detect-eval-with-expression": "warn",
       "security/detect-no-csrf-before-method-override": "warn",
@@ -157,6 +159,55 @@ export default tseslint.config(
   },
 
   {
+    /*- The app's own data file, settings.json. It is in the app's
+     *  folder under the person's home, or in the one the person names
+     *  with --data. Its name is a constant of the app. No path comes
+     *  from a request. See docs/claude/CLAUDE-SECURITY.md, "Per-line
+     *  exceptions". */
+    files: ["lib/storage/data-file.ts"],
+    rules: {
+      "security/detect-non-literal-fs-filename": "off",
+    },
+  },
+
+  {
+    /*- The record of the copy of the app that runs, running.json. It is
+     *  in the account's folder for the app's data, or in the one the
+     *  person names with --data. Its name is a constant of the module.
+     *  No path comes from a request. See
+     *  docs/claude/CLAUDE-SECURITY.md, "Per-line exceptions". */
+    files: ["lib/storage/run-record.ts"],
+    rules: {
+      "security/detect-non-literal-fs-filename": "off",
+    },
+  },
+
+  {
+    /*- The app's two logs. They are in the app's folder of logs, under
+     *  the names in config/defaults/logging.json, which must be bare
+     *  file names; or the log is the file the person names with
+     *  --log-file, and the error log is beside it. No path comes from a
+     *  request. See docs/claude/CLAUDE-SECURITY.md, "Per-line
+     *  exceptions". */
+    files: ["lib/log/log-file.ts"],
+    rules: {
+      "security/detect-non-literal-fs-filename": "off",
+    },
+  },
+
+  {
+    /*- The maker of the desktop icon. It looks at the person's own
+     *  desktop and applications folders, as the system names them, and
+     *  at the place of the Node.js that runs it. No path comes from a
+     *  request or a command-line argument. See
+     *  docs/claude/CLAUDE-SECURITY.md, "Per-line exceptions". */
+    files: ["scripts/desktop-icon/index.ts"],
+    rules: {
+      "security/detect-non-literal-fs-filename": "off",
+    },
+  },
+
+  {
     /*- The repository's own files, for the gate's checks:
      *  lint:unused-modules, audit:keys and test:folders-kept. Every
      *  path the reader opens is one git lists, or one under a path a
@@ -184,6 +235,20 @@ export default tseslint.config(
   },
 
   {
+    /*- The install test, npm run test-install. It has npm pack write
+     *  the app's package into a folder it makes under the system's temp
+     *  directory, reads it there, and removes the folder. The package's
+     *  name and version are package.json's. It also reads the
+     *  repository's own README. No path comes from a request or a
+     *  command-line argument. See docs/claude/CLAUDE-SECURITY.md,
+     *  "Per-line exceptions". */
+    files: ["scripts/test-install/index.ts"],
+    rules: {
+      "security/detect-non-literal-fs-filename": "off",
+    },
+  },
+
+  {
     /*- The one module that builds a route's path pattern. The pattern
      *  comes from a path a route table writes in code. Its `{id}` is
      *  one fixed pattern: 1 to 64 letters, digits and hyphens. No
@@ -201,6 +266,19 @@ export default tseslint.config(
      *  constant of the module. See docs/claude/CLAUDE-SECURITY.md,
      *  "Per-line exceptions". */
     files: ["tests/helpers/pool-fixture.ts"],
+    rules: {
+      "security/detect-non-literal-fs-filename": "off",
+    },
+  },
+
+  {
+    /*- The tests' look at the disk itself. It reads and writes files
+     *  for the tests of modules that do: a module's own reader cannot
+     *  vouch for its writer. Every path is in a folder the test made
+     *  under the system's temp directory, and removes, or is a constant
+     *  place in the repository, which is only read. See
+     *  docs/claude/CLAUDE-SECURITY.md, "Per-line exceptions". */
+    files: ["tests/helpers/base-disk.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
     },

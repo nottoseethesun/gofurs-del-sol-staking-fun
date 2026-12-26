@@ -21,10 +21,13 @@ import { address as toAddress, isAddress, type Address } from "@solana/kit";
 import { cached, type Cached } from "../cached.ts";
 import { buildTransaction, type BuildSettings } from "../chain/build.ts";
 import type { ChainClient } from "../chain/chain-client.ts";
+import type { PastReads } from "../chain/past-chain.ts";
 import { messageOf } from "../error-message.ts";
 import { IN_FLIGHT, type TxTracker, type TxView } from "../chain/tx-tracker.ts";
+import type { Log } from "../log/log.ts";
 import type { SeaCreatures } from "../prices/sea-creature.ts";
 import { recentOf } from "../recent.ts";
+import { settledWithin } from "../settled-within.ts";
 import { UserError } from "../user-error.ts";
 import type { CalendarFormat, KeptBody } from "./api-paths.ts";
 import { assertZone, calendarFile, type CalendarStake } from "./calendar.ts";
@@ -33,6 +36,7 @@ import type { PoolHistory } from "./history.ts";
 import { historyViewOf } from "./history-view.ts";
 import { createKeptExchange } from "./kept-exchange.ts";
 import type { KeptChecker } from "./kept-schema.ts";
+import { statsLine, walletLine } from "./log-lines.ts";
 import { namedAccounts, type NamedAccount } from "./named-accounts.ts";
 import { planClaim, planStake, planUnstake, type TxPlan } from "./plan.ts";
 import {
@@ -133,6 +137,8 @@ export interface ServiceSettings {
   readonly history: {
     /** The most pages of one address's past that are read. */
     readonly maxPages: number;
+    /** How long the Stats figures wait for the pool's past, in ms. */
+    readonly statsWaitMs: number;
     /** How many never-used stake numbers in a row end the look. */
     readonly emptyRun: number;
     /** How long a wallet's past is kept, in milliseconds. */
@@ -144,8 +150,10 @@ export interface ServiceSettings {
 
 /** What the service uses from outside. */
 export interface ServiceDeps {
-  /** The chain client. */
+  /** The chain client: every read but those of the past. */
   readonly chain: ChainClient;
+  /** The reads of the chain's past, from providers of their own. */
+  readonly past: PastReads;
   /** The configuration. */
   readonly settings: ServiceSettings;
   /** Names shares by their Sea Creature size. */
@@ -165,8 +173,8 @@ export interface ServiceDeps {
   >;
   /** Checks what a browser kept of the chain's past. */
   readonly kept: KeptChecker;
-  /** Writes one line to the log. */
-  readonly log: (line: string) => void;
+  /** The log. */
+  readonly log: Log;
   /** The time, in milliseconds; tests pass their own. */
   readonly now?: () => number;
 }
@@ -303,30 +311,54 @@ export function createStakingService(deps: ServiceDeps): StakingService {
   const snapshots = new Map<string, Cached<PoolSnapshot>>();
   /*- The pool's past is brought up to date with each read of the
       figures, so the activity map is as fresh as the rest. It never
-      fails the read: `catchUp` does not reject. */
+      fails the read: `catchUp` does not reject. It never holds the
+      figures up for long either. They come from other endpoints than
+      the past does, and one of those can be slow or out of reach. The
+      map is then answered for once the past is read. */
   const statsData: Cached<StatsData> = cached(
     async () => {
+      const began = now();
       const [data] = await Promise.all([
         readStats(chain, pool, await shape.get(), statsOptions, creatures, now),
-        history.catchUp(),
+        settledWithin(history.catchUp(), settings.history.statsWaitMs),
       ]);
+      deps.log.info(statsLine(data, data.readAt - began));
       return data;
     },
     settings.stats.cacheMs,
     now,
   );
 
-  /** The kept reads of the pool with one wallet. */
+  /**
+   * The kept reads of the pool with one wallet. The first read of a
+   * wallet says in the log what the wallet has. The ones after it say
+   * so only when every small step is asked for: a page reads again
+   * and again.
+   */
   const readsOf = (wallet: Address | null): Cached<PoolSnapshot> =>
     recentOf(
       snapshots,
       wallet ?? "",
-      () =>
-        cached(
-          async () => readSnapshot(chain, pool, await shape.get(), wallet),
+      () => {
+        let write = deps.log.info;
+        return cached(
+          async () => {
+            const read = await readSnapshot(
+              chain,
+              pool,
+              await shape.get(),
+              wallet,
+            );
+            if (read.wallet !== null) {
+              write(walletLine(read, read.wallet));
+              write = deps.log.verbose;
+            }
+            return read;
+          },
           settings.overviewCacheMs,
           now,
-        ),
+        );
+      },
       settings.walletsKept,
     );
 
@@ -344,7 +376,7 @@ export function createStakingService(deps: ServiceDeps): StakingService {
       if (!(error instanceof ShapeChangedError)) {
         throw error;
       }
-      deps.log(
+      deps.log.info(
         "[staking] the pool names other accounts than before: read again",
       );
       await shape.get(true);
@@ -359,11 +391,12 @@ export function createStakingService(deps: ServiceDeps): StakingService {
     withShape(async (again) => readsOf(wallet).get(again), fresh);
 
   const walletPasts = createWalletPasts({
-    chain,
+    chain: deps.past,
     snapshotOf: async (wallet) => snapshotOf(wallet, false),
     slots: pool.receiptSlots,
     walletsKept: settings.walletsKept,
     history: settings.history,
+    log: deps.log,
     now,
   });
 
@@ -441,9 +474,10 @@ export function createStakingService(deps: ServiceDeps): StakingService {
 
   /**
    * Finds the transaction that made each of a wallet's open stakes, by
-   * the stake's receipt. A read that fails leaves them unknown: the
-   * calendar file is still written, and says how many stakes lack
-   * theirs.
+   * the stake's receipt. Only the wallet's past tells it, so a file
+   * asked for while that past is first read waits for it. A read that
+   * fails leaves the transactions unknown: the calendar file is still
+   * written, and says how many stakes lack theirs.
    */
   const madeBy = async (
     wallet: Address,
@@ -456,7 +490,7 @@ export function createStakingService(deps: ServiceDeps): StakingService {
           .map((stake) => [stake.receipt, stake.depositSignature]),
       );
     } catch (error) {
-      deps.log(
+      deps.log.warn(
         "[staking] could not read the transactions that made the " +
           `stakes of ${wallet}: ${messageOf(error)}`,
       );

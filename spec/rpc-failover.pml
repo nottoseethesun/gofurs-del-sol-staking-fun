@@ -1,5 +1,5 @@
 /*
- * Gofurs del Sol Staking: the rpc decider's choice of endpoint, under
+ * Gofurs del Sol Staking Fun: the rpc decider's choice of endpoint, under
  * requests that fail at the same time, health checks with any result,
  * and a sticky window or a hold that runs out at any moment.
  *
@@ -13,9 +13,9 @@
  *
  * The endpoint list is fixed for a run of the app, so the model has no
  * list change. An endpoint set aside for serving another network is not
- * modelled either: it leaves the list for good, which gives a shorter
+ * modeled either: it leaves the list for good, which gives a shorter
  * list. Sending a method to an endpoint that serves it is plain code
- * with no step of its own, and is tested, not modelled.
+ * with no step of its own, and is tested, not modeled.
  *
  * The decider makes one decision at a time. While the return checks the
  * first endpoint, a failure starts no move, though requests go on as

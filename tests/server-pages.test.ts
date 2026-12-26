@@ -36,6 +36,8 @@ const OTHER_FILES: ReadonlyArray<readonly [string, string, string]> = [
   ["/app.js", "app.js", "text/javascript; charset=utf-8"],
   ["/styles.css", "styles.css", "text/css; charset=utf-8"],
   ["/favicon.svg", "favicon.svg", "image/svg+xml"],
+  ["/favicon.ico", "favicon.ico", "image/x-icon"],
+  ["/apple-touch-icon.png", "apple-touch-icon.png", "image/png"],
 ];
 
 describe("the page's files, as the app serves them", () => {
@@ -66,7 +68,7 @@ describe("the page's files, as the app serves them", () => {
     });
   });
 
-  test("the script, the stylesheet and the icon are served with their own types, never to be sniffed", async () => {
+  test("the script, the stylesheet and the icon's files are served with their own types, never to be sniffed", async () => {
     await withApp({}, async ({ origin }) => {
       for (const [address, file, type] of OTHER_FILES) {
         const response = await fetch(`${origin}${address}`);

@@ -1,9 +1,10 @@
 /**
  * Tests for the waits the rpc decider (`lib/rpc/rpc-decider.ts`) puts
  * between requests. A rate limit is waited out, for every caller of the
- * endpoint. The wait grows with each refusal in a row, up to a cap, and
- * an answer ends it. Requests to an endpoint are spaced by the limits
- * it publishes, heavy methods by a cap of their own.
+ * endpoint, those in the queue already too. The wait grows with each
+ * refusal in a row, up to a cap, and an answer to a request sent after
+ * it ends it. Requests to an endpoint are spaced by the limits it
+ * publishes, heavy methods by a cap of their own.
  *
  * Fake endpoints answer each JSON-RPC payload, and record when each
  * request reached them. A fake clock moves time.
@@ -98,7 +99,7 @@ describe("createRpcDecider: a rate limit", () => {
     assert.equal(timesOf(fake("b"), "getBalance").length, 0);
     assert.equal(decider.status().current, "a");
     assert.deepEqual(lines.slice(-2), [
-      "[rpc] getBalance on a failed (attempt 1): HTTP 429",
+      "[rpc] getBalance on a failed (attempt 1): HTTP 429, too many requests for now",
       "[rpc] getBalance answered by a after 1 failed attempt(s); a recovered",
     ]);
   });
@@ -123,6 +124,101 @@ describe("createRpcDecider: a rate limit", () => {
       gapsOf(timesOf(fake("a"), "getBalance").slice(-3)),
       [5_000, 0],
     );
+  });
+
+  test("is waited out by the requests that stand in the queue already", async () => {
+    const { decider, fake, drive } = deciderFixture({
+      names: ["a"],
+      limits: LIMITS,
+    });
+    await drive(decider.start(), 50);
+    fake("a").handle = failOnce(httpError(429, { "Retry-After": "5" }));
+    await drive(
+      Promise.all([1, 2, 3].map(() => decider.rpc.getBalance(ACCOUNT).send())),
+      50,
+    );
+    /*- The other two had their turns 100 and 200 ms after the refusal. */
+    assert.deepEqual(
+      gapsOf(timesOf(fake("a"), "getBalance")),
+      [5_000, 100, 100],
+    );
+  });
+
+  test("is not ended by the answer to a request sent before it", async () => {
+    const { decider, fake, advance, drive } = deciderFixture({ names: ["a"] });
+    await decider.start();
+    let answer = (): void => {};
+    let asked = 0;
+    fake("a").handle = (payload) => {
+      asked += payload.method === "getBalance" ? 1 : 0;
+      if (asked === 1) {
+        return new Promise((resolve) => {
+          answer = () => resolve(healthy(payload, FIRST_SLOT));
+        });
+      }
+      if (asked === 2) {
+        throw httpError(429, { "Retry-After": "5" });
+      }
+      return undefined;
+    };
+    const read = () => decider.rpc.getBalance(ACCOUNT).send();
+    const before = read();
+    await settleAll();
+    const refused = read();
+    await settleAll();
+    answer();
+    await advance(1_000);
+    await before;
+    await drive(Promise.all([refused, read()]));
+    assert.deepEqual(gapsOf(timesOf(fake("a"), "getBalance")), [0, 5_000, 0]);
+  });
+
+  test("of requests sent together counts once: the wait does not double with each of them", async () => {
+    const { decider, fake, drive } = deciderFixture({ names: ["a"] });
+    await decider.start();
+    fake("a").handle = limiting(3);
+    await drive(
+      Promise.all([1, 2, 3].map(() => decider.rpc.getBalance(ACCOUNT).send())),
+    );
+    assert.deepEqual(
+      gapsOf(timesOf(fake("a"), "getBalance")),
+      [0, 0, 4_000, 0, 0],
+    );
+  });
+
+  test("once waited out, the request goes to the endpoint in use by then", async () => {
+    const fixture = deciderFixture();
+    const { decider, fake, advance, drive } = fixture;
+    await warmUp(fixture);
+    const hangUps: Array<() => void> = [];
+    let asked = 0;
+    fake("a").handle = (payload) => {
+      if (payload.method !== "getBalance") {
+        return undefined;
+      }
+      asked += 1;
+      if (asked === 3) {
+        throw httpError(429, { "Retry-After": "20" });
+      }
+      return new Promise((_, reject) => {
+        hangUps.push(() => reject(httpError(503)));
+      });
+    };
+    const read = () => decider.rpc.getBalance(ACCOUNT).send();
+    const reads = [read(), read()];
+    await settleAll();
+    /*- One failure in four requests: `a` stays in use, and waits. */
+    reads.push(read());
+    await settleAll();
+    assert.equal(decider.status().current, "a");
+    for (const hangUp of hangUps) {
+      hangUp();
+    }
+    await advance(1_000);
+    assert.equal(decider.status().current, "b");
+    await drive(Promise.all(reads));
+    assert.equal(asked, 3);
+    assert.equal(timesOf(fake("b"), "getBalance").length, 3);
   });
 
   test("a refusal that names no wait uses the configured one", async () => {
@@ -198,7 +294,7 @@ describe("createRpcDecider: a rate limit", () => {
     const { value } = await soon(decider.rpc.getBalance(ACCOUNT).send());
     assert.equal(value, 5n);
     assert.deepEqual(lines.slice(3), [
-      "[rpc] getBalance on a failed (attempt 1): HTTP 429",
+      "[rpc] getBalance on a failed (attempt 1): HTTP 429, too many requests for now",
       "[rpc] FAILOVER: a failed 1 of 1 requests (100%) in 3 min; now using b for 30 min",
       "[rpc] getBalance answered by b after 1 failed attempt(s), after a failed",
     ]);

@@ -3,7 +3,8 @@
  * every answer carries, the page's Content Security Policy, JSON
  * bodies, and how an error becomes an answer. An error written for a
  * person keeps its message and status. Any other error becomes one
- * plain sentence, and nothing of it reaches the page.
+ * plain sentence, and nothing of it reaches the page. The log tells of
+ * either, with what was asked for.
  *
  * @module
  */
@@ -17,25 +18,26 @@ import {
   secured,
 } from "../lib/http/respond.ts";
 import { UserError } from "../lib/user-error.ts";
+import { levelsInto, type KeptLine } from "./helpers/base-log.ts";
 import { PAGE_POLICY, SHARED_HEADERS } from "./helpers/http-requests.ts";
 
 /** What the page is told of an error that was not written for it. */
-const GENTLE = "Something went wrong; the server log has details.";
+const GENTLE =
+  "Something went wrong in the app. Its error log says what: the User " +
+  "Manual, under Troubleshooting, says where that is.";
 
 /**
  * Turns an error into its answer, keeping what was logged.
  *
  * @param error - What a handler threw.
- * @returns The answer, and each line logged.
+ * @returns The answer, and each line logged, with its level.
  */
 function answerTo(error: unknown): {
   readonly response: Response;
-  readonly lines: ReadonlyArray<string>;
+  readonly lines: ReadonlyArray<KeptLine>;
 } {
-  const lines: Array<string> = [];
-  const response = failure(error, (line) => {
-    lines.push(line);
-  });
+  const lines: Array<KeptLine> = [];
+  const response = failure(error, "GET /api/overview", levelsInto(lines));
   return { response, lines };
 }
 
@@ -153,26 +155,25 @@ describe("HttpError", () => {
 
 describe("failure", () => {
   test("an error written for the person keeps its message and its status", async () => {
-    const { response, lines } = answerTo(new UserError("Fix this."));
-    assert.equal(response.status, 400);
-    assert.deepEqual(await response.json(), { error: "Fix this." });
-    assert.deepEqual(lines, []);
+    const plain = answerTo(new UserError("Fix this."));
+    assert.equal(plain.response.status, 400);
+    assert.deepEqual(await plain.response.json(), { error: "Fix this." });
     const gone = answerTo(new HttpError("No such transaction.", 404));
     assert.equal(gone.response.status, 404);
     assert.deepEqual(await gone.response.json(), {
       error: "No such transaction.",
     });
-    assert.deepEqual(gone.lines, []);
   });
 
-  test("one the operator must look at is logged as well, by its message alone", async () => {
-    for (const status of [500, 503]) {
-      const { response, lines } = answerTo(
-        new UserError("Repair that.", status),
-      );
-      assert.equal(response.status, status);
-      assert.deepEqual(await response.json(), { error: "Repair that." });
-      assert.deepEqual(lines, ["[http] Repair that."]);
+  test("the log has the same sentence, as a warning with no stack, and what was asked", () => {
+    for (const status of [400, 404, 500, 503]) {
+      const { lines } = answerTo(new UserError("Repair that.", status));
+      assert.deepEqual(lines, [
+        {
+          level: "warn",
+          line: `[http] GET /api/overview: answered ${status}: Repair that.`,
+        },
+      ]);
     }
   });
 
@@ -201,10 +202,19 @@ describe("failure", () => {
     for (const [name, value] of SHARED_HEADERS) {
       assert.equal(response.headers.get(name), value, name);
     }
-    assert.equal(lines.length, 1);
-    const [line = ""] = lines;
-    assert.ok(line.startsWith("[http] internal error: Error: connect ECONN"));
-    assert.match(line, /\n\s+at /, "the log keeps the stack");
+    assert.deepEqual(
+      lines,
+      [
+        {
+          level: "error",
+          line:
+            "[http] GET /api/overview: an internal error: connect " +
+            "ECONNREFUSED 10.1.2.3:8899 reading /srv/app/data/pool.bin",
+          thrown: bug,
+        },
+      ],
+      "the log is given the error itself, and so its stack",
+    );
   });
 
   test("an error of a kind of its own, not written for the person, is answered the same way", async () => {
@@ -216,24 +226,19 @@ describe("failure", () => {
 
   test("a thrown value that is no error is answered the same way, and logged as text", async () => {
     const thrown: ReadonlyArray<readonly [unknown, string]> = [
-      ["a string", "[http] internal error: a string"],
-      [404, "[http] internal error: 404"],
-      [null, "[http] internal error: null"],
-      [undefined, "[http] internal error: undefined"],
+      ["a string", "[http] GET /api/overview: an internal error: a string"],
+      [404, "[http] GET /api/overview: an internal error: 404"],
+      [null, "[http] GET /api/overview: an internal error: null"],
+      [undefined, "[http] GET /api/overview: an internal error: undefined"],
     ];
     for (const [value, logged] of thrown) {
       const { response, lines } = answerTo(value);
       assert.equal(response.status, 500);
       assert.deepEqual(await response.json(), { error: GENTLE });
-      assert.deepEqual(lines, [logged]);
+      assert.deepEqual(
+        lines.map(({ level, line }) => [level, line]),
+        [["error", logged]],
+      );
     }
-  });
-
-  test("an error that has lost its stack is logged by its message", () => {
-    const bare = new Error("no trace");
-    Object.defineProperty(bare, "stack", { value: undefined });
-    const { response, lines } = answerTo(bare);
-    assert.equal(response.status, 500);
-    assert.deepEqual(lines, ["[http] internal error: no trace"]);
   });
 });

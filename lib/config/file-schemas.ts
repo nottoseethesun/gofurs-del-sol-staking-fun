@@ -27,7 +27,9 @@ import {
   calendarFileSchema,
   historyFileSchema,
   pricesFileSchema,
+  updatesFileSchema,
 } from "./feature-settings.ts";
+import { loggingFileSchema } from "./log-settings.ts";
 import { tokenLogoFileSchema } from "./logo-settings.ts";
 import { spinFileSchema } from "./spin-settings.ts";
 import { stakingFileSchema, statsFileSchema } from "./staking-settings.ts";
@@ -43,6 +45,7 @@ export const LAYERED_FILE_SCHEMAS: Readonly<
   "chains.json": chainsFileSchema,
   "explorers.json": explorersFileSchema,
   "history.json": historyFileSchema,
+  "logging.json": loggingFileSchema,
   "page.json": pageFileSchema,
   "prices.json": pricesFileSchema,
   "rpc.json": rpcFileSchema,
@@ -52,6 +55,7 @@ export const LAYERED_FILE_SCHEMAS: Readonly<
   "stats.json": statsFileSchema,
   "token-logo.json": tokenLogoFileSchema,
   "transactions.json": transactionsFileSchema,
+  "updates.json": updatesFileSchema,
 };
 
 /**

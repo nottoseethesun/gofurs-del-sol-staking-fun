@@ -28,6 +28,7 @@ import {
 import type { PageLink } from "../../../lib/config/staking-settings.ts";
 import type { ApiBodies } from "../../../lib/staking/api-schema.ts";
 import type { StakingService } from "../../../lib/staking/service.ts";
+import type { ReleaseCheck } from "../../../lib/updates/release-check.ts";
 
 /** What the page needs once, when it opens. */
 export interface AppInfo {
@@ -85,6 +86,8 @@ export interface RouteDeps {
   readonly service: StakingService;
   /** The record of the app's transactions. */
   readonly tracker: TxTracker;
+  /** The check for a newer release of the app. */
+  readonly updates: ReleaseCheck;
   /** Checks each request's body. */
   readonly bodies: ApiBodies;
   /** How long a request waits for the network, in milliseconds. */
@@ -184,6 +187,10 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
   /*- Answers with what a read of the network gives, within the deadline. */
   const read = async <T>(work: () => Promise<T>): Promise<Response> =>
     json(200, await withDeadline(deps.readDeadlineMs, SLOW_READ, work));
+  /*- Answers with what a wallet's past gives, whose read takes longer
+      and has a deadline of its own. */
+  const readPast = async <T>(work: () => Promise<T>): Promise<Response> =>
+    json(200, await withDeadline(deps.historyDeadlineMs, SLOW_HISTORY, work));
   /*- Answers with a prepared transaction, or prepares none. */
   const prepare = async (
     work: (gaveUp: AbortSignal) => Promise<unknown>,
@@ -302,13 +309,10 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
       method: "GET",
       path: idPath(API_PATHS.history),
       handle: async (_request, _match, url) =>
-        json(
-          200,
-          await withDeadline(deps.historyDeadlineMs, SLOW_HISTORY, async () =>
-            service.history(
-              walletOf(url) ?? "",
-              url.searchParams.get("fresh") === "1",
-            ),
+        readPast(async () =>
+          service.history(
+            walletOf(url) ?? "",
+            url.searchParams.get("fresh") === "1",
           ),
         ),
     },
@@ -335,10 +339,17 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
     {
       method: "GET",
       path: idPath(API_PATHS.calendar),
+      /*- The file names the transaction that made each stake, which only
+          the wallet's past tells. */
       handle: async (_request, _match, url) =>
-        read(async () =>
+        readPast(async () =>
           service.calendar(walletOf(url) ?? "", formatOf(url), zoneOf(url)),
         ),
+    },
+    {
+      method: "GET",
+      path: idPath(API_PATHS.updates),
+      handle: async () => json(200, await deps.updates.check()),
     },
   ];
 }

@@ -14,7 +14,12 @@
  * its bar is that high from its first day to its last. While the
  * wallet's past transactions are not read, what a stake was paid is
  * not known, and what it earned is what it may claim now. The words
- * say which of the two a figure is ({@link paidKnown}).
+ * say which of the two a figure is ({@link paidKnown}). Of a stake that
+ * is unstaked already there is then nothing to say: what it earned is
+ * written as `---`, and its bar is what was staked.
+ *
+ * Beside the amounts stands what they are worth in US dollars, at
+ * today's prices whatever a stake's days are (`stake-worth.ts`).
  *
  * Nothing here touches the page: `stake-timeline.ts` draws what this
  * module works out.
@@ -30,13 +35,21 @@ import type { TableView } from "./chart-figure.ts";
 import { stakesText } from "./chart-words.ts";
 import { MISSING, bothTimes, elide, utcAndLocal } from "./format.ts";
 import { addressPage } from "./links.ts";
+import {
+  WORTH_CAPTION,
+  drawnRewards,
+  earnedWorth,
+  worthLines,
+  type Valued,
+} from "./stake-worth.ts";
+import type { TimelineTip } from "./timeline-chart.ts";
 import { barEnd, dayText, type Span } from "./timeline-layout.ts";
 import {
   rewardPlaces,
   type AmountWords,
   type RewardPlaces,
 } from "./timeline-rewards.ts";
-import { wholeTokens } from "./usd.ts";
+import { wholeTokens, worthText, type Prices } from "./usd.ts";
 
 /**
  * Where a stake stands: still locked, open with its lock-up over, or
@@ -58,10 +71,13 @@ export interface StakeFacts {
   readonly state: StakeState;
   /** When its bar ends. */
   readonly end: number;
-  /** What it earned in the staked token. */
-  readonly earned: bigint;
-  /** What it earned in the other reward token. */
-  readonly other: bigint;
+  /**
+   * What it earned in the staked token; `null` when that is not known,
+   * as of an unstaked stake whose payments are not read.
+   */
+  readonly earned: bigint | null;
+  /** What it earned in the other reward token; `null` likewise. */
+  readonly other: bigint | null;
 }
 
 /** A wallet's stakes at one draw, worked out. */
@@ -72,6 +88,8 @@ export interface DrawnStakes {
   readonly now: number;
   /** Which reward vault is drawn where. */
   readonly places: RewardPlaces;
+  /** Today's prices. */
+  readonly prices: Prices;
   /** The stakes, oldest first. */
   readonly stakes: ReadonlyArray<StakeFacts>;
 }
@@ -81,16 +99,6 @@ export interface DrawnStakes {
  * some stakes only, or none of it.
  */
 export type PaidKnown = "all" | "some" | "none";
-
-/** A stake's tooltip: what is pointed at, its value, and the rest. */
-export interface StakeTip {
-  /** The stake's name, and under it its state. */
-  readonly title: ReadonlyArray<string>;
-  /** What was staked. */
-  readonly lead: string;
-  /** What it earned, and its dates. */
-  readonly more: ReadonlyArray<string>;
-}
 
 /** How each state is written. */
 export const STATE_WORDS: Readonly<Record<StakeState, string>> = {
@@ -123,11 +131,16 @@ function stateOf(stake: StakeSpanView, now: number): StakeState {
  * @param stake - The stake.
  * @param place - The vault's place among the pool's reward vaults;
  *   `null` for no vault.
- * @returns The sum, in the reward token's smallest unit.
+ * @returns The sum, in the reward token's smallest unit; `null` for a
+ *   stake that has nothing to claim any more, and whose payments are
+ *   not known.
  */
-function earnedFrom(stake: StakeSpanView, place: number | null): bigint {
+function earnedFrom(stake: StakeSpanView, place: number | null): bigint | null {
   if (place === null) {
     return 0n;
+  }
+  if (stake.paid === null && !stake.open) {
+    return null;
   }
   return (
     BigInt(stake.paid?.[place] ?? "0") + BigInt(stake.claimable[place] ?? "0")
@@ -201,12 +214,14 @@ function namesOf(stakes: ReadonlyArray<StakeSpanView>): Array<string> {
  * @param pool - The pool.
  * @param stakes - The wallet's stakes, oldest first.
  * @param now - The chain's clock, in milliseconds since 1970.
+ * @param prices - Today's prices.
  * @returns The stakes, with what the timeline says of each.
  */
 export function drawnStakes(
   pool: PoolView,
   stakes: ReadonlyArray<StakeSpanView>,
   now: number,
+  prices: Prices,
 ): DrawnStakes {
   const places = rewardPlaces(pool);
   const names = namesOf(stakes);
@@ -214,6 +229,7 @@ export function drawnStakes(
     pool,
     now,
     places,
+    prices,
     stakes: stakes.map((stake, at) => ({
       stake,
       name: names[at] ?? MISSING,
@@ -243,7 +259,10 @@ export function spansOf(drawn: DrawnStakes): Array<Span> {
       plannedFrom: facts.stake.open
         ? Math.min(to, Math.max(from, drawn.now))
         : to,
-      height: wholeTokens(BigInt(facts.stake.amount) + facts.earned, decimals),
+      height: wholeTokens(
+        BigInt(facts.stake.amount) + (facts.earned ?? 0n),
+        decimals,
+      ),
       rank: facts.stake.nonce,
     };
   });
@@ -315,6 +334,39 @@ function endLines(facts: StakeFacts): Array<string> {
 }
 
 /**
+ * Gathers a stake's amounts, for their values in US dollars.
+ *
+ * @param facts - The stake.
+ * @param drawn - The stakes of the draw.
+ * @returns What was staked and what it earned. While an open stake's
+ *   past is not read, the sum is what it may claim now, and is called
+ *   that.
+ */
+function valuedOf(facts: StakeFacts, drawn: DrawnStakes): Valued {
+  const { pool, places } = drawn;
+  const { stake, earned, other } = facts;
+  return {
+    staked: { amount: stake.amount, token: pool.token },
+    earned: drawnRewards(pool, places, earned, other),
+    verb: stake.open && stake.paid === null ? "To claim now" : "Earned",
+  };
+}
+
+/**
+ * Writes what a stake earned in one token.
+ *
+ * @param earned - The amount; `null` when it is not known.
+ * @param write - Writes an amount of that token.
+ * @returns The amount, or the sign of a missing value.
+ */
+function earnedText(
+  earned: bigint | null,
+  write: (amount: bigint) => string,
+): string {
+  return earned === null ? MISSING : write(earned);
+}
+
+/**
  * Writes a stake's tooltip.
  *
  * @param facts - The stake.
@@ -326,23 +378,24 @@ export function tipOf(
   facts: StakeFacts,
   drawn: DrawnStakes,
   words: AmountWords,
-): StakeTip {
+): TimelineTip {
   const { stake } = facts;
   const { places } = drawn;
-  /*- While the stake's past is not read, the sum is what it may claim
-      now, and is called that. */
-  const verb = stake.paid === null ? "To claim now" : "Earned";
+  const valued = valuedOf(facts, drawn);
+  const { verb } = valued;
   return {
     title: [facts.name, STATE_WORDS[facts.state]],
-    lead: `Staked ${words.staked(BigInt(stake.amount))}`,
-    more: [
+    amounts: [
+      `Staked ${words.staked(BigInt(stake.amount))}`,
       ...(places.same === null
         ? []
-        : [`${verb} ${words.staked(facts.earned)}`]),
-      ...(places.other === null ? [] : [`${verb} ${words.other(facts.other)}`]),
-      ...timeLines("Staked on", stake.depositedAt),
-      ...endLines(facts),
+        : [`${verb} ${earnedText(facts.earned, words.staked)}`]),
+      ...(places.other === null
+        ? []
+        : [`${verb} ${earnedText(facts.other, words.other)}`]),
     ],
+    worth: worthLines(valued, drawn.prices),
+    more: [...timeLines("Staked on", stake.depositedAt), ...endLines(facts)],
   };
 }
 
@@ -354,8 +407,15 @@ const TABLE_NOTES: Readonly<Record<PaidKnown, string>> = {
   all: "",
   some:
     ". What some of the stakes were paid is not read yet: of those, " +
-    "the table has what they may claim now.",
+    "the table has only what the open ones may claim now.",
   none: ". What the stakes were paid is not read yet.",
+};
+
+/** What the column of the earnings' values is headed with. */
+const EARNED_IN_USD: Readonly<Record<PaidKnown, string>> = {
+  all: "Earned, in USD",
+  some: "Earned, in USD",
+  none: "To claim now, in USD",
 };
 
 /**
@@ -373,28 +433,33 @@ export function tableOf(
   info: AppInfo,
   title: string,
 ): TableView {
-  const { places } = drawn;
+  const { places, prices } = drawn;
   const otherSymbol = places.otherToken?.symbol ?? "";
+  const paysNone = places.same === null && places.other === null;
   const known = paidKnown(drawn);
   const word = earnedWord(drawn);
-  /*- Among stakes whose payments are known, the figure of one whose
-      payments are not says what it is. */
+  /*- Among stakes whose payments are known, the figure of an open one
+      whose payments are not says what it is. */
   const earned = (facts: StakeFacts, text: string): string =>
-    known === "some" && facts.stake.paid === null
+    known === "some" && facts.stake.open && facts.stake.paid === null
       ? `${text}, to claim now`
       : text;
   return {
-    caption: `${title}${TABLE_NOTES[known]}`,
+    caption: `${title}. ${WORTH_CAPTION}${TABLE_NOTES[known]}`,
     columns: [
       { heading: "Stake", numeric: false },
       { heading: "State", numeric: false },
       { heading: "Staked", numeric: true },
+      { heading: "Staked, in USD", numeric: true, usd: true },
       ...(places.same === null
         ? []
         : [{ heading: `${info.tokenText} ${word}`, numeric: true }]),
       ...(places.other === null
         ? []
         : [{ heading: `${otherSymbol} ${word}`, numeric: true }]),
+      ...(paysNone
+        ? []
+        : [{ heading: EARNED_IN_USD[known], numeric: true, usd: true }]),
       { heading: "Staked on", numeric: false },
       { heading: "Lock-up ends on", numeric: false },
       { heading: "Unstaked on", numeric: false },
@@ -402,17 +467,20 @@ export function tableOf(
     ],
     rows: drawn.stakes.map((facts) => {
       const { stake } = facts;
+      const valued = valuedOf(facts, drawn);
       return {
         cells: [
           facts.name,
           STATE_WORDS[facts.state],
           words.staked(BigInt(stake.amount)),
+          worthText([valued.staked], prices),
           ...(places.same === null
             ? []
-            : [earned(facts, words.staked(facts.earned))]),
+            : [earned(facts, earnedText(facts.earned, words.staked))]),
           ...(places.other === null
             ? []
-            : [earned(facts, words.other(facts.other))]),
+            : [earned(facts, earnedText(facts.other, words.other))]),
+          ...(paysNone ? [] : [earned(facts, earnedWorth(valued, prices))]),
           bothTimes(stake.depositedAt),
           bothTimes(stake.unlocksAt),
           unstakedText(stake),
@@ -474,8 +542,8 @@ export function summaryOf(drawn: DrawnStakes, words: AmountWords): string {
     (sum, facts) => sum + BigInt(facts.stake.amount),
     0n,
   );
-  const earned = stakes.reduce((sum, facts) => sum + facts.earned, 0n);
-  const other = stakes.reduce((sum, facts) => sum + facts.other, 0n);
+  const earned = stakes.reduce((sum, facts) => sum + (facts.earned ?? 0n), 0n);
+  const other = stakes.reduce((sum, facts) => sum + (facts.other ?? 0n), 0n);
   const sums = [
     ...(places.same === null ? [] : [words.staked(earned)]),
     ...(places.other === null ? [] : [words.other(other)]),

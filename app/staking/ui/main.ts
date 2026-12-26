@@ -17,12 +17,23 @@
  * says so gently, and the figures of the read before stay in place,
  * with the time they are from.
  *
+ * What the page does, and what goes wrong, is in its log, which the
+ * browser's console shows (`lib/ui/page-log.ts`). An error that nothing
+ * caught is there too, and the person is told that something went wrong
+ * (`lib/ui/uncaught.ts`).
+ *
  * @module
  */
 import type { TxView } from "../../../lib/chain/tx-tracker.ts";
+import { reasonOf } from "../../../lib/error-message.ts";
 import { API_PATHS } from "../../../lib/staking/api-paths.ts";
 import type { OverviewView } from "../../../lib/staking/service.ts";
-import { ApiError, getJson, NOT_ANSWERING } from "../../../lib/ui/api.ts";
+import {
+  ApiError,
+  getJson,
+  logFailed,
+  NOT_ANSWERING,
+} from "../../../lib/ui/api.ts";
 import { browserFacts, isSafari } from "../../../lib/ui/browser.ts";
 import {
   askToPersist,
@@ -33,6 +44,8 @@ import {
 } from "../../../lib/ui/browser-store.ts";
 import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
+import { watchUncaught } from "../../../lib/ui/uncaught.ts";
 import type { AppInfo } from "../server/routes.ts";
 import { createActions } from "./actions.ts";
 import { setUpCalendar } from "./calendar-download.ts";
@@ -44,21 +57,26 @@ import { setUpDialogs } from "./dialogs.ts";
 import { createDisclosure, type Disclosure } from "./disclosure.ts";
 import { bothTimes } from "./format.ts";
 import { createHelp, type Help } from "./help.ts";
+import { setUpHelpDialogs } from "./help-dialogs.ts";
 import { createHistoryLoader } from "./history-loader.ts";
 import { setUpKeptDialog } from "./kept-dialog.ts";
 import { createPastKeeper, KEPT_KEY, type PastKeeper } from "./kept-past.ts";
+import { overviewLine } from "./log-lines.ts";
 import { tokenMarks } from "./marks.ts";
 import { setUpMenus } from "./menus.ts";
 import { createNotices, type Notices } from "./notices.ts";
 import { createPoolPanel } from "./pool-panel.ts";
+import { setUpPriceUpdates } from "./price-updates.ts";
+import { createProvidersDialog } from "./providers-dialog.ts";
 import { createSettingsDialogs } from "./settings-dialogs.ts";
 import { createStakeForm } from "./stake-form.ts";
 import { createStakeTimeline } from "./stake-timeline.ts";
-import { createStakesPanel } from "./stakes-panel.ts";
+import { createStakesPanel, type WalletRead } from "./stakes-panel.ts";
 import { createStatsPanel } from "./stats-panel.ts";
 import { storageNoticeAcknowledged } from "./storage-notice.ts";
 import { createTxFlow, type TxFlow } from "./tx-flow.ts";
 import { createTxPanel } from "./tx-panel.ts";
+import { whyUnread } from "./wallet-unread.ts";
 import { createWallets, type Wallets } from "./wallets.ts";
 
 /** One ask for the overview. */
@@ -72,6 +90,12 @@ interface Ask {
 /** What the status line says when the read failed with no words. */
 const COULD_NOT_READ =
   "The pool could not be read just now. The page tries again by itself.";
+
+/** What the page says of a fault of its own that nothing caught. */
+const UNCAUGHT =
+  "Something on this page did not work as it should. If the page no " +
+  "longer responds, reload it. The browser's console says what went " +
+  "wrong: the User Manual, under Troubleshooting, says how to open it.";
 
 /** How long the page waits before it asks a silent app again, in ms. */
 const START_RETRY_MS = 3_000;
@@ -102,10 +126,17 @@ function overviewPath(ask: Ask): string {
  * @returns What the server serves.
  */
 async function readInfo(say: (text: string) => void): Promise<AppInfo> {
+  /*- Why it did not answer, as last logged: a reason is logged once. */
+  let logged: string | null = null;
   for (;;) {
     try {
       return await getJson<AppInfo>(API_PATHS.app);
     } catch (error) {
+      const why = reasonOf(error);
+      if (why !== logged) {
+        logged = why;
+        logFailed("[page] the app did not say what it serves", error);
+      }
       say(error instanceof ApiError ? error.message : NOT_ANSWERING);
       await new Promise<void>((resolve) => {
         window.setTimeout(resolve, START_RETRY_MS);
@@ -148,9 +179,22 @@ function run(
     }),
     keeper,
   );
+  /*- Another provider of the chain's past may have what the one before
+      it could not give. */
+  const providers = createProvidersDialog({
+    notices,
+    changed: () => {
+      stats.readPast();
+      history.refresh(false);
+    },
+  });
   setUpKeptDialog(keeper);
+  setUpPriceUpdates(notices);
+  setUpHelpDialogs(info);
   /*- The read last drawn; none yet. */
   let last: OverviewView | null = null;
+  /*- Whether the latest read of the connected wallet failed. */
+  let hasFailed = false;
   /*- The one timer: it waits for the next read. */
   let timer: number | null = null;
   /*- Set when a read came due while the page was out of view. */
@@ -165,6 +209,7 @@ function run(
     copy,
     changed: () => {
       flow.walletChanged();
+      hasFailed = false;
       last = last === null ? null : { ...last, wallet: null };
       drawRead();
       read(false);
@@ -187,8 +232,8 @@ function run(
     refresh: () => {
       read(true);
     },
-    settled: (view) => {
-      settled(view);
+    settled: (view, own) => {
+      settled(view, own);
     },
     heldChanged: () => {
       stakes.redraw();
@@ -198,10 +243,7 @@ function run(
   const actions = createActions({
     info,
     confirm: createConfirm(marks),
-    read: () =>
-      last === null || last.wallet === null
-        ? null
-        : { pool: last.pool, wallet: last.wallet },
+    read: () => walletRead(),
     unwrap: () => stakes.unwrap(),
     prepare: flow.prepare,
   });
@@ -221,18 +263,36 @@ function run(
     lockupShown: stats.setLockup,
   });
 
-  const drawRead = (): void => {
-    if (last === null) {
-      return;
+  /*- The read last drawn, where it has the connected wallet. */
+  const walletRead = (): WalletRead | null =>
+    last === null || last.wallet === null
+      ? null
+      : { pool: last.pool, wallet: last.wallet, prices: last.prices };
+
+  /*- Draws the parts that show the connected wallet: its figures, or
+      why there are none. */
+  const drawWallet = (): void => {
+    const why = whyUnread(wallets.address(), hasFailed);
+    const known = walletRead();
+    form.draw(last?.pool ?? null, known?.wallet ?? null, why);
+    stats.setWallet(known?.wallet ?? null, why);
+    if (known === null) {
+      stakes.unread(why);
+      history.unread(why);
+    } else {
+      stakes.draw(known);
+      history.draw(known.pool, known.wallet, known.prices);
     }
-    marks.setToken(last.pool.token);
-    pool.draw(last.pool, last.prices);
-    stakes.draw(last);
-    form.draw(last.pool, last.wallet);
-    stats.setPool(last.pool);
-    stats.setWallet(last.wallet);
-    history.draw(last.pool, last.wallet);
-    settings.setAccounts(last.accounts);
+  };
+
+  const drawRead = (): void => {
+    if (last !== null) {
+      marks.setToken(last.pool.token);
+      pool.draw(last.pool, last.prices);
+      stats.setPool(last.pool, last.prices);
+      settings.setAccounts(last.accounts);
+    }
+    drawWallet();
   };
 
   const disarm = (): void => {
@@ -257,12 +317,22 @@ function run(
     }, info.refreshMs);
   };
 
+  /*- How the endpoints stand, for the dots in the Settings menu. */
+  const readConnections = (): void => {
+    settings.readRpc();
+    providers.read();
+  };
+
   const reader = latest<Ask, OverviewView>({
+    tag: "overview",
+    what: "the pool and the wallet",
     load: (ask, signal) => getJson<OverviewView>(overviewPath(ask), signal),
     draw: (view, ask) => {
+      pageLog.info(overviewLine(view));
       /*- An answer for a wallet that is no longer the one connected
           was dropped already: a newer ask replaced it. */
       last = view;
+      hasFailed = false;
       setVisible(spinner, false);
       again.disabled = false;
       words.textContent = `Read ${bothTimes(view.pool.chainTime)} · slot ${view.pool.slot}`;
@@ -271,7 +341,7 @@ function run(
       if (ask.wallet !== null) {
         flow.learn(view.transaction);
       }
-      settings.readRpc();
+      readConnections();
       arm();
     },
     fail: (error) => {
@@ -279,6 +349,10 @@ function run(
         error instanceof ApiError ? error.message : COULD_NOT_READ;
       setVisible(spinner, false);
       again.disabled = false;
+      hasFailed = true;
+      if (walletRead() === null) {
+        drawWallet();
+      }
       if (last === null) {
         words.textContent = "Not read yet.";
         notices.show("error", message, "read");
@@ -287,7 +361,7 @@ function run(
           `${message} These figures are from ` +
           `${bothTimes(last.pool.chainTime)}.`;
       }
-      settings.readRpc();
+      readConnections();
       arm();
     },
   });
@@ -301,9 +375,11 @@ function run(
   };
 
   /*- What a settled transaction changes is read again: the pool and
-      the wallet, the Stats figures and the wallet's past. */
-  const settled = (view: TxView): void => {
-    if (view.state === "landed" && view.summary.kind === "stake") {
+      the wallet, the Stats figures and the wallet's past. A stake that
+      this page prepared came from its form, whose amount is then done
+      with. One of another tab leaves alone what is typed here. */
+  const settled = (view: TxView, own: boolean): void => {
+    if (own && view.state === "landed" && view.summary.kind === "stake") {
       form.clear();
     }
     read(true);
@@ -319,7 +395,7 @@ function run(
       read(false);
     }
   });
-  setUpCalendar(wallets.address);
+  setUpCalendar(wallets.address, keeper);
   read(false);
   stats.refresh(false);
 }
@@ -373,9 +449,15 @@ async function pastKeeper(
     words.textContent =
       "Waiting for the notice about stored data to be acknowledged.";
     await storageNoticeAcknowledged();
+    pageLog.info("[stored] Safari's notice was acknowledged");
     /*- Asked right after the person's click. The browser alone
         decides, and the page works either way. */
-    void askToPersist(storageManagerOrNull());
+    void askToPersist(storageManagerOrNull()).then((agreed) => {
+      pageLog.info(
+        "[stored] the browser is to keep what is stored: agreed= " +
+          `${agreed ?? "it cannot be asked"}`,
+      );
+    });
     words.textContent = "Starting…";
   }
   keeper.allow();
@@ -387,10 +469,18 @@ async function pastKeeper(
  */
 async function main(): Promise<void> {
   const words = byId("gofurs-read-text", HTMLSpanElement);
+  const notices = createNotices();
+  watchUncaught({
+    host: window,
+    script: import.meta.url,
+    tell: () => {
+      notices.show("error", UNCAUGHT, "uncaught");
+    },
+  });
+  pageLog.info("[page] opened, and waits for the Disclosure");
   setUpCharts();
   setUpDialogs();
   setUpMenus();
-  const notices = createNotices();
   const help = createHelp();
   const disclosure = createDisclosure();
   words.textContent = "Waiting for the Disclosure to be acknowledged.";
@@ -399,6 +489,10 @@ async function main(): Promise<void> {
   const info = await readInfo((text) => {
     words.textContent = text;
   });
+  pageLog.info(
+    `[page] started: ${info.name} ${info.version}, network= ` +
+      `${info.network}, reads again every ${info.refreshMs / 1_000} s`,
+  );
   const keeper = await pastKeeper(info, notices, words);
   run(info, notices, help, disclosure, keeper);
 }

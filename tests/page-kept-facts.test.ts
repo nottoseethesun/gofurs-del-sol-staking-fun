@@ -9,19 +9,22 @@
  * characters all of it takes. They are read from the storage as it is
  * now, since another tab of the page may have written since. Deleting
  * empties the storage, and nothing more is written from then on, until
- * the page is opened again: otherwise the next read that ended would
- * put it all back. A deletion made in another tab stops the writing
- * in the same way. An app set to keep nothing removes what an earlier
- * visit kept.
+ * the page is reloaded or opened again: otherwise the next read that
+ * ended would put it all back. A deletion made in another tab stops
+ * the writing in the same way. So does one the browser has not told
+ * the page of yet, which the page sees by its own storage: it had a
+ * kept past, and finds none. The storage holds nothing of the stop.
+ * An app set to keep nothing removes what an earlier visit kept.
  *
  * The browser's storage is a made-up one (`helpers/page-kept.ts`), and
  * a stand-in answers for the app (`helpers/page-requests.ts`). What
- * the keeping writes is tested in `page-kept-keeper.test.ts`.
+ * the keeping writes is tested in `page-kept-keeper.test.ts`, and what
+ * it logs in `page-kept-log.test.ts`.
  *
  * @module
  */
 import assert from "node:assert/strict";
-import { afterEach, describe, mock, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import type { PastKeeperDeps } from "../app/staking/ui/kept-past.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { settleAll } from "./helpers/fake-clock.ts";
@@ -29,11 +32,18 @@ import {
   ROOMY_LIMITS,
   appGiving,
   keptPool,
+  keepingOver,
   keptView,
   keptWallet,
   madeUpKeeping,
+  type MadeUpKeeping,
 } from "./helpers/page-kept.ts";
+import { pageLogged } from "./helpers/page-log.ts";
 import { pageHeld, pageServed } from "./helpers/page-requests.ts";
+
+beforeEach(() => {
+  pageLogged();
+});
 
 afterEach(() => {
   mock.restoreAll();
@@ -168,7 +178,7 @@ describe("createPastKeeper: facts", () => {
     assert.equal(facts.poolAt, 8);
     assert.equal(facts.wallets, 1);
     assert.equal(facts.characters, JSON.stringify(later).length);
-    browser.store.clear();
+    browser.emptyUnheard();
     assert.equal(keeper.facts().characters, 0);
     assert.equal(keeper.facts().poolAt, null);
   });
@@ -358,4 +368,126 @@ describe("createPastKeeper: a deletion in another tab", () => {
     browser.emptyElsewhere();
     assert.equal(await keeper.hand(null), null);
   });
+});
+
+/**
+ * Lets the reads of the pool's past and of a wallet's end, one after
+ * the other, each with its keeping done before the next.
+ *
+ * @param made - The keeping told of them.
+ */
+async function readsEnd(made: MadeUpKeeping): Promise<void> {
+  const app = appGiving(keptPool(9), keptWallet(2, 6));
+  await pageServed(app, async () => {
+    made.keeper.keep(null, 9);
+    await settleAll();
+    made.keeper.keep(dummyAddress(2), 6);
+    await settleAll();
+  });
+}
+
+describe("createPastKeeper: a deletion the page has not been told of", () => {
+  /** What the storage of these tests holds. */
+  const STORED = { pool: keptPool(5), wallets: [keptWallet(1, 3)] };
+
+  test("stops the writing once a read ends: a past was kept, and none is there now", async () => {
+    const made = madeUpKeeping({ held: STORED });
+    made.keeper.allow();
+    made.browser.emptyUnheard();
+    await readsEnd(made);
+    assert.deepEqual(made.browser.writes, []);
+    assert.equal(made.browser.held(), null);
+    assert.deepEqual(made.told, []);
+    assert.equal(made.keeper.facts().deleted, true);
+  });
+
+  test("stops a read whose keeping was under way", async () => {
+    const { keeper, browser, told } = madeUpKeeping({ held: STORED });
+    const app = pageHeld();
+    keeper.allow();
+    await pageServed(app.server, async () => {
+      keeper.keep(null, 9);
+      await settleAll();
+      assert.equal(app.waiting(), 1);
+      browser.emptyUnheard();
+      app.answer(keptView(keptPool(9)));
+      await settleAll();
+    });
+    assert.deepEqual(browser.writes, []);
+    assert.equal(browser.held(), null);
+    assert.deepEqual(told, []);
+  });
+
+  test("is told in the figures as soon as they are asked for, and stops the writing from then on", async () => {
+    const made = madeUpKeeping({ held: STORED });
+    made.keeper.allow();
+    made.browser.emptyUnheard();
+    const facts = made.keeper.facts();
+    assert.equal(facts.deleted, true);
+    assert.equal(facts.characters, 0);
+    await readsEnd(made);
+    assert.deepEqual(made.browser.writes, []);
+    assert.equal(made.browser.held(), null);
+  });
+
+  test("is seen for a past the page wrote itself since it was opened", async () => {
+    const made = madeUpKeeping();
+    made.keeper.allow();
+    await readsEnd(made);
+    assert.equal(made.browser.writes.length, 2);
+    made.browser.emptyUnheard();
+    await pageServed(appGiving(keptPool(12), null), async () => {
+      made.keeper.keep(null, 12);
+      await settleAll();
+    });
+    assert.equal(made.browser.writes.length, 2);
+    assert.equal(made.browser.held(), null);
+    assert.equal(made.keeper.facts().deleted, true);
+  });
+
+  test("is not seen in a storage that held nothing before: the page writes there as always", async () => {
+    const made = madeUpKeeping();
+    made.keeper.allow();
+    assert.equal(made.keeper.facts().deleted, false);
+    await readsEnd(made);
+    assert.deepEqual(made.browser.held(), {
+      pool: keptPool(9),
+      wallets: [keptWallet(2, 6)],
+    });
+    assert.equal(made.keeper.facts().deleted, false);
+  });
+});
+
+describe("createPastKeeper: how long a stop lasts", () => {
+  /** Each way what is kept can be deleted, as a test does it. */
+  const DELETIONS: ReadonlyArray<
+    readonly [string, (made: MadeUpKeeping) => void]
+  > = [
+    ["in this tab", ({ keeper }) => keeper.forget()],
+    ["in another tab", ({ browser }) => browser.emptyElsewhere()],
+    ["with no news of it yet", ({ browser }) => browser.emptyUnheard()],
+  ];
+
+  for (const [where, deleteAll] of DELETIONS) {
+    test(`a deletion ${where} stops this page alone: the storage holds nothing of it, and the page opened again keeps the past as before`, async () => {
+      const first = madeUpKeeping({
+        held: { pool: keptPool(5), wallets: [keptWallet(1, 3)] },
+      });
+      first.keeper.allow();
+      deleteAll(first);
+      await readsEnd(first);
+      assert.equal(first.keeper.facts().deleted, true);
+      assert.equal(first.browser.held(), null);
+
+      const again = keepingOver(first.browser);
+      again.keeper.allow();
+      assert.equal(again.keeper.facts().deleted, false);
+      await readsEnd(again);
+      assert.deepEqual(again.browser.held(), {
+        pool: keptPool(9),
+        wallets: [keptWallet(2, 6)],
+      });
+      assert.equal(again.keeper.facts().deleted, false);
+    });
+  }
 });

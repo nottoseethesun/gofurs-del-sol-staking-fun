@@ -3,8 +3,9 @@
 # The site is the same files the app serves, copied unchanged into
 # _site/ by `npm run build:pages` (scripts/build-pages-site): the manual,
 # which is also the site's first page, the Disclosure, their stylesheet
-# and their icon. The pages link to each other and to the stylesheet by plain file
-# names, so nothing is rewritten for the site's address.
+# and their icon's files. The pages link to each other and to the
+# stylesheet by plain file names, so nothing is rewritten for the site's
+# address.
 #
 # The workflow runs when one of those files changes on main, when the
 # builder or this file does, or when started by hand.
@@ -19,6 +20,8 @@ on:
       - "app/staking/ui/disclosure.html"
       - "app/staking/ui/styles.css"
       - "app/staking/ui/favicon.svg"
+      - "app/staking/ui/favicon.ico"
+      - "app/staking/ui/apple-touch-icon.png"
       - "scripts/build-pages-site/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:

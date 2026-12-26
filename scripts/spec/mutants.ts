@@ -77,6 +77,21 @@ export const MUTANTS = {
     { flags: ["-DOWN_ONLY=0"], breaks: ["oneAutomaticPrompt"] },
     { flags: ["-DEPOCH=0"], breaks: ["signsOwnWallet"] },
   ],
+  "stored-history": [
+    { flags: ["-DASKS_FIRST=0"], breaks: ["consentFirst"] },
+    {
+      flags: ["-DCHECK_AT_WRITE=0"],
+      breaks: ["stoppedStays", "goneNotPutBack", "deletedIsGone"],
+    },
+    {
+      flags: ["-DREAD_AT_WRITE=0"],
+      breaks: ["newerStays", "goneNotPutBack"],
+    },
+    { flags: ["-DEMPTY_STOPS=0"], breaks: ["goneNotPutBack"] },
+    { flags: ["-DHELD_ONLY=0"], breaks: ["stopNeedsDeletion"] },
+    { flags: ["-DTAKES_BACK=0"], breaks: ["deletedIsGone"] },
+    { flags: ["-DSTOP_ENDS=0"], breaks: ["stopNeedsDeletion"] },
+  ],
   "rpc-failover": [
     {
       flags: ["-DMOVE_WAITS=0"],

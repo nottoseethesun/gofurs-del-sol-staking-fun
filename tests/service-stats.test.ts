@@ -193,6 +193,48 @@ describe("stats", () => {
         is asked for each time. */
     assert.deepEqual((await service.stats("", false)).activity, activity);
   });
+
+  test("a map that was last brought up to date before the figures' read began is told as behind, and one brought up to date since is not", async () => {
+    const pool = await statsWorld();
+    const { service, history, clock } = serviceHarness(pool.world);
+    const mapReadAt = (readAt: number): PoolActivity => ({
+      days: [{ day: "2026-12-25", transactions: 3 }],
+      from: "2026-12-25",
+      to: "2027-01-15",
+      complete: true,
+      readAt,
+    });
+    const isBehind = async (): Promise<boolean> =>
+      (await service.stats("", false)).activityBehind;
+    /*- No map yet, then one a browser kept at an earlier visit. */
+    assert.equal(await isBehind(), true);
+    history.activity = mapReadAt(CLOCK_START - 1);
+    assert.equal(await isBehind(), true);
+    history.activity = mapReadAt(CLOCK_START);
+    assert.equal(await isBehind(), false);
+    await clock.advance(1_000);
+    assert.equal(await isBehind(), false, "the figures are the kept ones");
+  });
+
+  test("a past that is slow to read, or never answers, does not hold the figures up", async () => {
+    const pool = await statsWorld();
+    const settings = serviceSettings(pool.world);
+    const { service, history } = serviceHarness(pool.world, {
+      settings: {
+        ...settings,
+        history: { ...settings.history, statsWaitMs: 1 },
+      },
+    });
+    let asked = 0;
+    history.reading = () => {
+      asked += 1;
+      return new Promise(() => undefined);
+    };
+    const view = await service.stats("", false);
+    assert.equal(asked, 1);
+    assert.equal(view.openStakes, 6);
+    assert.equal(view.activity, null);
+  });
 });
 
 describe("stats: a search for a wallet", () => {
@@ -272,13 +314,14 @@ describe("stats: when the chain does not answer as before", () => {
     });
     const view = await service.stats("", true);
     assert.equal(view.openStakes, 6);
-    assert.deepEqual(logs, [
+    const said = () => logs.filter((line) => line.startsWith("[staking]"));
+    assert.deepEqual(said(), [
       "[staking] the pool names other accounts than before: read again",
     ]);
     /*- The pool's page follows the new accounts with no further log. */
     const overview = await service.overview(null, true);
     assert.equal(overview.pool.rewards.length, 3);
-    assert.equal(logs.length, 1);
+    assert.equal(said().length, 1);
   });
 
   test("a failure of the chain reaches the caller as it is, and is not kept", async () => {

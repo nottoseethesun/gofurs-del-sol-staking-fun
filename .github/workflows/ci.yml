@@ -1,12 +1,21 @@
-# Continuous integration for Gofurs del Sol Staking, on each pull request
-# and push to main.
+# Continuous integration for Gofurs del Sol Staking Fun, on each pull
+# request and push to main.
 #
-# One job, on Node 26, the lowest version the app runs on (package.json's
-# `engines`), runs `npm run check:ci`: the gate the CI protocol requires
-# locally, `npm run check` (docs/claude/CLAUDE-CI.md), without its
-# optional last step, `npm run spec`, the Spin models. No workflow runs
-# them: they need more memory than a free runner has, so they run on the
-# developer's machine only.
+# Two jobs, side by side, on Node 26, the lowest version the app runs on
+# (package.json's `engines`):
+#
+#   check         `npm run check:ci`: the gate the CI protocol requires
+#                 locally, `npm run check` (docs/claude/CLAUDE-CI.md),
+#                 without its optional last step, `npm run spec`, the
+#                 Spin models. No workflow runs them: they need more
+#                 memory than a free runner has, so they run on the
+#                 developer's machine only.
+#   install-test  `npm run test-install`: installs the app as the README
+#                 says, once from npm and once from source, each time in
+#                 a new LXD container of stock Ubuntu, and checks that it
+#                 works there (docs/test-details.md, "The Install Test").
+#                 It asks Ubuntu, NodeSource, npm, GitHub and the chain.
+#                 So it can also fail when one of them does not answer.
 #
 # CI does NOT re-list the individual tools. A second list would drift
 # from the npm scripts, and a tool would silently stop running in one of
@@ -20,7 +29,8 @@
 # of one of its releases, the release in a comment beside it, since a
 # tag can be moved.
 #
-# So CI runs the gate but the Spin models, on the app's lowest Node.
+# So CI runs the gate but the Spin models, on the app's lowest Node, and
+# installs the app on a new computer.
 
 name: CI
 run-name: CI on ${{ github.head_ref || github.ref_name }}
@@ -77,3 +87,38 @@ jobs:
 
       - name: npm run check:ci
         run: npm run check:ci
+
+  install-test:
+    name: Install test (LXD)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Node 26
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+          cache: npm
+
+      # For the test itself, which runs on the runner. What it installs in
+      # the containers is fetched there, as on anyone's computer.
+      - name: Install npm dependencies
+        run: npm ci --ignore-scripts
+
+      # Canonical's own action installs LXD, lets the runner's account use
+      # it, and opens Docker's firewall to LXD's network, so that the
+      # containers reach the internet. 6/stable is the LXD the development
+      # machine runs.
+      - name: Set up LXD
+        uses: canonical/setup-lxd@8c6a87bfb56aa48f3fb9b830baa18562d8bfd4ee # v1
+        with:
+          channel: 6/stable
+
+      - name: npm run test-install
+        run: npm run test-install

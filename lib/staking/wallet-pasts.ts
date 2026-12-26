@@ -14,9 +14,16 @@
  *   it.** It lists only what is newer than each stake number's edge,
  *   and reads only those transactions. What is held can also be handed
  *   in from outside, as the page does with what its browser kept
- *   (`kept-past.ts`). It is taken only for a wallet of which nothing
- *   is held: what the app read itself is never replaced by an older
- *   copy.
+ *   (`kept-past.ts`). The two are joined, stake number by stake number:
+ *   the part that reaches further stays (`kept-join.ts`). So neither a
+ *   read that a provider could not answer whole, nor an older copy,
+ *   ever takes anything away.
+ *
+ * The past comes from providers of its own, which can be some moments
+ * behind the endpoint that told of the wallet's open stakes. So each
+ * read first waits until the provider has caught up with that endpoint
+ * (`lib/chain/past-chain.ts`). Every stake that was open then is in the
+ * past read after it.
  *
  * What is held is counted by the pool's reward vaults. When the pool
  * names other vaults than it did, what is held of a wallet no longer
@@ -26,8 +33,10 @@
  */
 import type { Address } from "@solana/kit";
 import { cached, type Cached } from "../cached.ts";
-import type { ChainClient } from "../chain/chain-client.ts";
+import type { PastReads } from "../chain/past-chain.ts";
+import type { Log } from "../log/log.ts";
 import { recentOf } from "../recent.ts";
+import { further, laterOf } from "./kept-join.ts";
 import { sameList, type WalletKept } from "./kept-past.ts";
 import type { PoolSnapshot } from "./pool-reader.ts";
 import type { HistoryProgressView } from "./view-types.ts";
@@ -49,8 +58,8 @@ export interface PastRead {
 
 /** What the keeper of the wallets' pasts uses. */
 export interface WalletPastsDeps {
-  /** The chain client. */
-  readonly chain: Pick<ChainClient, "signatures" | "transaction" | "tip">;
+  /** The reads of the chain's past. */
+  readonly chain: PastReads;
   /** The pool with a wallet's open stakes, as last read. */
   readonly snapshotOf: (wallet: Address) => Promise<PoolSnapshot>;
   /** How many stake numbers a wallet has. */
@@ -68,6 +77,8 @@ export interface WalletPastsDeps {
     /** How many past transactions are kept in memory. */
     readonly transactionsKept: number;
   };
+  /** The log. */
+  readonly log: Log;
   /** The time, in milliseconds. */
   readonly now: () => number;
 }
@@ -87,10 +98,11 @@ export interface WalletPasts {
   /** Forgets a wallet's kept read. What is held of its past stays. */
   readonly forget: (wallet: string) => void;
   /**
-   * Takes what was kept elsewhere of a wallet's past, when nothing is
-   * held of it here.
+   * Takes what was kept elsewhere of a wallet's past, where it reaches
+   * further than what is held here. A read kept from before is then
+   * forgotten: the next one goes on from what was taken.
    *
-   * @returns Whether it was taken.
+   * @returns Whether any of it was taken.
    */
   readonly seed: (wallet: Address, kept: WalletKept) => boolean;
   /** What is held of a wallet's past; `null` when nothing is. */
@@ -111,6 +123,26 @@ export function pastOfKept(kept: WalletKept): WalletPast {
     complete: true,
     numbersRead: kept.numbers.length,
     kept: kept.numbers,
+  };
+}
+
+/**
+ * Joins two readings of one wallet's past, stake number by number.
+ *
+ * @param one - A reading, or what is left of several.
+ * @param other - Another, counted by the same reward vaults.
+ * @param now - The present moment, in milliseconds.
+ * @returns For each number the part that reaches further, and the first
+ *   reading's where both reach as far.
+ */
+function joined(one: WalletKept, other: WalletKept, now: number): WalletKept {
+  const length = Math.max(one.numbers.length, other.numbers.length);
+  return {
+    rewardVaults: one.rewardVaults,
+    numbers: Array.from({ length }, (_, at) =>
+      further(one.numbers[at] ?? null, other.numbers[at] ?? null),
+    ),
+    readAt: laterOf(one.readAt, other.readAt, now),
   };
 }
 
@@ -141,11 +173,47 @@ export function createWalletPasts(deps: WalletPastsDeps): WalletPasts {
     }
   };
 
+  /**
+   * Joins a reading of a wallet's past with what is held of it. What is
+   * held by other reward vaults than the reading's is left out.
+   */
+  const withHeld = (wallet: string, kept: WalletKept): WalletKept => {
+    const before = held.get(wallet);
+    return before !== undefined &&
+      sameList(before.rewardVaults, kept.rewardVaults)
+      ? joined(before, kept, deps.now())
+      : { ...kept, readAt: Math.min(kept.readAt, deps.now()) };
+  };
+
+  /** Says in the log what a read found. */
+  const tellRead = (
+    wallet: Address,
+    past: WalletPast,
+    finalSlot: bigint,
+    ms: number,
+  ): void => {
+    const transactions = progress.get(wallet)?.transactions ?? 0;
+    const line =
+      `[history] the past of wallet= ${wallet}: stakes= ` +
+      `${past.stakes.length}, stake numbers read= ${past.numbersRead}, ` +
+      `transactions read= ${transactions}, whole= ${past.complete}, final ` +
+      `up to slot ${finalSlot}, read in ${ms} ms`;
+    if (!past.complete) {
+      deps.log.warn(line);
+    } else if (transactions > 0) {
+      deps.log.info(line);
+    } else {
+      deps.log.verbose(line);
+    }
+  };
+
   const load = async (wallet: Address): Promise<PastRead> => {
+    const began = deps.now();
     const snapshot = await deps.snapshotOf(wallet);
     const rewardVaults = snapshot.shape.rewards.map(({ vault }) => vault);
     progress.set(wallet, { numbers: 0, transactions: 0 });
     try {
+      await deps.chain.reach(snapshot.slot);
       /*- Asked before the lists are. So a listed transaction at or
           below this slot was final when it was listed. */
       const { slot } = await deps.chain.tip("finalized");
@@ -177,8 +245,14 @@ export function createWalletPasts(deps: WalletPastsDeps): WalletPasts {
       );
       const readAt = deps.now();
       /*- Held whatever becomes of the read: it is what final
-          transactions tell, and a newer read can only add to it. */
-      hold(wallet, { rewardVaults, numbers: past.kept, readAt });
+          transactions tell, and it can only add to what is held. That
+          can be more than the read began with, when a page handed over
+          its copy meanwhile. */
+      hold(
+        wallet,
+        withHeld(wallet, { rewardVaults, numbers: past.kept, readAt }),
+      );
+      tellRead(wallet, past, slot, readAt - began);
       return { past, readAt };
     } finally {
       progress.delete(wallet);
@@ -207,11 +281,16 @@ export function createWalletPasts(deps: WalletPastsDeps): WalletPasts {
       reads.get(wallet)?.forget();
     },
     seed: (wallet, kept) => {
-      if (held.has(wallet)) {
-        return false;
+      const before = held.get(wallet)?.numbers ?? [];
+      const next = withHeld(wallet, kept);
+      const isMore = next.numbers.some(
+        (number, at) => number !== (before[at] ?? null),
+      );
+      if (isMore) {
+        hold(wallet, next);
+        reads.get(wallet)?.forget();
       }
-      hold(wallet, kept);
-      return true;
+      return isMore;
     },
     kept: (wallet) => held.get(wallet) ?? null,
   };

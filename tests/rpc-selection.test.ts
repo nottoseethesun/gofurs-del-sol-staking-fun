@@ -3,11 +3,12 @@
  * cover the start, and moving only once the failure rate says so. They
  * cover checking an endpoint before moving to it, and the hold when no
  * endpoint passes its check. They cover the return to the first
- * endpoint, and each endpoint's state as the page shows it. Health
- * checks are scripted, and a fake clock moves time.
+ * endpoint. Health checks are scripted, and a fake clock moves time.
  *
  * The rule that a move and the return never overlap, and a shutdown,
- * are tested in `rpc-selection-decisions.test.ts`.
+ * are tested in `rpc-selection-decisions.test.ts`. Each endpoint's
+ * state, as the page shows it, is tested in
+ * `rpc-selection-status.test.ts`.
  *
  * @module
  */
@@ -68,9 +69,9 @@ describe("createSelection: the start", () => {
     assert.deepEqual(namesOf(selection.endpoints()), ["a", "b", "c"]);
     assert.deepEqual(namesOf(selection.usable()), ["b", "c"]);
     assert.deepEqual(selection.status(), [
-      { name: "a", primary: true, state: "other network" },
-      { name: "b", primary: false, state: "in use" },
-      { name: "c", primary: false, state: "standby" },
+      { name: "a", primary: true, state: "other network", why: null },
+      { name: "b", primary: false, state: "in use", why: null },
+      { name: "c", primary: false, state: "standby", why: null },
     ]);
     /*- The second endpoint is now the first in use: nothing to return to. */
     health.set("a", HEALTHY);
@@ -97,6 +98,18 @@ describe("createSelection: the start", () => {
       );
       return true;
     });
+  });
+
+  test("a start that found none healthy can be made again, and uses one it had set aside", async () => {
+    const { selection, health } = selectionFixture(["a", "b"]);
+    health.set("a", ELSEWHERE);
+    health.set("b", DOWN);
+    await assert.rejects(selection.start(), RpcUnavailableError);
+    assert.deepEqual(namesOf(selection.usable()), ["b"]);
+    health.set("a", HEALTHY);
+    await selection.start();
+    assert.equal(selection.current().name, "a");
+    assert.deepEqual(namesOf(selection.usable()), ["a", "b"]);
   });
 
   test("a start on a later endpoint tries the first again after the sticky window", async () => {
@@ -433,58 +446,5 @@ describe("createSelection: the return to the first endpoint", () => {
     selection.current();
     await settle();
     assert.deepEqual(probed, []);
-  });
-});
-
-describe("createSelection: each endpoint's state", () => {
-  test("reports each endpoint's place and state", async () => {
-    const { selection, fail } = selectionFixture();
-    await selection.start();
-    await fail("a");
-    assert.deepEqual(selection.status(), [
-      { name: "a", primary: true, state: "standby" },
-      { name: "b", primary: false, state: "in use" },
-      { name: "c", primary: false, state: "standby" },
-    ]);
-  });
-
-  test("an endpoint whose last check failed is reported down", async () => {
-    const { selection, health } = selectionFixture();
-    health.set("b", BEHIND);
-    health.set("c", DOWN);
-    await selection.start();
-    assert.deepEqual(
-      selection.status().map(({ name, state }) => [name, state]),
-      [
-        ["a", "in use"],
-        ["b", "down"],
-        ["c", "down"],
-      ],
-    );
-  });
-
-  test("an endpoint not in use whose requests fail at the rate is reported failing", async () => {
-    const { selection, health, window, byName } = selectionFixture();
-    health.set("c", DOWN);
-    await selection.start();
-    window.note(byName("b").id, false);
-    window.note(byName("c").id, false);
-    assert.deepEqual(
-      selection.status().map(({ name, state }) => [name, state]),
-      [
-        ["a", "in use"],
-        ["b", "failing"],
-        ["c", "failing"],
-      ],
-    );
-  });
-
-  test("the endpoint in use is reported in use, whatever its failures", async () => {
-    const { selection, fail } = selectionFixture(["a"]);
-    await selection.start();
-    await fail("a");
-    assert.deepEqual(selection.status(), [
-      { name: "a", primary: true, state: "in use" },
-    ]);
   });
 });

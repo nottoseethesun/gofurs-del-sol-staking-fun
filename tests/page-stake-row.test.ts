@@ -20,6 +20,7 @@ import {
   hasRewards,
   lockupPassed,
   unstakeBlock,
+  unstakeNote,
   type RowFacts,
 } from "../app/staking/ui/stake-row.ts";
 import { walletWarnings } from "../app/staking/ui/stakes-panel.ts";
@@ -211,6 +212,30 @@ describe("unstakeBlock", () => {
     assert.equal(
       unstakeBlock(factsOf({ pool, wallet: holding("500000") })),
       "Unstaking returns 1,500 sGOFURS, and this wallet holds 0.5 sGOFURS.",
+    );
+  });
+});
+
+describe("unstakeNote", () => {
+  test("says nothing of a stake whose lock-up has ended", () => {
+    const stake = pageStake({ unlocked: true });
+    assert.equal(unstakeNote(factsOf({ stake })), null);
+    const pool = poolWith({ escapeHatch: true });
+    assert.equal(unstakeNote(factsOf({ stake, pool })), null);
+  });
+
+  test("says why a stake cannot be unstaked", () => {
+    const facts = factsOf({ wallet: holding("0") });
+    assert.equal(unstakeNote(facts), unstakeBlock(facts));
+    assert.match(String(unstakeNote(facts)), /^Unstaking opens when /);
+  });
+
+  test("says that a locked stake can be unstaked while the pool's escape hatch is open", () => {
+    const pool = poolWith({ escapeHatch: true });
+    assert.equal(
+      unstakeNote(factsOf({ pool })),
+      "The pool's authority allows early withdrawals now, so this stake can " +
+        "be unstaked before its lock-up ends.",
     );
   });
 });

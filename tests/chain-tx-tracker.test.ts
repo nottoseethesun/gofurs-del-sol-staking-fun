@@ -1,8 +1,8 @@
 /**
  * Tests of the app's record of transactions
  * (`lib/chain/tx-tracker.ts`): preparing one, taking its signed bytes,
- * and a person's "no" in the wallet. The rules they hold the tracker
- * to, which `spec/transaction.pml` states: a wallet has one
+ * and a person's "no" before it is signed. The rules they hold the
+ * tracker to, which `spec/transaction.pml` states: a wallet has one
  * transaction on its way at most; only a transaction that waits for
  * its signature is signed, declined or replaced; the same signed bytes
  * start one follower only; and a transaction that has ended stays as
@@ -46,7 +46,7 @@ const REPLACED =
 
 /** What a declined transaction says. */
 const DECLINED =
-  "You declined the transaction in your wallet. Nothing was sent.";
+  "The transaction was canceled before it was signed. Nothing was sent.";
 
 /**
  * Asserts a call is refused with a message for the person.
@@ -368,7 +368,7 @@ describe("createTxTracker: the signed bytes", () => {
   });
 });
 
-describe("createTxTracker: a person's no in the wallet", () => {
+describe("createTxTracker: a no before the signature", () => {
   test("ends a waiting transaction as declined, and nothing is sent", async (t) => {
     const bench = await trackerBench(t);
     const view = bench.open();

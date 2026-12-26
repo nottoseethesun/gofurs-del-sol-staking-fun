@@ -18,6 +18,7 @@ import {
   ADDRESS_SLOT,
   ADDRESS_URL_TEMPLATE,
   NAME,
+  SIGNATURE,
   invalidValue,
   loadChecked,
   strictObject,
@@ -52,6 +53,12 @@ export interface StakingSettings {
   readonly mint: string;
   /** The mint whose rewards can be unwrapped to SOL. */
   readonly wrappedSolMint: string;
+  /**
+   * The pool's first two transactions, by signature, oldest first. A
+   * provider of the chain's past that holds the first holds the whole
+   * past of the pool.
+   */
+  readonly firstTransactions: readonly [string, string];
   /** Where the token can be bought, with the mint filled in. */
   readonly buy: PageLink;
   /** How each mint is shown, by its address. */
@@ -109,6 +116,13 @@ export function stakingFileSchema(): SchemaObject {
     stakePool: ADDRESS,
     mint: ADDRESS,
     wrappedSolMint: ADDRESS,
+    firstTransactions: {
+      type: "array",
+      items: SIGNATURE,
+      minItems: 2,
+      maxItems: 2,
+      uniqueItems: true,
+    },
     buy: strictObject({
       label: { type: "string", minLength: 1, maxLength: 40 },
       url: ADDRESS_URL_TEMPLATE,
@@ -161,6 +175,7 @@ interface StakingFile {
   readonly stakePool: string;
   readonly mint: string;
   readonly wrappedSolMint: string;
+  readonly firstTransactions: readonly [string, string];
   readonly buy: PageLink;
   readonly tokens: Readonly<Record<string, TokenLabel>>;
   readonly burnAddresses: ReadonlyArray<string>;
@@ -196,6 +211,7 @@ export function loadStakingSettings(read: ReadConfigText): StakingSettings {
     stakePool: file.stakePool,
     mint: file.mint,
     wrappedSolMint: file.wrappedSolMint,
+    firstTransactions: file.firstTransactions,
     buy: {
       label: file.buy.label,
       url: file.buy.url.replace(ADDRESS_SLOT, file.mint),

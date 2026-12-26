@@ -1,5 +1,5 @@
 /*
- * Gofurs del Sol Staking: one wallet's transactions, as the app's server
+ * Gofurs del Sol Staking Fun: one wallet's transactions, as the app's server
  * tracks them: prepared from two browser tabs at once, signed or
  * declined in the wallet, the signed bytes posted twice, and settled by
  * the chain.

@@ -89,7 +89,8 @@ describe("follow: a network that cannot be reached", () => {
       bench.lines,
       Array.from(
         { length: 5 },
-        () => "[tx] a status read failed: every endpoint is down",
+        () =>
+          `[tx] a status read failed, signature= ${TX.signed.signature}: every endpoint is down`,
       ),
     );
     assert.deepEqual(reach(bench.news), [
@@ -132,7 +133,10 @@ describe("follow: a network that cannot be reached", () => {
     await bench.advance(1_000);
     assert.deepEqual(bench.outcomes, []);
     assert.equal(bench.lines.length, 10);
-    assert.equal(bench.lines[0], "[tx] a status read failed: the tip is away");
+    assert.equal(
+      bench.lines[0],
+      `[tx] a status read failed, signature= ${TX.signed.signature}: the tip is away`,
+    );
     assert.deepEqual(new Set(reach(bench.news)), new Set(["unreachable"]));
     bench.stop.abort();
   });
@@ -144,7 +148,7 @@ describe("follow: a network that cannot be reached", () => {
     await bench.advance(299);
     assert.deepEqual(bench.chain.sent, []);
     assert.deepEqual(bench.lines, [
-      "[tx] a send failed, and is tried again: every endpoint is down",
+      `[tx] a send failed, and is tried again, signature= ${TX.signed.signature}: every endpoint is down`,
     ]);
     assert.deepEqual(reach(bench.news), [
       "unreachable",
@@ -223,8 +227,8 @@ describe("follow: the watch for a final block", () => {
     const recover = failing(bench, "status", "every endpoint is down");
     await bench.advance(200);
     assert.deepEqual(bench.lines, [
-      "[tx] a finality read failed: every endpoint is down",
-      "[tx] a finality read failed: every endpoint is down",
+      `[tx] a finality read failed, signature= ${TX.signed.signature}: every endpoint is down`,
+      `[tx] a finality read failed, signature= ${TX.signed.signature}: every endpoint is down`,
     ]);
     recover();
     bench.chain.statuses.delete(TX.signed.signature);
@@ -331,7 +335,7 @@ describe("follow: it never rejects", () => {
     ]);
     assert.deepEqual(bench.chain.sent, []);
     assert.deepEqual(bench.lines, [
-      "[tx] the check before sending failed: the page's record is gone",
+      `[tx] the check before sending hit an error, signature= ${TX.signed.signature}: the page's record is gone`,
     ]);
   });
 
@@ -352,7 +356,7 @@ describe("follow: it never rejects", () => {
     const done = follow(TX, deps);
     await bench.advance(0);
     assert.deepEqual(bench.lines, [
-      `[tx] following ${TX.signed.signature} hit an error, and goes on: the page's record is gone`,
+      `[tx] following a transaction hit an error, and goes on, signature= ${TX.signed.signature}: the page's record is gone`,
     ]);
     assert.deepEqual(bench.outcomes, []);
     /*- It waits one status interval, sends again, and reads the

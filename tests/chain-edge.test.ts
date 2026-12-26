@@ -6,7 +6,8 @@
  * in that slot. A listed transaction is new when its slot is above the
  * edge's, or is the edge's and the edge does not name it. Only a
  * transaction at or below the newest slot the network has made final
- * moves an edge.
+ * moves an edge. A list of more than one page is read a whole slot at
+ * a time.
  *
  * @module
  */
@@ -16,6 +17,7 @@ import {
   edgeAfter,
   isBelow,
   isTaken,
+  nextPage,
   type Edge,
   type Listed,
 } from "../lib/chain/edge.ts";
@@ -52,6 +54,24 @@ describe("isBelow", () => {
 
   test("a transaction of a slot above the edge's does not lie below it", () => {
     assert.equal(isBelow(EDGE, listed(21n, "f")), false);
+  });
+});
+
+describe("nextPage", () => {
+  test("the page after one begins above the slot that one ended in, however much of the slot it held", () => {
+    const above = [listed(30n, "f"), listed(20n, "e"), listed(20n, "d")];
+    assert.equal(nextPage([...above, listed(10n, "c")]), "d");
+    const several = [listed(10n, "c"), listed(10n, "b"), listed(10n, "a")];
+    assert.equal(nextPage([...above, ...several]), "d");
+  });
+
+  test("a page that is all of one slot can only be followed from its last", () => {
+    assert.equal(nextPage([listed(10n, "b"), listed(10n, "a")]), "a");
+    assert.equal(nextPage([listed(10n, "a")]), "a");
+  });
+
+  test("nothing follows an empty page", () => {
+    assert.equal(nextPage([]), null);
   });
 });
 

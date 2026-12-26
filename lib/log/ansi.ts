@@ -3,7 +3,9 @@
  *
  * Colors are 24-bit: a terminal needs truecolor support to show them.
  * Each is written once, in a constant named for it (`colors.ts`). There
- * it is a hex color, `#RRGGBB`. Here it is turned into an escape.
+ * it is a hex color, `#RRGGBB`. Here it is turned into an escape. One
+ * color has no hex of its own: a terminal's magenta is whatever its
+ * theme says.
  *
  * @module
  */
@@ -14,11 +16,24 @@ export const RESET = "\x1b[0m";
 /** A color, as `#RRGGBB`. */
 export type HexColor = `#${string}`;
 
-/** A text color on a background color. */
-export interface ColorPair {
-  readonly foreground: HexColor;
-  readonly background: HexColor;
+/** A color the terminal's theme decides, by its name. */
+export type ThemeColor = "magenta";
+
+/** How a piece of text is shown. */
+export interface TextStyle {
+  /** The text's own color. */
+  readonly foreground: HexColor | ThemeColor;
+  /** The color behind it; the terminal's own when omitted. */
+  readonly background?: HexColor;
+  /** Whether it is bold; not when omitted. */
+  readonly bold?: boolean;
 }
+
+/** The code that turns bold type on. */
+const BOLD = "1";
+
+/** Each theme color's code, as a text color. */
+const THEME_CODES: Readonly<Record<ThemeColor, string>> = { magenta: "35" };
 
 /**
  * Turns a hex color into the decimal triple an escape takes.
@@ -37,21 +52,19 @@ function rgb(hex: HexColor): string {
 }
 
 /**
- * The escape that sets a background color alone.
+ * The escape that starts a style.
  *
- * @param background - The color.
- * @returns The escape.
+ * @param style - The style.
+ * @returns The escape. {@link RESET} ends it.
  */
-export function backgroundOf(background: HexColor): string {
-  return `\x1b[48;2;${rgb(background)}m`;
-}
-
-/**
- * The escape that sets a text color and a background color.
- *
- * @param colors - The pair.
- * @returns The escape.
- */
-export function styleOf(colors: ColorPair): string {
-  return `\x1b[38;2;${rgb(colors.foreground)};48;2;${rgb(colors.background)}m`;
+export function styleOf(style: TextStyle): string {
+  const { foreground, background, bold = false } = style;
+  const codes = [
+    ...(bold ? [BOLD] : []),
+    foreground === "magenta"
+      ? THEME_CODES[foreground]
+      : `38;2;${rgb(foreground)}`,
+    ...(background === undefined ? [] : [`48;2;${rgb(background)}`]),
+  ];
+  return `\x1b[${codes.join(";")}m`;
 }

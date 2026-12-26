@@ -21,14 +21,20 @@ import {
   BIND_HOST,
   BIND_HOSTS,
   BOOLEAN,
+  ENDPOINT_URL,
   HTTPS_URL,
+  KEY_SLOT,
+  KEY_URL_TEMPLATE,
   NAME,
   PORT,
+  PROVIDER_KEY,
+  SIGNATURE,
   SIGNATURE_SLOT,
   SIGNATURE_URL_TEMPLATE,
   byName,
   checked,
   invalidValue,
+  isProviderKey,
   loadChecked,
   orNull,
   strictObject,
@@ -36,6 +42,7 @@ import {
 } from "../lib/config/schema.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { refusalOf } from "./helpers/base-config-refusal.ts";
+import { dummySignature } from "./helpers/chain-signing.ts";
 import { memory } from "./helpers/config.ts";
 
 /** The file the tests' values are said to come from. */
@@ -276,6 +283,71 @@ describe("formats", () => {
     }
   });
 
+  test("a transaction's signature is base58 of 64 bytes, and a refusal shows what was given", () => {
+    assert.ok(fits(SIGNATURE, dummySignature(9)));
+    for (const value of ["nope", dummyAddress(9), 42]) {
+      assert.equal(
+        refusalAt(SIGNATURE, value),
+        `"key" must be a transaction's signature: base58, 64 bytes: ${String(value)}`,
+      );
+    }
+  });
+
+  test("the address of a service that needs a key holds {key} exactly once", () => {
+    assert.equal(KEY_SLOT, "{key}");
+    assert.ok(fits(KEY_URL_TEMPLATE, "https://rpc.example/v2/{key}"));
+    assert.ok(fits(KEY_URL_TEMPLATE, "https://rpc.example/?api-key={key}"));
+    const refused = [
+      "https://rpc.example/v2/",
+      "https://rpc.example/{key}/{key}",
+      "http://rpc.example/v2/{key}",
+      "https://rpc.example/v2/{address}",
+    ];
+    for (const value of refused) {
+      assert.equal(
+        refusalAt(KEY_URL_TEMPLATE, value),
+        `"key" must be an https URL holding {key} exactly once: ${value}`,
+      );
+    }
+  });
+
+  test("what can hold a person's key is refused without repeating it", () => {
+    assert.ok(fits(ENDPOINT_URL, "https://rpc.example/v2/my-own-key"));
+    assert.ok(fits(PROVIDER_KEY, "my-own-key"));
+    for (const value of [
+      "http://rpc.example/v2/my-own-key",
+      "https://rpc.example/{key}/my-own-key",
+      "my-own-key",
+      ["my-own-key"],
+    ]) {
+      assert.equal(
+        refusalAt(ENDPOINT_URL, value),
+        '"key" must be an https URL, without a slot',
+      );
+    }
+    for (const value of ["my own key", "short", "x".repeat(65), 12_345_678]) {
+      assert.equal(
+        refusalAt(PROVIDER_KEY, value),
+        '"key" must be a key of 8 to 64 letters, digits, dashes and underscores',
+      );
+    }
+  });
+
+  test("a key to a service has the form of one, and a wallet's secrets do not", () => {
+    for (const key of [
+      "a2c4e6g8",
+      "0b7e6a2c-55aa-4c3b-9c1d-0f1e2d3c4b5a",
+      "Ab_9".repeat(16),
+    ]) {
+      assert.equal(isProviderKey(key), true, key);
+    }
+    const seedPhrase = "tuna ".repeat(12).trim();
+    const secretKey = dummySignature(9).padEnd(87, "2");
+    for (const text of ["", "a2c4e6g", seedPhrase, secretKey, "a2c4e6g8\n"]) {
+      assert.equal(isProviderKey(text), false, JSON.stringify(text));
+    }
+  });
+
   test("a value of the wrong kind is told what the format needs, with the value", () => {
     assert.equal(
       refusalAt(ADDRESS_URL_TEMPLATE, 5),
@@ -334,6 +406,16 @@ describe("lists", () => {
     assert.equal(
       refusalAt(some, ["a", "b", "c", "d"]),
       '"key" holds 4 entries; from 1 to 3 are allowed',
+    );
+  });
+
+  test("a list that must be of one length is told that length", () => {
+    const pair = { type: "array", items: NAME, minItems: 2, maxItems: 2 };
+    assert.ok(fits(pair, ["a", "b"]));
+    assert.equal(refusalAt(pair, ["a"]), '"key" holds 1 entry; 2 are needed');
+    assert.equal(
+      refusalAt(pair, ["a", "b", "c"]),
+      '"key" holds 3 entries; 2 are needed',
     );
   });
 

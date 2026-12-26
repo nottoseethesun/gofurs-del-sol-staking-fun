@@ -20,13 +20,15 @@
  * on the chain (`lib/staking/pool-timeline.ts`). And no reward is
  * projected: the staking program schedules none.
  *
- * Pointing anywhere over a stretch shows its tooltip. The chart is
- * built once and is given new figures at every read.
+ * Pointing anywhere over a stretch shows its tooltip, with what its
+ * amounts are worth in US dollars at today's prices, whatever its days
+ * are (`stake-worth.ts`). The chart is built once and is given new
+ * figures at every read.
  *
  * @module
  */
 import { Chart } from "chart.js";
-import type { ChartConfiguration, ChartDataset, TooltipItem } from "chart.js";
+import type { ChartConfiguration, ChartDataset } from "chart.js";
 import type { MatrixDataPoint } from "chartjs-chart-matrix";
 import type { PoolSpanView } from "../../../lib/staking/pool-timeline.ts";
 import type { StatsView } from "../../../lib/staking/stats.ts";
@@ -39,15 +41,26 @@ import { bothTimes, countText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
 import { timeLines } from "./stake-facts.ts";
 import {
+  WORTH_CAPTION,
+  WORTH_NOTE,
+  drawnRewards,
+  earnedWorth,
+  worthLines,
+  type Valued,
+} from "./stake-worth.ts";
+import {
   FLAG_ROOM,
   OTHER_AXIS,
   barLayer,
   fitAxes,
   timelineAxes,
   timelineKey,
+  tipWriter,
   todayMarks,
   type Bar,
   type Frame,
+  type TimelineTip,
+  type TipItem,
 } from "./timeline-chart.ts";
 import {
   dayText,
@@ -63,7 +76,7 @@ import {
   type AmountWords,
   type RewardPlaces,
 } from "./timeline-rewards.ts";
-import { wholeTokens } from "./usd.ts";
+import { wholeTokens, worthText, type Prices } from "./usd.ts";
 
 /** What the timeline uses from the rest of the page. */
 export interface PoolTimelineDeps {
@@ -81,8 +94,8 @@ export interface PoolTimelineDeps {
 
 /** The pool's timeline. */
 export interface PoolTimeline {
-  /** Draws the open stakes of a read. */
-  readonly draw: (stats: StatsView, pool: PoolView) => void;
+  /** Draws the open stakes of a read, valued at today's prices. */
+  readonly draw: (stats: StatsView, pool: PoolView, prices: Prices) => void;
   /** Says, in the chart's place, why there is no chart yet. */
   readonly say: (message: string) => void;
 }
@@ -106,6 +119,8 @@ export interface Shown {
   readonly totals: ReadonlyArray<bigint>;
   /** Which reward vault is drawn where. */
   readonly places: RewardPlaces;
+  /** Today's prices. */
+  readonly prices: Prices;
   /**
    * The stretches of time. Each has three sums: the tokens staked,
    * what may be claimed now in the staked token, and what may be
@@ -139,7 +154,7 @@ const NOTE =
   "Stakes open today: when each was made, and when its lock-up ends. " +
   "Stakes that were already unstaked are not shown. On top is what " +
   "the stakes may claim now. No reward is projected, since the pool " +
-  "schedules none.";
+  `schedules none. ${WORTH_NOTE}`;
 
 /** What the chart says when no stake is open. */
 const NO_STAKES = "No stake is open.";
@@ -161,12 +176,14 @@ function sumOf(stretch: Stretch, place: number): bigint {
  * @param spans - The pool's open stakes.
  * @param pool - The pool.
  * @param marks - Writes amounts of tokens.
+ * @param prices - Today's prices.
  * @returns What the chart shows.
  */
 export function shownOf(
   spans: ReadonlyArray<PoolSpanView>,
   pool: PoolView,
   marks: TokenMarks,
+  prices: Prices,
 ): Shown {
   const now = pool.chainTime;
   const places = rewardPlaces(pool);
@@ -191,6 +208,7 @@ export function shownOf(
     staked: totals[STAKED] ?? 0n,
     totals,
     places,
+    prices,
     stretches: stretchesOf(counted, [now]),
     words: amountWords(marks, pool, places),
   };
@@ -266,37 +284,52 @@ export function frameOf(
 }
 
 /**
+ * Gathers a stretch's sums, for their values in US dollars.
+ *
+ * @param stretch - The stretch.
+ * @param shown - What the chart shows.
+ * @returns What its stakes have staked, and what they may claim now.
+ */
+function valuedOf(stretch: Stretch, shown: Shown): Valued {
+  const { pool, places } = shown;
+  return {
+    staked: { amount: sumOf(stretch, STAKED), token: pool.token },
+    earned: drawnRewards(
+      pool,
+      places,
+      sumOf(stretch, CLAIM),
+      sumOf(stretch, OTHER_CLAIM),
+    ),
+    verb: "To claim now",
+  };
+}
+
+/**
  * Writes a stretch's tooltip.
  *
  * @param stretch - The stretch.
  * @param shown - What the chart shows.
- * @returns The tooltip's title, its leading line, and the rest.
+ * @returns The tooltip's lines.
  */
-export function tipOf(
-  stretch: Stretch,
-  shown: Shown,
-): {
-  readonly title: string;
-  readonly lead: string;
-  readonly more: ReadonlyArray<string>;
-} {
+export function tipOf(stretch: Stretch, shown: Shown): TimelineTip {
   const { places, words } = shown;
   return {
-    title:
+    title: [
       stretch.from >= shown.now
         ? `${stakesText(stretch.stakes)} still locked`
         : `${countText(stretch.stakes)} of today's open stakes`,
-    lead: `Staked ${words.staked(sumOf(stretch, STAKED))}`,
-    more: [
+    ],
+    amounts: [
+      `Staked ${words.staked(sumOf(stretch, STAKED))}`,
       ...(places.same === null
         ? []
         : [`To claim now ${words.staked(sumOf(stretch, CLAIM))}`]),
       ...(places.other === null
         ? []
         : [`To claim now ${words.other(sumOf(stretch, OTHER_CLAIM))}`]),
-      ...timeLines("From", stretch.from),
-      ...timeLines("To", stretch.to),
     ],
+    worth: worthLines(valuedOf(stretch, shown), shown.prices),
+    more: [...timeLines("From", stretch.from), ...timeLines("To", stretch.to)],
   };
 }
 
@@ -311,7 +344,8 @@ export function tipOf(
  * @returns The table.
  */
 export function tableOf(shown: Shown, staked: string): TableView {
-  const { places, words, now } = shown;
+  const { places, prices, words, now } = shown;
+  const paysNone = places.same === null && places.other === null;
   const first = shown.stretches[0]?.from ?? now;
   const last = shown.stretches.at(-1)?.to ?? now;
   const symbol = places.otherToken?.symbol ?? "";
@@ -326,30 +360,43 @@ export function tableOf(shown: Shown, staked: string): TableView {
       return stretch === undefined ? [] : [{ at, stretch }];
     });
   return {
-    caption: `${TITLE}, at the start of each month in UTC, and today`,
+    caption:
+      `${TITLE}, at the start of each month in UTC, and today. ` +
+      WORTH_CAPTION,
     columns: [
       { heading: "Moment", numeric: false },
       { heading: "Stakes", numeric: true },
       { heading: "Staked", numeric: true },
+      { heading: "Staked, in USD", numeric: true, usd: true },
       ...(places.same === null
         ? []
         : [{ heading: `${staked} to claim now`, numeric: true }]),
       ...(places.other === null
         ? []
         : [{ heading: `${symbol} to claim now`, numeric: true }]),
+      ...(paysNone
+        ? []
+        : [{ heading: "To claim now, in USD", numeric: true, usd: true }]),
     ],
-    rows: moments.map(({ at, stretch }) => ({
-      cells: [
-        at === now ? `Today: ${bothTimes(at)}` : bothTimes(at),
-        countText(stretch.stakes),
-        words.staked(sumOf(stretch, STAKED)),
-        ...(places.same === null ? [] : [words.staked(sumOf(stretch, CLAIM))]),
-        ...(places.other === null
-          ? []
-          : [words.other(sumOf(stretch, OTHER_CLAIM))]),
-      ],
-      marked: at === now,
-    })),
+    rows: moments.map(({ at, stretch }) => {
+      const { staked: held, earned } = valuedOf(stretch, shown);
+      return {
+        cells: [
+          at === now ? `Today: ${bothTimes(at)}` : bothTimes(at),
+          countText(stretch.stakes),
+          words.staked(sumOf(stretch, STAKED)),
+          worthText([held], prices),
+          ...(places.same === null
+            ? []
+            : [words.staked(sumOf(stretch, CLAIM))]),
+          ...(places.other === null
+            ? []
+            : [words.other(sumOf(stretch, OTHER_CLAIM))]),
+          ...(paysNone ? [] : [earnedWorth({ earned }, prices)]),
+        ],
+        marked: at === now,
+      };
+    }),
   };
 }
 
@@ -483,9 +530,7 @@ export function createPoolTimeline(deps: PoolTimelineDeps): PoolTimeline {
     pointHitRadius: 0,
   };
   const sets: Array<PoolSet> = [line, bars.earned, bars.staked];
-  const tipAt = (
-    item: TooltipItem<"matrix" | "line"> | undefined,
-  ): ReturnType<typeof tipOf> | null => {
+  const tipAt = (item: TipItem | undefined): TimelineTip | null => {
     const stretch =
       item === undefined ? undefined : shown?.stretches[item.dataIndex];
     return shown === null || stretch === undefined
@@ -509,11 +554,7 @@ export function createPoolTimeline(deps: PoolTimelineDeps): PoolTimeline {
         tooltip: {
           ...tooltipLook(theme),
           filter: (item) => item.datasetIndex === STAKED_SET,
-          callbacks: {
-            title: (items) => tipAt(items[0])?.title ?? "",
-            label: (item) => tipAt(item)?.lead ?? "",
-            footer: (items) => [...(tipAt(items[0])?.more ?? [])],
-          },
+          callbacks: tipWriter(theme, tipAt),
         },
       },
       scales: timelineAxes(theme, info.tokenText),
@@ -525,8 +566,8 @@ export function createPoolTimeline(deps: PoolTimelineDeps): PoolTimeline {
   );
 
   return {
-    draw: (stats, pool) => {
-      const next = shownOf(stats.timeline, pool, marks);
+    draw: (stats, pool, prices) => {
+      const next = shownOf(stats.timeline, pool, marks, prices);
       const drawn = barsOf(next);
       const steps = stepsOf(next);
       const frame = frameOf(next, drawn, steps);

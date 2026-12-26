@@ -13,6 +13,7 @@
  *
  * @module
  */
+import type { Log } from "../log/log.ts";
 import { logoProblem, type LogoLimits } from "./png.ts";
 
 /** What the getter is built from. */
@@ -25,8 +26,8 @@ export interface TokenMarkDeps {
   readonly text: string;
   /** What a logo must keep within. */
   readonly limits: LogoLimits;
-  /** Writes one line to the log. */
-  readonly log: (line: string) => void;
+  /** The log. */
+  readonly log: Log;
 }
 
 /**
@@ -56,14 +57,14 @@ export async function tokenMarkGetter(
   try {
     bytes = await deps.read();
   } catch (error) {
-    deps.log(
+    deps.log.warn(
       `[staking] the saved coin logo cannot be read (${String(error)}): ` +
         `amounts show ${deps.text}`,
     );
     return text;
   }
   if (bytes === null) {
-    deps.log(
+    deps.log.warn(
       `[staking] no coin logo is saved: amounts show ${deps.text}. ` +
         "npm run build fetches it.",
     );
@@ -71,7 +72,7 @@ export async function tokenMarkGetter(
   }
   const problem = logoProblem(bytes, deps.limits);
   if (problem !== null) {
-    deps.log(
+    deps.log.warn(
       `[staking] the saved coin logo is not used, as ${problem}: ` +
         `amounts show ${deps.text}`,
     );

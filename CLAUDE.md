@@ -19,10 +19,11 @@
 
 ## Purpose
 
-**Gofurs del Sol Staking** is a web front-end for the staking pool of the
-token Gofurs del Sol (GOFURS), on Solana mainnet. It is the project's one
-user-facing app. A person downloads it, runs it on their own computer, and
-opens its page in their own browser: it is never hosted for anyone else.
+**Gofurs del Sol Staking Fun** is a self-hosted web app for the staking
+pool of the token Gofurs del Sol (GOFURS), on Solana mainnet. It is the
+project's one user-facing app. A person downloads it, runs it on their own
+computer, and opens its page in their own browser: it is never hosted for
+anyone else.
 
 With it a person connects a browser wallet, sees the wallet's stakes,
 stakes for a lock-up they choose, claims rewards, and unstakes. A Stats
@@ -34,7 +35,7 @@ wallet signs each transaction. The app's server prepares the unsigned
 transaction, and sends the signed one.
 
 The npm package and the repository are named `gofurs-del-sol-staking-fun`.
-The app's name, on its page and in its log, is "Gofurs del Sol Staking".
+The app's name, on its page and in its log, is "Gofurs del Sol Staking Fun".
 
 Engineering and architecture rules:
 
@@ -77,10 +78,14 @@ devDependency, so it never runs through `npx`.
 - **The page:** one page of plain TypeScript, bundled by esbuild into one ES module, its shared parts in `lib/ui/`. Its HTML is assembled at build from `index.html` and the parts it names. The charts are Chart.js, with `chartjs-chart-matrix` for the heat maps and `chartjs-plugin-annotation` for the timelines' marks
 - **Prices and Sea Creature sizes:** `crypto-price-fetchers`. Nothing it offers is written again here. What it lacks is reported to the project's owner as an addition to that package
 - **Calendar files:** `ical-generator` for iCalendar, and `csv-stringify` for the Google Calendar and Outlook CSV files
-- **Settings:** JSON files in `config/defaults/`, one for each concern, each checked against a JSON Schema (draft 2020-12) by Ajv in strict mode
-- **rpc:** every call goes through the Rpc Decider in `lib/rpc/`. It fails over between the endpoints in `config/defaults/rpc.json` once 50% or more of an endpoint's requests fail within 5 minutes. It paces requests under each endpoint's limits, and it holds every request for a pause when all endpoints fail
+- **Settings:** JSON files in `config/defaults/`, one for each concern, each checked against a JSON Schema (draft 2020-12) by Ajv in strict mode. What a person sets in the app's own menu is kept apart from them, in `settings.json` in the app's data folder (`lib/config/saved-settings.ts`)
+- **rpc:** every call goes through the Rpc Decider in `lib/rpc/`. It fails over between the endpoints in `config/defaults/rpc.json` once 50% or more of an endpoint's requests fail within 5 minutes. It paces requests under each endpoint's limits, and it holds every request for a pause when all endpoints fail. The app runs two deciders: one for the live figures and the transactions, and one for the chain's past, whose providers a person can change in the app (`historyEndpoints` in `rpc.json`, `lib/rpc/history-providers.ts`)
+- **The icon and the browser:** `create-desktop-shortcuts` makes the icon on the desktop, `open` opens the page in the default browser, and `env-paths` names the folders each system keeps a program's data and logs in
+- **The check for a newer release:** GitHub's API, asked by the server only when the person opens _Check for Updates_, and `semver` to compare the versions (`lib/updates/`)
+- **Logs:** the project's own, `lib/log/`, with the levels, the colors and the error log of LP Ranger's
 - **Command lines:** `commander`
-- **Tests:** `node:test`, run by `tsx`, in a flat `tests/`
+- **Tests:** `node:test`, run by `tsx`, in a flat `tests/`. The gate measures how much of the code they run (`scripts/test-coverage/`)
+- **Install test:** LXD, on the development machine and on GitHub. It installs the app as the README says in new containers of stock Ubuntu (`scripts/test-install/`)
 - **Linters and formatters:** ESLint, stylelint, html-validate, markdownlint-cli2, knip, Prettier and secretlint, from npm. zizmor and actionlint, from Homebrew, check the GitHub Actions workflows
 - **Model checker:** Spin, with `gcc`, on the development machine only. The models are in `spec/`
 - **Themes:** one dark theme, from `app/staking/ui/styles.css` alone. See [Constraints to Maintain](#constraints-to-maintain)
@@ -93,18 +98,19 @@ devDependency, so it never runs through `npx`.
 Every value below is a setting. The files in `config/defaults/` are the
 source of truth, and where this table and a file differ, the file wins.
 
-| What                    | Value                                                     | File              |
-| ----------------------- | --------------------------------------------------------- | ----------------- |
-| Network                 | Solana Mainnet (`solana-mainnet`)                         | `chains.json`     |
-| Genesis hash            | `5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d`            | `chains.json`     |
-| Staking program         | `STAKEGztX7S1MUHxcQHieZhELCntb9Ys9BgUbeEtMu1`             | `staking.json`    |
-| Stake pool              | `3RW79ZnKub3CNHpnqtCBJVD3oxUU8gpstdXvhbq7QpqP`            | `staking.json`    |
-| Staked token (GOFURS)   | `4xnxNjLkeVoJEAUFjj5xTvkdTLGYHtrdyyXThGDFhwmr`            | `staking.json`    |
-| Staking token (sGOFURS) | `DgUqT2QwShdoxHCq46A4mfdiRQDZzTk353mrkLjCKXkS`            | `staking.json`    |
-| Block explorer          | Solscan                                                   | `explorers.json`  |
-| rpc endpoints           | Solana Foundation public rpc, then PublicNode             | `rpc.json`        |
-| The app's address       | `http://127.0.0.1:4747`, this computer only               | `server.json`     |
-| The coin's logo         | Fetched at build from the address in the file, never kept | `token-logo.json` |
+| What                          | Value                                                                                 | File              |
+| ----------------------------- | ------------------------------------------------------------------------------------- | ----------------- |
+| Network                       | Solana Mainnet (`solana-mainnet`)                                                     | `chains.json`     |
+| Genesis hash                  | `5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d`                                        | `chains.json`     |
+| Staking program               | `STAKEGztX7S1MUHxcQHieZhELCntb9Ys9BgUbeEtMu1`                                         | `staking.json`    |
+| Stake pool                    | `3RW79ZnKub3CNHpnqtCBJVD3oxUU8gpstdXvhbq7QpqP`                                        | `staking.json`    |
+| Staked token (GOFURS)         | `4xnxNjLkeVoJEAUFjj5xTvkdTLGYHtrdyyXThGDFhwmr`                                        | `staking.json`    |
+| Staking token (sGOFURS)       | `DgUqT2QwShdoxHCq46A4mfdiRQDZzTk353mrkLjCKXkS`                                        | `staking.json`    |
+| Block explorer                | Solscan                                                                               | `explorers.json`  |
+| rpc endpoints                 | Solana Foundation public rpc, then PublicNode, then Pocket Network                    | `rpc.json`        |
+| Providers of the chain's past | Solana Foundation public rpc, then Helius and Alchemy, each with the person's own key | `rpc.json`        |
+| The app's address             | `http://127.0.0.1:4747`, this computer only                                           | `server.json`     |
+| The coin's logo               | Fetched at build from the address in the file, never kept                             | `token-logo.json` |
 
 The app checks the network's genesis hash when it starts, and reads the
 pool's vaults, reward pools and lock-up range from the stake pool's own
@@ -120,8 +126,7 @@ How the pool works, in plain words, is in the User Manual
 
 ```text
 gofurs-del-sol-staking-fun/
-├── package.json                  # Dependencies and scripts; `bin`, `files` and `prepack` for the npm package
-├── .npmrc                        # npm runs every script with dash, which keeps npm's copy of a Ctrl+C from the program
+├── package.json                  # Dependencies and scripts; `bin`, `files`, `prepack` and `postinstall` for the npm package
 ├── tsconfig.json                 # Type-check only: tsc --strict, noEmit (npm run typecheck)
 ├── eslint.config.ts              # ESLint flat config (complexity 17, max-lines 500, the bans)
 ├── eslint-security.config.ts     # Security-focused ESLint pass, with its files-scoped exemptions
@@ -139,42 +144,49 @@ gofurs-del-sol-staking-fun/
 ├── CLAUDE.md                     # This file
 ├── LICENSE                       # Apache-2.0
 ├── app/staking/                  # The one app
-│   ├── server/                   # index.ts (entry point), cli.ts, routes.ts, app-files.ts
-│   ├── launcher/index.ts         # Entry point of the installed command; starts the server
+│   ├── server/                   # index.ts (entry point), cli.ts, settings.ts, starting.ts, routes.ts, settings-routes.ts, app-files.ts
+│   ├── launcher/index.ts         # Entry point of the installed command, and of the icon; starts the server
 │   ├── ui/                       # The page: index.html, user-manual.html, disclosure.html,
-│   │                             #   styles.css, favicon.svg, main.ts (entry point) and its modules
+│   │                             #   styles.css, the icon's files, main.ts (entry point) and its modules
 │   └── dist/                     # Built: main.js, index.html, launcher.js, token-logo.png (gitignored)
 ├── lib/                          # Everything reusable, one functionality per module
-│   ├── chain/                    # The chain client, building, sending and following a transaction, the tracker, the edge of a list read
+│   ├── chain/                    # The chain client, building, sending and following a transaction, the tracker, the list of an address's past
 │   ├── config/                   # Reading, merging and checking settings; one loader per concern
+│   ├── desktop-icon/             # The icon on the desktop: what it starts, its file on each system, whose it is
 │   ├── http/                     # The page handler, the guard, bodies, deadlines, responses, route paths
-│   ├── launcher/                 # What the installed command decides
-│   ├── log/                      # Log lines and their colors
-│   ├── prices/                   # USD prices and Sea Creature sizes, over crypto-price-fetchers
-│   ├── rpc/                      # The Rpc Decider: endpoints, pacing, failure rate, failover
+│   ├── launcher/                 # What the installed command decides, the one copy that runs, opening the page
+│   ├── log/                      # The log's levels, lines, colors, files, and the watch for a crash
+│   ├── prices/                   # USD prices, how often they are asked for, and Sea Creature sizes, over crypto-price-fetchers
+│   ├── rpc/                      # The Rpc Decider: endpoints, pacing, failure rate, failover; the providers of the chain's past
 │   ├── staking/                  # The pool: layouts, math, instructions, plans, views, history, the kept past, stats, calendar, the API's paths and schemas
-│   ├── storage/                  # The build's files, and the repository's files for the gate's checks
+│   ├── storage/                  # The app's folders and data files, the note of the copy that runs, the build's files, the repository's files for the gate's checks
 │   ├── token-logo/               # Fetching, checking and finding the coin's logo
-│   ├── ui/                       # The page's shared parts: api.ts, browser-store.ts, browser.ts, template.ts, dom.ts, latest.ts
-│   └── *.ts                      # base64, cached, error-message, format-amount, recent, shutdown, user-error
+│   ├── ui/                       # The page's shared parts: api.ts, browser-store.ts, browser.ts, dom.ts, latest.ts, page-log.ts, template.ts, uncaught.ts
+│   ├── updates/                  # Whether a newer release is out
+│   └── *.ts                      # app-name, base64, cached, error-message, format-amount, one-at-a-time, recent, settled-within, shutdown, user-error
 ├── scripts/                      # Tools an npm script runs, each with index.ts (entry point) and cli.ts
 │   ├── build-page/               # npm run build: the page's bundle and HTML, the logo, the installed command
 │   ├── build-pages-site/         # npm run build:pages: the GitHub Pages site, into _site/
+│   ├── desktop-icon/             # npm run desktop-icon, and the last step of an install: the icon
 │   ├── spec/                     # npm run spec: the Spin models and their mutants
-│   ├── unused-modules/           # npm run lint:unused-modules
+│   ├── test-install/             # npm run test-install: the README's install in new LXD containers
+│   ├── test-coverage/            # npm run test:coverage
 │   ├── folders-kept/             # npm run test:folders-kept
+│   ├── unused-modules/           # npm run lint:unused-modules
 │   ├── solana-key-scan/          # npm run audit:keys
 │   └── eslint-rules/             # This project's own ESLint rules
-├── spec/                         # The Promela models: cache, pages, rpc-failover, transaction
+├── spec/                         # The Promela models: cache, pages, rpc-failover, stored-history, transaction
 ├── config/
 │   ├── README.md                 # The layout, the merge rules, and every setting
 │   ├── defaults/                 # Shipped settings, one JSON file per concern
 │   └── overrides/                # This machine's overrides (gitignored but its README.md)
 ├── tests/                        # *.test.ts, flat; helpers/; fixtures/
 ├── types/                        # Declarations for dependencies that ship no types
-├── assets/images/                # The README's banner, the social preview, the contract document's image
+├── assets/images/                # The README's banner, the social preview
 ├── docs/                         # The reference documents, and docs/claude/ for the rules
-├── logs/                         # Gitignored: the last report of npm run spec
+├── app-data/                     # Gitignored: settings.json, what a person set in the app's menu
+├── logs/                         # Gitignored: the app's log and its error log, the last report of npm run spec
+├── coverage/                     # Gitignored: the last report of what the tests ran
 └── _site/                        # Gitignored: the GitHub Pages site, when built
 ```
 
@@ -191,13 +203,14 @@ do, not the internals of third-party tools it runs.
 - Every TypeScript file ≤ **500 non-comment lines**, blank lines not counted either: `tests/**/*.ts`, `lib/**/*.ts`, `scripts/**/*.ts` and `app/**/*.ts`. ESLint's `max-lines` enforces it
 - No function with cyclomatic complexity > **17** (ESLint's `complexity`)
 - **Type-check with `--strict`, always**, plus `noUncheckedIndexedAccess`: `npm run typecheck` runs `tsc` over every TypeScript file, in the gate. No `any`, written or implicit, and no `x!` non-null assertion: guard instead
-- **TypeScript, never plain JavaScript**, for everything this project writes: utilities, scripts, tests, the app, and tool configs. Run it with `tsx`, through an npm script. The one JavaScript file that ships, `app/staking/dist/launcher.js`, is built from `app/staking/launcher/index.ts` when the package is packed. The one shell script is `.githooks/pre-push`
+- **TypeScript, never plain JavaScript**, for everything this project writes: utilities, scripts, tests, the app, and tool configs. Run it with `tsx`, through an npm script. The one JavaScript file that ships, `app/staking/dist/launcher.js`, is built from `app/staking/launcher/index.ts` when the package is packed. The one shell script is `.githooks/pre-push`. Any other text for a shell is written by TypeScript, as the icon's program file on macOS is (`lib/desktop-icon/shortcut.ts`)
 - No `eslint-disable` for a main lint rule, and never `// prettier-ignore`. A security lint's exception is a files-scoped override in `eslint-security.config.ts` with its reason, listed in [CLAUDE-SECURITY.md](docs/claude/CLAUDE-SECURITY.md#per-line-exceptions)
 - Never exclude a project-authored file from any lint pass
 - **Never pin a dependency.** `package.json` names ranges, with no `overrides` entry. The rule is for the project's dependencies. It is not for how its workflows reference the GitHub Actions they run: each action is named by the exact commit of one of its releases, with the release in a comment beside it, since a tag can be moved. Two exceptions alone: the project does not build or work without the pin, and the pin says why; or a pin keeps `npm audit` free of a high or critical finding, and is removed once a release clears it
 - Never `npx`: run every tool through an `npm run` script or an explicit `node_modules/.bin/<tool>` path
 - Full TSDoc on every module and every export
-- All new code covered by tests. Never invoke a test runner directly: the tests run through `npm run check`
+- All new code covered by tests. The gate fails when they run under **80%** of the lines of `app/`, `lib/` and `scripts/`, and a run on this machine is to stay at 81% or above. Never invoke a test runner directly: the tests run through `npm run check`
+- `npm run test-install` passes on this machine before a push that changes what an install does: the README's commands, `files` or the install scripts in `package.json`, the build, the launcher, the icon, or the app's start
 - The gate, `npm run check`, must pass clean on this machine before any commit (see [CLAUDE-CI.md](docs/claude/CLAUDE-CI.md))
 - **Only a program's entry point runs anything when it is loaded.** The entry point is the file the program starts from: the app's `server/index.ts`, the installed command's `launcher/index.ts`, a `scripts/` tool's `index.ts`, or the page's `main.ts`. Every other module's top level only declares: imports, constants, functions, classes and exports. A constant is worked out at load only from literals, other constants and the language's built-ins. A value a module needs from `config/` is read by a function the entry point calls, as each `lib/config/` loader takes its reader. It is never copied into a constant at load. Code that breaks this rule changes only when the user asks, one case at a time
 - **Never implement backwards compatibility without the user's explicit approval, one approval for each case (1:1).** Backwards compatibility is code that reads, upgrades or accepts what an older version wrote: upgrading old records, reading a file from its old place, accepting an old format or a missing field. An approval covers its one case, never another. Without one, change the stored shape, and tell the user what older data would need
@@ -214,7 +227,7 @@ do, not the internals of third-party tools it runs.
 - Solana addresses are base58 in code and logs
 - All dollar amounts are in USD, and say so
 - Never hard-code an endpoint, chain fact or service address. It goes in `config/defaults/*.json`, one file per concern, with its JSON Schema listed in `lib/config/file-schemas.ts`, and code reads it through `lib/config/`. A key that starts with `_` is a comment. A value for one machine only, such as a private rpc URL, goes in a gitignored override
-- **Every rpc call goes through the Rpc Decider** (`lib/rpc/rpc-decider.ts`). Never build a kit rpc anywhere else: `no-restricted-imports` in `eslint.config.ts` fails the lint. The decider is also the one retry for every rpc call: no other code retries one. A caller may poll for the chain to change, and bounds a call with an abort signal, but a call the decider hands back failed is final. An endpoint appears in logs, errors and the page by its name, never its URL. The URL can carry an api key
+- **Every rpc call goes through the Rpc Decider** (`lib/rpc/rpc-decider.ts`). Never build a kit rpc anywhere else: `no-restricted-imports` in `eslint.config.ts` fails the lint. The decider is also the one retry for every rpc call: no other code retries one. A caller may poll for the chain to change, and bounds a call with an abort signal, but a call the decider hands back failed is final. An endpoint appears in logs, errors and the page by its name, never its URL. The URL can carry an api key. A key that a person enters in the app goes to that provider alone, and no answer of the server holds it
 - Final validation of what a person types never happens in the page. The server checks every request again, and the staking program is the only authority. A check in the page is a help to the person, never a control
 - Every transaction the app prepares sets its compute-unit limit and its compute-unit price explicitly, from a simulation and from recent fees, within the bounds in `config/defaults/transactions.json`
 - A transaction is tried out on the network before the wallet is asked to sign it, and followed until it lands, fails or expires. The page says which, each step of the way
@@ -222,10 +235,13 @@ do, not the internals of third-party tools it runs.
 ### The Server
 
 - **The server listens on this computer only**: `127.0.0.1`, never another address. It refuses a request whose `Host` does not name it, allows GET and POST only, and takes a change only from its own page (`Origin`, and the `x-gofurs: 1` header). Every page carries the strict Content Security Policy in `lib/http/respond.ts`
-- **The app writes no file while it runs.** Only the build writes, through `lib/storage/build-file.ts`. Never put runtime data in a configuration file: `config/` holds only what the project or the person who runs the app chooses. Data the app would keep goes in gitignored `app-data/`. `logs/` is only written, and `tmp/` holds nothing worth keeping. The one thing kept between runs is in the browser: see [The Page](#the-page)
+- **The app writes four files while it runs, and no other**: `settings.json`, what a person set in the app's menu; `running.json`, the note of the copy that runs; its log; and its error log. Each lets only the person's own account read it (`lib/storage/owner-only.ts`). An app installed from npm keeps them where the system keeps a program's data and logs, and a checkout in gitignored `app-data/` and `logs/` (`lib/storage/app-folders.ts`). `running.json` alone is in the account's data folder for a checkout too. Never put runtime data in a configuration file: `config/` holds only what the project or the person who runs the app chooses. Settings, data and logs never share a folder of a checkout. The app never reads its logs, and `tmp/` holds nothing worth keeping. The chain's past is kept in the browser: see [The Page](#the-page)
+- **One copy of the app runs at a time.** A start that finds a copy running, on any port, says so in its window and in the main log, and ends with exit code 0 (`lib/launcher/one-copy.ts`). The one exception is a copy that is given a `--data` folder and a port of its own
+- **The icon always opens the page.** The icon on the desktop starts the app with `--open`. The page then opens in the default browser, whether or not a copy ran already
+- **Nothing ends silently.** Every error, also one that nothing caught, is in the window, the log and the error log, with its stack. How to log is in [CLAUDE-BEST-PRACTICES.md § Logging](docs/claude/CLAUDE-BEST-PRACTICES.md#logging)
 - The server is the source of truth for every value the page shows
 - A failure a person can put right is a `UserError` or an `HttpError`, whose message is a sentence the page can show. Every error is handled, and each reaches the person as a gentle notice that says what happened and what to do
-- **Graceful shutdown on Ctrl+C.** The first Ctrl+C, or a SIGTERM, starts an orderly shutdown: take no new work, let the work in flight finish, release what is held, log each step, and exit. A second Ctrl+C quits at once. Use `lib/shutdown.ts`, and start the program as one process, `node --import tsx <file>` in its npm script, never through the `tsx` command. A command that runs to completion may keep Node's default only when an interrupted run leaves nothing that a rerun cannot redo; see [CLAUDE-BEST-PRACTICES.md § Graceful Shutdown](docs/claude/CLAUDE-BEST-PRACTICES.md#graceful-shutdown)
+- **Graceful shutdown on Ctrl+C.** The first Ctrl+C, a SIGTERM, or the closing of the app's window starts an orderly shutdown: take no new work, let the work in flight finish, release what is held, log each step, and exit. A second Ctrl+C quits at once. Use `lib/shutdown.ts`, and start the program as one process, `exec node --import tsx <file>` in its npm script, never through the `tsx` command. A command that runs to completion may keep Node's default only when an interrupted run leaves nothing that a rerun cannot redo; see [CLAUDE-BEST-PRACTICES.md § Graceful Shutdown](docs/claude/CLAUDE-BEST-PRACTICES.md#graceful-shutdown)
 - A command-line tool declares its command with `commander`, in a `cli.ts` whose `buildCommand` a test can call
 
 ### The Page
@@ -237,6 +253,7 @@ do, not the internals of third-party tools it runs.
   - Never a key, a setting, a price, or anything that is not public on the chain
   - Within the limits in `config/defaults/history.json`: a browser gives one site about five million characters
   - Written only once a read is over. A stored value of another shape counts as nothing kept, and no code upgrades one
+- **Page code logs through `lib/ui/page-log.ts` alone**, into the browser's console. `no-restricted-globals` in `eslint.config.ts` fails `console` anywhere else in page code. The page sends its log nowhere
 - **The browser's copy spares a read, and is never a source.** The server checks it each time the page hands it back, uses it only to show the past, and builds no transaction from it
 - **In Safari only, a notice opens at each page load before anything is stored**, and the page stores nothing until the person chooses Continue. Safari deletes what a site stored once seven days of use pass without a click, a tap or a key press on the site, and that choice is one. No other browser shows the notice. `isSafari` in `lib/ui/browser.ts` is the page's one question about a browser's name: everything else is found by testing for the feature
 - **Never read the rendered page to decide state.** State lives in the module that owns it, and the page is drawn from it
@@ -254,6 +271,7 @@ do, not the internals of third-party tools it runs.
 - A document describes the system as it is: no history, and no mention of what it used to be
 - Every user-facing Markdown document with more than one section opens with a `## Table of Contents`
 - American spelling, in every document, message and comment. "License" is spelled so everywhere
+- **The app's name is "Gofurs del Sol Staking Fun", always whole**, in the page, the log, the documents and the comments. Without its last word it reads like an official app of Gofurs, which this is not. `tests/docs-app-name.test.ts` holds every file to it
 - **The accuracy notice is written once.** The User Manual's "A best effort, not an audit" (`#accuracy`) says that the app's account of how staking works, and the figures it shows, are a best effort, have not been audited, and cannot be guaranteed. Every description of the mechanics or the dynamics of staking refers to it by a link, and never repeats it: the manual's Staking Mechanics and Fees and Costs, its Frequently Asked Questions, and each help topic that states a rule of staking. A new such description gets the link in the same change. The circle-i of the page's Stats section shows the notice itself, and still without a second copy: the manual marks the notice as the region `accuracy-notice`, the build copies it into the page, and a help topic marks the place for it with `data-notice`
 - **The fees, said one way everywhere:** the only fees are those of the blockchain and of the on-chain staking program, and this front-end charges none. The Frequently Asked Questions' group on fees opens with that entry
 - An X handle is written in backticks, never as a bare `@name`. The third-party staking site and the staking token's metadata host are never linked

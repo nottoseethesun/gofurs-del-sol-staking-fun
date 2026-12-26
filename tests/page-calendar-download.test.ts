@@ -1,19 +1,31 @@
 /**
- * Tests of what the page says once a calendar file of a wallet's
- * unlock dates is saved (`savedText` of
- * `app/staking/ui/calendar-download.ts`).
+ * Tests of the calendar files of a wallet's unlock dates
+ * (`app/staking/ui/calendar-download.ts`): how the page asks for one
+ * (`askForFile`), and what it says once one is saved (`savedText`).
  *
- * The sentence names the file and how many stakes it holds, and says
- * what to do with it. When the network's past did not give up the
- * transaction that made a stake, the sentence says how many entries
- * lack it.
+ * The page hands over what its browser kept of the past before it asks,
+ * and names the format and its own time zone. The sentence names the
+ * file and how many stakes it holds, and says what to do with it. When
+ * the network's past did not give up the transaction that made a stake,
+ * the sentence says how many entries lack it.
  *
  * @module
  */
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
-import { savedText } from "../app/staking/ui/calendar-download.ts";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import { askForFile, savedText } from "../app/staking/ui/calendar-download.ts";
 import type { CalendarFileView } from "../lib/staking/view-types.ts";
+import { ApiError, isAbort } from "../lib/ui/api.ts";
+import { dummyAddress } from "./helpers/addresses.ts";
+import { keptWallet, madeUpKeeping } from "./helpers/page-kept.ts";
+import { pageLogged } from "./helpers/page-log.ts";
+import {
+  pageAnswer,
+  pageAnswering,
+  pageServed,
+  pageSilent,
+  type PageServer,
+} from "./helpers/page-requests.ts";
 
 /** What the sentence ends with when an entry lacks its transaction. */
 const LACKING =
@@ -36,6 +48,101 @@ function fileOf(stakes: number, withoutTransaction = 0): CalendarFileView {
     withoutTransaction,
   };
 }
+
+describe("askForFile", () => {
+  /** The connected wallet of these tests. */
+  const WALLET = dummyAddress(2);
+
+  /** What the browser of these tests kept: that wallet's past. */
+  const STORED = { pool: null, wallets: [keptWallet(2, 4)] };
+
+  /** The zone this machine is in, as the page names it. */
+  const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  /**
+   * An app that takes what it is handed, and gives a file.
+   *
+   * @param handed - The status of its answer to the hand-over.
+   * @returns The app.
+   */
+  const giving =
+    (handed = 200): PageServer =>
+    ({ line }) =>
+      Promise.resolve(
+        line.startsWith("POST ")
+          ? pageAnswer({ history: null }, handed)
+          : pageAnswer(fileOf(3)),
+      );
+
+  beforeEach(() => {
+    pageLogged();
+  });
+
+  afterEach(() => {
+    mock.restoreAll();
+  });
+
+  test("hands over what the browser kept of the wallet's past, then asks for the file by wallet, format and zone", async () => {
+    const { keeper } = madeUpKeeping({ held: STORED });
+    const { signal } = new AbortController();
+    await pageServed(giving(), async (sent) => {
+      const ask = { wallet: WALLET, format: "google-csv" } as const;
+      assert.deepEqual(await askForFile(keeper, ask, signal), fileOf(3));
+      const zone = encodeURIComponent(ZONE);
+      assert.deepEqual(
+        sent.map(({ line, body }) => [line, body]),
+        [
+          ["POST /api/kept", { wallet: WALLET, walletPast: keptWallet(2, 4) }],
+          [
+            `GET /api/calendar?wallet=${WALLET}&format=google-csv&zone=${zone}`,
+            undefined,
+          ],
+        ],
+      );
+    });
+  });
+
+  test("asks for the file though the hand-over failed", async () => {
+    const { keeper } = madeUpKeeping({ held: STORED });
+    const { signal } = new AbortController();
+    await pageServed(giving(500), async (sent) => {
+      const ask = { wallet: WALLET, format: "ics" } as const;
+      assert.deepEqual(await askForFile(keeper, ask, signal), fileOf(3));
+      assert.equal(sent.length, 2);
+    });
+  });
+
+  test("a file the app could not make is a failure with the app's words", async () => {
+    const { keeper } = madeUpKeeping();
+    const { signal } = new AbortController();
+    const refusing = pageAnswering({ error: "Not just now." }, 503);
+    await pageServed(refusing, async () => {
+      await assert.rejects(
+        askForFile(keeper, { wallet: WALLET, format: "ics" }, signal),
+        (error: unknown) =>
+          error instanceof ApiError && error.message === "Not just now.",
+      );
+    });
+  });
+
+  test("a call the page has ended asks for nothing", async () => {
+    const { keeper } = madeUpKeeping({ held: STORED });
+    await pageServed(pageSilent(), async (sent) => {
+      await assert.rejects(
+        askForFile(
+          keeper,
+          { wallet: WALLET, format: "ics" },
+          AbortSignal.abort(),
+        ),
+        isAbort,
+      );
+      assert.equal(
+        sent.some(({ line }) => line.startsWith("GET ")),
+        false,
+      );
+    });
+  });
+});
 
 describe("savedText", () => {
   test("names the file and its stakes, and says what to do with it", () => {

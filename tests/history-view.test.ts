@@ -252,7 +252,7 @@ describe("historyViewOf", () => {
     assert.deepEqual(
       view.stakes.map((stake) => [stake.open, stake.endedAt, stake.paid]),
       [
-        [false, null, ["0", "0"]],
+        [false, null, null],
         [true, null, null],
       ],
     );
@@ -308,6 +308,15 @@ describe("historyViewOf", () => {
       [[false, null]],
     );
     assert.equal(view.complete, false);
+  });
+
+  test("what such a stake was paid is not known, since its unstake paid it too", () => {
+    const paid = pastStake(FIRST, MADE, { paid: [200_000n, 9n], claims: 2 });
+    const [stake] = historyViewOf(parts([], [paid])).stakes;
+    assert.equal(stake?.paid, null);
+    assert.equal(stake?.claims, null);
+    assert.deepEqual(stake?.claimable, ["0", "0"]);
+    assert.equal(stake?.depositSignature, `made at ${MADE}`);
   });
 
   test("a past that was not read whole makes the view incomplete", () => {

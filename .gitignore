@@ -21,13 +21,13 @@ config/*
 config/overrides/*
 !config/overrides/README.md
 
-# Runtime data the app writes and reads back, should it ever keep any
-# (docs/claude/CLAUDE-TESTING.md, "Protected files"). Today it keeps
-# none: the app writes no file.
+# Runtime data the app writes and reads back: what a person set in the
+# app's own menu, which can hold their key to an rpc service
+# (docs/claude/CLAUDE-TESTING.md, "Protected files").
 app-data/
 
-# Write-only output, never read back: the last run's report of the
-# concurrency checks (npm run spec).
+# Write-only output, never read back: the app's log and its error log,
+# and the last report of the concurrency checks (npm run spec).
 logs/
 *.log
 npm-debug.log*

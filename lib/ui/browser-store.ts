@@ -14,6 +14,7 @@
  *   browser may withhold its storage, refuse a write, or have no room
  *   left. A read then gives `null`, and a write says which of the
  *   three happened. The page works without its storage, only slower.
+ *   What the browser threw is in the page's log, tagged `[stored]`.
  * - **A browser may empty its storage by itself.** Some do so for a
  *   site that has not been clicked, tapped or typed in for some days.
  *   {@link askToPersist} asks the browser not to. The browser alone
@@ -25,6 +26,8 @@
  *
  * @module
  */
+import { reasonOf } from "../error-message.ts";
+import { pageLog } from "./page-log.ts";
 
 /** A browser's storage, as far as the page uses it. */
 export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -77,6 +80,16 @@ const FULL_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Logs what the browser's storage did not do, and why.
+ *
+ * @param what - What went wrong, such as `the browser refused a write`.
+ * @param error - What the browser threw.
+ */
+function logTrouble(what: string, error: unknown): void {
+  pageLog.warn(`[stored] ${what}: ${reasonOf(error)}`);
+}
+
+/**
  * The browser's local storage.
  *
  * @returns The storage; `null` where the browser withholds it, as it
@@ -85,7 +98,8 @@ const FULL_NAMES: ReadonlySet<string> = new Set([
 export function localStorageOrNull(): StorageLike | null {
   try {
     return window.localStorage;
-  } catch {
+  } catch (error) {
+    logTrouble("the browser withholds its storage from the page", error);
     return null;
   }
 }
@@ -134,7 +148,12 @@ export function browserStore(
       work(storage);
       return "kept";
     } catch (error) {
-      return isFull(error) ? "full" : "refused";
+      if (isFull(error)) {
+        logTrouble("the browser has no room left", error);
+        return "full";
+      }
+      logTrouble("the browser refused a change of its storage", error);
+      return "refused";
     }
   };
   return {
@@ -143,7 +162,11 @@ export function browserStore(
         const text = storage === null ? null : storage.getItem(key);
         const value: unknown = text === null ? null : JSON.parse(text);
         return value;
-      } catch {
+      } catch (error) {
+        logTrouble(
+          "what is stored cannot be read, and counts as nothing",
+          error,
+        );
         return null;
       }
     },
@@ -205,7 +228,8 @@ export async function askToPersist(
   }
   try {
     return await manager.persist();
-  } catch {
+  } catch (error) {
+    logTrouble("the browser could not be asked to keep what is stored", error);
     return null;
   }
 }

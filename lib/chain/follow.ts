@@ -24,6 +24,7 @@
  * @module
  */
 import { messageOf } from "../error-message.ts";
+import type { Log } from "../log/log.ts";
 import {
   failureOf,
   raisedBy,
@@ -114,8 +115,8 @@ export interface FollowDeps {
   readonly settings: FollowSettings;
   /** Explains a failure, given the failed instruction's program. */
   readonly explain: (failure: ChainFailure, program: string | null) => string;
-  /** Writes one line to the log. */
-  readonly log: (line: string) => void;
+  /** The log. */
+  readonly log: Log;
   /** The time and the waits. */
   readonly clock: FollowClock;
   /** Aborts when the app stops. */
@@ -139,6 +140,16 @@ interface Gone {
   since: bigint | null;
   /** How many reads at or after that slot found no trace of it. */
   misses: number;
+}
+
+/**
+ * Names a transaction in the log.
+ *
+ * @param tx - The transaction.
+ * @returns Its signature, marked as one.
+ */
+function named(tx: Followed): string {
+  return `signature= ${tx.signed.signature}`;
 }
 
 /**
@@ -167,7 +178,11 @@ function explained(
         : (tx.signed.programs[failure.instruction] ?? null));
     return deps.explain(failure, program);
   } catch (error) {
-    deps.log(`[tx] a failure could not be explained: ${messageOf(error)}`);
+    deps.log.error(
+      `[tx] a failure could not be explained, ${named(tx)}: ` +
+        messageOf(error),
+      error,
+    );
     return "The network refused the transaction.";
   }
 }
@@ -194,8 +209,11 @@ async function checkedBeforeSending(
     }
     run = await deps.chain.simulate(tx.signed.wire, "signed");
   } catch (error) {
-    deps.log(`[tx] the check before sending failed: ${messageOf(error)}`);
     if (!deps.stop.aborted) {
+      deps.log.warn(
+        `[tx] the check before sending failed, ${named(tx)}: ` +
+          messageOf(error),
+      );
       deps.settle({ state: "failed", problem: NOT_CHECKED, sent: false });
     }
     return null;
@@ -233,7 +251,10 @@ async function sentOnce(tx: Followed, deps: FollowDeps): Promise<boolean> {
     return true;
   } catch (error) {
     if (!deps.stop.aborted) {
-      deps.log(`[tx] a send failed, and is tried again: ${messageOf(error)}`);
+      deps.log.warn(
+        `[tx] a send failed, and is tried again, ${named(tx)}: ` +
+          messageOf(error),
+      );
       deps.progress({ step: "unreachable" });
     }
     return false;
@@ -296,7 +317,9 @@ async function observed(
     }
   } catch (error) {
     if (!deps.stop.aborted) {
-      deps.log(`[tx] a status read failed: ${messageOf(error)}`);
+      deps.log.warn(
+        `[tx] a status read failed, ${named(tx)}: ${messageOf(error)}`,
+      );
       deps.progress({ step: "unreachable" });
     }
     return null;
@@ -381,7 +404,11 @@ async function watchFinality(tx: Followed, deps: FollowDeps): Promise<void> {
         return;
       }
     } catch (error) {
-      deps.log(`[tx] a finality read failed: ${messageOf(error)}`);
+      if (!deps.stop.aborted) {
+        deps.log.warn(
+          `[tx] a finality read failed, ${named(tx)}: ${messageOf(error)}`,
+        );
+      }
     }
   }
 }
@@ -399,7 +426,11 @@ export async function follow(tx: Followed, deps: FollowDeps): Promise<void> {
   try {
     lastValid = await checkedBeforeSending(tx, deps);
   } catch (error) {
-    deps.log(`[tx] the check before sending failed: ${messageOf(error)}`);
+    deps.log.error(
+      `[tx] the check before sending hit an error, ${named(tx)}: ` +
+        messageOf(error),
+      error,
+    );
     if (!deps.stop.aborted) {
       deps.settle({ state: "failed", problem: NOT_CHECKED, sent: false });
     }
@@ -414,9 +445,10 @@ export async function follow(tx: Followed, deps: FollowDeps): Promise<void> {
       }
       return;
     } catch (error) {
-      deps.log(
-        `[tx] following ${tx.signed.signature} hit an error, and goes ` +
-          `on: ${messageOf(error)}`,
+      deps.log.error(
+        `[tx] following a transaction hit an error, and goes on, ` +
+          `${named(tx)}: ${messageOf(error)}`,
+        error,
       );
       await deps.clock.sleep(deps.settings.statusMs, deps.stop);
     }

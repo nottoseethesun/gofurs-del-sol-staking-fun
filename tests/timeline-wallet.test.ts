@@ -22,6 +22,7 @@ import { describe, test } from "node:test";
 import { drawnStakes } from "../app/staking/ui/stake-facts.ts";
 import {
   barsOf,
+  buttonsOf,
   frameOf,
   noteOf,
   placeOf,
@@ -37,6 +38,7 @@ import {
   gofurs,
   marksOf,
   poolOf,
+  pricesToday,
   sol,
   stakeOf,
 } from "./helpers/timeline-stakes.ts";
@@ -61,6 +63,9 @@ const JAN_4 = Date.UTC(2027, 0, 4, 12);
 
 /** The pool: it pays the staked token, and SOL. */
 const POOL = poolOf([gofurs(), sol()]);
+
+/** Today's prices. */
+const PRICES = pricesToday();
 
 /**
  * Stake 1: 2 tokens, unstaked after 40 days. It was paid 0.5 of the
@@ -93,6 +98,11 @@ const NOTE =
 /** What the note says of the pins, in a pool that pays SOL too. */
 const PIN_NOTE = "A pin at a bar's end is the SOL its stake earned.";
 
+/** The note's last sentence: which prices the values use. */
+const USD_NOTE =
+  "Values in US dollars use today's prices, for past, present and " +
+  "future days alike.";
+
 /**
  * Makes a stake as it is before the wallet's past transactions are
  * read: what it was paid is not known.
@@ -115,7 +125,7 @@ function shownFor(
   stakes: ReadonlyArray<StakeSpanView> = [PAST, UNLOCKED, LOCKED],
   pool: PoolView = POOL,
 ): Shown {
-  return shownOf({ pool, stakes, now: NOW }, marksOf(pool));
+  return shownOf({ pool, stakes, now: NOW, prices: PRICES }, marksOf(pool));
 }
 
 /**
@@ -130,36 +140,49 @@ function barsOfStake(shown: Shown, stake: number): Array<Bar> {
 }
 
 describe("noteOf", () => {
-  test("the note says what a bar is, and that no reward is projected", () => {
+  test("the note says what a bar is, that no reward is projected, and which prices the values use", () => {
     const pool = poolOf([gofurs()]);
-    assert.equal(noteOf(drawnStakes(pool, [UNLOCKED], NOW)), NOTE);
+    assert.equal(
+      noteOf(drawnStakes(pool, [UNLOCKED], NOW, PRICES)),
+      `${NOTE} ${USD_NOTE}`,
+    );
   });
 
   test("a pool that pays another token has a sentence on the pins", () => {
-    const drawn = drawnStakes(POOL, [PAST, UNLOCKED], NOW);
-    assert.equal(noteOf(drawn), `${NOTE} ${PIN_NOTE}`);
+    const drawn = drawnStakes(POOL, [PAST, UNLOCKED], NOW, PRICES);
+    assert.equal(noteOf(drawn), `${NOTE} ${PIN_NOTE} ${USD_NOTE}`);
   });
 
   test("while some stakes' past is not read, the note says what the chart shows of those", () => {
-    const drawn = drawnStakes(POOL, [PAST, unread(UNLOCKED)], NOW);
+    const drawn = drawnStakes(POOL, [PAST, unread(UNLOCKED)], NOW, PRICES);
     assert.equal(
       noteOf(drawn),
       `${NOTE} ${PIN_NOTE} What some of the stakes were paid is not read ` +
-        "yet: of those, the chart shows only what they may claim now.",
+        "yet: of those, the chart shows only what the open ones may " +
+        "claim now. " +
+        USD_NOTE,
     );
   });
 
   test("while no stake's past is read, the note says the chart shows only what may be claimed now", () => {
-    const drawn = drawnStakes(POOL, [unread(UNLOCKED), unread(LOCKED)], NOW);
+    const drawn = drawnStakes(
+      POOL,
+      [unread(UNLOCKED), unread(LOCKED)],
+      NOW,
+      PRICES,
+    );
     assert.equal(
       noteOf(drawn),
       `${NOTE} ${PIN_NOTE} What the stakes were paid is not read yet, so ` +
-        "the chart shows only what they may claim now.",
+        `the chart shows only what they may claim now. ${USD_NOTE}`,
     );
   });
 
   test("with no stakes the note says nothing of what is not read", () => {
-    assert.equal(noteOf(drawnStakes(POOL, [], NOW)), `${NOTE} ${PIN_NOTE}`);
+    assert.equal(
+      noteOf(drawnStakes(POOL, [], NOW, PRICES)),
+      `${NOTE} ${PIN_NOTE} ${USD_NOTE}`,
+    );
   });
 });
 
@@ -301,6 +324,15 @@ describe("barsOf, of a wallet", () => {
     assert.equal(shown.pieces.length, 5);
   });
 
+  test("an unstaked stake whose payments are not known has no top part and no pin", () => {
+    const shown = shownFor([{ ...unread(PAST), endedAt: null }]);
+    assert.deepEqual(
+      barsOf(shown).map((bar) => [bar.staked, bar.earned]),
+      [[2, 0]],
+    );
+    assert.deepEqual(shown.pins, []);
+  });
+
   test("what a stake may claim now is its top part while its past is not read", () => {
     const shown = shownFor([unread(UNLOCKED)]);
     assert.deepEqual(barsOf(shown), [
@@ -359,10 +391,43 @@ describe("frameOf, of a wallet", () => {
   });
 });
 
+describe("buttonsOf", () => {
+  test("each stake has a button with its name, in the stakes' order", () => {
+    assert.deepEqual(
+      buttonsOf(shownFor().drawn).map(({ name, ended }) => [name, ended]),
+      [
+        ["Stake 1, staked 2026-09-01", true],
+        ["Stake 2, staked 2026-10-01", false],
+        ["Stake 3, staked 2026-12-05", false],
+      ],
+    );
+    assert.deepEqual(buttonsOf(shownFor([]).drawn), []);
+  });
+
+  test("a stake that is unstaked between two draws changes its button", () => {
+    const since = { ...UNLOCKED, open: false, endedAt: NOW };
+    const [before] = buttonsOf(shownFor([UNLOCKED]).drawn);
+    const [after] = buttonsOf(shownFor([since]).drawn);
+    assert.equal(before?.key, after?.key);
+    assert.deepEqual([before?.ended, after?.ended], [false, true]);
+  });
+
+  test("a button stays as it is while only the stake's figures change", () => {
+    const since = { ...LOCKED, claimable: ["5", "2000000"] };
+    assert.deepEqual(
+      buttonsOf(shownFor([since]).drawn),
+      buttonsOf(shownFor([LOCKED]).drawn),
+    );
+  });
+});
+
 describe("placeOf", () => {
   test("a stake is found again by its receipt and the moment it was made", () => {
     assert.equal(placeOf(UNLOCKED, shownFor().drawn), 1);
-    assert.equal(placeOf(PAST, drawnStakes(POOL, [LOCKED, PAST], NOW)), 1);
+    assert.equal(
+      placeOf(PAST, drawnStakes(POOL, [LOCKED, PAST], NOW, PRICES)),
+      1,
+    );
   });
 
   test("a stake whose figures changed since is the same stake", () => {
@@ -377,7 +442,10 @@ describe("placeOf", () => {
   });
 
   test("a stake that is no longer among the stakes has no place", () => {
-    assert.equal(placeOf(PAST, drawnStakes(POOL, [UNLOCKED], NOW)), null);
+    assert.equal(
+      placeOf(PAST, drawnStakes(POOL, [UNLOCKED], NOW, PRICES)),
+      null,
+    );
   });
 
   test("no stake has no place", () => {

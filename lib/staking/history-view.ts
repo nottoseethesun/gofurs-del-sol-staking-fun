@@ -19,7 +19,9 @@
  *   read.
  * - **A past stake with no unstake and no receipt has ended**, at a
  *   time the app does not know: it is newer than the read of the past,
- *   or its unstake was not among the transactions read.
+ *   or its unstake was not among the transactions read. An unstake pays
+ *   the stake's last rewards, so what the stake was paid is not known
+ *   either.
  *
  * In either of the last two cases the view says it is not complete.
  *
@@ -100,6 +102,7 @@ function weighed(
 function endedSpan(stake: PastStake, parts: HistoryParts): StakeSpanView {
   const { lockupSeconds, weight, shares } = weighed(stake, parts.rule);
   const depositedAt = Number(stake.depositedAt) * MS;
+  const isTold = stake.endedAt !== null;
   return {
     nonce: stake.nonce,
     receipt: stake.receipt,
@@ -111,9 +114,9 @@ function endedSpan(stake: PastStake, parts: HistoryParts): StakeSpanView {
     endedAt: stake.endedAt === null ? null : Number(stake.endedAt) * MS,
     weight,
     shares,
-    paid: stake.paid.map((amount) => amount.toString()),
+    paid: isTold ? stake.paid.map((amount) => amount.toString()) : null,
     claimable: Array.from({ length: parts.rewards }, () => "0"),
-    claims: stake.claims,
+    claims: isTold ? stake.claims : null,
     depositSignature: stake.depositSignature,
     withdrawSignature: stake.withdrawSignature,
   };

@@ -15,9 +15,14 @@ import {
   classifyResponse,
   classifyThrown,
   retryAfterMs,
+  thrownText,
 } from "../lib/rpc/classify.ts";
+import { NOT_RPC } from "../lib/rpc/rpc-errors.ts";
 import { CLOCK_START } from "./helpers/fake-clock.ts";
 import { httpError } from "./helpers/rpc-fakes.ts";
+
+/** What a rate limit's verdict says. */
+const LIMITED = "HTTP 429, too many requests for now";
 
 /** A fixed clock. */
 const now = (): number => CLOCK_START;
@@ -139,12 +144,26 @@ describe("classifyResponse", () => {
     );
   });
 
-  test("a response that holds no JSON-RPC error is a result", () => {
+  test("a response that holds a result is one, whatever the result is", () => {
+    for (const result of [null, 0, "", false, [], { value: null }]) {
+      for (const response of [{ result }, { result, error: null }]) {
+        assert.deepEqual(
+          classifyResponse(response),
+          { kind: "ok" },
+          JSON.stringify(response),
+        );
+      }
+    }
+  });
+
+  test("a response with neither a result nor an error with a code is no rpc service's: a fault", () => {
     const responses: ReadonlyArray<unknown> = [
       null,
       "text",
       7,
       {},
+      [],
+      { message: "Service temporarily unavailable" },
       { error: null },
       { error: "text" },
       { error: { message: "an error with no code" } },
@@ -153,7 +172,7 @@ describe("classifyResponse", () => {
     for (const response of responses) {
       assert.deepEqual(
         classifyResponse(response),
-        { kind: "ok" },
+        { kind: "fault", reason: NOT_RPC },
         JSON.stringify(response),
       );
     }
@@ -180,10 +199,20 @@ describe("classifyThrown", () => {
         reason: `HTTP ${status}`,
       });
     }
-    for (const status of [401, 403, 404, 408, 410, 421]) {
+    for (const status of [401, 402, 403, 404, 405, 408, 410, 421]) {
+      const error = httpError(status);
+      assert.deepEqual(classifyThrown(error, false, now), {
+        kind: "fault",
+        reason: thrownText(error),
+      });
+    }
+  });
+
+  test("an answer that sends the app on to another address is a fault", () => {
+    for (const status of [301, 302, 303, 307, 308]) {
       assert.deepEqual(classifyThrown(httpError(status), false, now), {
         kind: "fault",
-        reason: `HTTP ${status}`,
+        reason: `HTTP ${status}, it sends the app on to another address`,
       });
     }
   });
@@ -199,11 +228,11 @@ describe("classifyThrown", () => {
   test("HTTP 429 is a rate limit, carrying Retry-After", () => {
     assert.deepEqual(
       classifyThrown(httpError(429, { "Retry-After": "5" }), false, now),
-      { kind: "rate-limited", reason: "HTTP 429", retryAfterMs: 5_000 },
+      { kind: "rate-limited", reason: LIMITED, retryAfterMs: 5_000 },
     );
     assert.deepEqual(classifyThrown(httpError(429), false, now), {
       kind: "rate-limited",
-      reason: "HTTP 429",
+      reason: LIMITED,
       retryAfterMs: null,
     });
   });
@@ -212,7 +241,7 @@ describe("classifyThrown", () => {
     const at = new Date(CLOCK_START + 9_000).toUTCString();
     assert.deepEqual(
       classifyThrown(httpError(429, { "retry-after": at }), false, now),
-      { kind: "rate-limited", reason: "HTTP 429", retryAfterMs: 9_000 },
+      { kind: "rate-limited", reason: LIMITED, retryAfterMs: 9_000 },
     );
   });
 
@@ -231,10 +260,13 @@ describe("classifyThrown", () => {
       kind: "fault",
       reason: "socket hang up",
     });
-    const odd = new Error("fetch failed", { cause: "no error at all" });
+  });
+
+  test("a cause that is no error is named as text", () => {
+    const odd = new Error("fetch failed", { cause: "the line dropped" });
     assert.deepEqual(classifyThrown(odd, false, now), {
       kind: "fault",
-      reason: "fetch failed",
+      reason: "fetch failed: the line dropped",
     });
   });
 
@@ -245,7 +277,7 @@ describe("classifyThrown", () => {
     );
     assert.deepEqual(classifyThrown(timeout, false, now), {
       kind: "fault",
-      reason: "The operation timed out.",
+      reason: "it did not answer in time",
     });
   });
 
@@ -261,6 +293,45 @@ describe("classifyThrown", () => {
       kind: "fault",
       reason: "the line dropped",
     });
+  });
+});
+
+describe("thrownText", () => {
+  test("says what an HTTP status means for someone who typed an address or a key", () => {
+    const refused = "the key or the address was not accepted";
+    const nothing = "no rpc service answers at that address";
+    for (const [status, words] of [
+      [401, refused],
+      [402, "the provider asks for a payment"],
+      [403, refused],
+      [404, nothing],
+      [405, nothing],
+      [429, "too many requests for now"],
+    ] as const) {
+      assert.equal(thrownText(httpError(status)), `HTTP ${status}, ${words}`);
+    }
+    assert.equal(thrownText(httpError(503)), "HTTP 503");
+  });
+
+  test("says that an answer did not come in time, in place of the browser's words for it", () => {
+    const timeout = new DOMException(
+      "The operation timed out.",
+      "TimeoutError",
+    );
+    assert.equal(thrownText(timeout), "it did not answer in time");
+    const other = new DOMException("The operation was aborted.", "AbortError");
+    assert.equal(thrownText(other), "The operation was aborted.");
+  });
+
+  test("names the cause, which says why, and anything else as text", () => {
+    const failed = new TypeError("fetch failed", {
+      cause: new Error("getaddrinfo ENOTFOUND rpc.example"),
+    });
+    assert.equal(
+      thrownText(failed),
+      "fetch failed: getaddrinfo ENOTFOUND rpc.example",
+    );
+    assert.equal(thrownText("the line dropped"), "the line dropped");
   });
 });
 

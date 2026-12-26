@@ -88,6 +88,14 @@ describe("the file an npm script runs", () => {
       ],
     );
   });
+
+  test("is named too where the shell hands the command its own process", () => {
+    assert.deepEqual(
+      scriptRuns("exec node --import tsx app/a/server/index.ts"),
+      [{ runner: "node", file: "app/a/server/index.ts" }],
+    );
+    assert.deepEqual(scriptRuns("executor app/a/server/index.ts"), []);
+  });
 });
 
 describe("the entry points", () => {

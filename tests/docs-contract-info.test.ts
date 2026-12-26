@@ -2,28 +2,33 @@
  * Tests of the document on the blockchain contracts
  * (`docs/blockchain-contract-info.md`): how long it is, that it names
  * the staking program, the stake pool and the token's mint by the
- * addresses the shipped settings hold, that it says how far to rely
- * on it, and that its image and its table of contents are there.
+ * addresses the shipped settings hold, and the pool's vaults by those
+ * the pool's own account names, that it says how far to rely on it,
+ * and that its table of contents is there.
  *
- * The addresses are read from `config/defaults/staking.json`, never
- * typed here. Nothing is written.
+ * The addresses are read from `config/defaults/staking.json` and from
+ * the pool as the chain held it, never typed here. Nothing is written.
  *
  * @module
  */
 import assert from "node:assert/strict";
-import { posix } from "node:path";
 import { describe, test } from "node:test";
 import { loadStakingSettings } from "../lib/config/staking-settings.ts";
+import { decodeStakePool, usedRewardPools } from "../lib/staking/layouts.ts";
 import { shipped } from "./helpers/config.ts";
-import { docsPathKind, docsText } from "./helpers/docs-files.ts";
+import { docsText } from "./helpers/docs-files.ts";
 import {
   CONTENTS_HEADING,
   docsContents,
   docsHeadings,
-  docsLinks,
   docsRows,
   docsWordCount,
 } from "./helpers/docs-markdown.ts";
+import {
+  POOL_LABELS,
+  poolAccount,
+  poolFixture,
+} from "./helpers/pool-fixture.ts";
 
 /** The document. */
 const DOCUMENT = "docs/blockchain-contract-info.md";
@@ -80,6 +85,20 @@ describe("the document on the blockchain contracts", () => {
     assert.deepEqual(addressesOf(docsText(DOCUMENT), `${symbol} mint`), [mint]);
   });
 
+  test("names the pool's vaults by the addresses in the pool's own account", () => {
+    const pool = decodeStakePool(
+      poolAccount(poolFixture(), POOL_LABELS.pool).data,
+    );
+    const text = docsText(DOCUMENT);
+    assert.deepEqual(addressesOf(text, "Stake vault"), [pool.vault]);
+    assert.deepEqual(
+      ["GOFURS reward vault", "SOL reward vault"].flatMap((label) =>
+        addressesOf(text, label),
+      ),
+      usedRewardPools(pool).map(({ place }) => place.rewardVault),
+    );
+  });
+
   test("says in its opening that it is not audited and may be wrong", () => {
     const text = docsText(DOCUMENT);
     const first = docsHeadings(text).find((one) => one.level === 2);
@@ -90,19 +109,6 @@ describe("the document on the blockchain contracts", () => {
       .join(" ");
     assert.match(opening, /\bnot\s+been\s+audited\b/);
     assert.match(opening, /\baccuracy\s+cannot\s+be\s+guaranteed\b/);
-  });
-
-  test("has an image, and each image's file is in the repository", () => {
-    const images = docsLinks(docsText(DOCUMENT)).filter(
-      (link) => link.image && !/^[a-z][a-z0-9+.-]*:/i.test(link.target),
-    );
-    assert.ok(images.length > 0, "the document has no image of its own");
-    for (const image of images) {
-      const file = posix.normalize(
-        posix.join(posix.dirname(DOCUMENT), image.target),
-      );
-      assert.equal(docsPathKind(file), "file", `${image.target} is missing`);
-    }
   });
 
   test("has a table of contents that lists every section", () => {

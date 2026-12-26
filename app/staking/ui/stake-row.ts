@@ -123,6 +123,22 @@ export function unstakeBlock(facts: RowFacts): string | null {
   return null;
 }
 
+/** What a row says of a stake that can be unstaked before its time. */
+const EARLY =
+  "The pool's authority allows early withdrawals now, so this stake can " +
+  "be unstaked before its lock-up ends.";
+
+/**
+ * What a row says of unstaking its stake.
+ *
+ * @param facts - The stake, the pool and the wallet.
+ * @returns Why it cannot be unstaked now, or that it can be though its
+ *   lock-up runs; `null` when there is nothing to say.
+ */
+export function unstakeNote(facts: RowFacts): string | null {
+  return unstakeBlock(facts) ?? (facts.stake.unlocked ? null : EARLY);
+}
+
 /**
  * How much of a stake's lock-up has passed.
  *
@@ -209,13 +225,12 @@ export function createStakeRow(
           daysText(stake.lockupSeconds);
       at("claim-what").textContent = ` of stake ${number}`;
       at("unstake-what").textContent = ` stake ${number}`;
-      const blocked = unstakeBlock(facts);
       const rewards = hasRewards(stake);
       claim.disabled = facts.held !== null || !rewards;
-      unstake.disabled = facts.held !== null || blocked !== null;
+      unstake.disabled = facts.held !== null || unstakeBlock(facts) !== null;
       note.textContent =
         facts.held ??
-        [rewards ? null : "It has no reward to claim yet.", blocked]
+        [rewards ? null : "It has no reward to claim yet.", unstakeNote(facts)]
           .filter((line) => line !== null)
           .join(" ");
     },

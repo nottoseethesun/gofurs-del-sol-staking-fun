@@ -6,6 +6,12 @@
     "takes another. Every other account is read from the pool itself.",
     "`tokens` names each mint for display. `wrappedSolMint` is the mint",
     "whose rewards can be unwrapped to SOL.",
+    "`firstTransactions` are the pool's first two transactions, oldest",
+    "first. A provider of the chain's past must list the first one below",
+    "the second, with its time, and hold it with what it did. So the app",
+    "never takes the past from a provider that keeps only its last days.",
+    "And the app has read the pool's whole past once it is listed back to",
+    "the first one, and not before.",
     "`burnAddresses` are owners whose holdings of the token count as",
     "burned, and are taken out of the supply.",
     "`receiptSlots` is how many stake slots are looked up for a wallet.",
@@ -18,6 +24,10 @@
   "stakePool": "3RW79ZnKub3CNHpnqtCBJVD3oxUU8gpstdXvhbq7QpqP",
   "mint": "4xnxNjLkeVoJEAUFjj5xTvkdTLGYHtrdyyXThGDFhwmr",
   "wrappedSolMint": "So11111111111111111111111111111111111111112",
+  "firstTransactions": [
+    "5m5bsgWX5arnwnHYXN9L3nmtXeNK5ZbUL6FL94s9BFcqabJ1kcgMuAUF7bzcQaHbqkbfk5A4tRLoviCtCD4nck6p",
+    "3hJMfHHspge8E3U3bSrGsCS1izjzbhwJy2GGE2RZyUqa7tW1Zch6wa4yjis7oTnXdb2889ZWUpionC4qLNrmxcLS"
+  ],
   "buy": {
     "label": "Buy Gofurs del Sol",
     "url": "https://raydium.io/swap/?inputMint=sol&outputMint={address}"

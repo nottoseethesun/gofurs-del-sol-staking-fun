@@ -4,13 +4,21 @@
  *
  * Every response forbids framing and content sniffing, and is never
  * cached. An error made for the user, a {@link UserError}, is answered
- * with its message and status. Any other error is a bug. It is logged
- * with its stack, and answered with a 500. The 500 says nothing more.
- * So no internal detail reaches a page.
+ * with its message and status, and the log has the same sentence. Any
+ * other error is a bug. It is logged with its stack, and answered with
+ * a 500, which says where to look and nothing more. So no internal
+ * detail reaches a page.
  *
  * @module
  */
+import { messageOf } from "../error-message.ts";
+import type { Log } from "../log/log.ts";
 import { UserError } from "../user-error.ts";
+
+/** What a page says of an error that the app was not built for. */
+export const UNEXPECTED =
+  "Something went wrong in the app. Its error log says what: the User " +
+  "Manual, under Troubleshooting, says where that is.";
 
 /**
  * The Content Security Policy for a page. It admits scripts, styles,
@@ -92,24 +100,19 @@ export function json(
 
 /**
  * Turns an error into a response. The response is the error's own
- * message for the user, or a generic 500.
+ * message for the user, or a generic 500. The log has either.
  *
  * @param error - What a handler threw.
- * @param log - Where server-side details go.
+ * @param asked - What was asked for, such as `GET /api/overview`.
+ * @param log - Where the details go.
  * @returns The response.
  */
-export function failure(error: unknown, log: (line: string) => void): Response {
+export function failure(error: unknown, asked: string, log: Log): Response {
   if (error instanceof UserError) {
-    if (error.status >= 500) {
-      log(`[http] ${error.message}`);
-    }
+    log.warn(`[http] ${asked}: answered ${error.status}: ${error.message}`);
     const headers = error instanceof HttpError ? error.headers : {};
     return json(error.status, { error: error.message }, headers);
   }
-  const detail =
-    error instanceof Error ? (error.stack ?? error.message) : String(error);
-  log(`[http] internal error: ${detail}`);
-  return json(500, {
-    error: "Something went wrong; the server log has details.",
-  });
+  log.error(`[http] ${asked}: an internal error: ${messageOf(error)}`, error);
+  return json(500, { error: UNEXPECTED });
 }

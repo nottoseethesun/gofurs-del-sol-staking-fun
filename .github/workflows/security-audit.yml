@@ -1,4 +1,4 @@
-# Security audit for Gofurs del Sol Staking.
+# Security audit for Gofurs del Sol Staking Fun.
 #
 # Four jobs, one npm script each: the dependency audit, the security
 # lint, the secret scan, and the scan for committed Solana keypairs and

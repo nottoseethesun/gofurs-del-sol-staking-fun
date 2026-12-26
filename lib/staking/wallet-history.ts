@@ -21,8 +21,9 @@
  *   that holds an open stake. It stops after a run of numbers that
  *   were never used (`history.json`).
  * - A past transaction never changes, so each is read once and kept
- *   ({@link createTransactionKeeper}). The lists are read again each
- *   time: they say what is new.
+ *   ({@link createTransactionKeeper}). Only one read before the
+ *   endpoint knew its time is read again. The lists are read again
+ *   each time: they say what is new.
  * - **What is final is told once.** A read gives back, for each stake
  *   number, the stakes its final transactions tell, with its place in
  *   the number's list (`lib/chain/edge.ts`). The next read is handed
@@ -34,27 +35,24 @@
  *   was cut short, a transaction could not be read, or a call was
  *   found with no deposit before it, the number keeps what it had, and
  *   the next read tries the step again.
- * - The transactions are read one at a time. An rpc endpoint takes
- *   few such reads a second, and they wait in the same lane as the
- *   sending of a transaction (`lib/rpc/request-queue.ts`). With one
- *   read waiting at most, a send is never held up behind a wallet's
- *   whole past.
+ * - The transactions are read one at a time. A provider of the past
+ *   takes few such reads a second, and they wait in one lane
+ *   (`lib/rpc/request-queue.ts`). With one read waiting at most, the
+ *   pool's past, or another wallet's, is never held up behind the
+ *   whole past of this one.
  *
  * A read is whole, or it says it is not. `complete` is false when a
  * list was longer than the pages allowed, when there were more
  * transactions than one read takes, when the endpoint had no record of
- * a listed transaction, or when a claim or a withdrawal was found with
- * no deposit before it.
+ * a listed transaction or of what it did, or when a claim or a
+ * withdrawal was found with no deposit before it.
  *
  * @module
  */
 import type { Address } from "@solana/kit";
-import {
-  SIGNATURES_PER_READ,
-  type ChainClient,
-  type SignatureInfo,
-} from "../chain/chain-client.ts";
-import { edgeAfter, isBelow, isTaken, type Edge } from "../chain/edge.ts";
+import type { ChainClient, SignatureInfo } from "../chain/chain-client.ts";
+import { edgeAfter, type Edge } from "../chain/edge.ts";
+import { listNewer } from "../chain/past-list.ts";
 import type {
   PastTransaction,
   PastTransfer,
@@ -148,7 +146,10 @@ export interface PastAsk {
 
 /** Keeps past transactions, so that each is read once. */
 export interface TransactionKeeper {
-  /** A past transaction; `null` when the endpoint has no record of it. */
+  /**
+   * A past transaction; `null` when the endpoint has no record of it,
+   * or none of what it did.
+   */
   readonly get: (
     signature: string,
     signal?: AbortSignal,
@@ -192,7 +193,10 @@ export interface WalletPastDeps {
 }
 
 /**
- * Keeps past transactions in memory, the most recently used last.
+ * Keeps past transactions in memory, the most recently used last. One
+ * that came without its time is not kept: an endpoint can know a new
+ * transaction some seconds before it knows its time, and the next read
+ * may give it.
  *
  * @param chain - Reads a past transaction.
  * @param kept - How many transactions are kept.
@@ -212,7 +216,7 @@ export function createTransactionKeeper(
         return found;
       }
       const read = await chain.transaction(signature, signal);
-      if (read !== null) {
+      if (read !== null && read.blockTime !== null) {
         held.set(signature, read);
         const [oldest] = held.keys();
         if (held.size > kept && oldest !== undefined) {
@@ -331,52 +335,6 @@ export function followStakeNumber(
   return { stakes, whole };
 }
 
-/**
- * Lists the transactions that named an address, back to an edge.
- *
- * @param deps - The chain client, and the most pages.
- * @param address - The address.
- * @param edge - How far the list was taken before; `null` for the
- *   whole list.
- * @param signal - Ends the read early.
- * @returns The transactions the edge does not cover, newest first,
- *   and whether the list reached the edge, or the address's first.
- */
-async function listNewer(
-  deps: Pick<WalletPastDeps, "chain" | "maxPages">,
-  address: Address,
-  edge: Edge | null,
-  signal: AbortSignal | undefined,
-): Promise<{
-  readonly entries: ReadonlyArray<SignatureInfo>;
-  readonly whole: boolean;
-}> {
-  /*- By signature, so that a transaction two pages both hold is
-      taken once. */
-  const listed = new Map<string, SignatureInfo>();
-  let before: string | null = null;
-  let whole = false;
-  for (let page = 0; page < deps.maxPages && !whole; page += 1) {
-    const entries = await deps.chain.signatures(
-      address,
-      { before, until: edge?.signatures[0] ?? null },
-      signal,
-    );
-    for (const entry of entries) {
-      if (!isTaken(edge, entry) && !listed.has(entry.signature)) {
-        listed.set(entry.signature, entry);
-      }
-    }
-    /*- An endpoint that does not know the edge's transaction lists
-        on. A transaction below the edge ends the list too. */
-    whole =
-      entries.length < SIGNATURES_PER_READ ||
-      entries.some((entry) => isBelow(edge, entry));
-    before = entries.at(-1)?.signature ?? null;
-  }
-  return { entries: [...listed.values()], whole };
-}
-
 /** The newest final slot, when a read is told of none: below every slot. */
 const NOTHING_FINAL = -1n;
 
@@ -468,7 +426,13 @@ async function readNumber(
   const kept = ask.kept?.[nonce] ?? null;
   const before = kept === null ? null : kept.edge;
   const finalSlot = ask.finalSlot ?? NOTHING_FINAL;
-  const list = await listNewer(deps, receipt, before, ask.signal);
+  const list = await listNewer(deps.chain, {
+    address: receipt,
+    edge: before,
+    first: null,
+    maxPages: deps.maxPages,
+    ...(ask.signal === undefined ? {} : { signal: ask.signal }),
+  });
   const read = await readLanded(deps, ask, nonce, list.entries, taken);
   /*- The final transactions first: what they tell can be kept. The
       newer ones are followed on from there, for this answer only. */

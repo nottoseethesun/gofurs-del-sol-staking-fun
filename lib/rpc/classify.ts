@@ -10,8 +10,11 @@
  * failure back as an answer fails an action another try would serve.
  *
  * - **fault**: the endpoint failed. The failure may be no connection,
- *   TLS, or a timeout. It may be an HTTP 5xx, 401, 403, 404, 408, 410
- *   or 421. It may be a body that is not JSON. It may be a JSON-RPC
+ *   TLS, or a timeout. It may be an HTTP 5xx, 401, 402, 403, 404, 405,
+ *   408, 410 or 421, or a 3xx, which sends the app on to another
+ *   address. It may be a body that is not JSON, or one that holds
+ *   neither a result nor an error with a code, as a gateway sends one
+ *   that has no node behind it. It may be a JSON-RPC
  *   answer that blames the node. One such answer is -32005 node
  *   unhealthy. Another is -32016 minimum context slot not reached (the
  *   node is behind). Others are -32019 long-term storage unreachable,
@@ -48,6 +51,8 @@ import {
   SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR,
   isSolanaError,
 } from "@solana/kit";
+import { reasonOf } from "../error-message.ts";
+import { NOT_RPC } from "./rpc-errors.ts";
 
 /** What one attempt says about its endpoint. */
 export type Verdict =
@@ -83,19 +88,56 @@ const RATE_LIMIT_CODE = -32429;
 
 /** HTTP statuses, other than 5xx, that are the endpoint's fault. */
 const FAULT_STATUSES: ReadonlySet<number> = new Set([
-  401, 403, 404, 408, 410, 421,
+  401, 402, 403, 404, 405, 408, 410, 421,
 ]);
 
 /** A message that says the caller is too fast. */
 const RATE_LIMIT_MESSAGE = /rate.?limit|too many requests/i;
 
+/** What an HTTP status says of an address, for a person who typed it. */
+const STATUS_WORDS: ReadonlyMap<number, string> = new Map([
+  [401, "the key or the address was not accepted"],
+  [402, "the provider asks for a payment"],
+  [403, "the key or the address was not accepted"],
+  [404, "no rpc service answers at that address"],
+  [405, "no rpc service answers at that address"],
+  [429, "too many requests for now"],
+]);
+
+/**
+ * Tells whether an HTTP status sends the app on to another address.
+ * That one could be anyone's, and need not be https, so no attempt
+ * follows it (`endpoint-transport.ts`).
+ *
+ * @param status - The status.
+ * @returns Whether it does.
+ */
+function isRedirect(status: number): boolean {
+  return status >= 300 && status < 400;
+}
+
+/**
+ * Tells whether a response holds a result.
+ *
+ * @param response - What the transport returned.
+ * @returns Whether it does. A result can be `null`.
+ */
+export function holdsResult(
+  response: unknown,
+): response is { readonly result: unknown } {
+  return (
+    typeof response === "object" && response !== null && "result" in response
+  );
+}
+
 /**
  * Reads a JSON-RPC error out of a response envelope.
  *
  * @param response - What the transport returned.
- * @returns The error's code and message, or `null` for a result.
+ * @returns The error's code and message; `null` when the response holds
+ *   no error with a code.
  */
-function rpcErrorOf(
+export function rpcErrorOf(
   response: unknown,
 ): { readonly code: number; readonly message: string } | null {
   if (typeof response !== "object" || response === null) {
@@ -127,7 +169,9 @@ function rpcErrorOf(
 export function classifyResponse(response: unknown): Verdict {
   const error = rpcErrorOf(response);
   if (error === null) {
-    return { kind: "ok" };
+    return holdsResult(response)
+      ? { kind: "ok" }
+      : { kind: "fault", reason: NOT_RPC };
   }
   const fault = FAULT_CODES.get(error.code);
   if (fault !== undefined) {
@@ -176,17 +220,27 @@ export function retryAfterMs(
 }
 
 /**
- * Describes an error thrown by `fetch`, with its cause: undici says
- * only "fetch failed". The cause says why.
+ * Describes what an attempt threw, in words a person can use. An HTTP
+ * status is said with what it means. Anything else is said with its
+ * cause: undici says only "fetch failed", and the cause says why.
  *
- * @param error - The error.
- * @returns Its message, then its cause's.
+ * @param error - What the attempt threw.
+ * @returns The words, with no full stop.
  */
-function describe(error: Error): string {
-  const { cause } = error;
-  return cause instanceof Error
-    ? `${error.message}: ${cause.message}`
-    : error.message;
+export function thrownText(error: unknown): string {
+  if (isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR)) {
+    const { statusCode } = error.context;
+    const words = isRedirect(statusCode)
+      ? "it sends the app on to another address"
+      : STATUS_WORDS.get(statusCode);
+    return words === undefined
+      ? `HTTP ${statusCode}`
+      : `HTTP ${statusCode}, ${words}`;
+  }
+  if (error instanceof DOMException && error.name === "TimeoutError") {
+    return "it did not answer in time";
+  }
+  return reasonOf(error);
 }
 
 /**
@@ -211,17 +265,18 @@ export function classifyThrown(
     if (statusCode === 429) {
       return {
         kind: "rate-limited",
-        reason: "HTTP 429",
+        reason: thrownText(error),
         retryAfterMs: retryAfterMs(headers.get("retry-after"), now),
       };
     }
-    if (statusCode >= 500 || FAULT_STATUSES.has(statusCode)) {
-      return { kind: "fault", reason: `HTTP ${statusCode}` };
+    if (
+      statusCode >= 500 ||
+      isRedirect(statusCode) ||
+      FAULT_STATUSES.has(statusCode)
+    ) {
+      return { kind: "fault", reason: thrownText(error) };
     }
     return { kind: "answer" };
   }
-  if (error instanceof Error) {
-    return { kind: "fault", reason: describe(error) };
-  }
-  return { kind: "fault", reason: String(error) };
+  return { kind: "fault", reason: thrownText(error) };
 }

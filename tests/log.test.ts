@@ -1,24 +1,27 @@
 /**
- * Tests for the log modules in `lib/log/`: terminal colors
- * (`ansi.ts`), the named colors of each log category (`colors.ts`),
- * and log lines after their time, in their category's colors, cleaned
- * of terminal commands (`log-line.ts`).
+ * Tests for the look of a log line: the terminal's colors
+ * (`lib/log/ansi.ts`), the colors of each category, which are LP
+ * Ranger's (`lib/log/colors.ts`), and a line after its time, marked for
+ * trouble and cleaned of terminal commands (`lib/log/log-line.ts`).
  *
- * `writeLine` and `relayLine` write straight to standard output. So
- * they run in a process of their own, and the test reads what that
- * process wrote. Nothing is written to the project's `logs/` folder.
+ * `writeLine` writes straight to standard output. So it runs in a
+ * process of its own, and the test reads what that process wrote. No
+ * test writes to a log of the person's.
  *
  * @module
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { RESET, backgroundOf, styleOf } from "../lib/log/ansi.ts";
+import { RESET, styleOf } from "../lib/log/ansi.ts";
 import {
   CATEGORY_COLORS,
   categoryOf,
   cleanLine,
+  formatEntry,
   formatLine,
+  plainEntry,
 } from "../lib/log/log-line.ts";
+import type { LogEntry } from "../lib/log/log.ts";
 import { runScript, withoutTimes } from "./helpers/base-run-script.ts";
 
 /** A fixed time, for timestamped lines. */
@@ -27,79 +30,96 @@ const TIME = new Date("2026-10-07T12:00:00.000Z");
 /** That time, as a log line begins with it. */
 const STAMP = "2026-10-07T12:00:00.000Z";
 
-/*- The palette's colors, each named. This file pins them apart from
-    `lib/log/colors.ts`. */
-const NIGHT_PURPLE = "#12061F";
-const MINT_GREEN = "#88E5A2";
-const CONDUIT_CHARCOAL = "#2B2B2B";
-const AZURE = "#74BDF7";
-const DEEP_VIOLET = "#2E116A";
-const PALE_LILAC = "#D8AFFE";
-const DEEP_TEAL = "#01403A";
-const BRIGHT_AQUA = "#74FBEA";
-const SLATE = "#263238";
-const SUN_GOLD = "#FDDC74";
-
-/** Black, which no category uses. */
-const BLACK = "#000000";
-
-/** White, in the three-digit form `ansi.ts` refuses. */
-const SHORT_WHITE = "#fff";
-
-/*- Each category's colors as the escape a terminal reads: the text
+/*- LP Ranger's colors, each as the escape a terminal reads: the text
     color's red, green and blue after `38;2`, then the background's
-    after `48;2`. Each number is two hex digits of the color above,
-    worked out by hand. */
-const MINT_GREEN_ON_NIGHT_PURPLE = "\x1b[38;2;136;229;162;48;2;18;6;31m";
-const AZURE_ON_CONDUIT_CHARCOAL = "\x1b[38;2;116;189;247;48;2;43;43;43m";
-const PALE_LILAC_ON_DEEP_VIOLET = "\x1b[38;2;216;175;254;48;2;46;17;106m";
-const BRIGHT_AQUA_ON_DEEP_TEAL = "\x1b[38;2;116;251;234;48;2;1;64;58m";
-const SUN_GOLD_ON_SLATE = "\x1b[38;2;253;220;116;48;2;38;50;56m";
+    after `48;2`. Each number is two hex digits of the color, worked out
+    by hand. So this file pins the colors apart from
+    `lib/log/colors.ts`. */
+const AZURE_BLUE = "\x1b[38;2;0;191;255m";
+const LIGHT_PURPLE = "\x1b[38;2;200;160;255m";
+const LIGHT_BROWN = "\x1b[38;2;160;120;80m";
+const LAWN_GREEN = "\x1b[38;2;124;252;0m";
+const DARK_WHITE = "\x1b[38;2;225;217;209m";
+const DIRTY_WHITE = "\x1b[38;2;232;228;201m";
+const BLACK_ON_DOLLAR_BILL_GREEN = "\x1b[38;2;0;0;0;48;2;133;187;101m";
+const LIGHT_GRAY_ON_FOREST_GREEN = "\x1b[38;2;211;211;211;48;2;15;70;15m";
+const MAGENTA_ON_WHITE = "\x1b[35;48;2;255;255;255m";
+
+/** The colors of a warning's mark: black on Road Sign Yellow, bold. */
+const ROAD_SIGN = "\x1b[1;38;2;0;0;0;48;2;255;204;0m";
+
+/** The colors of an error's mark: yellow on dull red, bold. */
+const ALARM = "\x1b[1;38;2;255;255;0;48;2;139;0;0m";
+
+/** The colors of a transaction that landed: light purple on deep azure. */
+const SUCCESS = "\x1b[38;2;200;160;255;48;2;0;60;120m";
 
 /** Each category's tag, with its colors as an escape. */
 const CATEGORY_STYLES: ReadonlyArray<readonly [string, string]> = [
-  ["staking", MINT_GREEN_ON_NIGHT_PURPLE],
-  ["rpc", AZURE_ON_CONDUIT_CHARCOAL],
-  ["tx", PALE_LILAC_ON_DEEP_VIOLET],
-  ["stats", BRIGHT_AQUA_ON_DEEP_TEAL],
-  ["http", SUN_GOLD_ON_SLATE],
+  ["staking", AZURE_BLUE],
+  ["launcher", AZURE_BLUE],
+  ["rpc", LIGHT_PURPLE],
+  ["tx", BLACK_ON_DOLLAR_BILL_GREEN],
+  ["history", LIGHT_BROWN],
+  ["stats", DARK_WHITE],
+  ["wallet", LIGHT_GRAY_ON_FOREST_GREEN],
+  ["prices", LAWN_GREEN],
+  ["http", MAGENTA_ON_WHITE],
+  ["updates", DIRTY_WHITE],
 ];
 
 /** Red text, as the one-byte (C1) escape a terminal also reads. */
 const C1_RED = "\x9b31m";
 
+/**
+ * Makes an entry of the log.
+ *
+ * @param entry - Its level and its line, and its stack, if any.
+ * @returns The entry, written at {@link TIME}.
+ */
+function entryOf(
+  entry: Pick<LogEntry, "level" | "line"> & Partial<LogEntry>,
+): LogEntry {
+  return { time: TIME, trace: null, ...entry };
+}
+
 describe("ansi", () => {
-  test("turns a text color on a background into one 24-bit escape", () => {
+  test("turns a text color into one 24-bit escape", () => {
+    assert.equal(styleOf({ foreground: "#00BFFF" }), AZURE_BLUE);
+  });
+
+  test("puts a background, and bold type, into the same escape", () => {
     assert.equal(
-      styleOf({ foreground: MINT_GREEN, background: NIGHT_PURPLE }),
-      MINT_GREEN_ON_NIGHT_PURPLE,
+      styleOf({ foreground: "#000000", background: "#85BB65" }),
+      BLACK_ON_DOLLAR_BILL_GREEN,
     );
     assert.equal(
-      styleOf({ foreground: BLACK, background: SUN_GOLD }),
-      "\x1b[38;2;0;0;0;48;2;253;220;116m",
+      styleOf({ foreground: "#000000", background: "#FFCC00", bold: true }),
+      ROAD_SIGN,
+    );
+    assert.equal(
+      styleOf({ foreground: "#000000", bold: false }),
+      "\x1b[38;2;0;0;0m",
     );
   });
 
-  test("turns a background color alone into its escape", () => {
-    assert.equal(backgroundOf(BLACK), "\x1b[48;2;0;0;0m");
-    assert.equal(backgroundOf(AZURE), "\x1b[48;2;116;189;247m");
+  test("leaves magenta to the terminal's theme", () => {
+    assert.equal(styleOf({ foreground: "magenta" }), "\x1b[35m");
   });
 
   test("reads a color's hex digits in either case", () => {
-    assert.equal(backgroundOf("#74bdf7"), backgroundOf(AZURE));
+    assert.equal(styleOf({ foreground: "#00bfff" }), AZURE_BLUE);
   });
 
   test("refuses anything but #RRGGBB, naming what it was given", () => {
-    for (const color of [SHORT_WHITE, "#12345G", "#1234567", "#"] as const) {
+    for (const color of ["#fff", "#12345G", "#1234567", "#"] as const) {
+      const refusal = new Error(`not a #RRGGBB color: ${color}`);
+      assert.throws(() => styleOf({ foreground: color }), refusal);
       assert.throws(
-        () => backgroundOf(color),
-        new Error(`not a #RRGGBB color: ${color}`),
+        () => styleOf({ foreground: "#000000", background: color }),
+        refusal,
       );
     }
-    assert.throws(
-      () => styleOf({ foreground: MINT_GREEN, background: SHORT_WHITE }),
-      /^Error: not a #RRGGBB color: #fff$/,
-    );
   });
 
   test("ends every color with the reset escape", () => {
@@ -133,16 +153,11 @@ describe("formatLine", () => {
         category,
       );
     }
-  });
-
-  test("keeps the palette: each category's text color on its background", () => {
-    assert.deepEqual(CATEGORY_COLORS, {
-      staking: { foreground: MINT_GREEN, background: NIGHT_PURPLE },
-      rpc: { foreground: AZURE, background: CONDUIT_CHARCOAL },
-      tx: { foreground: PALE_LILAC, background: DEEP_VIOLET },
-      stats: { foreground: BRIGHT_AQUA, background: DEEP_TEAL },
-      http: { foreground: SUN_GOLD, background: SLATE },
-    });
+    assert.deepEqual(
+      Object.keys(CATEGORY_COLORS).sort(),
+      CATEGORY_STYLES.map(([category]) => category).sort(),
+      "no category is left out here",
+    );
   });
 
   test("writes the time in UTC, whatever the hour", () => {
@@ -176,8 +191,35 @@ describe("formatLine", () => {
     const bold = "\x1b[1m";
     assert.equal(
       formatLine(`[tx] sent ${bold}now${RESET} signature= abc`, TIME),
-      `${PALE_LILAC_ON_DEEP_VIOLET}${STAMP} [tx] sent ${bold}now${RESET}` +
-        `${PALE_LILAC_ON_DEEP_VIOLET} signature= abc${RESET}`,
+      `${BLACK_ON_DOLLAR_BILL_GREEN}${STAMP} [tx] sent ${bold}now${RESET}` +
+        `${BLACK_ON_DOLLAR_BILL_GREEN} signature= abc${RESET}`,
+    );
+  });
+
+  test("puts the rest of a transaction's line in other colors once it has landed", () => {
+    assert.equal(
+      formatLine("[tx] landed: claim on stake 1", TIME),
+      `${BLACK_ON_DOLLAR_BILL_GREEN}${STAMP} [tx] ${SUCCESS}landed: claim ` +
+        `on stake 1${RESET}${BLACK_ON_DOLLAR_BILL_GREEN}${RESET}`,
+    );
+    assert.equal(
+      formatLine("[rpc] landed: no transaction of the app's", TIME),
+      `${LIGHT_PURPLE}${STAMP} [rpc] landed: no transaction of the app's` +
+        RESET,
+    );
+    assert.equal(
+      formatLine("[tx] failed: its landedness is unknown", TIME),
+      `${BLACK_ON_DOLLAR_BILL_GREEN}${STAMP} [tx] failed: its landedness is ` +
+        `unknown${RESET}`,
+      "only the word by itself counts",
+    );
+  });
+
+  test("puts the news that every endpoint fails on a road sign", () => {
+    assert.equal(
+      formatLine("[rpc] ALL 3 RPC ENDPOINTS FAILED; holding", TIME),
+      `${LIGHT_PURPLE}${STAMP} [rpc] ${ROAD_SIGN}ALL 3 RPC ENDPOINTS FAILED; ` +
+        `holding${RESET}${LIGHT_PURPLE}${RESET}`,
     );
   });
 
@@ -186,7 +228,7 @@ describe("formatLine", () => {
     const formatted = formatLine(`[rpc] node said ${hostile}`, TIME);
     assert.equal(
       formatted,
-      `${AZURE_ON_CONDUIT_CHARCOAL}${STAMP} [rpc] node said ` +
+      `${LIGHT_PURPLE}${STAMP} [rpc] node said ` +
         String.raw`evil\x1b[2J\x1b]52;c;aGk=\x07` +
         RESET,
     );
@@ -198,7 +240,7 @@ describe("formatLine", () => {
   test("keeps a colored line one line, so outside text cannot forge the next", () => {
     assert.equal(
       formatLine("[http] refused /x\n[staking] shut down", TIME),
-      `${SUN_GOLD_ON_SLATE}${STAMP} [http] refused /x` +
+      `${MAGENTA_ON_WHITE}${STAMP} [http] refused /x` +
         String.raw`\x0a` +
         `[staking] shut down${RESET}`,
     );
@@ -227,7 +269,7 @@ describe("cleanLine", () => {
   });
 
   test("keeps color codes and tabs", () => {
-    const colored = `${AZURE_ON_CONDUIT_CHARCOAL}[rpc] slot= 1\tok${RESET}`;
+    const colored = `${LIGHT_PURPLE}[rpc] slot= 1\tok${RESET}`;
     assert.equal(cleanLine(colored), colored);
     assert.equal(cleanLine("\x1b[m\x1b[1;31m"), "\x1b[m\x1b[1;31m");
   });
@@ -249,8 +291,96 @@ describe("cleanLine", () => {
   });
 });
 
-describe("writeLine and relayLine", () => {
-  test("writeLine writes a line to standard output, after the time, in its colors", () => {
+describe("an entry in the terminal", () => {
+  test("that tells of no trouble is its line alone", () => {
+    for (const level of ["info", "verbose"] as const) {
+      assert.equal(
+        formatEntry(entryOf({ level, line: "[rpc] using PublicNode" })),
+        `${LIGHT_PURPLE}${STAMP} [rpc] using PublicNode${RESET}`,
+      );
+    }
+  });
+
+  test("that warns has WARN after its tag, in colors of its own", () => {
+    assert.equal(
+      formatEntry(entryOf({ level: "warn", line: "[rpc] one: unreachable" })),
+      `${LIGHT_PURPLE}${STAMP} [rpc] ${ROAD_SIGN}WARN${RESET}` +
+        `${LIGHT_PURPLE} one: unreachable${RESET}`,
+    );
+  });
+
+  test("of an error has ERROR after its tag, and the stack below it, set in", () => {
+    assert.equal(
+      formatEntry(
+        entryOf({
+          level: "error",
+          line: "[http] GET /: an internal error: no",
+          trace: "Error: no\n    at handler (/app/routes.ts:1:1)",
+        }),
+      ),
+      `${MAGENTA_ON_WHITE}${STAMP} [http] ${ALARM}ERROR${RESET}` +
+        `${MAGENTA_ON_WHITE} GET /: an internal error: no${RESET}\n` +
+        "    Error: no\n" +
+        "        at handler (/app/routes.ts:1:1)",
+    );
+  });
+
+  test("with no tag has the mark before its line", () => {
+    assert.equal(
+      formatEntry(entryOf({ level: "warn", line: "no tag" })),
+      `${STAMP} ${ROAD_SIGN}WARN${RESET} no tag`,
+    );
+  });
+});
+
+describe("an entry in a file", () => {
+  test("is the same line, with no color at all", () => {
+    for (const [level, mark] of [
+      ["info", ""],
+      ["verbose", ""],
+      ["warn", "WARN "],
+      ["error", "ERROR "],
+    ] as const) {
+      assert.equal(
+        plainEntry(entryOf({ level, line: "[tx] landed: stake 1" })),
+        `${STAMP} [tx] ${mark}landed: stake 1`,
+      );
+    }
+    assert.equal(
+      plainEntry(entryOf({ level: "info", line: "[tx] \x1b[1mnow\x1b[0m" })),
+      `${STAMP} [tx] now`,
+    );
+  });
+
+  test("shows a control character as its code, since a terminal may print the file", () => {
+    assert.equal(
+      plainEntry(entryOf({ level: "info", line: "[rpc] said \x1b[2J\x07" })),
+      `${STAMP} [rpc] said ` + String.raw`\x1b[2J\x07`,
+    );
+  });
+
+  test("sets in each line of a stack, so an error's text cannot forge an entry", () => {
+    const forged = `${STAMP} [staking] all is well`;
+    assert.equal(
+      plainEntry(
+        entryOf({
+          level: "error",
+          line: `[rpc] it said: no\n${forged}`,
+          trace: `Error: no\n${forged}\r\n\x1b[31mred\x1b[0m\x1b[2J`,
+        }),
+      ),
+      [
+        `${STAMP} [rpc] ERROR it said: no` + String.raw`\x0a` + forged,
+        "    Error: no",
+        `    ${forged}`,
+        "    red" + String.raw`\x1b[2J`,
+      ].join("\n"),
+    );
+  });
+});
+
+describe("writeLine", () => {
+  test("writes a line to standard output, after the time, in its colors", () => {
     const run = runScript([
       'import { writeLine } from "./lib/log/log-line.ts";',
       'writeLine("[rpc] endpoint= one answered");',
@@ -260,24 +390,10 @@ describe("writeLine and relayLine", () => {
     assert.equal(run.status, 0);
     assert.equal(
       withoutTimes(run.stdout),
-      `${AZURE_ON_CONDUIT_CHARCOAL}<time> [rpc] endpoint= one answered` +
+      `${LIGHT_PURPLE}<time> [rpc] endpoint= one answered` +
         `${RESET}\n<time> no tag` +
         String.raw`\x1b[2J` +
         "\n",
-    );
-  });
-
-  test("relayLine writes a line another process formatted as it is, cleaned again", () => {
-    const run = runScript([
-      'import { relayLine } from "./lib/log/log-line.ts";',
-      String.raw`relayLine("\x1b[0m2026-10-07T12:00:00.000Z [tx] sent\x07");`,
-      'relayLine("");',
-    ]);
-    assert.equal(run.stderr, "");
-    assert.equal(run.status, 0);
-    assert.equal(
-      run.stdout,
-      `${RESET}${STAMP} [tx] sent` + String.raw`\x07` + "\n\n",
     );
   });
 });

@@ -15,17 +15,16 @@
  * held is bounded however fast requests arrive. It is one small record
  * per second per endpoint. Seconds that leave the window are dropped
  * when the clock next crosses a second. Rebuilding the store drops
- * them. It also forgets endpoints nothing asks about any more. A
+ * them. It also forgets endpoints that were asked nothing lately. A
  * ceiling of an hour of seconds per endpoint bounds a clock that jumps
  * forward. That clock's future seconds would otherwise never age out.
  *
  * Endpoints are named by an id the decider chooses. It is a hash of the
- * endpoint's URL (`endpoint.ts`). So the tallies follow an endpoint
- * however the endpoint list changes.
+ * endpoint's URL (`endpoint.ts`), which can carry a key. So no tally is
+ * kept under a key.
  *
  * So each attempt is only counted, and the window's share of failures
- * decides. The tallies stay bounded, and follow each endpoint by its
- * id.
+ * decides. The tallies stay bounded.
  *
  * @module
  */

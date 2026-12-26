@@ -101,19 +101,22 @@ describe("the word limit", () => {
 
   test("counts one race left out in the singular", () => {
     /*- The summary quotes only so much of a search's own account. So
-        it is filled by five searches that did not settle, each with
-        an account of 40 words, and by one more whose account is as
-        long as it takes to pass the limit by ten words. */
+        it is brought near its limit by two searches that did not
+        settle, and passes it by ten words through the account of one
+        more. Before that account every race must still be explained:
+        a summary that is cut already shows nothing here. */
     const properties = Object.keys(RACES);
     const outcomes = (why: string): Array<Outcome> => [
       ...properties
-        .slice(0, 5)
+        .slice(0, 2)
         .map((property, at) =>
-          made(property, "unsettled", { why: filler(40), run: `run ${at}` }),
+          made(property, "unsettled", { why: "so", run: `run ${at}` }),
         ),
-      made(properties[5] ?? "", "unsettled", { why, run: "run 5" }),
+      made(properties[2] ?? "", "unsettled", { why, run: "run 2" }),
       ...everyRace,
     ];
+    const before = summaryOf(outcomes("so"), FACTS);
+    assert.equal(explained(before), everyRace.length, "cut before the filling");
     const unpadded = wordCount(text(outcomes("so")));
     assert.ok(unpadded <= MAX_WORDS, `${unpadded} words before the filling`);
     const padding = MAX_WORDS + 10 - unpadded + 1;

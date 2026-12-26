@@ -85,6 +85,25 @@ export async function rulesBroken(
 }
 
 /**
+ * Lints code, and reads the one message it must get.
+ *
+ * @param pass - The pass's linter.
+ * @param path - Where the code would be, from the root.
+ * @param code - TypeScript source.
+ * @returns The message of its one report.
+ */
+export async function messageOf(
+  pass: ESLint,
+  path: string,
+  code: string,
+): Promise<string> {
+  const [report, ...rest] = await reportsOf(pass, path, code);
+  assert.deepEqual(rest, [], code);
+  assert.equal(report?.error, true, code);
+  return report?.message ?? "";
+}
+
+/**
  * Lints a stylesheet's text with the project's Stylelint configuration.
  *
  * @param code - CSS source.

@@ -18,6 +18,7 @@ import {
   type OutcomeWindow,
 } from "../../lib/rpc/outcome-window.ts";
 import { createSelection, type Selection } from "../../lib/rpc/selection.ts";
+import { logInto } from "./base-log.ts";
 import { fakeClock, settle } from "./fake-clock.ts";
 
 /** A check that passes. */
@@ -25,6 +26,9 @@ export const HEALTHY: Health = { kind: "healthy", slot: 100n };
 
 /** A check that found the endpoint unreachable. */
 export const DOWN: Health = { kind: "unreachable", reason: "HTTP 503" };
+
+/** Why each failed request of an endpoint failed. */
+export const REFUSED = "HTTP 500";
 
 /** A check that found the endpoint behind. */
 export const BEHIND: Health = { kind: "unhealthy", reason: "60 slots behind" };
@@ -144,7 +148,7 @@ export function selectionFixture(
       allEndpointsDownPauseMinutes: pauseMinutes,
     },
     now: clock.now,
-    log: (line) => lines.push(line),
+    log: logInto(lines),
   });
   const byName = (name: string): Endpoint => {
     const found = endpoints.find((candidate) => candidate.name === name);
@@ -153,7 +157,7 @@ export function selectionFixture(
   };
   const fail = (name: string): Promise<void> => {
     window.note(byName(name).id, false);
-    return selection.reportFailure(byName(name));
+    return selection.reportFailure(byName(name), REFUSED);
   };
   const pause = (name: string): PausedCheck => {
     let begin = (): void => {};

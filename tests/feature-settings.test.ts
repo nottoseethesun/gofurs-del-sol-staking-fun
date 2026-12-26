@@ -1,9 +1,10 @@
 /**
- * Tests for the settings of three of the app's features
+ * Tests for the settings of four of the app's features
  * (`lib/config/feature-settings.ts`): prices in US dollars
  * (`prices.json`), the calendar files of unlock dates
- * (`calendar.json`), and the reads of the chain's past, with what the
- * page's browser keeps of it (`history.json`).
+ * (`calendar.json`), the reads of the chain's past, with what the
+ * page's browser keeps of it (`history.json`), and the check for a
+ * newer version (`updates.json`).
  *
  * Each loader reads the shipped defaults, then a file of the test's
  * own, then one override at a time on top of the shipped defaults. A
@@ -18,6 +19,7 @@ import {
   loadCalendarSettings,
   loadHistorySettings,
   loadPriceSettings,
+  loadUpdateSettings,
 } from "../lib/config/feature-settings.ts";
 import {
   assertWholeBounds,
@@ -29,7 +31,8 @@ import { overriding, shipped } from "./helpers/config.ts";
 
 /** A whole `prices.json` of the tests' own; no value is the shipped one. */
 const PRICES_FILE = {
-  cacheSeconds: 30,
+  updateMinutes: 45,
+  updateChoices: [45, 1, 1_440],
   poolsConsidered: 20,
   poolsTried: 1,
   minLiquidityUsd: 0,
@@ -38,9 +41,12 @@ const PRICES_FILE = {
   timeoutSeconds: 120,
 };
 
-/** `prices.json`'s whole numbers, each with the least and the most it may be. */
+/**
+ * `prices.json`'s whole numbers, each with the least and the most it
+ * may be. How often the prices are updated is checked apart, since it
+ * must be one of the choices too.
+ */
 const PRICES_BOUNDS: ReadonlyArray<WholeBounds> = [
-  ["cacheSeconds", 30, 86_400],
   ["poolsConsidered", 1, 20],
   ["poolsTried", 1, 5],
   ["minLiquidityUsd", 0, 1_000_000_000],
@@ -62,6 +68,7 @@ const CALENDAR_BOUNDS: ReadonlyArray<WholeBounds> = [
 const HISTORY_FILE = {
   pages: 1,
   retrySeconds: 5,
+  statsWaitSeconds: 1,
   unusedNumbersToStop: 64,
   cacheMinutes: 1_440,
   transactionsKept: 100,
@@ -76,6 +83,7 @@ const HISTORY_FILE = {
 const HISTORY_BOUNDS: ReadonlyArray<WholeBounds> = [
   ["pages", 1, 200],
   ["retrySeconds", 5, 3_600],
+  ["statsWaitSeconds", 1, 60],
   ["unusedNumbersToStop", 1, 64],
   ["cacheMinutes", 1, 1_440],
   ["transactionsKept", 100, 100_000],
@@ -83,10 +91,25 @@ const HISTORY_BOUNDS: ReadonlyArray<WholeBounds> = [
   ["browser.characters", 0, 4_000_000],
 ];
 
+/** A whole `updates.json` of the tests' own. */
+const UPDATES_FILE = {
+  latestRelease: "https://api.example/latest",
+  releasePage: "https://example/releases/latest",
+  cacheMinutes: 1_440,
+  timeoutSeconds: 120,
+};
+
+/** `updates.json`'s whole numbers, each with its bounds. */
+const UPDATES_BOUNDS: ReadonlyArray<WholeBounds> = [
+  ["cacheMinutes", 1, 1_440],
+  ["timeoutSeconds", 1, 120],
+];
+
 describe("loadPriceSettings", () => {
-  test("ships a price kept for 10 minutes, and each time in milliseconds", () => {
+  test("ships prices updated every 10 minutes, with 5 minutes, 10 minutes and an hour to pick from, and each time in milliseconds", () => {
     assert.deepEqual(loadPriceSettings(shipped), {
-      cacheMs: 600_000,
+      updateMinutes: 10,
+      updateChoices: [5, 10, 60],
       poolsConsidered: 5,
       poolsTried: 3,
       minLiquidityUsd: 1_000,
@@ -96,9 +119,10 @@ describe("loadPriceSettings", () => {
     });
   });
 
-  test("turns seconds, minutes and days each into milliseconds", () => {
+  test("turns seconds, minutes and days each into milliseconds, and gives the minutes of an update as they are", () => {
     assert.deepEqual(loadPriceSettings(onlyFile("prices.json", PRICES_FILE)), {
-      cacheMs: 30_000,
+      updateMinutes: 45,
+      updateChoices: [45, 1, 1_440],
       poolsConsidered: 20,
       poolsTried: 1,
       minLiquidityUsd: 0,
@@ -147,11 +171,105 @@ describe("loadPriceSettings", () => {
 
   test("passes over keys that start with _, which are comments", () => {
     const read = overriding("prices.json", {
-      _note: "ask less often",
-      _cacheSeconds: 1,
-      cacheSeconds: 1_800,
+      _note: "look at more pools",
+      _poolsConsidered: 0,
+      poolsConsidered: 12,
     });
-    assert.equal(loadPriceSettings(read).cacheMs, 1_800_000);
+    assert.equal(loadPriceSettings(read).poolsConsidered, 12);
+  });
+
+  test("an override's choices replace the shipped ones whole, and one of them must be how often the prices are updated", () => {
+    const load = (override: unknown): ReturnType<typeof loadPriceSettings> =>
+      loadPriceSettings(overriding("prices.json", override));
+    const { updateMinutes, updateChoices } = load({
+      updateMinutes: 15,
+      updateChoices: [15, 30],
+    });
+    assert.equal(updateMinutes, 15);
+    assert.deepEqual(updateChoices, [15, 30]);
+    assert.equal(
+      refusalOf(() => load({ updateMinutes: 15 })),
+      'config prices.json: "updateMinutes" must be one of updateChoices: 5, 10, 60',
+    );
+    assert.equal(
+      refusalOf(() => load({ updateChoices: [5, 60] })),
+      'config prices.json: "updateMinutes" must be one of updateChoices: 5, 60',
+    );
+  });
+
+  test("refuses choices that are none, too many, twice the same, or out of a day's bounds", () => {
+    const refusal = (updateChoices: unknown): string =>
+      refusalOf(() =>
+        loadPriceSettings(overriding("prices.json", { updateChoices })),
+      );
+    assert.equal(
+      refusal([]),
+      'config prices.json: "updateChoices" holds 0 entries; from 1 to 6 are allowed',
+    );
+    assert.equal(
+      refusal([10, 1, 2, 3, 4, 5, 6]),
+      'config prices.json: "updateChoices" holds 7 entries; from 1 to 6 are allowed',
+    );
+    assert.equal(
+      refusal([10, 5, 10]),
+      'config prices.json: "updateChoices[2]" repeats updateChoices[0]: 10',
+    );
+    for (const minutes of [0, 1_441, 2.5, "5"]) {
+      assert.equal(
+        refusal([10, minutes]),
+        'config prices.json: "updateChoices[1]" must be a whole number from 1 to 1440',
+      );
+    }
+  });
+});
+
+describe("loadUpdateSettings", () => {
+  test("ships GitHub's answer on this project's latest release, kept for 5 minutes, and each time in milliseconds", () => {
+    const project = "nottoseethesun/gofurs-del-sol-staking-fun";
+    assert.deepEqual(loadUpdateSettings(shipped), {
+      latestRelease: `https://api.github.com/repos/${project}/releases/latest`,
+      releasePage: `https://github.com/${project}/releases/latest`,
+      cacheMs: 300_000,
+      timeoutMs: 10_000,
+    });
+  });
+
+  test("turns minutes and seconds each into milliseconds, and gives the addresses as they are", () => {
+    assert.deepEqual(
+      loadUpdateSettings(onlyFile("updates.json", UPDATES_FILE)),
+      {
+        latestRelease: "https://api.example/latest",
+        releasePage: "https://example/releases/latest",
+        cacheMs: 86_400_000,
+        timeoutMs: 120_000,
+      },
+    );
+  });
+
+  test("holds each whole number to its bounds, naming the file and the key", () => {
+    assertWholeBounds("updates.json", UPDATES_BOUNDS, loadUpdateSettings);
+  });
+
+  test("refuses an address that is not https, a key it does not take, and a file that lacks a key", () => {
+    const refusal = (override: unknown): string =>
+      refusalOf(() => loadUpdateSettings(overriding("updates.json", override)));
+    assert.equal(
+      refusal({ latestRelease: "http://api.example/latest" }),
+      'config updates.json: "latestRelease" must be an https URL, without a slot: http://api.example/latest',
+    );
+    assert.equal(
+      refusal({ releasePage: "releases" }),
+      'config updates.json: "releasePage" must be an https URL, without a slot: releases',
+    );
+    assert.equal(
+      refusal({ automatic: true }),
+      "config updates.json: the file has a key it does not take: automatic",
+    );
+    const { releasePage: _left, ...lacking } = UPDATES_FILE;
+    assert.equal(
+      refusalOf(() => loadUpdateSettings(onlyFile("updates.json", lacking))),
+      'config updates.json: "releasePage" is missing',
+    );
   });
 });
 
@@ -220,6 +338,7 @@ describe("loadHistorySettings", () => {
     assert.deepEqual(loadHistorySettings(shipped), {
       maxPages: 20,
       retryMs: 60_000,
+      statsWaitMs: 10_000,
       emptyRun: 2,
       cacheMs: 600_000,
       transactionsKept: 5_000,
@@ -233,6 +352,7 @@ describe("loadHistorySettings", () => {
       {
         maxPages: 1,
         retryMs: 5_000,
+        statsWaitMs: 1_000,
         emptyRun: 64,
         cacheMs: 86_400_000,
         transactionsKept: 100,

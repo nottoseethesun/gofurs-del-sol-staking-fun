@@ -144,15 +144,20 @@ describe("the security pass (eslint-security.config.ts)", () => {
   });
 
   test("refuses a secret handed to a log, in every kind of file", async () => {
-    const code =
-      "export function tell(log: (line: string) => void, password: string): void {\n" +
-      "  log(`[wallet] typed ${password}`);\n}";
-    for (const path of EVERY_KIND) {
-      assert.deepEqual(
-        await rulesBroken(pass, path, code),
-        ["gofurs-del-sol/no-secret-logging"],
-        path,
-      );
+    for (const [type, call] of [
+      ["(line: string) => void", "log"],
+      ["{ warn: (line: string) => void }", "log.warn"],
+    ]) {
+      const code =
+        `export function tell(log: ${type}, password: string): void {\n` +
+        `  ${call}(\`[wallet] typed \${password}\`);\n}`;
+      for (const path of EVERY_KIND) {
+        assert.deepEqual(
+          await rulesBroken(pass, path, code),
+          ["gofurs-del-sol/no-secret-logging"],
+          `${path}, ${call}`,
+        );
+      }
     }
   });
 

@@ -8,9 +8,21 @@
  * holds the decisions; `app/staking/launcher/index.ts` gives it the
  * real process.
  *
+ * The desktop icon starts the same command, with {@link OPEN_OPTION},
+ * in a window of its own. Such a window closes as soon as its program
+ * ends. So when the app ends with a problem, the launcher keeps the
+ * window open until the person has read why.
+ *
+ * The server writes the app's logs itself. The one thing it cannot tell
+ * is that it was cut short from outside, as when the computer runs out
+ * of memory. The launcher says that in the window.
+ *
  * @module
  */
+import { messageOf } from "../error-message.ts";
+import type { Log } from "../log/log.ts";
 import { STOP_SIGNALS, exitCodeFor } from "../shutdown.ts";
+import { OPEN_OPTION } from "./open-option.ts";
 
 /** The server's process, as far as the launcher uses it. */
 export interface Started {
@@ -24,24 +36,37 @@ export interface Started {
   readonly onError: (listener: (error: Error) => void) => void;
 }
 
+/** Where the launcher runs. */
+export interface LaunchPlace {
+  /** Whether a person can type in the window it runs in. */
+  readonly interactive: boolean;
+  /** Whether the system is Windows. */
+  readonly windows: boolean;
+}
+
 /** What the launcher needs from the process it runs in. */
-export interface LaunchHost {
+export interface LaunchHost extends LaunchPlace {
   /** Starts Node with these arguments, sharing the terminal. */
   readonly start: (args: ReadonlyArray<string>) => Started;
   /** Hears a signal sent to the launcher. */
   readonly on: (signal: NodeJS.Signals, listener: () => void) => void;
-  /** Whether a person's terminal is attached. */
-  readonly interactive: boolean;
+  /** Stops hearing it, so that the signal ends the launcher again. */
+  readonly off: (signal: NodeJS.Signals, listener: () => void) => void;
+  /** Stays until the person presses Enter in the window. */
+  readonly waitForEnter: () => void;
   /** Sets the launcher's exit code. */
   readonly setExitCode: (code: number) => void;
-  /** Writes a line for the person. */
-  readonly log: (line: string) => void;
+  /** The launcher's own lines, for the person. */
+  readonly log: Log;
 }
 
 /** What to start. */
 export interface LaunchPlan {
-  /** Where tsx's loader is, as a `file:` address. */
-  readonly loader: string;
+  /**
+   * Finds tsx's loader, as a `file:` address. It fails when the app's
+   * install is damaged.
+   */
+  readonly loader: () => string;
   /** The server's entry point, as a path. */
   readonly entry: string;
   /** The options the person gave the command. */
@@ -51,35 +76,21 @@ export interface LaunchPlan {
 /** The exit code when the server could not be started at all. */
 export const NOT_STARTED = 1;
 
+/** What the launcher says before it waits for Enter. */
+export const WINDOW_HELD =
+  "[launcher] the app has ended, and the lines above say why. Press " +
+  "Enter to close this window.";
+
 /**
  * The arguments Node is started with.
  *
  * @param plan - What to start.
- * @returns tsx loaded first, then the entry point, then the person's
- *   own options, untouched.
+ * @returns tsx loaded first, then the entry point, and the person's own
+ *   options, untouched.
+ * @throws When tsx cannot be found.
  */
 export function nodeArguments(plan: LaunchPlan): Array<string> {
-  return ["--import", plan.loader, plan.entry, ...plan.given];
-}
-
-/**
- * Whether a signal the launcher got is passed on to the server.
- *
- * At a terminal, Ctrl+C reaches every process the command started, the
- * server's among them. Passing it on would make it two, and the server
- * takes a second Ctrl+C as "quit at once". With no terminal, a signal
- * reaches the launcher alone, so it is passed on. A SIGTERM always
- * comes from a program, to one process.
- *
- * @param signal - The signal.
- * @param interactive - Whether a person's terminal is attached.
- * @returns Whether to send it to the server.
- */
-export function passesOn(
-  signal: NodeJS.Signals,
-  interactive: boolean,
-): boolean {
-  return signal !== "SIGINT" || !interactive;
+  return ["--import", plan.loader(), plan.entry, ...plan.given];
 }
 
 /**
@@ -100,25 +111,119 @@ export function exitCodeOf(
 }
 
 /**
+ * Whether the window stays open once the app has ended.
+ *
+ * It does for the desktop icon's window, when the app ended with a
+ * problem. An app that the person stopped, or that had nothing more to
+ * do, leaves nothing to read. At a terminal of the person's own, the
+ * lines stay by themselves.
+ *
+ * @param given - The options the command was given.
+ * @param exit - The launcher's exit code.
+ * @param interactive - Whether a person can type in the window.
+ * @returns Whether to wait for the person.
+ */
+export function holdsWindow(
+  given: ReadonlyArray<string>,
+  exit: number,
+  interactive: boolean,
+): boolean {
+  const stopped = STOP_SIGNALS.map(exitCodeFor);
+  return (
+    interactive &&
+    given.includes(OPEN_OPTION) &&
+    exit !== 0 &&
+    !stopped.includes(exit)
+  );
+}
+
+/**
+ * Starts the server's process.
+ *
+ * @param plan - What to start.
+ * @param host - The process the launcher runs in.
+ * @returns The process; `null` when it could not be started, and the
+ *   person was told.
+ */
+function startServer(plan: LaunchPlan, host: LaunchHost): Started | null {
+  try {
+    return host.start(nodeArguments(plan));
+  } catch (error) {
+    host.log.error(couldNotStart(error), error);
+    return null;
+  }
+}
+
+/**
+ * Says that the app could not be started.
+ *
+ * @param error - Why.
+ * @returns The line.
+ */
+function couldNotStart(error: unknown): string {
+  return `[launcher] the app could not be started: ${messageOf(error)}`;
+}
+
+/**
  * Starts the server and stays until it ends.
+ *
+ * Each signal that asks for a stop is passed on to the server, since it
+ * may have reached the launcher alone. After a Ctrl+C in a terminal the
+ * server has it already, and takes the two as one request
+ * (`lib/shutdown.ts`). On Windows none is passed on. Windows tells every
+ * program of the window by itself, and a signal from one program there
+ * ends another at once.
  *
  * @param plan - What to start.
  * @param host - The process the launcher runs in.
  */
 export function launch(plan: LaunchPlan, host: LaunchHost): void {
-  const server = host.start(nodeArguments(plan));
-  for (const signal of STOP_SIGNALS) {
-    host.on(signal, () => {
-      if (passesOn(signal, host.interactive)) {
-        server.kill(signal);
-      }
-    });
+  /*- Whether the person, or their system, has asked for a stop. */
+  let stopAsked = false;
+  const server = startServer(plan, host);
+  const listeners = STOP_SIGNALS.map(
+    (signal) =>
+      [
+        signal,
+        () => {
+          stopAsked = true;
+          if (!host.windows) {
+            server?.kill(signal);
+          }
+        },
+      ] as const,
+  );
+  for (const [signal, listener] of listeners) {
+    host.on(signal, listener);
+  }
+  const ended = (exit: number): void => {
+    host.setExitCode(exit);
+    if (!holdsWindow(plan.given, exit, host.interactive)) {
+      return;
+    }
+    /*- Nothing is left to pass a signal on to. So Ctrl+C, or closing
+        the window, ends the wait and the launcher with it. */
+    for (const [signal, listener] of listeners) {
+      host.off(signal, listener);
+    }
+    host.log.info(WINDOW_HELD);
+    host.waitForEnter();
+  };
+  if (server === null) {
+    ended(NOT_STARTED);
+    return;
   }
   server.onExit((code, signal) => {
-    host.setExitCode(exitCodeOf(code, signal));
+    if (signal !== null && !stopAsked) {
+      host.log.error(
+        `[launcher] the app was cut short by ${signal}, and its log stops ` +
+          "there",
+      );
+    }
+    ended(exitCodeOf(code, signal));
   });
   server.onError((error) => {
-    host.log(`[launcher] the app could not be started: ${error.message}`);
-    host.setExitCode(NOT_STARTED);
+    host.log.error(couldNotStart(error), error);
+    ended(NOT_STARTED);
   });
 }

@@ -176,7 +176,7 @@ function stakeView(
     lockupSeconds: Number(receipt.lockupDuration),
     depositedAt: Number(receipt.depositTimestamp) * MS,
     unlocksAt: Number(unlocksAt) * MS,
-    unlocked: flags.escapeHatch || snapshot.chainTime >= unlocksAt,
+    unlocked: snapshot.chainTime >= unlocksAt,
     /*- A pool switched to burn no staking tokens asks for none. */
     stakeTokens: (flags.withdrawIgnoresStakeTokens
       ? 0n

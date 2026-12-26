@@ -8,6 +8,8 @@
  *
  * @module
  */
+import { reasonOf } from "../../../lib/error-message.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
 
 /** How long the words stay, in milliseconds. */
 const SHOWN_MS = 2_500;
@@ -43,7 +45,10 @@ export function createCopier(): Copier {
     try {
       await navigator.clipboard.writeText(text);
       said = `${what} copied.`;
-    } catch {
+    } catch (error) {
+      pageLog.warn(
+        `[page] the browser did not copy (${what}): ${reasonOf(error)}`,
+      );
       said = NOT_COPIED;
     }
     if (status !== null) {

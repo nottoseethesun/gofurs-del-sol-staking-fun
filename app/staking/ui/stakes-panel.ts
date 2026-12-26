@@ -5,7 +5,9 @@
  *
  * The card is drawn again at every read of the wallet. Each stake
  * keeps its row from one read to the next (`stake-row.ts`). With no
- * wallet connected, the card says what connecting one shows.
+ * wallet connected, the card says what connecting one shows. While a
+ * connected one is not read yet, or could not be, the card says that
+ * (`wallet-unread.ts`).
  *
  * Above the stakes stand two totals, each with its value in US
  * dollars: the tokens staked, and the tokens the wallet holds
@@ -32,14 +34,15 @@ import {
   type RowActions,
   type StakeRow,
 } from "./stake-row.ts";
-import { pricesText, worthText, type Prices } from "./usd.ts";
+import { pricedTokens, pricesText, worthText, type Prices } from "./usd.ts";
+import { UNREAD_WORDS, type WalletUnread } from "./wallet-unread.ts";
 
-/** One read of the pool and the wallet. */
+/** One read of the pool and the connected wallet. */
 export interface WalletRead {
   /** The pool. */
   readonly pool: PoolView;
-  /** The wallet; `null` when none is connected. */
-  readonly wallet: WalletView | null;
+  /** The wallet. */
+  readonly wallet: WalletView;
   /** The prices. */
   readonly prices: Prices;
 }
@@ -60,6 +63,8 @@ export interface StakesPanelDeps {
 export interface StakesPanel {
   /** Draws a read of the pool and the wallet. */
   readonly draw: (read: WalletRead) => void;
+  /** Says why there are no figures of a wallet, in their place. */
+  readonly unread: (why: WalletUnread) => void;
   /** Draws the stakes' buttons again, as what holds an action changes. */
   readonly redraw: () => void;
   /** Whether rewards in wrapped SOL are to arrive as SOL. */
@@ -118,6 +123,7 @@ export function createStakesPanel(deps: StakesPanelDeps): StakesPanel {
   const { info, marks } = deps;
   const at = (id: string): HTMLElement => byId(`gofurs-${id}`, HTMLElement);
   const empty = at("wallet-empty");
+  const unreadLine = at("wallet-unread");
   const full = at("wallet-full");
   const address = byId("gofurs-wallet-address", HTMLAnchorElement);
   const notes = at("wallet-notes");
@@ -154,13 +160,7 @@ export function createStakesPanel(deps: StakesPanelDeps): StakesPanel {
       [{ amount: liquid, token: pool.token }],
       prices,
     );
-    at("prices-text").textContent = pricesText(
-      [pool.token, ...pool.rewards.map((reward) => reward.token)].filter(
-        (token, index, all) =>
-          all.findIndex((other) => other.mint === token.mint) === index,
-      ),
-      prices,
-    );
+    at("prices-text").textContent = pricesText(pricedTokens(pool), prices);
     at("size-pool").textContent = sizeText(wallet.ofPool);
     at("size-pool-note").textContent = shareText(
       wallet.ofPool,
@@ -203,7 +203,8 @@ export function createStakesPanel(deps: StakesPanelDeps): StakesPanel {
     return row;
   };
 
-  const drawStakes = (read: WalletRead, wallet: WalletView): void => {
+  const drawStakes = (read: WalletRead): void => {
+    const { wallet } = read;
     const held = deps.held();
     const open = new Set(wallet.stakes.map((stake) => stake.receipt));
     for (const [receipt, row] of rows) {
@@ -224,29 +225,37 @@ export function createStakesPanel(deps: StakesPanelDeps): StakesPanel {
     setVisible(calendar, wallet.stakes.length > 0);
   };
 
+  /*- Shows one of the card's three faces: what connecting a wallet
+      shows, why a connected one has no figures, or the figures. */
+  const show = (why: WalletUnread | null): void => {
+    setVisible(empty, why === "none");
+    setVisible(unreadLine, why !== null && why !== "none");
+    unreadLine.textContent = why === null ? "" : UNREAD_WORDS[why].card;
+    setVisible(full, why === null);
+  };
+
   const draw = (read: WalletRead): void => {
     last = read;
+    show(null);
     const { pool, wallet } = read;
-    setVisible(empty, wallet === null);
-    setVisible(full, wallet !== null);
-    if (wallet === null) {
-      return;
-    }
     drawTotals(pool, wallet);
     drawNotes(pool, wallet);
     setVisible(
       unwrapOption,
       pool.rewards.some((reward) => reward.token.mint === info.wrappedSolMint),
     );
-    drawStakes(read, wallet);
+    drawStakes(read);
   };
 
   return {
     draw,
+    unread: (why) => {
+      last = null;
+      show(why);
+    },
     redraw: () => {
-      const wallet = last?.wallet ?? null;
-      if (last !== null && wallet !== null) {
-        drawStakes(last, wallet);
+      if (last !== null) {
+        drawStakes(last);
       }
     },
     unwrap: () => unwrap,

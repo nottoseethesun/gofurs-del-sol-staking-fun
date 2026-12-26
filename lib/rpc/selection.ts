@@ -19,7 +19,9 @@
  *   last. If it passes, it stays. If not, every request waits in the
  *   queue for `allEndpointsDownPauseMinutes`: the hold. One line in
  *   capitals says so. Once the hold is over, the list starts
- *   over from the first endpoint.
+ *   over from the first endpoint. A request that was under way when
+ *   the hold began can still fail. It starts no move, which would put
+ *   another endpoint in the first one's place.
  * - **Returning.** Once a failover's sticky window lapses, the first
  *   endpoint is checked in the background. Traffic stays where it is
  *   meanwhile. Selection returns to the first endpoint only if it
@@ -37,11 +39,12 @@
  * @module
  */
 import type { FailoverSettings } from "../config/rpc-settings.ts";
+import type { Log } from "../log/log.ts";
 import type { Endpoint } from "./endpoint.ts";
 import { describeHealth, type Health } from "./health.ts";
 import type { OutcomeWindow } from "./outcome-window.ts";
 import type { RequestQueue } from "./request-queue.ts";
-import { RpcUnavailableError } from "./rpc-errors.ts";
+import { RpcStoppedError, RpcUnavailableError } from "./rpc-errors.ts";
 
 /** What selection reaches. */
 export interface SelectionDeps {
@@ -57,8 +60,8 @@ export interface SelectionDeps {
   readonly failover: FailoverSettings;
   /** The clock, in milliseconds. */
   readonly now: () => number;
-  /** Writes one line to the log. */
-  readonly log: (line: string) => void;
+  /** The log. */
+  readonly log: Log;
 }
 
 /** An endpoint's place and state, as the page shows it. */
@@ -67,12 +70,19 @@ export interface EndpointStatus {
   /** Whether it is first in the list. */
   readonly primary: boolean;
   /**
-   * In use, failing, down, serving another network, or a standby. The
-   * failure rate says when it is failing. It is down when its last
-   * check found it unreachable or unhealthy. A standby is ready to take
-   * over.
+   * In use, failing, down, serving another network, a standby, or not
+   * checked yet. The failure rate says when it is failing. It is down
+   * when its last check found it unreachable or unhealthy, or when
+   * selection left it for its failures. A standby is ready to take
+   * over. None is in use before the first healthy one was picked.
    */
-  readonly state: "in use" | "standby" | "failing" | "down" | "other network";
+  readonly state:
+    "in use" | "standby" | "failing" | "down" | "other network" | "unchecked";
+  /**
+   * What was found wrong when it was last asked. It is said of one that
+   * is down, and of the one in use while that one fails; else `null`.
+   */
+  readonly why: string | null;
 }
 
 /** Selection's answers and changes. */
@@ -82,9 +92,19 @@ export interface Selection {
   /**
    * Reports that a request to an endpoint failed. It resolves once any
    * move it causes has settled.
+   *
+   * @param failed - The endpoint.
+   * @param reason - Why, for its status, in words that hold no key.
    */
-  readonly reportFailure: (failed: Endpoint) => Promise<void>;
-  /** Checks every endpoint, and picks the first healthy one. */
+  readonly reportFailure: (failed: Endpoint, reason: string) => Promise<void>;
+  /** Reports that an endpoint answered a request: it is not down. */
+  readonly reportAnswer: (endpoint: Endpoint) => void;
+  /**
+   * Checks every endpoint, and picks the first healthy one.
+   *
+   * @throws {RpcUnavailableError} When none is healthy.
+   * @throws {RpcStoppedError} When it is stopped meanwhile.
+   */
   readonly start: () => Promise<void>;
   /** The endpoints, in order. */
   readonly endpoints: () => ReadonlyArray<Endpoint>;
@@ -114,6 +134,9 @@ export function createSelection(
   }
   const list = initial;
   let active: Endpoint = head;
+  /*- Whether one was picked. Before that, `active` is only a place to
+   *  start from, and the status says that none is in use. */
+  let picked = false;
   const excluded = new Map<string, string>();
   let stickyUntil = 0;
   let restart = false;
@@ -123,16 +146,41 @@ export function createSelection(
   const stickyMs = deps.failover.stickyMinutes * 60_000;
   const { log } = deps;
 
-  /*- What each endpoint's last check found, for its status. */
-  const lastHealth = new Map<string, Health["kind"]>();
+  /*- For the status alone. What was found wrong with each endpoint
+   *  when it was last checked, or left: `null` for nothing, and no
+   *  entry before its first check. And why a request to it last
+   *  failed. */
+  const wrong = new Map<string, string | null>();
+  const lastFailure = new Map<string, string>();
   const check = async (endpoint: Endpoint): Promise<Health> => {
     const health = await deps.probe(endpoint);
-    lastHealth.set(endpoint.id, health.kind);
+    wrong.set(
+      endpoint.id,
+      health.kind === "unreachable" || health.kind === "unhealthy"
+        ? health.reason
+        : null,
+    );
     return health;
   };
-  const isDown = (endpoint: Endpoint): boolean => {
-    const kind = lastHealth.get(endpoint.id);
-    return kind === "unreachable" || kind === "unhealthy";
+  const standingOf = (
+    endpoint: Endpoint,
+  ): Pick<EndpointStatus, "state" | "why"> => {
+    const found = wrong.get(endpoint.id);
+    const failing = deps.window.outOfService(endpoint.id);
+    if (excluded.has(endpoint.id)) {
+      return { state: "other network", why: null };
+    }
+    if (picked && endpoint === active) {
+      const why = failing ? lastFailure.get(endpoint.id) : found;
+      return { state: "in use", why: why ?? null };
+    }
+    if (failing) {
+      return { state: "failing", why: null };
+    }
+    if (found === undefined) {
+      return { state: "unchecked", why: null };
+    }
+    return { state: found === null ? "standby" : "down", why: found };
   };
   const listed = (): ReadonlyArray<Endpoint> => list;
   const usable = (): ReadonlyArray<Endpoint> =>
@@ -140,11 +188,13 @@ export function createSelection(
   const first = (): Endpoint => usable()[0] ?? active;
   const exclude = (endpoint: Endpoint, genesis: string): void => {
     excluded.set(endpoint.id, genesis);
-    log(
+    log.warn(
       `[rpc] ${endpoint.name} serves another network (genesis ${genesis}), ` +
         `not ${deps.network}: not used`,
     );
   };
+  /** Whether every request is held now. */
+  const holding = (): boolean => restart && deps.now() < stickyUntil;
   /** Starts the sticky window, unless the endpoint is the first. */
   const use = (endpoint: Endpoint): void => {
     active = endpoint;
@@ -165,10 +215,10 @@ export function createSelection(
       exclude(to, health.genesis);
     } else if (health.kind === "healthy") {
       use(to);
-      log(`[rpc] back to ${to.name}, from ${from.name}`);
+      log.info(`[rpc] back to ${to.name}, from ${from.name}`);
     } else {
       stickyUntil = deps.now() + stickyMs;
-      log(
+      log.warn(
         `[rpc] ${to.name} is still ${describeHealth(health)}; staying on ` +
           `${from.name} another ${deps.failover.stickyMinutes} min`,
       );
@@ -192,8 +242,9 @@ export function createSelection(
       if (health.kind === "healthy") {
         use(candidate);
         deps.window.clear(from.id);
+        wrong.set(from.id, lastFailure.get(from.id) ?? null);
         const total = tally.ok + tally.failed;
-        log(
+        log.warn(
           `[rpc] FAILOVER: ${from.name} failed ${tally.failed} of ${total} ` +
             `requests (${Math.round((tally.failed / Math.max(1, total)) * 100)}%) ` +
             `in ${deps.failover.rateDurationMinutes} min; now using ` +
@@ -207,7 +258,7 @@ export function createSelection(
       if (health.kind === "wrong-network") {
         exclude(candidate, health.genesis);
       } else {
-        log(
+        log.warn(
           `[rpc] ${candidate.name} cannot take over: ${describeHealth(health)}`,
         );
       }
@@ -227,7 +278,7 @@ export function createSelection(
     }
     if (own.kind === "healthy") {
       deps.window.clear(from.id);
-      log(
+      log.warn(
         `[rpc] no other endpoint is healthy; staying on ${from.name}, ` +
           "which passes its health check",
       );
@@ -240,7 +291,7 @@ export function createSelection(
     const failed = `ALL ${usable().length} RPC ENDPOINT(S) FAILED; LAST WAS ${from.name}.`;
     if (pauseMs === 0) {
       use(first());
-      log(
+      log.warn(
         `[rpc] ${failed} NO HOLD IS SET: STARTING OVER FROM ${first().name} NOW.`,
       );
       return;
@@ -248,7 +299,7 @@ export function createSelection(
     const until = deps.queue.hold(pauseMs);
     stickyUntil = until;
     restart = true;
-    log(
+    log.warn(
       `[rpc] ${failed} HOLDING EVERY RPC REQUEST FOR ` +
         `${deps.failover.allEndpointsDownPauseMinutes} MIN, UNTIL ` +
         `${new Date(until).toISOString()}, THEN STARTING OVER FROM ` +
@@ -261,13 +312,21 @@ export function createSelection(
     let chosen: Endpoint | null = null;
     for (const endpoint of list) {
       const health = await check(endpoint);
+      if (stopped) {
+        throw new RpcStoppedError();
+      }
       if (health.kind === "wrong-network") {
         exclude(endpoint, health.genesis);
         continue;
       }
-      log(`[rpc] ${endpoint.name}: ${describeHealth(health)}`);
-      if (chosen === null && health.kind === "healthy") {
-        chosen = endpoint;
+      const found = `[rpc] ${endpoint.name}: ${describeHealth(health)}`;
+      if (health.kind === "healthy") {
+        /*- A start that found none healthy can be made again. */
+        excluded.delete(endpoint.id);
+        log.info(found);
+        chosen ??= endpoint;
+      } else {
+        log.warn(found);
       }
     }
     return chosen;
@@ -279,7 +338,7 @@ export function createSelection(
       if (!stopped && lapsed && active !== first()) {
         if (restart) {
           use(first());
-          log(`[rpc] the hold is over: starting over from ${active.name}`);
+          log.info(`[rpc] the hold is over: starting over from ${active.name}`);
         } else if (moving === null) {
           /*- One decision at a time: no return while a move runs. */
           returning ??= tryReturn().finally(() => {
@@ -289,13 +348,16 @@ export function createSelection(
       }
       return active;
     },
-    reportFailure: (failed) => {
+    reportFailure: (failed, reason) => {
+      lastFailure.set(failed.id, reason);
       /*- A failure counts only from the endpoint in use. No failure
        *  starts a move while the return checks: one decision at a
-       *  time (`spec/rpc-failover.pml`). */
+       *  time (`spec/rpc-failover.pml`). And none does during the
+       *  hold, after which the list starts over. */
       if (
         stopped ||
         returning !== null ||
+        holding() ||
         failed !== active ||
         usable().length < 2 ||
         !deps.window.outOfService(failed.id)
@@ -307,6 +369,9 @@ export function createSelection(
       });
       return moving;
     },
+    reportAnswer: (endpoint) => {
+      wrong.set(endpoint.id, null);
+    },
     start: async () => {
       const chosen = await pick();
       if (chosen === null) {
@@ -317,7 +382,8 @@ export function createSelection(
         );
       }
       use(chosen);
-      log(`[rpc] using ${chosen.name}`);
+      picked = true;
+      log.info(`[rpc] using ${chosen.name}`);
     },
     endpoints: listed,
     usable,
@@ -325,15 +391,7 @@ export function createSelection(
       listed().map((endpoint, index) => ({
         name: endpoint.name,
         primary: index === 0,
-        state: excluded.has(endpoint.id)
-          ? "other network"
-          : endpoint === active
-            ? "in use"
-            : deps.window.outOfService(endpoint.id)
-              ? "failing"
-              : isDown(endpoint)
-                ? "down"
-                : "standby",
+        ...standingOf(endpoint),
       })),
     stop: () => {
       stopped = true;

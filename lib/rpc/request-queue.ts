@@ -7,22 +7,21 @@
  * ({@link pacingFor}). Requests leave one at a time, at least
  * `intervalMs` apart. Heavy ones leave at least `heavyIntervalMs`
  * apart. Public endpoints cap those separately (`sendTransaction`,
- * `simulateTransaction`, `getProgramAccounts`). Never more than `maxInFlight` requests are in
- * flight at once. A lane is first in, first out. A request that finds
- * its lane idle and its interval passed leaves at once. So an
- * occasional request never waits.
+ * `simulateTransaction`, `getProgramAccounts`). Never more than
+ * `maxInFlight` requests are in flight at once. A lane is first in,
+ * first out. A request that finds its lane idle and its interval passed
+ * leaves at once. So an occasional request never waits.
  *
  * **The hold** stops every lane. When no endpoint is left answering,
  * the decider holds every request for a pause. It does so rather than
- * hammering dead hosts. A hold extends, never shortens. A second report of the same outage must not cut the first
- * one's wait. Requests keep queueing meanwhile, in the process's
- * memory. They leave in order when the hold lifts. The lift is
- * announced once.
+ * hammering dead hosts. A hold extends, never shortens. A second report
+ * of the same outage must not cut the first one's wait. Requests keep
+ * queueing meanwhile, in the process's memory. They leave in order when
+ * the hold lifts. The lift is announced once.
  *
  * A waiter whose caller aborts leaves its lane at once.
- * {@link RequestQueue.lift} ends a hold early, as when an operator
- * changes the endpoint list. {@link RequestQueue.stop} ends any hold
- * for good, for a shutdown. A timer runs only while a lane has waiters.
+ * {@link RequestQueue.stop} ends any hold for good, for a shutdown. A
+ * timer runs only while a lane has waiters.
  * So an idle process holds none, and the command-line tools still exit.
  *
  * So each request waits in its endpoint's lane, paced by that
@@ -75,8 +74,6 @@ export interface RequestQueue {
   readonly hold: (ms: number) => number;
   /** Milliseconds left on the hold; 0 when none. */
   readonly holdRemainingMs: () => number;
-  /** Ends the hold now, if one runs; later holds still begin. */
-  readonly lift: () => void;
   /** Ends any hold, and refuses new ones: for a shutdown. */
   readonly stop: () => void;
   /** How many requests are waiting, in every lane. */
@@ -285,7 +282,6 @@ export function createRequestQueue(
       return holdUntil;
     },
     holdRemainingMs: holdLeft,
-    lift,
     stop: () => {
       stopped = true;
       lift();

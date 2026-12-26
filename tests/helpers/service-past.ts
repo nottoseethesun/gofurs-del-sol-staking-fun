@@ -197,31 +197,6 @@ export function listedAs(transaction: PastTransaction): SignatureInfo {
 }
 
 /**
- * Entries of a list of an address's past, all of one moment, for a
- * list too long to write out.
- *
- * @param count - How many.
- * @param name - What each one's signature opens with: the entries are
- *   `name-0`, `name-1` and so on.
- * @param at - When each one's block was made: seconds since 1970.
- * @param failed - Whether the transactions failed.
- * @returns The entries.
- */
-export function listedEntries(
-  count: number,
-  name: string,
-  at: bigint,
-  failed = false,
-): Array<SignatureInfo> {
-  return Array.from({ length: count }, (_, index) => ({
-    signature: `${name}-${index}`,
-    slot: at,
-    blockTime: at,
-    failed,
-  }));
-}
-
-/**
  * Puts an address's past on a chain held in memory: its list, and the
  * record of each transaction in it.
  *

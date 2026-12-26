@@ -1,8 +1,9 @@
 # The Concurrency Models
 
-Gofurs del Sol Staking has four parts where work overlaps: the record of a
-wallet's transactions, the kept reads of the chain, the page's requests, and
-the choice of rpc endpoint. In each, two things can happen in either order,
+Gofurs del Sol Staking Fun has five parts where work overlaps: the record of
+a wallet's transactions, the kept reads of the chain, the page's requests, the
+history that the page stores in its browser, and the choice of rpc endpoint. In
+each, two things can happen in either order,
 such as two browser tabs preparing a transaction for one wallet. A mistake in
 such code shows in one order of events among many.
 
@@ -13,7 +14,7 @@ breaks a property. A property is a statement the model checks, such as "a
 wallet never has two transactions on their way at once". A model is written in
 Promela, Spin's language.
 
-`npm run spec` is this project's command that has Spin check the four models.
+`npm run spec` is this project's command that has Spin check the five models.
 It is an optional check, and runs on a developer's machine only:
 [How They Are Checked](#how-they-are-checked). The rules for changing a model
 are in [docs/claude/CLAUDE-SPIN.md](../docs/claude/CLAUDE-SPIN.md).
@@ -27,6 +28,7 @@ are in [docs/claude/CLAUDE-SPIN.md](../docs/claude/CLAUDE-SPIN.md).
   - [cache.pml](#cachepml)
   - [pages.pml](#pagespml)
   - [rpc-failover.pml](#rpc-failoverpml)
+  - [stored-history.pml](#stored-historypml)
   - [transaction.pml](#transactionpml)
 - [How They Are Checked](#how-they-are-checked)
 - [Reading a Run](#reading-a-run)
@@ -163,19 +165,20 @@ Every request to the chain goes through the Rpc Decider, which sends it to one
 rpc endpoint of the list in `config/defaults/rpc.json`.
 [lib/rpc/selection.ts](../lib/rpc/selection.ts) decides which endpoint is in
 use, and [lib/rpc/rpc-decider.ts](../lib/rpc/rpc-decider.ts) sends each request
-and reports each failure. A **move** switches to another endpoint, after a
-health check of each candidate. For a time after a move, the sticky window,
-that endpoint stays in use. The **return** then checks the first endpoint in
-the background, and goes back to it if it passes. The **hold** makes every
-request wait while no endpoint passes its check.
+and reports each failure. The app runs two such deciders, one of them for the
+providers of the chain's past, and the model stands for either. A **move**
+switches to another endpoint, after a health check of each candidate. For a time
+after a move, the sticky window, that endpoint stays in use. The **return** then
+checks the first endpoint in the background, and goes back to it if it passes.
+The **hold** makes every request wait while no endpoint passes its check.
 
 The processes are `Request`, one request and its attempts; `Move`; `TryReturn`,
 one return; and `Env`, everything outside the decider: it starts the requests,
 turns an endpoint's health over, and lets a sticky window or a hold run out.
 The sizes are three endpoints, two requests of two attempts each, four changes
-of health, and one running out. The model has no change of the endpoint list,
-which is fixed for a run of the app, and no endpoint set aside for serving
-another network.
+of health, and one running out. The model has no change of the endpoint list:
+a decider's list is fixed, and a new list of the past's providers gets a
+decider of its own. It has no endpoint set aside for serving another network.
 
 | Flag           | The rule                                                                                       | Breaks without it                |
 | -------------- | ---------------------------------------------------------------------------------------------- | -------------------------------- |
@@ -186,6 +189,49 @@ another network.
 | ----------------- | ----------------------------------------------------------------------------- |
 | `holdOnlyAllDown` | Every rpc request is held only while no endpoint has passed its latest check. |
 | `oneDecision`     | A move to another rpc endpoint and the return to the first never run at once. |
+
+### stored-history.pml
+
+The page keeps one value in its browser: the final part of the chain's past, so
+that the next visit reads only what is new. Two open tabs share that value, and
+a person can delete it in either.
+[app/staking/ui/kept-past.ts](../app/staking/ui/kept-past.ts) decides when a
+page writes it, deletes it and stops, and
+[lib/ui/browser-store.ts](../lib/ui/browser-store.ts) reaches the browser's
+storage.
+
+The processes are two `Page`s, each a tab with the page open in it. A step is
+what a page runs between two waits, or one act of the browser's. A page is
+allowed to store, asks the app what is worth storing, takes the answer, looks at
+what is stored, deletes it, and is opened again, at any moment and any number of
+times. What one tab does reaches the other late, and in two steps, as in a real
+browser: for a moment the other tab is still shown the old value, and the news
+of a deletion comes later still. A reading of the past is a number, 1 older than 2. Nothing is counted, so a search covers any number of reads, deletions and
+openings.
+
+One thing no rule of the page's can close: two writes that cross. A page can put
+an older reading over a newer one that its browser does not show it yet. So
+`newerStays` speaks of what a page can see. The next read of the past brings the
+stored value up to date again, and nothing else is lost.
+
+| Flag             | The rule                                                                                                | Breaks without it                                 |
+| ---------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `ASKS_FIRST`     | A page stores nothing until the person lets it.                                                         | `consentFirst`                                    |
+| `CHECK_AT_WRITE` | Whether it may store is looked at again in the step that writes, and not only as the page asks the app. | `stoppedStays`, `goneNotPutBack`, `deletedIsGone` |
+| `READ_AT_WRITE`  | The storage is read again in the step that writes.                                                      | `newerStays`, `goneNotPutBack`                    |
+| `EMPTY_STOPS`    | A page that had a stored history, and finds none, takes it for deleted and stops.                       | `goneNotPutBack`                                  |
+| `HELD_ONLY`      | A page that never found anything stored takes an empty storage for what it is.                          | `stopNeedsDeletion`                               |
+| `TAKES_BACK`     | As a page hears of a deletion, it removes what it wrote last, if that is still there.                   | `deletedIsGone`                                   |
+| `STOP_ENDS`      | A page that is opened again has not stopped.                                                            | `stopNeedsDeletion`                               |
+
+| Property            | What it says                                                               |
+| ------------------- | -------------------------------------------------------------------------- |
+| `consentFirst`      | Nothing is stored before the person has let the page store.                |
+| `stoppedStays`      | A page that has stopped stores nothing more.                               |
+| `newerStays`        | A page never writes an older reading over a newer one that it can see.     |
+| `goneNotPutBack`    | A page that had a stored history, and finds it gone, does not put it back. |
+| `deletedIsGone`     | Once every open page has heard of a deletion, nothing is stored.           |
+| `stopNeedsDeletion` | No page stops, but for a deletion.                                         |
 
 ### transaction.pml
 
@@ -229,11 +275,11 @@ declined once, at any moment after it is prepared.
 into a program named pan, and pan does the search.
 
 The models are checked one at a time, in the order `transaction`, `cache`,
-`pages`, `rpc-failover`. A model's mutants come first: each property a mutant
-must break is searched alone, and the search stops at its first counterexample,
-an order of steps that breaks the property. Then one search checks every
-property of the current design at once. When it finds an error, each property
-is searched alone, to name the one that fails.
+`pages`, `stored-history`, `rpc-failover`. A model's mutants come first: each
+property a mutant must break is searched alone, and the search stops at its
+first counterexample, an order of steps that breaks the property. Then one
+search checks every property of the current design at once. When it finds an
+error, each property is searched alone, to name the one that fails.
 
 pan is compiled with `-DSAFETY`, which leaves out the checks for cycles that an
 invariant does not need; `-DCOLLAPSE`, which stores each state compressed, and
@@ -241,20 +287,20 @@ exactly; and `-DMEMLIM`, which stops a search at its RAM limit. A search goes
 at most 300,000 steps down one path, its depth limit. It may use the least of
 three amounts of RAM:
 
-- its own limit: 1,000 MB for `transaction`, `cache` and `pages`, and 4,000 MB
-  for `rpc-failover` (`scripts/spec/runs.ts`); 1,000 MB under a mutant
+- its own limit: 4,000 MB for `rpc-failover`, and 1,000 MB for each other model
+  (`scripts/spec/runs.ts`); 1,000 MB under a mutant
   (`scripts/spec/mutants.ts`);
 - 50% of this machine's RAM;
 - the cap `memoryCapGb` in `config/defaults/spin.json`, 48 GB as shipped, where
   a GB is 1,024 MB. A file `config/overrides/spin.json` changes it on one
   machine: [config/README.md](../config/README.md).
 
-| Option              | What it does                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------- |
-| `--model <name>`    | Checks only this model: `transaction`, `cache`, `pages` or `rpc-failover`.              |
-| `--property <name>` | Checks only this property, in each mutant that must break it and in each configuration. |
-| `--spin-run`        | Checks the models, also after `--no-spin-run`.                                          |
-| `--no-spin-run`     | Checks nothing, and says so.                                                            |
+| Option              | What it does                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `--model <name>`    | Checks only this model: `transaction`, `cache`, `pages`, `stored-history` or `rpc-failover`. |
+| `--property <name>` | Checks only this property, in each mutant that must break it and in each configuration.      |
+| `--spin-run`        | Checks the models, also after `--no-spin-run`.                                               |
+| `--no-spin-run`     | Checks nothing, and says so.                                                                 |
 
 `npm run check`, the gate, ends with `npm run spec -- --no-spin-run`. That step
 checks nothing, and logs one line:

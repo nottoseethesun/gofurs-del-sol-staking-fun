@@ -45,10 +45,11 @@ A change made purely for testability must be behavior-neutral: the wrapper still
 
 Each layer of tests has its own tool, scope and speed:
 
-| Layer                  | Tool                                 | Scope                                                                      | Speed                                             |
-| ---------------------- | ------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------- |
-| **TypeScript**         | `tsx --test` (`node:test` under tsx) | TypeScript helpers, codecs, builders                                       | A minute's limit on each test                     |
-| **Concurrency models** | Spin (`npm run spec`)                | Every interleaving of the off-chain processes, in Promela models (`spec/`) | Grows with a model's states; on this machine only |
+| Layer                  | Tool                                 | Scope                                                                                         | Speed                                             |
+| ---------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| **TypeScript**         | `tsx --test` (`node:test` under tsx) | TypeScript helpers, codecs, builders                                                          | A minute's limit on each test                     |
+| **Concurrency models** | Spin (`npm run spec`)                | Every interleaving of the off-chain processes, in Promela models (`spec/`)                    | Grows with a model's states; on this machine only |
+| **Install**            | LXD (`npm run test-install`)         | The README's own commands on a new Ubuntu, from npm and from source, and the app they install | About a minute for each way; no part of the gate  |
 
 ---
 
@@ -65,7 +66,7 @@ npm run check
 npm run check -- --spin-run
 ```
 
-The gate runs `npm test` itself. **Never invoke a test runner directly — always `npm run check`.** Not `npm test`, not `tsx --test`, not `node --test`. `npm run check` runs the tests through `test:folders-kept`. That script fails a run whose tests changed a production file (below). A bare runner checks nothing. Say a test writes to a real config or cache path. The damage stays in place. The suite still exits 0, so nothing tells you.
+The gate runs `npm test` itself. **Never invoke a test runner directly — always `npm run check`.** Not `npm test`, not `tsx --test`, not `node --test`. `npm run check` runs the tests through `test:folders-kept`. That script fails a run whose tests changed a production file (below), or ran too little of the code ([95% Coverage Regions](#95-coverage-regions)). A bare runner checks nothing. Say a test writes to a real config or cache path. The damage stays in place. The suite still exits 0, so nothing tells you.
 
 Every run of the tests passes `--test-timeout=60000`, the gate's and `npm test`'s alike. A test or hook still running after a minute fails, by name. The rest of its file runs. The limit is per test. It cannot end a test file that leaves a timer running, whose process never exits; in CI the check job's time limit does (`timeout-minutes` in `.github/workflows/ci.yml`).
 
@@ -77,14 +78,22 @@ So run the tests through `npm run check` alone. Each test has a minute to finish
 
 The suite as a whole keeps at least 80% line coverage. Some code is held higher: **95% of lines and 95% of branches, in each file on its own**. A file in a region cannot lean on the rest of the suite's average.
 
-The gate measures no coverage yet
-([CLAUDE-CI.md](CLAUDE-CI.md#what-npm-run-check-covers)). So neither the
-80% floor nor the 95% floor is checked. Once the gate measures coverage,
-measure a region whenever one of its files changes. Measure it from
-`npm run check`'s own report. Never measure it by invoking a test runner
-directly (see Running Tests above). In the lcov report, under a file's
-`SF:` line, each `BRDA:<line>,<block>,<branch>,<hits>` with hits `0` is
-a branch no test took.
+The gate measures the whole, and fails under 80% of the lines
+(`npm run test:coverage`, which `test:folders-kept` runs). It counts every
+TypeScript file in `app/`, `lib/` and `scripts/`, also one that no test
+loads. Only a file that holds types alone is left out: nothing in it can
+run. `TYPES_ALONE` in `scripts/test-coverage/cli.ts` lists those, and a
+test holds the list to the files. Never leave out a file for having no
+test. A comment, a blank line and a type count too, as run once their
+file is loaded
+([How Much the Tests Run](../test-details.md#how-much-the-tests-run)). So
+a comment more is no test more: judge a file by the lines that never ran.
+
+The gate does not check a region. So measure one whenever one of its
+files changes, from the gate's own report, `coverage/report.txt`. Never
+measure it by invoking a test runner directly (see Running Tests above).
+Under a file's name, the report gives the lines that never ran, and the
+lines that hold a branch no test took.
 
 A branch no caller can reach is removed, with any test that existed only to reach it. A branch left uncovered is reachable, from data the app does not control. A test of it would pin a meaningless input as if it were correct. Each such branch is listed under its region, with why.
 
@@ -98,19 +107,23 @@ A test never writes a production file: it points the code at a temp folder or a 
 
 ### Protected files
 
-Each file below is a production file, and a test never writes one. Until
-the project's runtime layout is final, this list is a sketch of what to
-expect. Update it as files appear.
+Each file below is a production file, and a test never writes one. Update
+the list as files appear.
 
 **App config and runtime data** — the three-tier layout: configuration,
 durable runtime data, and write-only logs never share a directory.
 
 - `config/defaults/*.json` — tracked, shipped defaults.
 - `config/overrides/*.json` — an operator's overrides. Gitignored contents, tracked `README.md`.
-- `logs/*` — write-only diagnostic output; the app never reads it back. **Not protected** — see below.
+- `settings.json` — what a person set in the app's own menu, which can hold their key to an rpc service. A checkout keeps it in `app-data/`, which git ignores. An app installed from npm keeps it in the account's data folder (`lib/storage/app-folders.ts`).
+- `running.json` — the note of the copy that runs. Every copy keeps it in the account's data folder, a checkout's too.
+- The app's log and its error log — write-only diagnostic output; the app never reads it back. A checkout keeps them in `logs/`, an installed app in the account's log folder. **Not protected** — see [below](#logs).
 
-**Caches (when added):** under `app-data/`, which git ignores, never
-`config/` or `tmp/`. The app keeps no durable runtime data.
+**Caches (when added):** under `app-data/`, never `config/` or `tmp/`.
+
+The gate checks `config/` alone. An app that runs in the checkout while
+the gate does writes to `app-data/` and `logs/` itself, and would fail a
+check of them with nothing wrong in the tests.
 
 ### How a test keeps off them
 
@@ -118,19 +131,29 @@ durable runtime data, and write-only logs never share a directory.
 - **Config through a reader**, with this machine's overrides held out
   ([Test config files](#test-config-files)).
 - **A folder of its own** for any other file ([Temp folders](#temp-folders)).
+- **`--data`, for a test that starts the app.** It names a folder of the
+  test's own, which takes the app's logs too. Without it the app writes
+  into the folders of the person who runs the tests, and may find their
+  own copy running there. A test that needs its log in one certain file
+  names it with `--log-file`, in the same folder.
+  `tests/server-logs.test.ts` and `tests/server-one-copy.test.ts` show
+  how.
 
 ### `logs/`
 
-Nothing restores a log file that a test truncates or deletes.
+Nothing restores a log file that a test truncates or deletes. So a test
+never opens one: a module under test logs to a log that keeps its lines
+in memory (`tests/helpers/base-log.ts`), and an app that a test starts
+gets `--log-file` in a folder of the test's own.
 
 ### Adding new cache or config files
 
 When adding a new disk-backed cache or config file:
 
-1. If it's durable runtime data the app reads back later, a cache of what the chain or a service answered among it → `app-data/`, never `config/` or `tmp/`.
+1. If it's durable runtime data the app reads back later, a cache of what the chain or a service answered among it → the app's data folder, `app-data/` in a checkout, never `config/` or `tmp/`.
 2. If it's an override an operator chooses → `config/overrides/`, under the name of the default it overrides.
 3. If it's a shipped default → `config/defaults/`, one file per concern, and commit it. Its JSON Schema sits beside its loader, listed in `lib/config/file-schemas.ts`. The build and `tests/config-schema.test.ts` fail a shipped file that no schema covers, or that breaks its schema, naming the file and, where there is one, the key.
-4. If it's write-only diagnostic output → `logs/`, which no test may open from the repository's root: see above.
+4. If it's write-only diagnostic output → the app's folder of logs, `logs/` in a checkout, which no test may open from the repository's root: see above.
 5. Document new files in this file under "Protected files."
 
 ### Vanilla state
@@ -170,7 +193,7 @@ does, reads the shipped files and moves nothing.
 
 ### No outside service asked
 
-A test asks no service outside the machine. A result that depends on a third party fails when that party changes its answer, and a public rpc endpoint limits each caller's requests. The stand-ins: fakes for the chain and the rpc endpoints (`tests/helpers/`), and chain data saved in `tests/fixtures/`. One stage reaches out on purpose, the dependency audit: `npm audit`.
+A test asks no service outside the machine. A result that depends on a third party fails when that party changes its answer, and a public rpc endpoint limits each caller's requests. The stand-ins: fakes for the chain and the rpc endpoints (`tests/helpers/`), and chain data saved in `tests/fixtures/`. One stage reaches out on purpose, the dependency audit: `npm audit`. The install test reaches out too, and so is no part of the gate.
 
 To find a test that still asks an outside service, use a preload. Run the gate with `NODE_OPTIONS` loading it. The preload subscribes to two channels of `node:diagnostics_channel`:
 
@@ -221,4 +244,4 @@ test("a lock-up shorter than the pool's shortest is refused", () => {
 
 - **Never invoke a bare test runner** — `npm test`, `tsx --test` or `node --test`. Each bypasses the production-file check, `test:folders-kept`. See "Running Tests" above.
 - **Never run `npm run check` inside a sub-agent.** Sub-agents can be killed mid-process. A gate run killed during the tests never reports a production file they changed. Always run the full check directly in the main session where the process lifecycle is controlled.
-- **Never test against mainnet from CI.** A test asks no service outside the machine: see "No outside service asked" above.
+- **Never test against mainnet from CI.** A test asks no service outside the machine: see "No outside service asked" above. The install test alone starts the real app, which reads the pool, as any person's copy does. It sends no transaction.

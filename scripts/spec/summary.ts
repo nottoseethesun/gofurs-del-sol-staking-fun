@@ -132,6 +132,21 @@ export const HOLDS: Readonly<Record<string, string>> = {
     "it, unasked",
   signsOwnWallet:
     "a wallet is never asked to sign a transaction prepared for another",
+  consentFirst: "the page stores no history before the person lets it",
+  stoppedStays:
+    "a page that stopped storing the history stores nothing more until it " +
+    "is opened again",
+  newerStays:
+    "a page never stores an older reading of the history over a newer one " +
+    "it can see",
+  goneNotPutBack:
+    "a page that had a stored history, and finds it gone, never puts it back",
+  deletedIsGone:
+    "once every open page has heard that the stored history was deleted, " +
+    "nothing is stored until a page is opened again",
+  stopNeedsDeletion:
+    "a page stops storing only when the history was deleted while the page " +
+    "was open",
   holdOnlyAllDown:
     "every rpc request is held only while no endpoint has passed its " +
     "latest check",
@@ -221,6 +236,29 @@ export const RACES: Readonly<Record<string, string>> = {
     "The connected wallet was asked to sign a transaction prepared for " +
     "another. When the wallet changes while a transaction is prepared, " +
     "that transaction must be declined, unsigned.",
+  consentFirst:
+    "The page stored the history before the person had let it. In Safari " +
+    "a notice comes first, and closing the tab must leave nothing stored.",
+  stoppedStays:
+    "A page stored the history after it had stopped. The history can be " +
+    "deleted while the page waits for the app's answer, so whether it may " +
+    "store must be looked at again in the step that writes.",
+  newerStays:
+    "A page stored an older reading over a newer one that its browser " +
+    "showed it. The storage must be read again in the step that writes, " +
+    "and of two readings the later one stays.",
+  goneNotPutBack:
+    "A page that had a stored history found it gone, and stored it again. " +
+    "The browser's news of a deletion can come a moment late, so an empty " +
+    "storage must itself count as one.",
+  deletedIsGone:
+    "Every open page had heard that the history was deleted, and it was " +
+    "still stored. A page can write before it hears, so it must remove " +
+    "its own write as the news arrives.",
+  stopNeedsDeletion:
+    "A page stopped storing though nothing had been deleted since it was " +
+    "opened. The stop must end with the page, and an empty storage counts " +
+    "as a deletion only to a page that had found something there.",
   holdOnlyAllDown:
     "Every rpc request was held while an endpoint was known to answer. " +
     "A move and the return to the first endpoint must never overlap: " +

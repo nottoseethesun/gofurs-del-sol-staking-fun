@@ -7,7 +7,8 @@
  * only when it is the last one asked for. So what the page shows is
  * always the answer to its latest ask, and never an older answer over
  * a newer one. An older read's failure is dropped like its answer,
- * and the older request is ended.
+ * and the older request is ended. The page's log tells of each failure
+ * that counts, whatever the page shows of it.
  *
  * Every read here waits until the test answers it by hand. The tests
  * answer in the orders that would break a read that drew whatever
@@ -17,9 +18,21 @@
  * @module
  */
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
-import { isAbort } from "../lib/ui/api.ts";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import { ApiError, isAbort } from "../lib/ui/api.ts";
 import { latest, type Latest } from "../lib/ui/latest.ts";
+import { pageLogged, troubleIn, type PageLine } from "./helpers/page-log.ts";
+
+/** What the page logged in the test under way. */
+let lines: ReadonlyArray<PageLine> = [];
+
+beforeEach(() => {
+  lines = pageLogged();
+});
+
+afterEach(() => {
+  mock.restoreAll();
+});
 
 /** A read under way, which the test answers by hand. */
 interface Held {
@@ -55,6 +68,8 @@ function bench(): Bench {
   const drawn: Array<readonly [string, string]> = [];
   const failed: Array<readonly [unknown, string]> = [];
   const read = latest<string, string>({
+    tag: "stats",
+    what: "the pool's figures",
     load: (args, signal) =>
       new Promise<string>((resolve, reject) => {
         loads.push({ args, signal, answer: resolve, fail: reject });
@@ -147,6 +162,8 @@ describe("latest: one ask", () => {
     const failure = new Error("no request could be made");
     const failed: Array<unknown> = [];
     const read = latest<string, string>({
+      tag: "stats",
+      what: "the pool's figures",
       load: () => {
         throw failure;
       },
@@ -424,5 +441,77 @@ describe("latest: waiting", () => {
     assert.equal(made.read.waiting(), false);
     void made.read.ask("second");
     assert.equal(made.read.waiting(), true);
+  });
+});
+
+describe("latest: what the page logs of it", () => {
+  test("is each ask, as a small step, and nothing of trouble when it is answered", async () => {
+    const made = bench();
+    const asked = made.read.ask("the pool");
+    held(made, 1).answer("figures");
+    await asked;
+    assert.deepEqual(
+      lines.map(({ level, line }) => [level, line]),
+      [["debug", "[stats] ask 1 for the pool's figures"]],
+    );
+  });
+
+  test("is why the latest ask failed, as a warning, when the app refused it", async () => {
+    const made = bench();
+    const asked = made.read.ask("the pool");
+    held(made, 1).fail(new ApiError("The network is slow to answer.", 503));
+    await asked;
+    assert.deepEqual(troubleIn(lines), [
+      "[stats] WARN could not get the pool's figures: The network is slow " +
+        "to answer.",
+    ]);
+  });
+
+  test("is an error with its stack, when a good answer could not be drawn", async () => {
+    const failed: Array<unknown> = [];
+    const fault = new TypeError("no such field");
+    const read = latest<string, string>({
+      tag: "stats",
+      what: "the pool's figures",
+      load: () => Promise.resolve("figures"),
+      draw: () => {
+        throw fault;
+      },
+      fail: (error) => {
+        failed.push(error);
+      },
+    });
+    await read.ask("the pool");
+    assert.deepEqual(failed, [fault]);
+    assert.deepEqual(troubleIn(lines), [
+      "[stats] ERROR could not get the pool's figures: no such field",
+    ]);
+    assert.ok(lines.at(-1)?.line.includes("    TypeError: no such field"));
+  });
+
+  test("is that an older ask was dropped, whether it was answered or failed, as a small step", async () => {
+    const made = bench();
+    const asks = ["a", "b", "c"].map((args) => made.read.ask(args));
+    held(made, 1).answer("old");
+    held(made, 2).fail(new Error("the older read failed"));
+    held(made, 3).answer("new");
+    await Promise.all(asks);
+    assert.deepEqual(troubleIn(lines), []);
+    assert.deepEqual(
+      lines.map(({ line }) => line).filter((line) => line.includes("dropped")),
+      [1, 2].map(
+        (number) =>
+          `[stats] dropped the answer to ask ${number} for the pool's ` +
+          "figures, which is no longer the latest",
+      ),
+    );
+  });
+
+  test("is no trouble when the page ended the read itself", async () => {
+    const made = bench();
+    const asked = made.read.ask("first");
+    held(made, 1).fail(new DOMException("The read was ended.", "AbortError"));
+    await asked;
+    assert.deepEqual(troubleIn(lines), []);
   });
 });

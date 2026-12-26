@@ -6,8 +6,9 @@
  * (`kept-past.ts`), and the two pass it back and forth:
  *
  * - **Taken from a browser** when the page hands it over, before the
- *   page asks for anything the past is read for. The app takes it only
- *   where it holds nothing yet, and then reads only what is newer.
+ *   page asks for anything the past is read for. The app takes what
+ *   reaches further than what it holds (`kept-join.ts`), and then reads
+ *   only what is newer.
  * - **Given to a browser** once a read of the past is over, to keep
  *   for the next visit.
  *
@@ -22,6 +23,7 @@
  * @module
  */
 import type { Address } from "@solana/kit";
+import type { Log } from "../log/log.ts";
 import type { KeptBody } from "./api-paths.ts";
 import type { PoolHistory } from "./history.ts";
 import {
@@ -61,7 +63,7 @@ export interface KeptExchangeDeps {
   /** Reads a wallet's address as the page wrote it. */
   readonly walletAddress: (text: string) => Address;
   /** Writes a line to the log. */
-  readonly log: (line: string) => void;
+  readonly log: Log;
 }
 
 /** The exchange of the kept past. */
@@ -99,7 +101,7 @@ export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
   const unfit = (whose: string): void => {
     if (!said.has(whose)) {
       said.add(whose);
-      deps.log(
+      deps.log.warn(
         `[history] what a browser kept of ${whose} does not fit this ` +
           "pool: it is read from the network instead",
       );
@@ -108,7 +110,7 @@ export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
 
   /*- Says that a kept past was taken, and as of when. */
   const took = (whose: string, readAt: number): void => {
-    deps.log(
+    deps.log.info(
       `[history] ${whose} is taken as a browser kept it, read ` +
         `${new Date(readAt).toISOString()}: only what is newer is read`,
     );

@@ -18,6 +18,10 @@ import {
   type RouteDeps,
 } from "../../app/staking/server/routes.ts";
 import type { TxTracker, TxView } from "../../lib/chain/tx-tracker.ts";
+import type {
+  ReleaseCheck,
+  UpdateView,
+} from "../../lib/updates/release-check.ts";
 import { MAX_JSON_BYTES } from "../../lib/http/body.ts";
 import type { Handler } from "../../lib/http/node-adapter.ts";
 import { createPageHandler } from "../../lib/http/page-handler.ts";
@@ -38,6 +42,7 @@ import type {
   PreviewView,
 } from "../../lib/staking/view-types.ts";
 import { dummyAddress } from "./addresses.ts";
+import { logInto } from "./base-log.ts";
 import { LISTEN } from "./http-requests.ts";
 
 /** A moment for the views' times, in milliseconds since 1970. */
@@ -81,6 +86,8 @@ export interface Views {
   readonly keptTaken: KeptTakenView;
   /** The service's answer to `kept`. */
   readonly kept: KeptView;
+  /** What the check for a newer release found. */
+  readonly updates: UpdateView;
 }
 
 /** What a test may set of the routes' surroundings. */
@@ -89,6 +96,8 @@ export interface ApiWorldOptions {
   readonly service?: Partial<StakingService>;
   /** Methods of the tracker to use in place of the fake's own. */
   readonly tracker?: Partial<TxTracker>;
+  /** The check for a newer release, in place of the fake's own. */
+  readonly updates?: ReleaseCheck;
   /** How long a read or a prepare may take; ample when omitted. */
   readonly readDeadlineMs?: number;
   /** How long a read of a wallet's past may take; ample when omitted. */
@@ -165,8 +174,8 @@ export function sampleRpcStatus(): RpcStatus {
     current: "first",
     holdRemainingMs: 0,
     endpoints: [
-      { name: "first", primary: true, state: "in use" },
-      { name: "second", primary: false, state: "standby" },
+      { name: "first", primary: true, state: "in use", why: null },
+      { name: "second", primary: false, state: "standby", why: null },
     ],
   };
 }
@@ -278,6 +287,7 @@ function sampleStats(): StatsView {
       neighbors: 2,
     },
     activity: null,
+    activityBehind: true,
     timeline: [],
   };
 }
@@ -359,6 +369,12 @@ export function sampleViews(): Views {
     },
     keptTaken: { history: { ...sampleHistory(), numbersRead: 2 } },
     kept: sampleKept(),
+    updates: {
+      running: "1.2.3",
+      latest: "1.3.0",
+      newer: true,
+      page: "https://releases.example/latest",
+    },
   };
 }
 
@@ -501,6 +517,12 @@ export function apiWorld(options: ApiWorldOptions = {}): ApiWorld {
     info: sampleInfo(),
     service: fakeService(views, options.service ?? {}, note),
     tracker: fakeTracker(views.transaction, options.tracker ?? {}, note),
+    updates: {
+      check: async () => {
+        note("updates", []);
+        return options.updates?.check() ?? views.updates;
+      },
+    },
     bodies: apiBodies(),
     readDeadlineMs: options.readDeadlineMs ?? AMPLE_MS,
     historyDeadlineMs: options.historyDeadlineMs ?? AMPLE_MS,
@@ -513,9 +535,7 @@ export function apiWorld(options: ApiWorldOptions = {}): ApiWorld {
       throw new Error("no page file is served here");
     },
     routes: apiRoutes(deps),
-    log: (line) => {
-      lines.push(line);
-    },
+    log: logInto(lines),
   });
   return { deps, handler, calls, lines, views };
 }

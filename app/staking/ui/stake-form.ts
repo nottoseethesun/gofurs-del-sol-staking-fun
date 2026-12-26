@@ -6,9 +6,11 @@
  * server what the stake would be (`API_PATHS.preview`): its weight,
  * its shares, the staking tokens it mints, when it unlocks, and its
  * Sea Creature sizes, the stake's own and the whole wallet's with it.
+ * It asks for any amount, also one the wallet does not hold.
  * The page works none of that out itself. The form waits a moment
  * after the last change before it asks, and only the answer to its
- * latest question is drawn (`lib/ui/latest.ts`).
+ * latest question is drawn (`lib/ui/latest.ts`). A question that failed
+ * is asked again with the page's next read of the pool.
  *
  * A field's mistake is said under the field once the person has left
  * it, or has pressed Stake, and not while they are still typing their
@@ -49,11 +51,13 @@ import {
   amountAsTyped,
   daysRange,
   presetDays,
+  previewAsked,
   readAmount,
   readDays,
   type DaysRange,
   type Read,
 } from "./stake-input.ts";
+import { UNREAD_WORDS, type WalletUnread } from "./wallet-unread.ts";
 
 /** A stake the person asked for. */
 export interface StakeRequest {
@@ -85,8 +89,19 @@ export interface StakeFormDeps {
 
 /** The card "Stake GOFURS". */
 export interface StakeForm {
-  /** Takes a read of the pool and the wallet. */
-  readonly draw: (pool: PoolView, wallet: WalletView | null) => void;
+  /**
+   * Takes a read of the pool and the wallet.
+   *
+   * @param pool - The pool; `null` while it is not read.
+   * @param wallet - The connected wallet; `null` when there are no
+   *   figures of one.
+   * @param why - Why there are none, for a wallet that is `null`.
+   */
+  readonly draw: (
+    pool: PoolView | null,
+    wallet: WalletView | null,
+    why: WalletUnread,
+  ) => void;
   /** Draws the button again, as what holds an action changes. */
   readonly redraw: () => void;
   /** Empties the amount, as after a stake that landed. */
@@ -114,7 +129,8 @@ const PREVIEW_WAITING = "Working it out…";
 
 /** What the preview says when the server could not be asked. */
 const PREVIEW_FAILED =
-  "The preview could not be worked out just now. Staking is not affected.";
+  "The preview could not be worked out just now. The page tries again by " +
+  "itself. Staking is not affected.";
 
 /**
  * Shows or clears a field's mistake, and keeps what a screen reader is
@@ -170,12 +186,16 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
   };
   let pool: PoolView | null = null;
   let wallet: WalletView | null = null;
+  /*- Why there are no figures of a wallet, while `wallet` is `null`. */
+  let unread: WalletUnread = "none";
   /*- The lock-ups the slider and the presets were last set up for. */
   let range: DaysRange | null = null;
   /*- The preview last drawn, and what it was asked for. */
   let preview: { readonly asked: string; readonly view: PreviewView } | null =
     null;
   let waiting: number | null = null;
+  /*- Whether the last question about the preview failed. */
+  let failed = false;
 
   const balance = (): bigint | null =>
     wallet === null ? null : BigInt(wallet.tokens.amount);
@@ -246,14 +266,18 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
   };
 
   const previewer = latest<PreviewBody, PreviewView>({
+    tag: "stake",
+    what: "a preview of the stake",
     load: (body, signal) =>
       postJson<PreviewView>(API_PATHS.preview, body, signal),
     draw: (view, body) => {
+      failed = false;
       preview = { asked: JSON.stringify(body), view };
       previewStatus.textContent = "";
       drawPreview(view);
     },
     fail: (error) => {
+      failed = true;
       preview = null;
       setVisible(previewFacts, false);
       previewStatus.textContent =
@@ -265,26 +289,25 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
 
   /*- What the server is asked for the form as it stands; `null` when
       a field cannot be read. */
-  const bodyOf = (): PreviewBody | null => {
-    const read = readFields();
-    if (read === null || !read.amount.ok || !read.days.ok) {
-      return null;
-    }
-    return {
-      ...(wallet === null ? {} : { wallet: wallet.address }),
-      amount: read.amount.value.toString(),
-      lockupSeconds: read.days.value * DAY_SECONDS,
-    };
-  };
+  const bodyOf = (): PreviewBody | null =>
+    pool === null || range === null
+      ? null
+      : previewAsked(
+          { amount: amount.input.value, days: days.input.value },
+          { token: pool.token, range },
+          wallet?.address ?? null,
+        );
 
   const askPreview = (): void => {
     if (waiting !== null) {
       window.clearTimeout(waiting);
       waiting = null;
     }
+    /*- An answer still on its way is to what the form held before. */
+    previewer.cancel();
+    failed = false;
     const body = bodyOf();
     if (body === null) {
-      previewer.cancel();
       preview = null;
       setVisible(previewFacts, false);
       previewStatus.textContent = PREVIEW_IDLE;
@@ -302,9 +325,15 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
     const held = deps.held();
     const closed = pool?.flags.depositsDisabled === true;
     const full = wallet !== null && wallet.freeNonce === null;
+    /*- What stands in for a wallet that has no figures. */
+    const words = wallet === null ? UNREAD_WORDS[unread] : null;
+    const isWaiting = wallet === null && unread !== "none";
     submit.disabled = held !== null || closed || full;
-    submit.textContent =
-      wallet === null ? "Connect a wallet to stake" : "Stake";
+    /*- Connecting a wallet from this button gives the focus back to it.
+        So the button is not `disabled` while that wallet is read, which
+        would drop the focus: it says that it is off, and does nothing. */
+    submit.setAttribute("aria-disabled", String(isWaiting));
+    submit.textContent = words?.button ?? "Stake";
     at("stake-hint").textContent =
       held ??
       (closed
@@ -312,7 +341,7 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
           "deposits off."
         : full
           ? "This wallet has used every stake number the app looks up."
-          : "");
+          : (words?.stake ?? ""));
   };
 
   const setDays = (value: number): void => {
@@ -354,7 +383,7 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
   const drawHints = (): void => {
     const hint = at("amount-hint");
     if (pool === null || wallet === null) {
-      hint.textContent = "Connect a wallet to see how much you can stake.";
+      hint.textContent = UNREAD_WORDS[unread].amount;
     } else {
       marks.put(
         hint,
@@ -406,7 +435,9 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     if (wallet === null) {
-      deps.connect();
+      if (unread === "none") {
+        deps.connect();
+      }
       return;
     }
     amount.touched = true;
@@ -432,21 +463,22 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
   previewStatus.textContent = PREVIEW_IDLE;
 
   return {
-    draw: (nextPool, nextWallet) => {
+    draw: (nextPool, nextWallet, why) => {
       const walletChanged = nextWallet?.address !== wallet?.address;
       pool = nextPool;
       wallet = nextWallet;
-      const next = daysRange(
-        nextPool.minLockupSeconds,
-        nextPool.maxLockupSeconds,
-      );
-      if (range === null || range.min !== next.min || range.max !== next.max) {
-        setUpRange(next, nextPool);
+      unread = why;
+      if (nextPool !== null) {
+        const { minLockupSeconds, maxLockupSeconds } = nextPool;
+        const next = daysRange(minLockupSeconds, maxLockupSeconds);
+        if (range?.min !== next.min || range.max !== next.max) {
+          setUpRange(next, nextPool);
+        }
       }
       drawHints();
       drawButton();
       check(null);
-      if (walletChanged) {
+      if (walletChanged || failed) {
         askPreview();
       }
     },

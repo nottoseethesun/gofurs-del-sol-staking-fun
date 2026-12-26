@@ -461,6 +461,18 @@ describe("createTransactionKeeper", () => {
     assert.equal(reads(chain.asked), 2);
   });
 
+  test("a transaction whose time the endpoint does not know yet is asked for again", async () => {
+    const chain = fakeChain();
+    const known = pastOf("new", MADE, [depositCall(ABOUT, TERMS)]);
+    chain.transactions.set("new", { ...known, blockTime: null });
+    const keeper = createTransactionKeeper(chain.client, 5);
+    assert.equal((await keeper.get("new"))?.blockTime, null);
+    chain.transactions.set("new", known);
+    assert.deepEqual(await keeper.get("new"), known);
+    assert.deepEqual(await keeper.get("new"), known);
+    assert.equal(reads(chain.asked), 2);
+  });
+
   test("the transaction used longest ago is dropped when more are read than are kept", async () => {
     const chain = fakeChain();
     for (const name of ["a", "b", "c"]) {

@@ -8,7 +8,8 @@
  * (`lib/staking/addresses.ts`). A test puts a number's transactions on
  * the chain: the list of its receipt, and a record of each. The code
  * under test is given the chain's reads of the lists, of the
- * transactions and of the chain's tip, each noted as it is asked for.
+ * transactions and of the chain's tip, and the wait for the provider
+ * of the past to catch up, each noted as it is asked for.
  * So a test reads which part of a list a read asked for, and which
  * transactions it read. The newest slot the network has made final is
  * the chain's slot, which a test sets.
@@ -16,7 +17,7 @@
  * @module
  */
 import type { Address } from "@solana/kit";
-import type { ChainClient } from "../../lib/chain/chain-client.ts";
+import type { PastReads } from "../../lib/chain/past-chain.ts";
 import type { PastTransaction } from "../../lib/chain/past-transaction.ts";
 import { receiptAddress } from "../../lib/staking/addresses.ts";
 import { fakeChain, type FakeChain } from "./fake-chain.ts";
@@ -49,6 +50,11 @@ export interface PastWatch {
    * `null` for no call.
    */
   transaction: ((signature: string) => void) | null;
+  /**
+   * Waited for each time the provider of the past is to catch up;
+   * `null` for a provider that is never behind.
+   */
+  reach: (() => Promise<void>) | null;
 }
 
 /** Wallets' pasts on a chain held in memory, and what was asked of it. */
@@ -56,13 +62,15 @@ export interface PastBench {
   /** The chain. */
   readonly chain: FakeChain;
   /** The chain's reads, for the code under test: each is noted. */
-  readonly client: Pick<ChainClient, "signatures" | "transaction" | "tip">;
+  readonly client: PastReads;
   /** Each list asked for, in order. */
   readonly lists: Array<ListAsked>;
   /** The signature of each transaction asked for, in order. */
   readonly read: Array<string>;
   /** How settled a tip each ask for the chain's tip wanted, in order. */
   readonly tips: Array<"confirmed" | "finalized">;
+  /** Each slot the provider of the past was waited for, in order. */
+  readonly waits: Array<bigint>;
   /** What a test is told of while the chain is read: a test sets it. */
   readonly watch: PastWatch;
   /**
@@ -106,7 +114,8 @@ export function pastBench(owner: PastOwner): PastBench {
   const lists: Array<ListAsked> = [];
   const read: Array<string> = [];
   const tips: Array<"confirmed" | "finalized"> = [];
-  const watch: PastWatch = { transaction: null };
+  const waits: Array<bigint> = [];
+  const watch: PastWatch = { transaction: null, reach: null };
   const about = async (
     nonce: number,
     wallet: Address = owner.wallet,
@@ -137,10 +146,15 @@ export function pastBench(owner: PastOwner): PastBench {
         tips.push(commitment);
         return chain.client.tip(commitment, signal);
       },
+      reach: async (slot) => {
+        waits.push(slot);
+        await watch.reach?.();
+      },
     },
     lists,
     read,
     tips,
+    waits,
     watch,
     about,
     tell: async (nonce, oldestFirst, wallet) => {
@@ -155,6 +169,7 @@ export function pastBench(owner: PastOwner): PastBench {
       lists.length = 0;
       read.length = 0;
       tips.length = 0;
+      waits.length = 0;
     },
   };
 }

@@ -6,7 +6,7 @@
  * under a key. A browser may withhold its storage, refuse a write, or
  * have no room left. None of that is thrown: a read then gives
  * `null`, and a write says which of the three happened: `kept`,
- * `full` or `refused`.
+ * `full` or `refused`. The page's log says what the browser threw.
  *
  * The storage is handed in, so each test hands in one of its own: a
  * map of texts by key, whose one method fails where the test says so.
@@ -22,7 +22,7 @@
  * @module
  */
 import assert from "node:assert/strict";
-import { afterEach, describe, mock, test } from "node:test";
+import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import {
   askToPersist,
   browserStore,
@@ -34,6 +34,7 @@ import {
   type StorageLike,
   type StorageNews,
 } from "../lib/ui/browser-store.ts";
+import { pageLogged, troubleIn, type PageLine } from "./helpers/page-log.ts";
 import { withNavigator, withWindow } from "./helpers/ui-navigator.ts";
 
 /** The key the tests' value is kept under. */
@@ -137,6 +138,13 @@ const WITHHELD = new DOMException(
   "The operation is insecure.",
   "SecurityError",
 );
+
+/** What the page logged in the test under way. */
+let lines: ReadonlyArray<PageLine> = [];
+
+beforeEach(() => {
+  lines = pageLogged();
+});
 
 afterEach(() => {
   mock.restoreAll();
@@ -480,5 +488,60 @@ describe("localStorageOrNull", () => {
   test("leaves no window behind", () => {
     withWindow({ localStorage: null }, () => undefined);
     assert.equal("window" in globalThis, false);
+  });
+});
+
+describe("what the browser's storage did not do, in the page's log", () => {
+  test("is why nothing could be read, whether the browser refused or the text is no JSON", () => {
+    browserStore(failing("getItem", WITHHELD).storage, KEY).read();
+    browserStore(storageOf({ [KEY]: "{" }).storage, KEY).read();
+    const [refused, broken, ...rest] = troubleIn(lines);
+    const start =
+      "[stored] WARN what is stored cannot be read, and counts as nothing: ";
+    assert.equal(refused, `${start}The operation is insecure.`);
+    assert.ok(broken?.startsWith(start), broken);
+    assert.deepEqual(rest, []);
+  });
+
+  test("is why a value was not stored, or not removed", () => {
+    browserStore(failing("setItem", quotaExceeded()).storage, KEY).write({});
+    browserStore(failing("setItem", WITHHELD).storage, KEY).write({});
+    browserStore(failing("removeItem", WITHHELD).storage, KEY).clear();
+    const refused =
+      "[stored] WARN the browser refused a change of its storage: The " +
+      "operation is insecure.";
+    assert.deepEqual(troubleIn(lines), [
+      "[stored] WARN the browser has no room left: The quota has been " +
+        "exceeded.",
+      refused,
+      refused,
+    ]);
+  });
+
+  test("is that the browser withholds its storage from the page, or cannot be asked to keep it", async () => {
+    const stand = Object.defineProperty({}, "localStorage", {
+      get: () => {
+        throw WITHHELD;
+      },
+    });
+    withWindow(stand, () => localStorageOrNull());
+    await askToPersist({
+      persist: () => Promise.reject(new TypeError("not here")),
+    });
+    assert.deepEqual(troubleIn(lines), [
+      "[stored] WARN the browser withholds its storage from the page: The " +
+        "operation is insecure.",
+      "[stored] WARN the browser could not be asked to keep what is " +
+        "stored: not here",
+    ]);
+  });
+
+  test("is nothing when all goes well, or when nothing is stored yet", () => {
+    const store = browserStore(storageOf().storage, KEY);
+    store.read();
+    store.write({ at: 1 });
+    store.read();
+    store.clear();
+    assert.deepEqual(lines, []);
   });
 });

@@ -15,7 +15,9 @@
  * - Home and End move to a menu's first and last item.
  * - The pointer moves the focus with it, so one item is lit at a time.
  * - Choosing an item closes the menu and puts the focus back on its
- *   button, before the item does what it does.
+ *   button, before the item does what it does. A choice of a few, of
+ *   which one is marked, closes the menu a moment later: the person
+ *   sees the mark move.
  * - Tab leaves the menu and closes it, and so does the focus landing
  *   anywhere else.
  * - The button's `aria-expanded` follows the menu.
@@ -37,6 +39,9 @@ interface Menu {
 
 /** The gap between a button and its menu, in pixels. */
 const GAP = 6;
+
+/** How long a menu stays once one of a few was chosen, in ms. */
+const MARK_SEEN_MS = 300;
 
 /** The keys that move within a menu. */
 const MOVES = ["ArrowDown", "ArrowUp", "Home", "End"];
@@ -190,6 +195,14 @@ function describe(menu: Menu): void {
  *   opened from the keyboard.
  */
 function wire(menu: Menu, enterOnOpen: WeakSet<HTMLElement>): void {
+  /*- The timer that closes the menu after a choice of a few. */
+  let closing: number | null = null;
+  const stay = (): void => {
+    if (closing !== null) {
+      window.clearTimeout(closing);
+      closing = null;
+    }
+  };
   describe(menu);
   if (!hasCommands()) {
     menu.trigger.setAttribute("popovertarget", menu.popover.id);
@@ -215,6 +228,7 @@ function wire(menu: Menu, enterOnOpen: WeakSet<HTMLElement>): void {
     }
   });
   menu.popover.addEventListener("toggle", () => {
+    stay();
     const open = isOpen(menu);
     menu.trigger.setAttribute("aria-expanded", String(open));
     if (!open) {
@@ -260,7 +274,12 @@ function wire(menu: Menu, enterOnOpen: WeakSet<HTMLElement>): void {
         event.target instanceof Element
           ? event.target.closest("button, a")
           : null;
-      if (item !== null) {
+      if (item?.getAttribute("role") === "menuitemradio") {
+        stay();
+        closing = window.setTimeout(() => {
+          close(menu);
+        }, MARK_SEEN_MS);
+      } else if (item !== null) {
         close(menu);
       }
     },

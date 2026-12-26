@@ -10,7 +10,11 @@
  *
  * @module
  */
-import type { PriceView, TokenView } from "../../../lib/staking/view-types.ts";
+import type {
+  PoolView,
+  PriceView,
+  TokenView,
+} from "../../../lib/staking/view-types.ts";
 import { MISSING, bothTimes } from "./format.ts";
 
 /** The smallest value written in full: a cent. */
@@ -119,6 +123,33 @@ export function worthText(
 ): string {
   const worth = worthOf(holdings, prices);
   return worth === null ? MISSING : `≈ ${usdText(worth)}`;
+}
+
+/**
+ * Lists the tokens of a pool that amounts are held in: the staked token
+ * and each reward token, each of them once.
+ *
+ * @param pool - The pool.
+ * @returns The tokens, the staked one first.
+ */
+export function pricedTokens(pool: PoolView): Array<TokenView> {
+  const all = [pool.token, ...pool.rewards.map((reward) => reward.token)];
+  return all.filter(
+    (token, at) => all.findIndex((other) => other.mint === token.mint) === at,
+  );
+}
+
+/**
+ * Tells whether two reads of the prices give every token one value.
+ *
+ * @param one - The prices of a read.
+ * @param other - Those of another.
+ * @returns `true` when each token has the same price in both, or none
+ *   in either, whenever each was read.
+ */
+export function samePrices(one: Prices, other: Prices): boolean {
+  const mints = new Set([...Object.keys(one), ...Object.keys(other)]);
+  return [...mints].every((mint) => one[mint]?.usd === other[mint]?.usd);
 }
 
 /**

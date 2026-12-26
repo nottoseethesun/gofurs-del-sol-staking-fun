@@ -1,0 +1,164 @@
+/**
+ * Tests of what the Help menu opens besides the User Manual: About, and
+ * Check for Updates, in the app's page (`app/staking/ui/index.html`).
+ *
+ * About repeats what stands elsewhere: the license's copyright line,
+ * the license's file, the project's address, and the place of the
+ * vignette at the top of the README. These tests hold each to its
+ * source, so none can fall behind it.
+ *
+ * The page is read as text. No browser is used.
+ *
+ * @module
+ */
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { describe, test } from "node:test";
+import { docsText } from "./helpers/docs-files.ts";
+import {
+  descendantsOf,
+  readMarkup,
+  textOf,
+  withId,
+  type MarkupElement,
+} from "./helpers/page-markup.ts";
+
+/** The app's page. */
+const PAGE = readMarkup(docsText("app/staking/ui/index.html"));
+
+/** What the package says of itself. */
+const PACKAGE = JSON.parse(docsText("package.json")) as {
+  readonly license: string;
+  readonly homepage: string;
+  readonly repository: { readonly url: string };
+};
+
+/**
+ * Finds an element of the page by its id.
+ *
+ * @param id - The id.
+ * @returns The element.
+ */
+function byId(id: string): MarkupElement {
+  const [found] = withId(PAGE, id);
+  assert.ok(found, `the page has no id "${id}"`);
+  return found;
+}
+
+/**
+ * Finds the project's address on GitHub, as `package.json` gives it.
+ *
+ * @returns The address, with no slash at its end.
+ */
+function project(): string {
+  return PACKAGE.repository.url.replace(/^git\+/, "").replace(/\.git$/, "");
+}
+
+/**
+ * Finds a link of the About dialog by what it says.
+ *
+ * @param label - What it says.
+ * @returns Where it leads.
+ */
+function aboutLink(label: string): string {
+  const link = descendantsOf(byId("gofurs-about")).find(
+    (element) => element.name === "a" && textOf(element) === label,
+  );
+  assert.ok(link, `About has no link "${label}"`);
+  return link.attributes.get("href") ?? "";
+}
+
+/**
+ * Works out the anchor GitHub gives a heading.
+ *
+ * @param heading - The heading's text.
+ * @returns The anchor, without its `#`.
+ */
+function anchorOf(heading: string): string {
+  return heading
+    .toLowerCase()
+    .replace(/[^a-z0-9 -]/g, "")
+    .replaceAll(" ", "-");
+}
+
+describe("the Help menu", () => {
+  test("ends with Check for Updates and, last, About", () => {
+    const opener = PAGE.elements.find(
+      (element) =>
+        element.name === "button" &&
+        textOf(element) === "Help" &&
+        element.attributes.has("commandfor"),
+    );
+    assert.ok(opener, "the page has no Help menu");
+    const items = descendantsOf(byId(opener.attributes.get("commandfor") ?? ""))
+      .filter(({ name }) => name === "a" || name === "button")
+      .map(textOf);
+    assert.deepEqual(items.slice(-2), ["Check for Updates", "About"]);
+  });
+});
+
+describe("the About dialog", () => {
+  test("names the app whole", () => {
+    assert.match(
+      textOf(byId("gofurs-about")),
+      /^About Gofurs del Sol Staking Fun\b/,
+    );
+  });
+
+  test("gives the license's own copyright line, with its year", () => {
+    const [line] = /^ *Copyright \d{4} .+$/m.exec(docsText("LICENSE")) ?? [];
+    assert.ok(line, "the license has no copyright line");
+    assert.equal(textOf(byId("gofurs-about-copyright")), line.trim());
+  });
+
+  test("links to the license's file, under the license's own name", () => {
+    assert.equal(PACKAGE.license, "Apache-2.0");
+    assert.equal(
+      aboutLink("Apache License, Version 2.0"),
+      `${project()}/blob/main/LICENSE`,
+    );
+    assert.ok(existsSync("LICENSE"));
+  });
+
+  test("links to the project and to the vignette, both at the README's title", () => {
+    const [, title] = /^# (.+)$/m.exec(docsText("README.md")) ?? [];
+    assert.ok(title, "the README has no title");
+    const place = `${project()}/tree/main#${anchorOf(title)}`;
+    assert.equal(aboutLink("The project on GitHub"), place);
+    assert.equal(aboutLink("The vignette, “Dusk on the Row”"), place);
+    assert.match(docsText("README.md"), /Dusk on the Row/);
+  });
+
+  test("leads to Check for Updates", () => {
+    const button = byId("gofurs-about-updates");
+    assert.ok(descendantsOf(byId("gofurs-about")).includes(button));
+    assert.equal(textOf(button), textOf(byId("gofurs-open-updates")));
+    assert.equal(textOf(button), textOf(byId("gofurs-updates-title")));
+  });
+});
+
+describe("the Check for Updates dialog", () => {
+  test("leads to the part of the manual that says how to update", () => {
+    const manual = readMarkup(docsText("app/staking/ui/user-manual.html"));
+    const [get] = descendantsOf(byId("gofurs-updates-get")).filter(
+      ({ name }) => name === "a",
+    );
+    assert.ok(get);
+    const [file, id] = (get.attributes.get("href") ?? "").split("#");
+    assert.equal(file, "/user-manual.html");
+    assert.equal(withId(manual, id ?? "").length, 1);
+  });
+
+  test("asks GitHub for this project's releases, and links to them", () => {
+    const updates = JSON.parse(docsText("config/defaults/updates.json")) as {
+      readonly latestRelease: string;
+      readonly releasePage: string;
+    };
+    const { pathname } = new URL(project());
+    assert.equal(
+      updates.latestRelease,
+      `https://api.github.com/repos${pathname}/releases/latest`,
+    );
+    assert.equal(updates.releasePage, `${project()}/releases/latest`);
+  });
+});

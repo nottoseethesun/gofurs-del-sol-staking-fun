@@ -76,6 +76,17 @@ function endpointsRefusal(endpoints: ReadonlyArray<unknown>): string {
 }
 
 /**
+ * Reads why `rpc.json` is refused with one list of the providers of the
+ * chain's past in place of the shipped network's.
+ *
+ * @param historyEndpoints - The list.
+ * @returns The refusal.
+ */
+function historyRefusal(historyEndpoints: ReadonlyArray<unknown>): string {
+  return refusal({ [MAINNET]: { historyEndpoints } });
+}
+
+/**
  * Makes a list of endpoints, each with a name and a URL of its own.
  *
  * @param count - How many.
@@ -106,7 +117,7 @@ describe("loadRpcSettings refuses", () => {
     }
   });
 
-  test("an endpoint that is not https, or holds a slot", () => {
+  test("an endpoint that is not https, or holds a slot, without repeating it: it can hold a key", () => {
     const refused = [
       "http://node.example",
       "wss://node.example",
@@ -117,7 +128,7 @@ describe("loadRpcSettings refuses", () => {
       assert.equal(
         endpointsRefusal([{ name: "mine", http }]),
         'config rpc.json: "solana-mainnet.endpoints[0].http" must be an ' +
-          `https URL, without a slot: ${http}`,
+          "https URL, without a slot",
       );
     }
   });
@@ -289,6 +300,105 @@ describe("loadRpcSettings refuses", () => {
     assert.equal(
       refusal({ [MAINNET]: { rateLimits: { shortBurst: null } } }),
       'config rpc.json: "solana-mainnet.rateLimits.shortBurst" must be an object',
+    );
+  });
+});
+
+describe("loadRpcSettings refuses, among the providers of the chain's past", () => {
+  /** A provider that needs no key. */
+  const open = { name: "open", http: "https://open.example" };
+
+  /** A provider that needs the person's own key. */
+  const keyed = {
+    name: "keyed",
+    httpTemplate: "https://keyed.example/{key}",
+    keyPage: "https://keyed.example/keys",
+  };
+
+  /** The list's key, as a refusal names it. */
+  const LIST = 'config rpc.json: "solana-mainnet.historyEndpoints';
+
+  test("a list in which each one needs a key: the app would have no past to read", () => {
+    assert.equal(
+      historyRefusal([keyed]),
+      `${LIST}" must hold an endpoint that needs no key`,
+    );
+    assert.equal(
+      withOverride({ [MAINNET]: { historyEndpoints: [keyed, open] } })
+        .historyEndpoints.length,
+      2,
+    );
+  });
+
+  test("an empty list, and one of more than ten", () => {
+    assert.equal(
+      historyRefusal([]),
+      `${LIST}" holds 0 entries; from 1 to 10 are allowed`,
+    );
+    assert.equal(
+      historyRefusal(manyEndpoints(11)),
+      `${LIST}" holds 11 entries; from 1 to 10 are allowed`,
+    );
+  });
+
+  test("one listed twice, by its name or by its address", () => {
+    assert.equal(
+      historyRefusal([open, { ...keyed, name: "open" }]),
+      `${LIST}[1]" repeats solana-mainnet.historyEndpoints[0]'s name or URL`,
+    );
+    assert.equal(
+      historyRefusal([keyed, open, { ...keyed, name: "again" }]),
+      `${LIST}[2]" repeats solana-mainnet.historyEndpoints[0]'s name or URL`,
+    );
+  });
+
+  test("an address that is not https, and a template without its one slot", () => {
+    assert.equal(
+      historyRefusal([{ ...open, http: "http://open.example/my-own-key" }]),
+      `${LIST}[0].http" must be an https URL, without a slot`,
+    );
+    const templates = [
+      "https://keyed.example/",
+      "https://keyed.example/{key}/{key}",
+      "http://keyed.example/{key}",
+    ];
+    for (const httpTemplate of templates) {
+      assert.equal(
+        historyRefusal([open, { ...keyed, httpTemplate }]),
+        `${LIST}[1].httpTemplate" must be an https URL holding {key} exactly once: ${httpTemplate}`,
+      );
+    }
+  });
+
+  test("one that needs a key without the page on its keys, and one that needs none with it", () => {
+    const { keyPage, ...lacking } = keyed;
+    assert.equal(
+      historyRefusal([open, lacking]),
+      `${LIST}[1].keyPage" is missing`,
+    );
+    assert.equal(
+      historyRefusal([{ ...open, keyPage }]),
+      `${LIST}[0]" has a key it does not take: keyPage`,
+    );
+    assert.equal(
+      historyRefusal([open, { ...keyed, http: "https://keyed.example" }]),
+      `${LIST}[1]" has a key it does not take: http`,
+    );
+  });
+
+  test("one without its name or its address", () => {
+    assert.equal(
+      historyRefusal([{ name: "open" }]),
+      `${LIST}[0].http" is missing`,
+    );
+    const { name: _left, ...nameless } = keyed;
+    assert.equal(historyRefusal([nameless]), `${LIST}[0].name" is missing`);
+  });
+
+  test("a key of the person's own, which has no place in the file", () => {
+    assert.equal(
+      historyRefusal([open, { ...keyed, key: "my-own-key" }]),
+      `${LIST}[1]" has a key it does not take: key`,
     );
   });
 });

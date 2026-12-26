@@ -1,7 +1,7 @@
 # Installation Notes
 
-Gofurs del Sol Staking is a web app that a person installs from npm and
-runs on their own computer. The Install section of
+Gofurs del Sol Staking Fun is a web app that a person installs from npm
+and runs on their own computer. The Install section of
 [README.md](../README.md) gives the commands. This document holds what
 that section has no room for: what an install puts where, what the build
 step does and when npm runs it, and what to check when the page does not
@@ -18,6 +18,8 @@ repository, made with `git clone`, where the app runs through
 ## Table of Contents
 
 - [What the Install Puts Where](#what-the-install-puts-where)
+- [The Icon](#the-icon)
+- [What the App Writes While It Runs](#what-the-app-writes-while-it-runs)
 - [The Build Step and npm 12](#the-build-step-and-npm-12)
 - [Installing With sudo on Linux](#installing-with-sudo-on-linux)
 - [Node.js 26 or Newer](#nodejs-26-or-newer)
@@ -26,7 +28,9 @@ repository, made with `git clone`, where the app runs through
 - [Updating and Uninstalling](#updating-and-uninstalling)
 - [What Needs the Internet](#what-needs-the-internet)
 - [The Port](#the-port)
+- [One Copy at a Time](#one-copy-at-a-time)
 - [When the Page Does Not Open](#when-the-page-does-not-open)
+- [Trying an Install in a New Container](#trying-an-install-in-a-new-container)
 
 ---
 
@@ -46,15 +50,79 @@ runtime the app runs on. `npm install --global` does three things:
 3. **The build step.** When npm is allowed to, it runs the package's
    build. The build writes three files inside the installed package, in
    `app/staking/dist/`: `main.js`, `index.html` and `token-logo.png`.
+   Then it makes [the icon](#the-icon).
 
-The app's own code writes nowhere else. It makes no settings folder, and
-it registers no service that starts with the computer. The running app
-writes no file at all.
+The install registers no service that starts with the computer.
+
+## The Icon
+
+A global install from npm puts an icon on the desktop. It is named
+"Gofurs del Sol Staking Fun", and starts the app with `--open`, in a
+window of its own. The app's page then opens in the default browser,
+whether or not a copy of the app was running already.
+
+| System  | On the desktop                                         | Elsewhere                                                                                                       |
+| ------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Linux   | A desktop entry, `….desktop`, marked as trusted        | The same entry in `~/.local/share/applications/`, for the applications menu                                     |
+| macOS   | A link to a program file, which macOS runs in Terminal | The program file, `~/Library/Application Support/gofurs-del-sol-staking-fun/Gofurs del Sol Staking Fun.command` |
+| Windows | A shortcut, `….lnk`                                    | Nothing                                                                                                         |
+
+- **Where the desktop is.** The system is asked: its name can be in the
+  person's language, and Windows can keep it in OneDrive. An account
+  with no desktop folder gets no icon.
+- **With `sudo`.** The install then runs as the administrator, but the
+  icon is made by a second process that runs as the person who typed the
+  command. So the icon is on that person's desktop, and is theirs.
+- **An update** makes the icon again, over the one before. So an icon
+  that was deleted comes back.
+- **An uninstall leaves the icon.** npm runs no step of a package's when
+  it removes the package. Delete the icon by hand.
+- **An install never fails for want of an icon.** A line that begins
+  `[icon]` says where the icon went, or why there is none. npm shows what
+  a package's steps write only when the install command has
+  `--foreground-scripts`.
+- **A checkout** gets its icon by `npm run desktop-icon`, and never by
+  `npm install`. That icon is named "Gofurs del Sol Staking Fun
+  (checkout)". It starts the app from the checkout, and can stand beside
+  an installed app's.
+
+The window that the icon opens closes when the app has stopped. On macOS,
+Terminal's own settings decide that: as it comes, it can keep the window
+of a program that has ended, for you to close. When the app could not do
+what was asked, the window stays, with the reason in its last lines, until
+Enter is pressed.
+
+## What the App Writes While It Runs
+
+The app writes four files, and only the person's own account may read
+them:
+
+| File                             | What it holds                                                                                       | When                                                                 |
+| -------------------------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `gofurs-del-sol-staking-fun.log` | Every line that the app writes in its window                                                        | At every start, and as it runs. At 5 MB it is renamed `….old.log`    |
+| `error.log`                      | The errors alone: why a start failed, and what the app was not made for, with the place in the code | Only then. A start that succeeds takes out those of the earlier runs |
+| `settings.json`                  | What was set in the app's Settings menu, a key to an rpc service too                                | When it is set                                                       |
+| `running.json`                   | That a copy of the app runs: its process, its address, and since when                               | From the start until the app stops                                   |
+
+Where they are:
+
+| The app                     | The two logs                                     | `settings.json`                                             | `running.json`          |
+| --------------------------- | ------------------------------------------------ | ----------------------------------------------------------- | ----------------------- |
+| Installed from npm, Linux   | `~/.local/state/gofurs-del-sol-staking-fun/`     | `~/.local/share/gofurs-del-sol-staking-fun/`                | Beside `settings.json`  |
+| Installed from npm, macOS   | `~/Library/Logs/gofurs-del-sol-staking-fun/`     | `~/Library/Application Support/gofurs-del-sol-staking-fun/` | Beside `settings.json`  |
+| Installed from npm, Windows | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Log\` | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Data\`           | Beside `settings.json`  |
+| A checkout                  | `logs/`                                          | `app-data/`                                                 | As for an installed app |
+
+On Linux, `XDG_STATE_HOME` and `XDG_DATA_HOME` take the place of
+`~/.local/state` and `~/.local/share` when they are set. `--data` names
+another folder for all four, with the two logs in its folder `logs`, and
+`--log-file` another place for the two logs alone.
 
 ## The Build Step and npm 12
 
-The package's `postinstall` script is the build:
-`node --import tsx scripts/build-page/index.ts`. It bundles the page and
+The package's `postinstall` script runs two tools: the build,
+`scripts/build-page/index.ts`, then the maker of the icon,
+`scripts/desktop-icon/index.ts --install`. The build bundles the page and
 fetches the coin's logo from the address in
 `config/defaults/token-logo.json`.
 
@@ -68,12 +136,16 @@ npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-s
 
 What happens in each case:
 
-| Case                                     | What npm does                                                                       | What the app does                                                                    |
-| ---------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| npm 12 or newer, with the option         | Runs the build                                                                      | Shows the coin's logo in front of each amount                                        |
-| npm 12 or newer, without the option      | Installs the app, and runs no build                                                 | Runs: the page comes built in the package. It has no logo, so amounts show `$gofurs` |
-| An older npm                             | Runs the build without being asked, and only warns that it does not know the option | Shows the coin's logo                                                                |
-| Any npm, when the logo cannot be fetched | Finishes the install: the build says why, and still succeeds                        | Runs without a logo, so amounts show `$gofurs`                                       |
+| Case                                      | What npm does                                                | What the app does                                                                                |
+| ----------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| npm 12 or newer, with the option          | Runs the build                                               | Has its icon, and shows the coin's logo in front of each amount                                  |
+| npm 12 or newer, without the option       | Installs the app, and runs no build                          | Runs: the page comes built in the package. It has no icon and no logo, so amounts show `$gofurs` |
+| npm 11, as some builds of Node.js 26 have | Runs the build either way                                    | Has its icon, and shows the coin's logo                                                          |
+| Any npm, when the logo cannot be fetched  | Finishes the install: the build says why, and still succeeds | Runs without a logo, so amounts show `$gofurs`                                                   |
+
+npm can warn that `esbuild`, the bundler the build uses, has an install
+script "not yet covered by allowScripts". The app needs nothing from that
+script.
 
 An app without a saved logo says so once, when it starts:
 `[staking] no coin logo is saved: amounts show $gofurs. npm run build fetches it.`
@@ -88,18 +160,22 @@ script of esbuild, the bundler the build uses, does not run.
 ## Installing With sudo on Linux
 
 On Linux the folder for global packages belongs to the system, so the
-README's install command starts with `sudo`. Three things follow:
+README's install command starts with `sudo`. Four things follow:
 
 - **The build runs as the administrator.** The files it writes must
   still be usable by an ordinary account. So the build sets each file's
   mode itself (`lib/storage/build-file.ts`): 644, which lets everyone
   read the file. The command comes in the package, built with mode 755,
   which lets everyone run it.
-- **The app runs without `sudo`.** Start it as yourself:
-  `gofurs-del-sol-staking-fun`. It needs no right to write in its own
-  folder, since it writes no file.
+- **The app runs without `sudo`.** Start it as yourself, by its icon or
+  by `gofurs-del-sol-staking-fun`. It needs no right to write in its own
+  folder: what it writes goes into your account's folders
+  ([What the App Writes While It Runs](#what-the-app-writes-while-it-runs)).
+- **The icon is yours,** though the administrator installs the app
+  ([The Icon](#the-icon)).
 - **An update and an uninstall take `sudo` too,** since they change the
-  same folder.
+  same folder. Without it npm stops for want of rights, and changes
+  nothing.
 
 Setting overrides do not go into the installed package, which belongs to
 the system and is replaced by every update. They go into a folder of
@@ -125,8 +201,8 @@ install Node.js on Linux, macOS and Windows.
 ## Running From a Checkout
 
 A checkout suits anyone who wants to read or change the code. It needs
-`git`, and Linux or macOS. On Windows, use WSL. npm runs each of the
-project's scripts through the shell `/bin/dash`, which `.npmrc` names.
+`git`, and Linux or macOS. On Windows, use WSL: the script of `npm start`
+is written for the shell that Linux and macOS have.
 
 ```bash
 git clone https://github.com/nottoseethesun/gofurs-del-sol-staking-fun.git
@@ -146,6 +222,8 @@ npm start
 - **`npm start`** runs `node --import tsx app/staking/server/index.ts`.
   The installed command's launcher is not used. Options go after `--`,
   as in `npm start -- --port 5050`.
+- **`npm run desktop-icon`** makes an icon that starts the app from this
+  folder ([The Icon](#the-icon)).
 
 [docs/project-commands.md](project-commands.md) lists every script.
 
@@ -158,7 +236,7 @@ changes. Where it goes depends on the install:
 - **Installed from npm:** in a folder of your own, named when the app
   starts: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`. An
   update replaces the installed app whole, so overrides belong in a
-  folder outside it.
+  folder outside it. The icon names no folder.
 - **In a checkout:** in `config/overrides/`. Git ignores every file
   there but its README, so an override cannot reach a commit.
 
@@ -176,16 +254,17 @@ override a default.
 
 ## Updating and Uninstalling
 
-| What      | Installed from npm                                                                                  | In a checkout                  |
+| What      | Installed from npm (on Linux with `sudo` in front)                                                  | In a checkout                  |
 | --------- | --------------------------------------------------------------------------------------------------- | ------------------------------ |
 | Update    | `npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest` | `git pull`, then `npm install` |
 | Uninstall | `npm uninstall --global gofurs-del-sol-staking-fun`                                                 | Delete the project's folder    |
 
-An update from npm replaces the app and builds it anew, so it fetches
-the logo again. The app keeps nothing on disk between runs but the
-setting overrides, and an update leaves those alone. An uninstall
-removes the package and the command. It does not touch the folder of
-overrides, which is yours to delete.
+An update from npm replaces the app and builds it anew. So it fetches
+the logo again, and makes the icon again. It leaves alone what is yours:
+the setting overrides, and
+[what the app writes](#what-the-app-writes-while-it-runs). An uninstall
+removes the package and the command. The icon, those files and the folder
+of overrides are yours to delete.
 
 The page keeps one thing in the browser: a copy of the final part of
 the chain's past, in the browser's local storage, for faster loading.
@@ -207,6 +286,7 @@ installed.
 | `npm run build:page`               | Nothing                                              | It builds the page only                                                              |
 | Starting and running the app       | An rpc endpoint for Solana                           | The app does not start. While it runs, the page says what it cannot read             |
 | Showing amounts in US dollars      | GeckoTerminal                                        | The page shows no dollars, or the last prices with their time. Everything else works |
+| _Help_, _Check for Updates_        | GitHub                                               | The dialog says that GitHub could not be asked. Everything else works                |
 | Reading the User Manual in the app | Nothing: the app serves it                           | Not applicable                                                                       |
 
 The page itself comes from the app on the same computer, so opening it
@@ -226,46 +306,91 @@ The app listens on port 4747 of this computer, as shipped
 - **For every run:** an override of `server.json` that holds
   `{ "port": 5050 }`.
 
-Only one program can listen on a port. A second copy of the app on the
-same port stops at once, before it asks the network for anything.
+## One Copy at a Time
+
+One copy of the app runs at a time, for each account of a computer. A
+start that finds a copy running says so, in its window and in the log,
+and ends:
+
+`[staking] Gofurs del Sol Staking Fun runs already, at http://127.0.0.1:4747, as process … since …. One copy runs at a time, so this start, process …, ends here.`
+
+- **By the icon,** or with `--open`, the start opens the running copy's
+  page before it ends.
+- **A copy is found on any port.** The running copy's `running.json` says
+  which it has. A start with another `--port` finds it too.
+- **A copy that was killed** leaves its `running.json` behind. That stops
+  no later start: a start asks whether the app answers at the address.
+- **A copy that is still stopping** has given its port up, and works off
+  what the page asked it before. A start in that time says so, and waits
+  until that copy has ended, 30 seconds at most.
+- **A second copy on purpose** needs a folder of its own, by `--data`, and
+  a port of its own, by `--port`.
+
+The exit code is 0, since the app runs. It is 1 when the start was to open
+the page and no browser opened, and when the running copy gives no answer.
+The line then names the process to end.
 
 ## When the Page Does Not Open
 
-Look at the terminal window the app was started in. Every line the app
-prints starts with the time in UTC and then a tag, such as `[staking]`.
-A start that worked ends with this line, as shipped, with the app's
-version in place of `…`:
+Look at the window the app was started in, or at
+[its log](#what-the-app-writes-while-it-runs). Every line starts with the
+time in UTC and then a tag, such as `[staking]`. A start that worked ends
+with this line, as shipped, with the app's version in place of `…`:
 
-`[staking] Gofurs del Sol Staking …: open http://127.0.0.1:4747 in your browser. Ctrl+C stops the app.`
+`[staking] Gofurs del Sol Staking Fun …: open http://127.0.0.1:4747 in your browser. Ctrl+C, or closing this window, stops the app.`
 
 Open exactly the address in that line. When the line is missing, one of
 these stands in its place:
 
-| What the terminal says                                                                                                                                                               | What it means                                                                                                              | What to do                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `[staking] the page is not built; run npm run build, then start again`                                                                                                               | `app/staking/dist/main.js` is missing                                                                                      | In a checkout, run `npm run build`. Installed from npm, install again                                     |
-| `[staking] Cannot listen on http://127.0.0.1:4747: … .`                                                                                                                              | The port is taken, most often by a copy of the app that still runs                                                         | Stop the other copy, or start with `--port` and another number                                            |
-| `[staking] config …: …`, or `[staking] the override of … is not JSON: …`                                                                                                             | A settings file breaks its JSON Schema, or an override is not JSON. The line names the file, and the key when one is wrong | Correct that file in your folder of overrides                                                             |
-| `[staking] No rpc endpoint for solana-mainnet answered as a healthy node of that network: tried 2. Check this machine's connection, then the endpoints in config/defaults/rpc.json.` | No rpc endpoint could be reached, or none was healthy                                                                      | Check the internet connection, and start again. The `[rpc]` lines above it say how each endpoint answered |
-| A line that ends `Check program, stakePool and mint in config/defaults/staking.json, and any override of them.`                                                                      | The chain does not hold the stake pool that the settings name                                                              | Check those three settings in your override of `staking.json`                                             |
-| `[launcher] the app could not be started: …`                                                                                                                                         | The installed command could not start Node.js for the server                                                               | Install again                                                                                             |
+| What the line says                                                                                                                                                                   | What it means                                                                                                                                                                     | What to do                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `[staking] the page is not built; run npm run build, then start again`                                                                                                               | `app/staking/dist/main.js` is missing                                                                                                                                             | In a checkout, run `npm run build`. Installed from npm, install again                                     |
+| `[staking] Gofurs del Sol Staking Fun runs already, at …`                                                                                                                            | A copy of the app runs                                                                                                                                                            | Open the address in the line                                                                              |
+| `[staking] Gofurs del Sol Staking Fun runs already, as process …, but gives no answer at …`                                                                                          | A copy of the app is stuck, or paused                                                                                                                                             | End that process, then start the app again                                                                |
+| `[staking] the browser did not open by itself (…). Open … in it yourself.`                                                                                                           | The app runs, and the system opened no browser                                                                                                                                    | Open the address in the line                                                                              |
+| `[staking] Cannot listen on http://127.0.0.1:4747: … .`                                                                                                                              | Another program has the port, and it is no copy of the app                                                                                                                        | Stop that program, or start with `--port` and another number                                              |
+| `[staking] config …: …`, or `[staking] the override of … is not JSON: …`                                                                                                             | A settings file breaks its JSON Schema, or an override is not JSON. The line names the file, and the key that is wrong or the line and the column where the file stops being JSON | Correct that file in your folder of overrides                                                             |
+| `[staking] No rpc endpoint for solana-mainnet answered as a healthy node of that network: tried 3. Check this machine's connection, then the endpoints in config/defaults/rpc.json.` | No rpc endpoint could be reached, or none was healthy                                                                                                                             | Check the internet connection, and start again. The `[rpc]` lines above it say how each endpoint answered |
+| A line that ends `Check program, stakePool and mint in config/defaults/staking.json, and any override of them.`                                                                      | The chain does not hold the stake pool that the settings name                                                                                                                     | Check those three settings in your override of `staking.json`                                             |
+| `[launcher] the app could not be started: …`                                                                                                                                         | The installed command could not start Node.js for the server                                                                                                                      | Install again                                                                                             |
 
-When the terminal shows the line of a start that worked, and the browser
-still shows no page, check these:
+When the line of a start that worked is there, and the browser still shows
+no page, check these:
 
 - **The address.** The app answers to `127.0.0.1` and `localhost` with
   its port, on the computer it runs on. Under any other name it answers
   `This server answers only on this machine.` A browser on another
   computer cannot reach it.
-- **The moment.** While the app is starting, it answers every request
-  with `This app is still starting: try again in a moment.` Reload the
-  page after the line above has appeared.
+- **The moment.** The page opens while the app is still starting. It then
+  says: "The app is still starting. The page goes on by itself once it is
+  ready."
 - **A stopped app.** A page that was open when the app stopped says:
-  "The app on this computer is not answering. Check that it is still
-  running in its terminal window, then try again." Start the app again,
-  and reload the page.
+  "The app on this computer is not answering. Check that the window it
+  runs in is still open, and start the app again if it is not. Then try
+  again." Reload the page once the app runs.
 - **The wallet.** The page opens without a wallet. To connect one, the
   browser needs a wallet extension that follows the Wallet Standard.
 
 The User Manual has a Troubleshooting section for what the page itself
 reports. In the app it is under **Help**.
+
+## Trying an Install in a New Container
+
+`npm run test-install` installs the app as the README says, from npm and
+from source, each time in a brand-new container of stock Ubuntu, and
+checks that it works there. It is for this project's developers, and is
+described in [docs/test-details.md](test-details.md#the-install-test).
+
+It needs LXD, which runs containers that act like whole computers. On
+Ubuntu and its relatives:
+
+```bash
+sudo snap install lxd
+sudo lxd init --auto
+sudo usermod --append --groups lxd "$USER"
+```
+
+Then sign out and in again, so that the group counts. An account in the
+group `lxd` can make itself the computer's administrator, so add only one
+that you would trust with `sudo`. `lxc list` then answers without an
+error.

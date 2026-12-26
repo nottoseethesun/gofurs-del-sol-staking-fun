@@ -40,6 +40,9 @@ const MANUAL = `${UI}/user-manual.html`;
 /** How every class of the project begins. */
 const CLASS_PREFIX = "gofurs-";
 
+/** The place at a page's very top. Every browser knows it by itself. */
+const TOP = "top";
+
 /** A page's file, as a link names it. */
 const PAGE_FILE = /^\/?[a-z0-9-]+\.html$/;
 
@@ -236,16 +239,22 @@ describe("a link from one of the pages to a place in a page", () => {
     assert.ok(found > 0, "no page links to a place in the manual");
   });
 
-  test("names an id of its own page, when it names no other page", () => {
+  test("names an id of its own page or the page's top, when it names no other page", () => {
     for (const file of pages()) {
       const ids = idsOf(file);
       const dangling = page(file)
         .elements.map((element) => element.attributes.get("href") ?? "")
         .filter((href) => {
           const place = placeOf(href);
-          return place?.file === "" && !ids.has(place.id);
+          return place?.file === "" && place.id !== TOP && !ids.has(place.id);
         });
       assert.deepEqual(dangling, [], `${file}: links to ids it lacks`);
+    }
+  });
+
+  test("finds the page's top as the browser gives it: no element takes its name", () => {
+    for (const file of pages()) {
+      assert.ok(!idsOf(file).has(TOP), `${file}: an element has the id ${TOP}`);
     }
   });
 });

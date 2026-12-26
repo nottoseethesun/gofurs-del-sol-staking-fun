@@ -1,8 +1,9 @@
 /**
  * Tests of how long the app's API waits for the network
  * (`app/staking/server/routes.ts`): each read and each prepare is held
- * to the read deadline, and the read of a wallet's past to a longer
- * one of its own. Past its deadline a request is answered 503 with a
+ * to the read deadline, and what needs a wallet's past to a longer one
+ * of its own: the past itself, and a calendar file, which names the
+ * transactions found in it. Past its deadline a request is answered 503 with a
  * sentence the page can show, and a prepare is told that its request
  * gave up.
  *
@@ -89,7 +90,6 @@ describe("a read the network does not answer in time", () => {
         overview: never,
         preview: never,
         stats: never,
-        calendar: never,
         handKept: never,
       },
     });
@@ -99,7 +99,6 @@ describe("a read the network does not answer in time", () => {
       pageRead(`${API_PATHS.overview}?wallet=${sampleWallet()}`),
       pageChange(API_PATHS.preview, { amount: "5", lockupSeconds: 90 }),
       pageRead(API_PATHS.stats),
-      pageRead(`${API_PATHS.calendar}?format=ics`),
       pageChange(API_PATHS.kept, { wallet: sampleWallet() }),
     ];
     for (const request of reads) {
@@ -109,12 +108,15 @@ describe("a read the network does not answer in time", () => {
     }
     assert.deepEqual(
       world.calls.map((call) => call.name),
-      ["overview", "preview", "stats", "calendar", "handKept"],
+      ["overview", "preview", "stats", "handKept"],
     );
     assert.deepEqual(
       world.lines,
-      reads.map(() => `[http] ${SLOW_READ}`),
-      "each is logged for the operator",
+      reads.map(
+        ({ method, url }) =>
+          `[http] ${method} ${new URL(url).pathname}: answered 503: ${SLOW_READ}`,
+      ),
+      "each is logged",
     );
   });
 
@@ -192,16 +194,36 @@ describe("a transaction the network does not let the app prepare in time", () =>
 });
 
 describe("the read of a wallet's past", () => {
-  test("is answered 503 with its own sentence when it takes longer than its own deadline", async () => {
+  test("is answered 503 with its own sentence when it takes longer than its own deadline, and so is a calendar file, which waits for it", async () => {
     const world = apiWorld({
       historyDeadlineMs: SHORT_MS,
-      service: { history: never },
+      service: { history: never, calendar: never },
+    });
+    for (const path of [
+      `${API_PATHS.history}?wallet=${sampleWallet()}`,
+      `${API_PATHS.calendar}?wallet=${sampleWallet()}&format=ics`,
+    ]) {
+      const response = await world.handler(pageRead(path));
+      assert.equal(response.status, 503, path);
+      assert.equal(await errorOf(response), SLOW_HISTORY, path);
+    }
+  });
+
+  test("holds a calendar file longer than a read may take", async () => {
+    const world = apiWorld({
+      readDeadlineMs: SHORT_MS,
+      service: {
+        calendar: async () => {
+          await pause(10);
+          return sampleViews().calendar;
+        },
+      },
     });
     const response = await world.handler(
-      pageRead(`${API_PATHS.history}?wallet=${sampleWallet()}`),
+      pageRead(`${API_PATHS.calendar}?wallet=${sampleWallet()}&format=ics`),
     );
-    assert.equal(response.status, 503);
-    assert.equal(await errorOf(response), SLOW_HISTORY);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), world.views.calendar);
   });
 
   test("may take longer than a read: it is held to its own deadline alone", async () => {

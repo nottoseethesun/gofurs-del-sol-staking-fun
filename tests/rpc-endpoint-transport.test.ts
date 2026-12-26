@@ -3,8 +3,9 @@
  * The rpc decider sends each attempt through it: one JSON-RPC request,
  * bounded in time. The tests cover the request the transport sends, and
  * large integers kept intact. They cover the time limit on an attempt,
- * and the caller's abort. They also cover an HTTP error, and an api key
- * kept out of messages.
+ * and the caller's abort. They cover an HTTP error, an answer that
+ * sends the app on to another address, and one that is no JSON. They
+ * also cover an api key kept out of messages.
  *
  * Each test runs against a JSON-RPC server of its own, on a loopback
  * port the system picks.
@@ -15,6 +16,7 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, test } from "node:test";
+import { inspect } from "node:util";
 import {
   SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR,
   isSolanaError,
@@ -23,6 +25,7 @@ import {
   createEndpointTransport,
   redact,
 } from "../lib/rpc/endpoint-transport.ts";
+import { NOT_RPC } from "../lib/rpc/rpc-errors.ts";
 
 /** One request the test's server received. */
 interface Received {
@@ -39,6 +42,9 @@ const PAYLOAD = { jsonrpc: "2.0", id: 1, method: "getSlot", params: [] };
 
 /** The largest slot a node can name: more than a JSON number holds. */
 const LARGEST = 18446744073709551615n;
+
+/** A key made up for these tests, with no real one's look. */
+const KEY = "a-made-up-key";
 
 /** What the server answers a request it serves. */
 const ANSWER = `{"jsonrpc":"2.0","id":1,"result":{"slot":${LARGEST}}}`;
@@ -60,8 +66,10 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
 /**
  * Runs a test against a server of its own. The server answers a
  * request for `/silent` never, `/down` with 503, `/limited` with 429
- * and a `Retry-After`, and any other with {@link ANSWER}. It is closed
- * when the test ends, passed or failed.
+ * and a `Retry-After`, `/moved/STATUS` by sending on to `/ok`,
+ * `/html` with a page that repeats a key, `/empty` with no body, and
+ * any other with {@link ANSWER}. It is closed when the test ends,
+ * passed or failed.
  *
  * @param run - The test: given the server's base URL, and what it
  *   received so far.
@@ -81,7 +89,18 @@ async function withServer(
         return;
       }
       if (request.url === "/down") {
-        response.writeHead(503).end("down");
+        response.writeHead(503, `${KEY} is blocked`).end(`${KEY} is blocked`);
+        return;
+      }
+      const [, moved] = /^\/moved\/(\d+)$/.exec(request.url ?? "") ?? [];
+      if (moved !== undefined) {
+        response.writeHead(Number(moved), { location: "/ok" }).end();
+        return;
+      }
+      if (request.url === "/html" || request.url === "/empty") {
+        response
+          .writeHead(200, { "content-type": "text/html" })
+          .end(request.url === "/html" ? `<p>${KEY} is blocked</p>` : "");
         return;
       }
       if (request.url === "/limited") {
@@ -203,6 +222,55 @@ describe("createEndpointTransport", () => {
     });
   });
 
+  test("tells an HTTP error by its standard name, and not in the endpoint's own words, which can repeat the key", async () => {
+    await withServer(async (base) => {
+      const attempt = createEndpointTransport(`${base}/down`, 5_000);
+      await assert.rejects(attempt(PAYLOAD, undefined), (error: unknown) => {
+        assert.ok(error instanceof Error);
+        assert.match(error.message, /503.*Service Unavailable/);
+        assert.equal(inspect(error).includes(KEY), false);
+        return true;
+      });
+    });
+  });
+
+  test("follows no redirect: the other address is asked nothing", async () => {
+    for (const status of [301, 302, 303, 307, 308]) {
+      await withServer(async (base, received) => {
+        const attempt = createEndpointTransport(
+          `${base}/moved/${status}`,
+          5_000,
+        );
+        await assert.rejects(attempt(PAYLOAD, undefined), (error: unknown) => {
+          assert.ok(
+            isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR),
+            String(error),
+          );
+          assert.equal(error.context.statusCode, status);
+          return true;
+        });
+        assert.deepEqual(
+          received.map(({ path }) => path),
+          [`/moved/${status}`],
+        );
+      });
+    }
+  });
+
+  test("says that no rpc service answers where the answer is no JSON, and does not quote it", async () => {
+    await withServer(async (base) => {
+      for (const path of ["/html", "/empty"]) {
+        const attempt = createEndpointTransport(`${base}${path}`, 5_000);
+        await assert.rejects(attempt(PAYLOAD, undefined), (error: unknown) => {
+          assert.ok(error instanceof Error);
+          assert.equal(error.message, NOT_RPC);
+          assert.equal(inspect(error).includes(KEY), false);
+          return true;
+        });
+      }
+    });
+  });
+
   test("reports a rate limit with the wait the endpoint asked for", async () => {
     await withServer(async (base) => {
       const attempt = createEndpointTransport(`${base}/limited`, 5_000);
@@ -254,6 +322,27 @@ describe("redact", () => {
     assert.equal(
       redact("GET https://rpc.example/ failed", plain, "public"),
       "GET public failed",
+    );
+  });
+
+  test("replaces the key alone, from the path or from the query, written plainly or encoded", () => {
+    const inPath = "https://rpc.example/v2/a-made-up-key";
+    assert.equal(
+      redact("Invalid API key: a-made-up-key", inPath, "mine"),
+      "Invalid API key: mine",
+    );
+    const inQuery = "https://rpc.example/?api-key=a-made-up%2Bkey&plan=free";
+    assert.equal(
+      redact("a-made-up+key is not known; a-made-up%2Bkey", inQuery, "mine"),
+      "mine is not known; mine",
+    );
+  });
+
+  test("leaves a part of the URL too short to be a key alone", () => {
+    const url = "https://rpc.example/v1/abc?plan=free";
+    assert.equal(
+      redact("the free plan of v1 has no abc", url, "mine"),
+      "the free plan of v1 has no abc",
     );
   });
 

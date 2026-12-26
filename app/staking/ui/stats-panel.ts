@@ -24,7 +24,9 @@
  * both the figures and the pool are known. The activity map counts
  * transactions, and waits for the figures alone. The pool's timeline
  * waits for both as well: the pool gives it the chain's clock and the
- * reward vaults. The list marks the row of the connected wallet.
+ * reward vaults. It values the stakes at today's prices, which come
+ * with the pool, so it is drawn again when a price has changed. The
+ * list marks the row of the connected wallet.
  *
  * @module
  */
@@ -39,6 +41,7 @@ import type {
 import { ApiError, getJson } from "../../../lib/ui/api.ts";
 import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
+import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import type { AppInfo } from "../server/routes.ts";
 import { createActivityMap } from "./activity-map.ts";
@@ -54,10 +57,13 @@ import {
 } from "./format.ts";
 import { createHeatmaps } from "./heatmaps.ts";
 import type { PastKeeper } from "./kept-past.ts";
+import { statsLine } from "./log-lines.ts";
 import type { Piece, TokenMarks } from "./marks.ts";
 import { createPoolTimeline } from "./pool-timeline.ts";
 import { createStakerList } from "./staker-list.ts";
+import { samePrices, type Prices } from "./usd.ts";
 import { createWalletSearch } from "./wallet-search.ts";
+import { UNREAD_WORDS, type WalletUnread } from "./wallet-unread.ts";
 
 /** What the Stats section uses from the rest of the page. */
 export interface StatsPanelDeps {
@@ -78,13 +84,25 @@ export interface StatsPanel {
    * again rather than answer from what it keeps.
    */
   readonly refresh: (fresh: boolean) => void;
-  /** Draws what comes from the pool: called at every read of the pool. */
-  readonly setPool: (pool: PoolView) => void;
+  /**
+   * Reads the figures again when the pool's past is missing from them,
+   * or is not whole, as after it is asked of another provider.
+   */
+  readonly readPast: () => void;
+  /**
+   * Draws what comes from the pool and from today's prices: called at
+   * every read of the two.
+   */
+  readonly setPool: (pool: PoolView, prices: Prices) => void;
   /**
    * Draws "your size", and marks the wallet's row in the list of
-   * stakers; `null` when no wallet is connected.
+   * stakers.
+   *
+   * @param wallet - The connected wallet; `null` when there are no
+   *   figures of one.
+   * @param why - Why there are none, for a wallet that is `null`.
    */
-  readonly setWallet: (wallet: WalletView | null) => void;
+  readonly setWallet: (wallet: WalletView | null, why: WalletUnread) => void;
   /**
    * Marks a lock-up on the weight chart: the one the stake form shows;
    * `null` for none.
@@ -106,8 +124,8 @@ interface Tiles {
   readonly pool: (pool: PoolView) => void;
   /** Fills the tiles that come from the section's own read. */
   readonly stats: (view: StatsView) => void;
-  /** Fills "your size"; `null` when no wallet is connected. */
-  readonly wallet: (wallet: WalletView | null) => void;
+  /** Fills "your size", or says why there is none. */
+  readonly wallet: (wallet: WalletView | null, why: WalletUnread) => void;
 }
 
 /** How many decimal places a figure of the whole supply is written to. */
@@ -131,9 +149,6 @@ const WAITING_FOR_POOL = "Waiting for the pool…";
 
 /** What stands in each chart's place when the first read failed. */
 const NO_FIGURES = "No figures yet.";
-
-/** What "your size" says when no wallet is connected. */
-const NO_WALLET = "connect a wallet to see it";
 
 /**
  * Builds the address of a read.
@@ -251,16 +266,16 @@ function createTiles(marks: TokenMarks): Tiles {
           : `${countText(view.openStakes)} open stakes`;
       holders.textContent = countText(view.holders);
     },
-    wallet: (wallet) => {
+    wallet: (wallet, why) => {
       sizeSupply.textContent = sizeText(wallet?.ofSupply ?? null);
       sizePool.textContent = sizeText(wallet?.ofPool ?? null);
       sizeSupplyNote.textContent =
         wallet === null
-          ? NO_WALLET
+          ? UNREAD_WORDS[why].size
           : shareText(wallet.ofSupply, "of the circulating supply");
       sizePoolNote.textContent =
         wallet === null
-          ? NO_WALLET
+          ? UNREAD_WORDS[why].size
           : shareText(wallet.ofPool, "of the staking pool");
     },
   };
@@ -319,6 +334,8 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
   /*- The pool as it was last read; none yet. The pool's timeline is
       drawn from it. */
   let lastPool: PoolView | null = null;
+  /*- Today's prices, as they came with that pool. */
+  let prices: Prices = {};
   /*- The one timer: it waits for the next read. */
   let timer: number | null = null;
   /*- Set when a read came due while the page was out of view. */
@@ -360,16 +377,23 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
     setVisible(notices, true);
   };
 
+  const drawTimeline = (): void => {
+    if (view === null) {
+      return;
+    }
+    if (lastPool === null) {
+      timeline.say(WAITING_FOR_POOL);
+    } else {
+      timeline.draw(view, lastPool, prices);
+    }
+  };
+
   const drawFigures = (): void => {
     if (view === null) {
       return;
     }
     activity.draw(view.activity);
-    if (lastPool === null) {
-      timeline.say(WAITING_FOR_POOL);
-    } else {
-      timeline.draw(view, lastPool);
-    }
+    drawTimeline();
     if (staked === null) {
       charts.say(WAITING_FOR_POOL);
       heatmaps.say(WAITING_FOR_POOL);
@@ -403,6 +427,14 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
     if (!(info.statsRefreshMs > 0)) {
       return;
     }
+    /*- The pool's past comes from other endpoints than the figures,
+        and can take longer. Until it is as new as they are, the page
+        asks again sooner: the server answers with the figures it has
+        kept, and with the past once that is read. */
+    const wait =
+      view?.activityBehind === true
+        ? Math.min(info.refreshMs, info.statsRefreshMs)
+        : info.statsRefreshMs;
     timer = window.setTimeout(() => {
       timer = null;
       if (document.visibilityState === "visible") {
@@ -410,7 +442,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
       } else {
         overdue = true;
       }
-    }, info.statsRefreshMs);
+    }, wait);
   };
 
   const search = createWalletSearch(() => {
@@ -418,6 +450,8 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
   });
 
   const reader = latest<Ask, StatsView>({
+    tag: "stats",
+    what: "the pool's figures",
     load: async (ask, signal) => {
       /*- What this browser kept of the pool's past is handed over
           first, so that the app lists only what is newer. */
@@ -425,6 +459,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
       return getJson<StatsView>(pathOf(ask), signal);
     },
     draw: (next) => {
+      pageLog.info(statsLine(next));
       view = next;
       clearNotice();
       words.textContent = `Read ${bothTimes(next.readAt)} · slot ${next.slot}`;
@@ -466,17 +501,26 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
 
   return {
     refresh: read,
-    setPool: (pool) => {
-      tiles.pool(pool);
-      lastPool = pool;
-      const known = sameToken(staked, pool.token);
-      staked = pool.token;
-      if (!known) {
-        drawFigures();
+    readPast: () => {
+      if (view?.activity?.complete !== true) {
+        read(true);
       }
     },
-    setWallet: (wallet) => {
-      tiles.wallet(wallet);
+    setPool: (pool, read) => {
+      tiles.pool(pool);
+      const known = sameToken(staked, pool.token);
+      const valued = samePrices(prices, read);
+      lastPool = pool;
+      staked = pool.token;
+      prices = read;
+      if (!known) {
+        drawFigures();
+      } else if (!valued) {
+        drawTimeline();
+      }
+    },
+    setWallet: (wallet, why) => {
+      tiles.wallet(wallet, why);
       stakerList.setWallet(wallet?.address ?? null);
     },
     setLockup: charts.setLockup,

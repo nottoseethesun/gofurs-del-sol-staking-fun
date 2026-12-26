@@ -54,7 +54,17 @@ describe("gofurs-del-sol/no-secret-logging", () => {
       "console.table(password)",
       'console["warn"](password)',
       "writeLine(password)",
-      "relayLine(password)",
+      "log.info(password)",
+      "log.warn(password)",
+      "log.error(password)",
+      "log.verbose(password)",
+      'log["info"](password)',
+      "deps.log.info(password)",
+      "deps?.log.warn(password)",
+      "deps.log?.error(password)",
+      "this.log.verbose(password)",
+      "app.logs.log.error(line, password)",
+      "pageLog.info(scope, password)",
     ];
     holdRule(RULE, {
       passes: [
@@ -62,7 +72,9 @@ describe("gofurs-del-sol/no-secret-logging", () => {
         "deps.log(address);",
         "console.error(address);",
         "writeLine(line);",
-        "relayLine(line);",
+        "log.info(address);",
+        "deps.log.error(line, error);",
+        "pageLog.warn(scope, line);",
       ],
       refuses: Object.fromEntries(
         calls.map((call) => [`${call};`, ["password"]]),
@@ -226,6 +238,9 @@ describe("gofurs-del-sol/no-secret-logging", () => {
         "deps.logs(password);",
         "deps[name](password);",
         "getLog()(password);",
+        "log.length(password);",
+        "form.error(password);",
+        "deps.form.warn(password);",
       ],
       refuses: {},
     });
