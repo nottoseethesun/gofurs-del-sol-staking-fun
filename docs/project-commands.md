@@ -248,7 +248,8 @@ three pages names a file the site holds. It takes no option but `--help`.
 A new screenshot for the Gallery goes into that folder, onto the page,
 and into the list `SCREENSHOTS` in `scripts/build-pages-site/site.ts`.
 First blur every address of a person's wallet in it, also one that the
-app shortens.
+app shortens. Its file's name says what it shows, and ends in its place
+on the page, counted from 0: `_0`, `_1` and so on.
 
 ```bash
 npm run build:pages

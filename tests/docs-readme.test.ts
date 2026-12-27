@@ -1,7 +1,7 @@
 /**
  * Tests that the README (`README.md`) holds what a newcomer needs,
  * and that it agrees with the files it speaks of: its banner image and
- * the scene under it, its screenshot and the Gallery that has the rest,
+ * the scene under it, its screenshots and the Gallery that has the rest,
  * its Install section and the Prerequisites that section leads to, the
  * document its Configure section leads to, and the address it says the
  * app opens at.
@@ -40,8 +40,11 @@ const BANNER = "assets/images/banner-image.jpg";
 /** The section that shows the app, by its heading. */
 const SCREENSHOTS = "Screenshots";
 
-/** The picture of the app in that section. */
-const SCREENSHOT = "assets/images/gallery/top-of-app_for-the-readme_0.jpg";
+/** The pictures of the app in that section: the Gallery's first two. */
+const PICTURES: ReadonlyArray<string> = [
+  "assets/images/gallery/top_wallet-connected_0.jpg",
+  "assets/images/gallery/your-stakes_1.jpg",
+];
 
 /** The document that has every setting. */
 const SETTINGS = "docs/configuration.md";
@@ -172,7 +175,7 @@ describe("the README's Screenshots", () => {
     assert.deepEqual(
       links.map(({ image, target }) => [image, target]),
       [
-        [true, SCREENSHOT],
+        ...PICTURES.map((picture) => [true, picture]),
         [false, `${docsSiteAddress()}gallery.html`],
       ],
     );
