@@ -8,7 +8,8 @@
  *
  * @module
  */
-import { join } from "node:path";
+import { constants } from "node:fs";
+import { dirname, join } from "node:path";
 import { APP_PACKAGE } from "../app-name.ts";
 import { isInstalled } from "../storage/app-folders.ts";
 
@@ -37,19 +38,45 @@ export function installWayOf(
 }
 
 /**
+ * Tells whether npm needs `sudo` to put another version in the place of
+ * a copy that it installed. It does where its folder for programs is
+ * the system's. With Homebrew or nvm that folder is the person's own,
+ * and `sudo` would not even find npm. Windows has no `sudo`.
+ *
+ * @param app - The app's own folder, as a path.
+ * @param system - The system it runs on, as Node.js names it.
+ * @param access - Throws when this account may not use a path so, as
+ *   Node's `accessSync` does.
+ * @returns Whether it does.
+ */
+export function needsSudo(
+  app: string,
+  system: NodeJS.Platform,
+  access: (path: string, mode: number) => void,
+): boolean {
+  if (system === "win32") {
+    return false;
+  }
+  try {
+    access(dirname(app), constants.W_OK);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Lists what a person types to update a copy of the app.
  *
  * @param way - How the copy was installed.
- * @param system - The system it runs on, as Node.js names it. On Linux,
- *   the folder npm installs a program in is the system's, so npm needs
- *   `sudo` there.
+ * @param sudo - Whether npm needs `sudo` to replace it.
  * @returns The commands, in order. There are none for a release's
  *   download: the new one is downloaded by hand, and installed beside
  *   the old one.
  */
 export function updateCommands(
   way: InstallWay,
-  system: NodeJS.Platform,
+  sudo: boolean,
 ): ReadonlyArray<string> {
   if (way === "release") {
     return [];
@@ -60,5 +87,5 @@ export function updateCommands(
   const install =
     `npm install --global --allow-scripts=${APP_PACKAGE} ` +
     `${APP_PACKAGE}@latest`;
-  return [system === "linux" ? `sudo ${install}` : install];
+  return [sudo ? `sudo ${install}` : install];
 }

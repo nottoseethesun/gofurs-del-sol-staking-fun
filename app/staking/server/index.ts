@@ -39,7 +39,7 @@
  *
  * @module
  */
-import { existsSync } from "node:fs";
+import { accessSync, existsSync } from "node:fs";
 import type { Server } from "node:http";
 import { arch, platform, release } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -111,7 +111,10 @@ import { createStakingService } from "../../../lib/staking/service.ts";
 import { appFolders } from "../../../lib/storage/app-folders.ts";
 import { savedLogoAddress } from "../../../lib/token-logo/saved-logo.ts";
 import { createReleaseCheck } from "../../../lib/updates/release-check.ts";
-import { installWayOf } from "../../../lib/updates/update-commands.ts";
+import {
+  installWayOf,
+  needsSudo,
+} from "../../../lib/updates/update-commands.ts";
 import { UserError } from "../../../lib/user-error.ts";
 import {
   SERVED,
@@ -386,7 +389,7 @@ async function start(
               settings: settings.updates,
               running: version,
               way: installWayOf(APP, existsSync),
-              system: process.platform,
+              sudo: needsSudo(APP, process.platform, accessSync),
               stopping: stopping.signal,
               log,
             }),

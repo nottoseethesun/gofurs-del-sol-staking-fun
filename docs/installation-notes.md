@@ -25,7 +25,7 @@ account and no sign-up: a person's wallet is all they connect.
 - [The Icon](#the-icon)
 - [What the App Writes While It Runs](#what-the-app-writes-while-it-runs)
 - [The Build Step and npm 12](#the-build-step-and-npm-12)
-- [Installing With sudo on Linux](#installing-with-sudo-on-linux)
+- [When the Install Needs sudo](#when-the-install-needs-sudo)
 - [Node.js 26 or Newer](#nodejs-26-or-newer)
 - [Installing From a GitHub Release](#installing-from-a-github-release)
 - [Running From a Checkout](#running-from-a-checkout)
@@ -168,10 +168,21 @@ starts, so start it again after that.
 `allowScripts` in `package.json` records one more decision: the install
 script of esbuild, the bundler the build uses, does not run.
 
-## Installing With sudo on Linux
+## When the Install Needs sudo
 
-On Linux the folder for global packages belongs to the system, so the
-README's install command starts with `sudo`. Four things follow:
+npm puts a global package into one folder. Whose folder that is follows
+from where Node.js came from:
+
+- **The system's**, when it came from `apt` or `dnf`, as in the README's
+  steps for Linux. The install command then needs `sudo` in front.
+- **The person's own**, when it came from Homebrew or nvm. The command
+  then needs no `sudo`. On Linux it fails with it:
+  `sudo: npm: command not found`. There the administrator's commands are
+  not looked for in a person's folders. With nvm, the folder belongs to
+  one version of Node.js. So after a change to another version, the app is
+  installed again.
+
+With `sudo`, four things follow:
 
 - **The build runs as the administrator.** The files it writes must
   still be usable by an ordinary account. So the build sets each file's
@@ -186,7 +197,8 @@ README's install command starts with `sudo`. Four things follow:
   ([The Icon](#the-icon)).
 - **An update and an uninstall take `sudo` too,** since they change the
   same folder. Without it npm stops for want of rights, and changes
-  nothing.
+  nothing. The app's _Check for Updates_ puts `sudo` in front of its
+  command only where the app may not write into that folder.
 
 Setting overrides do not go into the installed package, which belongs to
 the system and is replaced by every update. They go into a folder of
@@ -197,6 +209,8 @@ your own ([Where Setting Overrides Go](#where-setting-overrides-go)).
 The app needs Node.js 26 or newer: `engines` in `package.json` says
 `"node": ">=26"`. The installed command is built for Node.js 26, and the
 project's checks on GitHub run on that version. npm comes with Node.js.
+With an older one, npm warns `EBADENGINE` at the install, and installs the
+app all the same. The app is not tested there, and may not start.
 
 To see which version a computer has, the README gives two commands:
 
@@ -293,7 +307,7 @@ override a default.
 
 ## Updating and Uninstalling
 
-| What      | Installed from npm (on Linux with `sudo` in front)                                                  | In a checkout                  | From a GitHub release                                                                                                           |
+| What      | Installed from npm (with `sudo` if installed so)                                                    | In a checkout                  | From a GitHub release                                                                                                           |
 | --------- | --------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | Update    | `npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest` | `git pull`, then `npm install` | Download, verify and install the new version in a new folder. Copy what you need from the old one: `config/overrides/`, `logs/` |
 | Uninstall | `npm uninstall --global gofurs-del-sol-staking-fun`                                                 | Delete the project's folder    | Delete the folder                                                                                                               |

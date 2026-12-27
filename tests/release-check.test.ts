@@ -79,7 +79,7 @@ function bench(
     settings: { ...SETTINGS, timeoutMs: options.timeoutMs ?? 5_000 },
     running: "1.2.0",
     way,
-    system: "linux",
+    sudo: true,
     stopping: stopping.signal,
     log: logInto(lines),
     ask: (url, init) => {
@@ -189,7 +189,7 @@ describe("a check for a newer version", () => {
     for (const [way] of WAYS) {
       const view = await bench(way, released(way, "1.3.0")).releases.check();
       assert.equal(view.way, way);
-      assert.deepEqual(view.commands, updateCommands(way, "linux"));
+      assert.deepEqual(view.commands, updateCommands(way, true));
     }
   });
 

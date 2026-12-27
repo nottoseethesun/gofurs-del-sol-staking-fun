@@ -315,10 +315,10 @@ how the modules work together.
 
 ### The Update Modules
 
-| Module               | What it exports                                                                                                                                    | Who calls it                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `release-check.ts`   | `createReleaseCheck`: whether a newer version is out; and the `UpdateView` type                                                                    | The server's entry; its routes and the page's `updates-dialog.ts`, for the types |
-| `update-commands.ts` | `installWayOf`: how a copy was installed; `updateCommands`: what a person types to update it; and the `InstallWay` type, `npm`, `git` or `release` | `release-check.ts`                                                               |
+| Module               | What it exports                                                                                                                                                                                         | Who calls it                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `release-check.ts`   | `createReleaseCheck`: whether a newer version is out; and the `UpdateView` type                                                                                                                         | The server's entry; its routes and the page's `updates-dialog.ts`, for the types |
+| `update-commands.ts` | `installWayOf`: how a copy was installed; `needsSudo`: whether npm needs `sudo` to replace it; `updateCommands`: what a person types to update it; and the `InstallWay` type, `npm`, `git` or `release` | `release-check.ts`                                                               |
 
 The app asks when the page's dialog _Check for Updates_ opens, and never
 by itself. Whom it asks follows from how the copy was installed, which its
@@ -335,10 +335,12 @@ git's folder `.git` in it, and the download of a release has neither.
 The app compares that version with the one that runs, as npm does, through
 the package `semver`. An answer is kept for `cacheMinutes`: 5 as shipped,
 in `config/defaults/updates.json`. The commands are constants of the code.
-No answer from outside, and no path of the computer, goes into them. A
-copy from a release's download has none: the dialog says to download the
-new version the same way. `tests/update-commands.test.ts` holds them to
-those of the README, of the User Manual and of the installation notes.
+No answer from outside, and no path of the computer, goes into them. npm's
+has `sudo` in front where the app may not write into the folder that npm
+installed it in: the system's, and not the person's own. A copy from a
+release's download has none: the dialog says to download the new version
+the same way. `tests/update-commands.test.ts` holds them to those of the
+README, of the User Manual and of the installation notes.
 
 ### The Page Helper Modules
 

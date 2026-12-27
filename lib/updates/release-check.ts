@@ -64,8 +64,8 @@ export interface ReleaseCheckDeps {
   readonly running: string;
   /** How this copy of the app was installed. */
   readonly way: InstallWay;
-  /** The system it runs on, as Node.js names it. */
-  readonly system: NodeJS.Platform;
+  /** Whether npm needs `sudo` to replace it. */
+  readonly sudo: boolean;
   /** Aborts once the app stops, and ends a question under way. */
   readonly stopping: AbortSignal;
   /** The log. */
@@ -244,7 +244,7 @@ async function latestVersion(
  * @returns It. It asks nothing until it is first called.
  */
 export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
-  const { settings, running, way, system, log } = deps;
+  const { settings, running, way, sudo, log } = deps;
   const source = SOURCES[way];
   const latest = cached(
     async () => latestVersion(deps, source),
@@ -265,7 +265,7 @@ export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
         newer: version !== null && gt(version, running),
         page: settings.releasePage,
         way,
-        commands: updateCommands(way, system),
+        commands: updateCommands(way, sudo),
       };
     },
   };
