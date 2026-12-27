@@ -1113,6 +1113,16 @@ a:hover {
   gap: 8px 20px;
 }
 
+/* A time with the day of the week. Where its line is too narrow, it breaks
+   before the clock, and nowhere else. */
+.gofurs-day-and-clock {
+  display: block;
+}
+
+.gofurs-day-and-clock > span {
+  white-space: nowrap;
+}
+
 /* A fact keeps to the top of its row, beside one that is taller. */
 .gofurs-facts > div {
   display: grid;

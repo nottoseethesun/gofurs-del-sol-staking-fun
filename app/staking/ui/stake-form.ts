@@ -39,7 +39,6 @@ import type { ClientInfo } from "./client-info.ts";
 import {
   DAY_SECONDS,
   DOT,
-  bothTimes,
   countText,
   shareText,
   sizeText,
@@ -59,6 +58,7 @@ import {
   type DaysRange,
   type Read,
 } from "./stake-input.ts";
+import { timeMarks } from "./time-mark.ts";
 import { UNREAD_WORDS, type WalletUnread } from "./wallet-unread.ts";
 
 /** A stake the person asked for. */
@@ -249,7 +249,7 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
       amount: view.stakeTokens,
       token: pool.stakeToken,
     });
-    at("preview-unlocks").textContent = bothTimes(view.unlocksAt);
+    at("preview-unlocks").replaceChildren(...timeMarks(view.unlocksAt));
     at("preview-of-supply").replaceChildren(
       sizeMark(sizeText(view.stakeOfSupply)),
       DOT + shareText(view.stakeOfSupply, "of the circulating supply"),
