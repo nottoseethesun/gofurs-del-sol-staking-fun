@@ -1,12 +1,13 @@
 /**
  * The site GitHub Pages serves: the User Manual and the Disclosure,
  * from the same files the app serves, with the stylesheet and the icon
- * files they name.
+ * files they name; and the Gallery, a page of screenshots of the app,
+ * which the site alone has.
  *
- * The pages link to each other and to their stylesheet by plain file
- * names, so they work unchanged from any folder of any host. The
- * manual is also the site's first page, `index.html`, so the site's
- * own address shows it.
+ * The pages link to each other, to their stylesheet and to the
+ * screenshots by plain names, so they work unchanged from any folder of
+ * any host. The manual is also the site's first page, `index.html`, so
+ * the site's own address shows it.
  *
  * Nothing here touches a disk: `index.ts` gives {@link buildSite} its
  * reader and writer.
@@ -16,26 +17,48 @@
 
 /** One file of the site. */
 export interface SiteFile {
-  /** Where it is in the project, from `app/staking/ui/`. */
+  /** Where it is, from the project's folder. */
   readonly from: string;
   /** Its name in the site. */
   readonly to: string;
 }
 
+/** The folder of the files that the app serves too. */
+const UI = "app/staking/ui";
+
+/** The Gallery's screenshots, in the order it shows them. */
+const SCREENSHOTS: ReadonlyArray<string> = [
+  "top_wallet-not-connected_1.jpg",
+  "tx-and-staking-pool_2.jpg",
+  "stats-1_3.jpg",
+  "stats-2_4.jpg",
+  "stakers-1_5.jpg",
+  "stakers-2_6.jpg",
+  "stakers-3_7.jpg",
+  "stakers-4_8.jpg",
+  "stakers-5_9.jpg",
+  "stakers-6_10.jpg",
+];
+
 /** The site's files. */
 export const SITE_FILES: ReadonlyArray<SiteFile> = [
-  { from: "user-manual.html", to: "index.html" },
-  { from: "user-manual.html", to: "user-manual.html" },
-  { from: "disclosure.html", to: "disclosure.html" },
-  { from: "styles.css", to: "styles.css" },
-  { from: "favicon.svg", to: "favicon.svg" },
-  { from: "favicon.ico", to: "favicon.ico" },
-  { from: "apple-touch-icon.png", to: "apple-touch-icon.png" },
+  { from: `${UI}/user-manual.html`, to: "index.html" },
+  { from: `${UI}/user-manual.html`, to: "user-manual.html" },
+  { from: `${UI}/disclosure.html`, to: "disclosure.html" },
+  { from: `${UI}/styles.css`, to: "styles.css" },
+  { from: `${UI}/favicon.svg`, to: "favicon.svg" },
+  { from: `${UI}/favicon.ico`, to: "favicon.ico" },
+  { from: `${UI}/apple-touch-icon.png`, to: "apple-touch-icon.png" },
+  { from: "scripts/build-pages-site/gallery.html", to: "gallery.html" },
+  ...SCREENSHOTS.map((name) => ({
+    from: `assets/images/gallery/${name}`,
+    to: `gallery/${name}`,
+  })),
 ];
 
 /** How the builder reaches the disk. */
 export interface SiteDisk {
-  /** Reads a file of `app/staking/ui/`; `null` when it is missing. */
+  /** Reads a file of the project; `null` when it is missing. */
   readonly read: (from: string) => Promise<Uint8Array | null>;
   /** Writes a file of the site. */
   readonly write: (to: string, content: Uint8Array) => Promise<void>;
@@ -91,9 +114,7 @@ async function readSources(
     if (!contents.has(from)) {
       const content = await disk.read(from);
       if (content === null) {
-        throw new BrokenSiteError(
-          `${from} is missing from app/staking/ui/, and the site needs it`,
-        );
+        throw new BrokenSiteError(`${from} is missing, and the site needs it`);
       }
       contents.set(from, content);
     }

@@ -169,7 +169,7 @@ gofurs-del-sol-staking-fun/
 ├── scripts/                      # Tools an npm script runs, each with index.ts (entry point) and cli.ts
 │   ├── build-and-start/          # npm run build-and-start: the build, and then the app
 │   ├── build-page/               # npm run build: the page's bundle and HTML, the logos, the installed command
-│   ├── build-pages-site/         # npm run build:pages: the GitHub Pages site, into _site/
+│   ├── build-pages-site/         # npm run build:pages: the GitHub Pages site, into _site/; and the site's own page, gallery.html
 │   ├── desktop-icon/             # npm run desktop-icon, and the last step of an install: the icon
 │   ├── spec/                     # npm run spec: the Spin models and their mutants
 │   ├── test-install/             # npm run test-install: the README's install in new LXD containers
@@ -185,7 +185,7 @@ gofurs-del-sol-staking-fun/
 │   └── overrides/                # This machine's overrides (gitignored but its README.md)
 ├── tests/                        # *.test.ts, flat; helpers/; fixtures/
 ├── types/                        # Declarations for dependencies that ship no types
-├── assets/images/                # The README's banner, the social preview
+├── assets/images/                # The README's banner, the social preview; gallery/, the screenshots of the README and of the Gallery
 ├── docs/                         # The reference documents, and docs/claude/ for the rules
 ├── logs/                         # Gitignored: the app's log and its error log, the last report of npm run spec
 ├── coverage/                     # Gitignored: the last report of what the tests ran
@@ -271,7 +271,7 @@ do, not the internals of third-party tools it runs.
 - **Status is complete and current.** The page says what it is doing while it does it, and what happened when it is done
 - A date is shown in UTC and in the person's own time zone. The two lines that say when figures were read, in _Your Stakes_ and in _Stats_, show local time alone. Missing data is `---`
 - The Disclosure opens when the page does, and must be acknowledged before anything else. The Buy button opens its own notice first
-- The logos of the coin and of the staking token are fetched on the person's own computer when the app is built, and are never redistributed: never commit one, and never add one to `files` in `package.json`. The coin's, in the top row, is a link to the page of the token's liquidity pool (`liquidityPool` in `config/defaults/staking.json`). Where there is no logo of the coin, the top row has nothing in its place, and an amount shows `$gofurs`. An amount of the staking token has its ticker, `sGOFURS`, with its logo or without: the two logos look much alike
+- The logos of the coin and of the staking token are fetched on the person's own computer when the app is built, and are never redistributed: never commit one, and never add one to `files` in `package.json`. A screenshot of the app may show them. The coin's, in the top row, is a link to the page of the token's liquidity pool (`liquidityPool` in `config/defaults/staking.json`). Where there is no logo of the coin, the top row has nothing in its place, and an amount shows `$gofurs`. An amount of the staking token has its ticker, `sGOFURS`, with its logo or without: the two logos look much alike
 
 ### Documents
 
@@ -282,7 +282,7 @@ do, not the internals of third-party tools it runs.
 - **The accuracy notice is written once.** The User Manual's "A Best Effort, Not an Audit" (`#accuracy`) says that the app's account of how staking works, and the figures it shows, are a best effort, have not been audited, and cannot be guaranteed. Every description of the mechanics or the dynamics of staking refers to it by a link, and never repeats it: the manual's Staking Mechanics and Fees and Costs, its Frequently Asked Questions, and each help topic that states a rule of staking. A new such description gets the link in the same change. The circle-i of the page's Stats section shows the notice itself, and still without a second copy: the manual marks the notice as the region `accuracy-notice`, the build copies it into the page, and a help topic marks the place for it with `data-notice`
 - **The fees, said one way everywhere:** the only fees are those of the blockchain and of the on-chain staking program, and this front-end charges none. The Frequently Asked Questions' group on fees opens with that entry
 - An X handle is written in backticks, never as a bare `@name`. The third-party staking site and the staking token's metadata host are never linked. The build alone asks that host for something, the staking token's logo, and does so through wsrv.nl, which sends the picture smaller
-- No real person's wallet address goes into the repository, with one exception by the owner's order: the address for donations. It is in `config/defaults/donation.json`, in the README's "Donations", where GitHub's Sponsor button leads (`.github/FUNDING.yml`), and in the fixture that a test holds both to. A test's real chain data lives in `tests/fixtures/*.json`, and is the pool's own. Test code makes its addresses up (`tests/helpers/addresses.ts`)
+- No real person's wallet address goes into the repository, with one exception by the owner's order: the address for donations. It is in `config/defaults/donation.json`, in the README's "Donations", where GitHub's Sponsor button leads (`.github/FUNDING.yml`), and in the fixture that a test holds both to. A test's real chain data lives in `tests/fixtures/*.json`, and is the pool's own. Test code makes its addresses up (`tests/helpers/addresses.ts`). In a screenshot, every address of a person's wallet is blurred, also one that the app shortens
 
 ### Git and Releases
 

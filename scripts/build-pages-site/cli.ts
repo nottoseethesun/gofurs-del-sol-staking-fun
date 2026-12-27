@@ -16,10 +16,12 @@ Run it through npm:
   npm run build:pages
 
 The site is the User Manual and the Disclosure, as the app serves them,
-with their stylesheet and their icon. The manual is also the site's
-first page, index.html. Every file is copied unchanged from
-app/staking/ui/ into _site/, at the top of the project. Git ignores
-that folder.
+with their stylesheet and their icon, and the Gallery, a page of
+screenshots that the site alone has. The manual is also the site's first
+page, index.html. Every file is copied unchanged into _site/, at the top
+of the project: the Gallery's page from scripts/build-pages-site/, its
+screenshots from assets/images/gallery/, and the rest from
+app/staking/ui/. Git ignores _site/.
 
 Before anything is written, each page's links are checked: a link to a
 file the site does not hold stops the build and names the file.
@@ -39,8 +41,8 @@ Exit codes: 0 built, 1 bad arguments, a missing file or a broken link.`;
 export function buildCommand(build: () => Promise<void>): Command {
   return new Command("build-pages-site")
     .description(
-      "Assemble the site GitHub Pages serves: the User Manual and the " +
-        "Disclosure.",
+      "Assemble the site GitHub Pages serves: the User Manual, the " +
+        "Disclosure and the Gallery.",
     )
     .addHelpText("after", HELP_AFTER)
     .action(() => build());

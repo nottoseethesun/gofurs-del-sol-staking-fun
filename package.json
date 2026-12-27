@@ -63,7 +63,7 @@
     "lint:css": "stylelint \"**/*.css\" --allow-empty-input",
     "lint:css:fix": "stylelint \"**/*.css\" --fix --allow-empty-input",
     "lint:html": "npm-run-all -s build:page lint:html:validate",
-    "lint:html:validate": "html-validate app --max-warnings 0",
+    "lint:html:validate": "html-validate app scripts --max-warnings 0",
     "lint:apps": "run-p lint:css lint:html",
     "lint:unused": "npm-run-all -p lint:knip lint:unused-modules",
     "lint:unused-modules": "tsx scripts/unused-modules/index.ts",

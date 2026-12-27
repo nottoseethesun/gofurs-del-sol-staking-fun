@@ -13,6 +13,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { GALLERY } from "./helpers/docs-files.ts";
 import {
   classesOf,
   descendantsOf,
@@ -33,6 +34,7 @@ const PAGES: ReadonlyArray<readonly [string, string]> = [
   ["app/staking/ui/index.html", NAME],
   ["app/staking/ui/user-manual.html", `User Manual: ${NAME}`],
   ["app/staking/ui/disclosure.html", `Disclosure: ${NAME}`],
+  [GALLERY, `Gallery: ${NAME}`],
 ];
 
 /**

@@ -59,7 +59,7 @@ work without `run`.
 | `lint:css`            | Lint          | stylelint over every CSS file                                                        |
 | `lint:css:fix`        | Lint          | The same, and applies the fixes stylelint can make                                   |
 | `lint:html`           | Lint          | `build:page`, then `lint:html:validate`                                              |
-| `lint:html:validate`  | Lint          | html-validate over the HTML in `app/`, as written and as built                       |
+| `lint:html:validate`  | Lint          | html-validate over the HTML in `app/`, as written and as built, and in `scripts/`    |
 | `lint:apps`           | Lint          | `lint:css` and `lint:html`, in parallel                                              |
 | `lint:md`             | Lint          | markdownlint-cli2 over every Markdown file                                           |
 | `lint:knip`           | Lint          | knip: names each file that no entry point reaches                                    |
@@ -233,12 +233,19 @@ system.
 ### Building the Site: npm run build:pages
 
 `npm run build:pages` runs `scripts/build-pages-site/index.ts`. It
-assembles the site that GitHub Pages serves: the User Manual and the
-Disclosure. It copies `user-manual.html`, also as `index.html`,
-`disclosure.html`, `styles.css` and the icon's three files from
-`app/staking/ui/` into `_site/` at the top of the project, which git
-ignores. First it checks that every local link of the two pages names a
-file the site holds. It takes no option but `--help`.
+assembles the site that GitHub Pages serves, in `_site/` at the top of
+the project, which git ignores: the User Manual, the Disclosure and the
+Gallery, a page of screenshots that the site alone has. From
+`app/staking/ui/` it copies `user-manual.html`, also as `index.html`,
+`disclosure.html`, `styles.css` and the icon's three files.
+`gallery.html` is beside the script, and its screenshots are in
+`assets/images/gallery/`. First it checks that every local link of the
+three pages names a file the site holds. It takes no option but `--help`.
+
+A new screenshot for the Gallery goes into that folder, onto the page,
+and into the list `SCREENSHOTS` in `scripts/build-pages-site/site.ts`.
+First blur every address of a person's wallet in it, also one that the
+app shortens.
 
 ```bash
 npm run build:pages

@@ -214,7 +214,7 @@ describe("pages.yml", () => {
   test("watches each file the site is built from, the builder, and itself", () => {
     const paths = watched();
     const needed = [
-      ...SITE_FILES.map(({ from }) => `app/staking/ui/${from}`),
+      ...SITE_FILES.map(({ from }) => from),
       ...repositoryList().filter((file) =>
         file.startsWith("scripts/build-pages-site/"),
       ),

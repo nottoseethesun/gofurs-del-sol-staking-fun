@@ -9,7 +9,7 @@
  *
  * @module
  */
-import { docsFilesIn } from "./docs-files.ts";
+import { docsFilesIn, docsPages } from "./docs-files.ts";
 import {
   classesOf,
   type MarkupElement,
@@ -119,7 +119,7 @@ function textsIn(code: string, pattern: RegExp): Array<string> {
  * @returns Each heading, with its page and line.
  */
 export function headings(): Array<Placed> {
-  return docsFilesIn(UI, ".html").flatMap((file) =>
+  return docsPages().flatMap((file) =>
     readMarkup(repositoryText(file))
       .elements.filter(({ name }) => HEADING.test(name))
       .map((heading) => ({
@@ -155,7 +155,7 @@ export function labelsInMarkup(): Array<Placed> {
  * @returns Each heading, with its page and line.
  */
 export function columnsOfDocuments(): Array<Placed> {
-  return docsFilesIn(UI, ".html")
+  return docsPages()
     .filter((file) => file !== APP_PAGE)
     .flatMap((file) =>
       readMarkup(repositoryText(file))

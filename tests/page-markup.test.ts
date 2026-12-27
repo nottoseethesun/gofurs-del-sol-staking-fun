@@ -1,7 +1,7 @@
 /**
- * Tests of the markup the app's pages are written in, under
- * `app/staking/ui/`: the app's page (`index.html`), the User Manual
- * and the Disclosure.
+ * Tests of the markup the project's pages are written in: under
+ * `app/staking/ui/` the app's page (`index.html`), the User Manual and
+ * the Disclosure, and the Gallery, which the published site alone has.
  *
  * They cover the header's Help and Settings menus, the dialog that
  * shows the Disclosure, the links from one page to a place in
@@ -19,7 +19,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { SETTINGS_BLOCK } from "../lib/config/settings-block.ts";
 import { includesOf } from "../scripts/build-page/assemble.ts";
-import { docsFilesIn } from "./helpers/docs-files.ts";
+import { docsPages, GALLERY } from "./helpers/docs-files.ts";
 import {
   classesOf,
   descendantsOf,
@@ -90,15 +90,6 @@ function placeOf(href: string): Place | null {
 }
 
 /**
- * Lists the pages.
- *
- * @returns Each HTML file of the folder, from the repository's root.
- */
-function pages(): Array<string> {
-  return docsFilesIn(UI, ".html");
-}
-
-/**
  * Reads a page.
  *
  * @param file - The page, from the repository's root.
@@ -152,7 +143,7 @@ function menuOf(markup: Markup, label: string): MarkupElement {
 function faults(
   faultOf: (element: MarkupElement) => string | null,
 ): Array<string> {
-  return pages().flatMap((file) =>
+  return docsPages().flatMap((file) =>
     page(file).elements.flatMap((element) => {
       const fault = faultOf(element);
       return fault === null ? [] : [`${file}:${element.line} ${fault}`];
@@ -161,10 +152,13 @@ function faults(
 }
 
 describe("the app's page", () => {
-  test("is found with the User Manual and the Disclosure", () => {
-    assert.ok(pages().includes(APP_PAGE));
-    assert.ok(pages().includes(MANUAL));
-    assert.ok(pages().includes(`${UI}/disclosure.html`));
+  test("is found with the User Manual, the Disclosure and the Gallery", () => {
+    assert.deepEqual(docsPages(), [
+      `${UI}/disclosure.html`,
+      APP_PAGE,
+      MANUAL,
+      GALLERY,
+    ]);
   });
 
   test("the Help menu leads to the User Manual, Staking Mechanics, the FAQ and Troubleshooting", () => {
@@ -258,7 +252,7 @@ describe("a link from one of the pages to a place in a page", () => {
   });
 
   test("names an id of its own page or the page's top, when it names no other page", () => {
-    for (const file of pages()) {
+    for (const file of docsPages()) {
       const ids = idsOf(file);
       const dangling = page(file)
         .elements.map((element) => element.attributes.get("href") ?? "")
@@ -271,7 +265,7 @@ describe("a link from one of the pages to a place in a page", () => {
   });
 
   test("finds the page's top as the browser gives it: no element takes its name", () => {
-    for (const file of pages()) {
+    for (const file of docsPages()) {
       assert.ok(!idsOf(file).has(TOP), `${file}: an element has the id ${TOP}`);
     }
   });
@@ -309,7 +303,7 @@ describe("every page", () => {
   });
 
   test("has no data in it but the place for the client's settings, empty until the build fills it and ahead of the client's script", () => {
-    const data = pages().flatMap((file) =>
+    const data = docsPages().flatMap((file) =>
       page(file)
         .elements.filter(isData)
         .map((element) => [file, element.attributes, textOf(element)]),
@@ -329,7 +323,7 @@ describe("every page", () => {
   });
 
   test("says that its colors are dark, and takes its styles from the one stylesheet", () => {
-    for (const file of pages()) {
+    for (const file of docsPages()) {
       const markup = page(file);
       const schemes = markup.elements
         .filter((element) => element.attributes.get("name") === "color-scheme")

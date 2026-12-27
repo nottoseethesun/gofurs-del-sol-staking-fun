@@ -2482,6 +2482,20 @@ main.gofurs-document {
   padding: 20px var(--gofurs-side) 48px;
 }
 
+/* The Gallery: as wide as its screenshots, which so keep each pixel. A
+   screenshot has the page's own color, and a line around it parts the
+   two. */
+main.gofurs-gallery {
+  max-width: 1016px;
+}
+
+.gofurs-gallery img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  outline: 1px solid var(--gofurs-line);
+}
+
 /* Its sticky header has the app's name alone, so it takes less room than
    the app's. */
 .gofurs-document [id] {
