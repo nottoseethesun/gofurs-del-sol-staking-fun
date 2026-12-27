@@ -303,8 +303,9 @@ up its own program, and npm would warn of it if it were not named. Without the
 option the app still installs and runs, since the client side comes built in
 the package. But no logo is fetched, and no icon is made.
 
-On macOS npm may still warn of one package, `fsevents`. That is a false alarm:
-the package has no such step, so there is nothing to do.
+On macOS npm may still warn of one package, `fsevents`. That is a
+[false alarm](docs/infra.md#install-scripts-and-npms-warnings): the package
+has no such step, so there is nothing to do.
 
 npm installs the exact version of every package that the app was tested with.
 Each release takes these versions from `package-lock.json`, and names them in

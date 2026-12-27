@@ -146,7 +146,7 @@ describe("the commands that update the app", () => {
     assert.ok(plain?.includes(` --allow-scripts=${SCRIPTS_ALLOWED.join()} `));
     assert.deepEqual([...SCRIPTS_ALLOWED].sort(), withInstallScript(false));
     assert.deepEqual(withInstallScript(true), ["fsevents"]);
-    for (const file of ["README.md", "docs/installation-notes.md"]) {
+    for (const file of ["README.md", "docs/infra.md"]) {
       assert.match(repositoryText(file), /`fsevents`/, file);
     }
   });
