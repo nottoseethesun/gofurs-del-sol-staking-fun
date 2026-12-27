@@ -1,6 +1,6 @@
 {
   "name": "gofurs-del-sol-staking-fun",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "type": "module",
   "description": "Gofurs del Sol Staking Fun: Web front-end for staking Gofurs del Sol (GOFURS) on Solana. Easily either self-hosted, or alternatively, hosted on the Internet as a public app. Connect a browser wallet, stake, claim, unstake, and explore the pool's stats!",
   "license": "Apache-2.0",
