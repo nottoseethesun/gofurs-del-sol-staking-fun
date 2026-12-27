@@ -287,25 +287,25 @@ sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gof
 With Node.js from Homebrew or nvm that folder is your own, so leave `sudo`
 out. On Linux it would not even find npm: `sudo: npm: command not found`.
 
-The install ends by building the app: it bundles the client side, which is the
-part that runs in your browser, and it fetches the logos of the coin and of
-the staking token. The app shows the coin's at its top, and each in front of
-its token's amounts. The logos come from the addresses in
+The app comes built, so nothing is built on your computer. At the end of the
+install, the app's install script fetches the logos of the coin and of the
+staking token, and puts an icon on your desktop that starts the app. The app
+shows the coin's logo at its top, and each logo in front of its token's
+amounts. The logos come from the addresses in
 `config/defaults/token-logo.json`. If they cannot be fetched, the install
 still succeeds: the app then has no logo at its top, and writes `$gofurs` in
-front of an amount. Last, the install puts an icon on your desktop that starts
-the app.
+front of an amount.
 
-`--allow-scripts` is what lets that build run. npm 12 and newer run no
-package's build step unless told that they may. The option names two: this
-app, and `esbuild`, the tool that builds it. The step of `esbuild` only sets
-up its own program, and npm would warn of it if it were not named. Without the
-option the app still installs and runs, since the client side comes built in
-the package. But no logo is fetched, and no icon is made.
+`--allow-scripts` is what lets that script run. npm 12 and newer run no
+package's install script unless told that they may. The option names two
+packages: this app, and `esbuild`, a tool that the app uses. The script of
+`esbuild` only sets up its own program, and npm would warn of it if it were
+not named. Without the option the app still installs and runs, but no logo is
+fetched, and no icon is made.
 
 On macOS npm may still warn of one package, `fsevents`. That is a
 [false alarm](docs/infra.md#install-scripts-and-npms-warnings): the package
-has no such step, so there is nothing to do.
+has no install script, so there is nothing to do.
 
 npm installs the exact version of every package that the app was tested with.
 Each release takes these versions from `package-lock.json`, and names them in
@@ -330,14 +330,15 @@ Third, in a terminal in that folder:
 ```bash
 tar xzf gofurs-del-sol-staking-fun-*.tar.gz
 cd gofurs-del-sol-staking-fun-*/
-npm ci --omit=dev    # installs the tested version of every package, then builds
+npm ci --omit=dev    # installs the tested version of every package, and the logos
 npm start            # serves the app
 ```
 
 The download has `package-lock.json` in it, which names the exact version of
 every package that the app was tested with. `npm ci` installs those, and
 `npm install` may take others. `--omit=dev` leaves out the packages that only
-the app's developers need.
+the app's developers need. The app comes built in the download too, so nothing
+is built on your computer.
 
 Like an install from source, this one puts no icon on your desktop by itself:
 `npm run desktop-icon` makes one.
@@ -607,8 +608,8 @@ network once more.
 
 ### From npm (Recommended)
 
-Install the app again. This replaces it, builds it anew, and puts its icon
-back on your desktop:
+Install the app again. This replaces it, and puts its icon back on your
+desktop:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun@latest
@@ -826,9 +827,9 @@ These are the usual reasons:
 - You installed from a GitHub release or from source. `npm run desktop-icon`
   makes an icon.
 
-npm shows nothing of what an app's build step says. To see it, install
-again with `--foreground-scripts` added to the command: one of its lines,
-which begins `[icon]`, says where the icon went, or why there is none.
+npm shows nothing of what an install script says. To see it, install again
+with `--foreground-scripts` added to the command: one of its lines, which
+begins `[icon]`, says where the icon went, or why there is none.
 
 ## User Manual
 

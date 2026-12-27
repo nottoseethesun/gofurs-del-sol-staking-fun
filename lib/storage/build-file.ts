@@ -9,8 +9,8 @@
  * builds at once never mix: the last rename stands.
  *
  * The file is readable by everyone on the computer, as the rest of the
- * installed app is. An install by an administrator builds the app, and
- * an ordinary account then runs it.
+ * installed app is. An administrator may install the app, and an
+ * ordinary account then runs it.
  *
  * @module
  */

@@ -603,9 +603,9 @@ them in a record in the Metaplex Token Metadata program. The pool
 authority's key may change that record. Metaplex's license covers
 Metaplex's code, not what a token's maker stores with it. The record
 names the symbol, GOFURS, and links to a picture. Neither the record
-nor the picture carries a license. A name needs none to be written.
-A picture is its maker's by default, so this project keeps no copy of
-it: the build fetches it to your own computer.
+nor the picture carries a license. A name needs none to be written. A
+picture is its maker's by default, so this project keeps no copy of it:
+the install fetches it to your own computer.
 
 A license says who may copy and run code. Holding, sending or staking a
 token needs no code license from anyone.

@@ -111,7 +111,7 @@ source of truth, and where this table and a file differ, the file wins.
 | rpc endpoints                 | Solana Foundation public rpc, then PublicNode, then Pocket Network                    | `rpc.json`        |
 | Providers of the chain's past | Solana Foundation public rpc, then Helius and Alchemy, each with the person's own key | `rpc.json`        |
 | The app's address             | `http://127.0.0.1:4747`, this computer only                                           | `server.json`     |
-| The logos of the two tokens   | Fetched at build from the addresses in the file, never kept                           | `token-logo.json` |
+| The logos of the two tokens   | Fetched at each install from the addresses in the file, never kept                    | `token-logo.json` |
 
 The app checks the network's genesis hash when it starts, and reads the
 pool's vaults, reward pools and lock-up range from the stake pool's own
@@ -275,7 +275,7 @@ do, not the internals of third-party tools it runs.
 - **Status is complete and current.** The page says what it is doing while it does it, and what happened when it is done
 - A date is shown in UTC and in the person's own time zone. The two lines that say when figures were read, in _Your Stakes_ and in _Stats_, show local time alone. Missing data is `---`
 - The Disclosure opens when the page does, and must be acknowledged before anything else. The Buy button opens its own notice first
-- The logos of the coin and of the staking token are fetched on the person's own computer when the app is built, and are never redistributed: never commit one, and never add one to `files` in `package.json`. A screenshot of the app may show them. The coin's, in the top row, is a link to the page of the token's liquidity pool (`liquidityPool` in `config/defaults/staking.json`). Where there is no logo of the coin, the top row has nothing in its place, and an amount shows `$gofurs`. An amount of the staking token has its ticker, `sGOFURS`, with its logo or without: the two logos look much alike
+- The logos of the coin and of the staking token are fetched on the person's own computer when the app is installed, and are never redistributed: never commit one, and never add one to `files` in `package.json`. A screenshot of the app may show them. The coin's, in the top row, is a link to the page of the token's liquidity pool (`liquidityPool` in `config/defaults/staking.json`). Where there is no logo of the coin, the top row has nothing in its place, and an amount shows `$gofurs`. An amount of the staking token has its ticker, `sGOFURS`, with its logo or without: the two logos look much alike
 
 ### Documents
 
@@ -285,7 +285,7 @@ do, not the internals of third-party tools it runs.
 - **The app's name is "Gofurs del Sol Staking Fun", always whole**, in the page, the log, the documents and the comments. Without its last word it reads like an official app of Gofurs, which this is not. `tests/docs-app-name.test.ts` holds every file to it
 - **The accuracy notice is written once.** The User Manual's "A Best Effort, Not an Audit" (`#accuracy`) says that the app's account of how staking works, and the figures it shows, are a best effort, have not been audited, and cannot be guaranteed. Every description of the mechanics or the dynamics of staking refers to it by a link, and never repeats it: the manual's Staking Mechanics and Fees and Costs, its Frequently Asked Questions, and each help topic that states a rule of staking. A new such description gets the link in the same change. The circle-i of the page's Stats section shows the notice itself, and still without a second copy: the manual marks the notice as the region `accuracy-notice`, the build copies it into the page, and a help topic marks the place for it with `data-notice`
 - **The fees, said one way everywhere:** the only fees are those of the blockchain and of the on-chain staking program, and this front-end charges none. The Frequently Asked Questions' group on fees opens with that entry
-- An X handle is written in backticks, never as a bare `@name`. The third-party staking site and the staking token's metadata host are never linked. The build alone asks that host for something, the staking token's logo, and does so through wsrv.nl, which sends the picture smaller
+- An X handle is written in backticks, never as a bare `@name`. The third-party staking site and the staking token's metadata host are never linked. Only an install and `npm run build` ask that host for something, the staking token's logo, and do so through wsrv.nl, which sends the picture smaller
 - No real person's wallet address goes into the repository, with one exception by the owner's order: the address for donations. It is in `config/defaults/donation.json`, in the README's "Donations", where GitHub's Sponsor button leads (`.github/FUNDING.yml`), and in the fixture that a test holds both to. A test's real chain data lives in `tests/fixtures/*.json`, and is the pool's own. Test code makes its addresses up (`tests/helpers/addresses.ts`). In a screenshot, every address of a person's wallet is blurred, also one that the app shortens
 
 ### Git and Releases

@@ -11,7 +11,7 @@ process on the computer of whoever runs it, and a client in each web
 browser that opens it. The process merely serves the same exact content to
 each client. It reaches these kinds of outside service while it runs: rpc
 endpoints, the providers of the chain's past, a price service, and npm or
-GitHub when a person asks for updates. The build reaches one more kind,
+GitHub when a person asks for updates. An install reaches one more kind,
 once: the hosts of the tokens' logos. GitHub also holds the project's
 code, checks it, and publishes its documents and its releases.
 
@@ -259,7 +259,7 @@ kept for `cacheMinutes`: 5 as shipped.
 
 ## The Logos' Hosts
 
-The build fetches two PNG images, from the addresses in
+Each install of the app fetches two PNG images, from the addresses in
 `config/defaults/token-logo.json`:
 
 - **The coin's logo** (`url`). As shipped the address is
@@ -268,47 +268,45 @@ The build fetches two PNG images, from the addresses in
   pixels from DEX Screener, an outside party's website of prices.
 - **The staking token's logo** (`stakingTokenUrl`). It is the picture that
   the token's own metadata on the chain leads to. Its file has over a
-  megabyte. So the build asks [wsrv.nl](https://wsrv.nl/) for it, a public
+  megabyte. So the app asks [wsrv.nl](https://wsrv.nl/) for it, a public
   service that sends an image in another size: 128 by 128 pixels, as
   shipped. wsrv.nl gets the picture from its own host, which so learns
-  nothing of the computer that builds.
+  nothing of the person's computer.
 
-Only the build asks those hosts: `npm run build`, and the build step of an
-install. It makes one request for each logo, and saves the images in
-`app/staking/dist/`, as `token-logo.png` and `staking-token-logo.png`. The
-running app serves the saved files and never fetches an image, and each
-browser stores a copy of them. The files are not in git and not in the npm
-package: each computer fetches its own. When a logo cannot be fetched, the
-build says why and still succeeds. A browser that stored a copy earlier
-shows that one. Any other shows no logo in the top row, and writes
-`$gofurs` (`text` in the same file) in front of each amount of the coin.
-An amount of the staking token has its ticker, `sGOFURS`, with the logo or
-without.
+Two commands alone ask those hosts: the app's install script, and
+`npm run build`. Each makes one request for each logo, and saves the
+images in `app/staking/dist/`, as `token-logo.png` and
+`staking-token-logo.png`. The running app serves the saved files and never
+fetches an image, and each browser stores a copy of them. The files are
+not in git and not in the npm package: each computer fetches its own. When
+a logo cannot be fetched, the command says why and still succeeds. A
+browser that stored a copy earlier shows that one. Any other shows no logo
+in the top row, and writes `$gofurs` (`text` in the same file) in front of
+each amount of the coin. An amount of the staking token has its ticker,
+`sGOFURS`, with the logo or without.
 
 ## Installation Infrastructure
 
 The client side is the part of the app that runs in the browser. It is
-built from source code into one script and one page. That happens in two
-places:
+built from source code into one script and one page. Who builds it depends
+on the way to install the app:
 
-1. **On GitHub, when a release is published.** GitHub builds the client
-   side, and the command that starts the app. The package on npm holds
-   these built files and the source code, and so does the release's
-   download. The source is there because the server runs from it. The
-   logos of the two tokens are in neither, since the project does not
-   redistribute them.
-2. **On the person's own computer, at the end of the install.** npm runs
-   the app's install script there. The script builds the client side, and
-   fetches the logos from [their hosts](#the-logos-hosts). For an install
-   from npm it also makes the icon.
+- **From npm, or from a GitHub release: GitHub builds it.** That happens
+  once, when the release is published. The package on npm holds the built
+  files, and so does the release's download. Nothing is built on the
+  person's computer.
+- **From source: the person's own computer builds it,** at the end of the
+  install, since git holds no built files.
 
-Only an install from source needs the second build, since git holds no
-built files. The other two ways to install, from npm and from a GitHub
-release, bring GitHub's built files along, and there the second build
-makes the same files again. It runs there too because one install script
-serves all three ways. The README's [Install](../README.md#install) has
-the commands, and [docs/installation-notes.md](installation-notes.md)
-explains what they do.
+The package and the download hold the source code too, since the server
+runs from it. They do not hold the logos of the two tokens, which the
+project does not redistribute. So every install ends with the app's own
+install script, which npm runs on the person's computer. It fetches the
+logos from [their hosts](#the-logos-hosts), and for an install from npm it
+makes the icon.
+
+The README's [Install](../README.md#install) has the commands, and
+[docs/installation-notes.md](installation-notes.md) explains what they do.
 
 ### Install Scripts and npm's Warnings
 
@@ -319,12 +317,13 @@ warn of each script that was neither allowed nor refused: "install scripts
 blocked because they are not covered by allowScripts".
 
 The app needs only its own install script. But two of the packages that it
-uses can also cause that warning:
+uses can also cause that warning. Both come with `tsx`, which runs the
+app's TypeScript:
 
-| Package                                                                   | Its install script                                                                                                                                               | Where npm installs it |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `esbuild`, which builds the client side                                   | Puts esbuild's own program in its place, and checks that it runs. The packaged app doesn't need it                                                               | On every system       |
-| `fsevents`, an optional package of `tsx`, which runs the app's TypeScript | It has none. Its entry in npm's registry says that it has one ([fsevents#410](https://github.com/fsevents/fsevents/issues/410)), so the warning is a false alarm | On macOS alone        |
+| Package                                                   | Its install script                                                                                                                                               | Where npm installs it |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `esbuild`, which `tsx` needs to read the app's TypeScript | Puts esbuild's own program in its place, and checks that it runs. The packaged app doesn't need it                                                               | On every system       |
+| `fsevents`, an optional package of `tsx`                  | It has none. Its entry in npm's registry says that it has one ([fsevents#410](https://github.com/fsevents/fsevents/issues/410)), so the warning is a false alarm | On macOS alone        |
 
 The README has three ways to install the app. How npm learns which scripts
 it may run depends on the way:
@@ -334,8 +333,8 @@ it may run depends on the way:
   `--allow-scripts`. The option can allow a script, but it cannot refuse
   one.
   - The command allows the script of `esbuild`, so npm does not warn of
-    it. This adds no risk, since the app's own install script runs esbuild
-    on the same computer anyway.
+    it. This adds no risk, since the app runs esbuild on the same computer
+    anyway, each time that `tsx` reads its TypeScript.
   - The command does not allow `fsevents`, so on macOS npm warns of it.
     There is nothing to do about that. If it were allowed, npm would try
     to compile `fsevents` on the person's Mac, and fail, since that
@@ -425,8 +424,8 @@ address of what asks it.
 | The provider of the chain's past in use                                                                                                                                  | The IP address. The address of the stake pool, the accounts of a connected wallet's stakes, and the transactions read. The person's key, where the provider needs one   | When the Stats section or a wallet's past stakes are read, or a calendar file is made       |
 | GeckoTerminal                                                                                                                                                            | The IP address, and the addresses of the two tokens priced. No wallet's address                                                                                         | While the app runs: a round of requests when the kept prices are older than the time chosen |
 | npm, or GitHub for a copy that came from there                                                                                                                           | The IP address                                                                                                                                                          | When the person opens **Check for Updates**                                                 |
-| The coin logo's host                                                                                                                                                     | The IP address, and the token's mint in the address asked for                                                                                                           | Once, at build time                                                                         |
-| wsrv.nl, for the staking token's logo                                                                                                                                    | The IP address, and the address of the picture                                                                                                                          | Once, at build time                                                                         |
+| The coin logo's host                                                                                                                                                     | The IP address, and the token's mint in the address asked for                                                                                                           | Once, at an install, and at each `npm run build`                                            |
+| wsrv.nl, for the staking token's logo                                                                                                                                    | The IP address, and the address of the picture                                                                                                                          | Once, at an install, and at each `npm run build`                                            |
 | The block explorer, the site of the Buy link, that of the logo's link, the page where a provider gives its keys, and GitHub, for **Feedback** and the links of **About** | What a browser sends to any site, and the address or the transaction that an explorer's link names                                                                      | Only when the person follows a link                                                         |
 
 - **A private key never leaves the wallet.** The app has none to send.

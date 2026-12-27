@@ -319,7 +319,7 @@ how the modules work together.
 | Module               | What it exports                                                                                                                                                                                                                                                                         | Who calls it                                                                     |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `release-check.ts`   | `createReleaseCheck`: whether a newer version is out; and the `UpdateView` type                                                                                                                                                                                                         | The server's entry; its routes and the page's `updates-dialog.ts`, for the types |
-| `update-commands.ts` | `installWayOf`: how a copy was installed; `needsSudo`: whether npm needs `sudo` to replace it; `updateCommands`: what a person types to update it; `SCRIPTS_ALLOWED`: the packages whose install script that command lets npm run; and the `InstallWay` type, `npm`, `git` or `release` | `release-check.ts`                                                               |
+| `update-commands.ts` | `installWayOf`: how a copy was installed; `needsSudo`: whether npm needs `sudo` to replace it; `updateCommands`: what a person types to update it; `SCRIPTS_ALLOWED`: the packages whose install script that command lets npm run; and the `InstallWay` type, `npm`, `git` or `release` | `release-check.ts`, `scripts/build-page/`                                        |
 
 The app asks when the page's dialog _Check for Updates_ opens, and never
 by itself. Whom it asks follows from how the copy was installed, which its
@@ -1301,12 +1301,12 @@ All four scripts run `scripts/build-page/index.ts`, with different
 options. [docs/project-commands.md](project-commands.md) has each
 option.
 
-| Script        | Options                | What it makes                                                                                                        |
-| ------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `build`       | None                   | In `app/staking/dist/`: `main.js`, `index.html`, `token-logo.png` and `staking-token-logo.png`                       |
-| `build:page`  | `--no-logo`            | The script and the page only. It needs no internet                                                                   |
-| `postinstall` | None                   | The same as `build`. npm runs it at the end of an install, and [the icon's maker](#the-icon-on-the-desktop) after it |
-| `prepack`     | `--no-logo --launcher` | The script, the page and `app/staking/dist/launcher.js`. npm runs it before it packs the app                         |
+| Script        | Options                | What it makes                                                                                                                                                 |
+| ------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`       | None                   | In `app/staking/dist/`: `main.js`, `index.html`, `token-logo.png` and `staking-token-logo.png`                                                                |
+| `build:page`  | `--no-logo`            | The script and the page only. It needs no internet                                                                                                            |
+| `postinstall` | `--install`            | The two logos, and in a checkout the script and the page too. npm runs it at the end of an install, and [the icon's maker](#the-icon-on-the-desktop) after it |
+| `prepack`     | `--no-logo --launcher` | The script, the page and `app/staking/dist/launcher.js`. npm runs it before it packs the app                                                                  |
 
 The build works in this order:
 
@@ -1318,19 +1318,23 @@ The build works in this order:
    built. The build uses the same settings, so it cannot go on without
    them.
 2. **The script and the page.** esbuild, an outside party's bundler,
-   bundles `app/staking/ui/main.ts` and all it imports into one ES
-   module, `app/staking/dist/main.js`. `assemble.ts` copies
+   bundles `app/staking/ui/main.ts` and all it imports into one ES module,
+   `app/staking/dist/main.js`. `assemble.ts` copies
    `app/staking/ui/index.html` and replaces each include mark, such as
    `<!-- gofurs:include disclosure.html#disclosure -->`, with the region
-   of that name from the file named. A region is what a file holds
-   between its marks `<!-- gofurs:region disclosure -->` and
+   of that name from the file named. A region is what a file holds between
+   its marks `<!-- gofurs:region disclosure -->` and
    `<!-- gofurs:end disclosure -->`. The page has three include marks:
    `disclosure.html#disclosure`, the text of the dialog that opens with
-   the app; `user-manual.html#help-topics`, the explanations behind
-   each circled "i"; and `user-manual.html#accuracy-notice`, the
-   accuracy notice. Last, `withSettings` puts the settings the client
-   starts with into the HTML
+   the app; `user-manual.html#help-topics`, the explanations behind each
+   circled "i"; and `user-manual.html#accuracy-notice`, the accuracy
+   notice. Last, `withSettings` puts the settings the client starts with
+   into the HTML
    ([Settings, From the Files to a Request](#settings-from-the-files-to-a-request)).
+   With `--install`, this step is left out where the app came with both
+   files built: from npm, or as a release's download (`came-built.ts`). A
+   checkout builds them at every install, since git may have changed the
+   code.
 3. **The launcher,** with `--launcher` ([The Launcher](#the-launcher)).
 4. **The logos,** unless `--no-logo`. `fetchLogo` asks each of the two
    addresses in `config/defaults/token-logo.json` for a PNG image, for at
@@ -1355,9 +1359,9 @@ none of the coin's shows nothing in the top row, and the token's text,
 - **The source the app runs from:** `app/staking/server/`,
   `app/staking/ui/`, `app/staking/launcher/`, `lib/` and
   `tsconfig.json`.
-- **The build itself:** `scripts/build-page/`, so an install can build the
-  page again and fetch the logos, and `scripts/desktop-icon/`, so it can
-  make the icon.
+- **The tools of the install script:** `scripts/build-page/`, which
+  fetches the logos there, and `scripts/desktop-icon/`, which makes the
+  icon.
 - **The settings and four documents:** `config/defaults/`,
   `config/README.md`, `config/overrides/README.md`,
   `docs/configuration.md` and `docs/blockchain-contract-info.md`. npm adds
@@ -1376,7 +1380,7 @@ A release on GitHub has two files of the project's own, which
 the file with its SHA-256 hash. The tarball holds every file of the
 repository, and the three built files that the npm package has too. A
 person verifies it, unpacks it, and runs `npm ci --omit=dev` there, which
-installs the packages of `package-lock.json` and then builds the app.
+installs the packages of `package-lock.json` and then fetches the logos.
 GitHub adds two archives of the source by itself, which have no such hash
 and nothing built.
 
