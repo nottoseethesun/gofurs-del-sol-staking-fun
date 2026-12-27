@@ -288,6 +288,7 @@ do, not the internals of third-party tools it runs.
 
 - Work on a feature branch. Never commit to `main`, and never push `main`: the merge happens on GitHub through a pull request. Never bypass a hook
 - **Never publish to npm.** The owner cuts each release. `.github/workflows/publish.yml` stages it on npm, and the owner approves it there
+- `handoff/` lists every order and what became of it, is brought up to date before work is called done, and is never committed
 
 ### Spin
 
