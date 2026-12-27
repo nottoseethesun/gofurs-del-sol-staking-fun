@@ -287,40 +287,65 @@ without.
 
 ## Installation Infrastructure
 
-An install downloads the app from npm's registry or from GitHub, and the
-packages that the app uses from npm's registry. It ends with the app's own
-install script, which builds the client side and fetches the logos from
-[their hosts](#the-logos-hosts). For an install from npm the script also
-makes the icon. The README's [Install](../README.md#install) has the
-commands for each way to install, and
-[docs/installation-notes.md](installation-notes.md) explains what they do.
+The client side is the part of the app that runs in the browser. It is
+built from source code into one script and one page. That happens in two
+places:
+
+1. **On GitHub, when a release is published.** GitHub builds the client
+   side, and the command that starts the app. The package on npm holds
+   these built files and the source code, and so does the release's
+   download. The source is there because the server runs from it. The
+   logos of the two tokens are in neither, since the project does not
+   redistribute them.
+2. **On the person's own computer, at the end of the install.** npm runs
+   the app's install script there. The script builds the client side
+   again, which gives the same files, and fetches the logos from
+   [their hosts](#the-logos-hosts). For an install from npm it also makes
+   the icon.
+
+An install from source has the second build alone, since git holds no
+built files. The README's [Install](../README.md#install) has the
+commands, and [docs/installation-notes.md](installation-notes.md) explains
+what they do.
 
 ### Install Scripts and npm's Warnings
 
-A package can have an install script: a command that npm runs when it
-installs the package. npm 12 and newer run such a script only if they are
-told to allow it. At the end of an install they warn of each script that
-was neither allowed nor refused: "install scripts blocked because they are
-not covered by allowScripts". The app needs only its own script. But two
-of the packages that it uses can still cause that warning:
+Any package can have an install script: a command that npm runs on the
+person's computer when it installs the package. npm 12 and newer run such
+a script only if they are told to allow it. At the end of an install they
+warn of each script that was neither allowed nor refused: "install scripts
+blocked because they are not covered by allowScripts".
+
+The app needs only its own install script. But two of the packages that it
+uses can also cause that warning:
 
 | Package                                                                   | Its install script                                                                                                                                               | Where npm installs it |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `esbuild`, the bundler that the build uses                                | Puts esbuild's own program in its place, and checks that it runs. The packaged app doesn't need it                                                               | On every system       |
+| `esbuild`, which builds the client side                                   | Puts esbuild's own program in its place, and checks that it runs. The packaged app doesn't need it                                                               | On every system       |
 | `fsevents`, an optional package of `tsx`, which runs the app's TypeScript | It has none. Its entry in npm's registry says that it has one ([fsevents#410](https://github.com/fsevents/fsevents/issues/410)), so the warning is a false alarm | On macOS alone        |
 
-What npm can be told depends on how the app is installed:
+The README has three ways to install the app. How npm learns which scripts
+it may run depends on the way:
 
-- **From npm,** what counts is the option `--allow-scripts` of the
-  command. It can allow a script, and it cannot say that one is not
-  needed. So the README's command names `esbuild` beside the app. That
-  adds no risk, since the app's build runs esbuild's program in the same
-  install anyway. The command leaves out `fsevents`, so on macOS npm still
-  warns of it. If it were allowed, npm would try to build that package: it
-  would download Node.js's header files, leave them on the disk, and fail.
-- **From a GitHub release, or from source,** npm reads `allowScripts` in
-  the project's `package.json`, where a script can be refused. Both are
-  refused there. So npm runs neither, and warns of neither, on any system.
+- **[From npm](../README.md#from-npm-recommended).** The person runs
+  `npm install --global`, and npm goes by that command's option
+  `--allow-scripts`. The option can allow a script, but it cannot refuse
+  one.
+  - The command allows the script of `esbuild`, so npm does not warn of
+    it. This adds no risk, since the app's own install script runs esbuild
+    on the same computer anyway.
+  - The command does not allow `fsevents`, so on macOS npm warns of it.
+    There is nothing to do about that. If it were allowed, npm would try
+    to compile `fsevents` on the person's Mac, and fail, since that
+    package holds no source code to compile.
+- **[From a GitHub Release](../README.md#from-a-github-release).** The
+  person downloads the release's file, unpacks it, and runs `npm ci` in
+  its folder. npm reads the `package.json` in that folder. Its field
+  `allowScripts` can refuse a script, and it refuses those of both
+  packages. So npm runs neither, and warns of neither.
+- **[From Source](../README.md#from-source-eg-git-clone-).** The person
+  clones the repository with git, and runs `npm install` in its folder.
+  npm reads the same `package.json` there, with the same result.
 
 A release of the app cannot remove a script from another package. It can
 only leave that package out. So on macOS the warning stays until the
