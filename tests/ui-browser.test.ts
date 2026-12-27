@@ -1,6 +1,7 @@
 /**
- * Tests of the one thing the page asks of its browser by name: whether
- * it is Safari (`lib/ui/browser.ts`).
+ * Tests of the two things the page asks of its browser that no test for
+ * a feature can find (`lib/ui/browser.ts`): whether it is Safari, and how
+ * large its screen is.
  *
  * Safari alone deletes what a site has stored once seven days of use
  * have passed without a click, a tap or a key press on the site. So in
@@ -15,11 +16,14 @@
  * browser's name. What a browser says of itself is read through a
  * stand-in for `navigator` (`helpers/ui-navigator.ts`).
  *
+ * The screen's size tells a phone from a tablet: a phone lays the app out
+ * at the app's least width, and a tablet at its own.
+ *
  * @module
  */
 import assert from "node:assert/strict";
 import { afterEach, describe, mock, test } from "node:test";
-import { browserFacts, isSafari } from "../lib/ui/browser.ts";
+import { browserFacts, isSafari, viewportFor } from "../lib/ui/browser.ts";
 import { withNavigator } from "./helpers/ui-navigator.ts";
 
 /** Safari 17 on a Mac. */
@@ -305,5 +309,23 @@ describe("browserFacts", () => {
       brave: true,
     });
     assert.equal(isSafari(facts), false);
+  });
+});
+
+describe("viewportFor", () => {
+  test("has a phone lay the page out at the page's least width, whichever way it is held", () => {
+    assert.equal(viewportFor({ width: 375, height: 667 }, 750), "width=750");
+    assert.equal(viewportFor({ width: 932, height: 430 }, 750), "width=750");
+    assert.equal(viewportFor({ width: 749, height: 1_100 }, 800), "width=800");
+  });
+
+  test("lets the page be as wide as a tablet's screen, whichever way it is held", () => {
+    for (const screen of [
+      { width: 750, height: 1_100 },
+      { width: 820, height: 1_180 },
+      { width: 1_180, height: 820 },
+    ]) {
+      assert.equal(viewportFor(screen, 750), "width=device-width");
+    }
   });
 });

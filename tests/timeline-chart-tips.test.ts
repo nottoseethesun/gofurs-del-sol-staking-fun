@@ -20,7 +20,7 @@ describe("tipWriter", () => {
   const tip = {
     title: ["A stake", "Open, Locked"],
     amounts: ["Staked 2", "Earned 1"],
-    worth: ["At today's prices, in USD:", "Staked ≈ $4.00"],
+    worth: ["At today's prices, in $usd:", "Staked ≈ $4.00"],
     more: ["Staked On a day"],
   };
   const writer = tipWriter(chartTheme(), (item) =>

@@ -84,10 +84,10 @@ describe("tableOf", () => {
       { heading: "Stake", numeric: false },
       { heading: "State", numeric: false },
       { heading: "Staked", numeric: true },
-      { heading: "Staked, in USD", numeric: true, usd: true },
+      { heading: "Staked, in $usd", numeric: true, usd: true },
       { heading: "$gofurs Earned", numeric: true },
       { heading: "SOL Earned", numeric: true },
-      { heading: "Earned, in USD", numeric: true, usd: true },
+      { heading: "Earned, in $usd", numeric: true, usd: true },
       { heading: "Staked On", numeric: false },
       { heading: "Lock-up Ends On", numeric: false },
       { heading: "Unstaked On", numeric: false },
@@ -181,7 +181,7 @@ describe("tableOf", () => {
     );
     assert.deepEqual(
       table.columns.slice(4, 7).map((column) => column.heading),
-      ["$gofurs to Claim Now", "SOL to Claim Now", "To Claim Now, in USD"],
+      ["$gofurs to Claim Now", "SOL to Claim Now", "To Claim Now, in $usd"],
     );
     assert.deepEqual(table.rows[0]?.cells.slice(4, 7), [
       staked("0.06"),
@@ -199,7 +199,7 @@ describe("tableOf", () => {
     );
     assert.deepEqual(
       table.columns.slice(4, 7).map((column) => column.heading),
-      ["$gofurs Earned", "SOL Earned", "Earned, in USD"],
+      ["$gofurs Earned", "SOL Earned", "Earned, in $usd"],
     );
     assert.deepEqual(
       table.rows.map((row) => row.cells.slice(4, 7)),
@@ -222,7 +222,7 @@ describe("tableOf", () => {
         "Stake",
         "State",
         "Staked",
-        "Staked, in USD",
+        "Staked, in $usd",
         "Staked On",
         "Lock-up Ends On",
         "Unstaked On",
@@ -238,12 +238,12 @@ describe("tableOf", () => {
     const same = tableFor([LOCKED], poolOf([gofurs()]));
     assert.deepEqual(
       same.columns.slice(4, 7).map((column) => column.heading),
-      ["$gofurs Earned", "Earned, in USD", "Staked On"],
+      ["$gofurs Earned", "Earned, in $usd", "Staked On"],
     );
     const other = tableFor([LOCKED], poolOf([sol()]));
     assert.deepEqual(
       other.columns.slice(4, 7).map((column) => column.heading),
-      ["SOL Earned", "Earned, in USD", "Staked On"],
+      ["SOL Earned", "Earned, in $usd", "Staked On"],
     );
   });
 

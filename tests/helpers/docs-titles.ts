@@ -28,9 +28,10 @@ const AROUND = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 
 /**
  * What is no word, and has no capital: how a file's name ends, such as
- * `(.ics)`, and how an address begins, such as `https://`.
+ * `(.ics)`, how an address begins, such as `https://`, and a unit, such
+ * as `$gofurs`.
  */
-const NO_WORD = /^\(?\.\p{Ll}+\)?$|^\p{Ll}+:\/\//u;
+const NO_WORD = /^\(?\.\p{Ll}+\)?$|^\p{Ll}+:\/\/|^\$\p{Ll}+$/u;
 
 /**
  * Whether a word, or a part of one, lacks its capital. A name such as

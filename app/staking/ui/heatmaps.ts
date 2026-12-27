@@ -143,12 +143,9 @@ const ROUND = 3;
 const OUTLINE = 2;
 
 /**
- * A square at least this wide has its wallet's rank written on it. A
- * screen 390 pixels wide draws its squares a little under 28 wide.
+ * How large a rank is written on its square, in pixels. A square is more
+ * than 40 wide on the narrowest page, so a rank of four digits fits.
  */
-const NUMBERED_FROM = 26;
-
-/** The largest a rank is written, in pixels. */
 const RANK_SIZE = 13;
 
 /** The least a scale spans: its top is this many times its bottom. */
@@ -277,8 +274,7 @@ function titleOf(heat: HeatmapView): string {
 }
 
 /**
- * Writes the ranks on a map's squares, when the squares are wide
- * enough for the longest of them.
+ * Writes each wallet's rank on its square.
  *
  * @param chart - The map.
  * @param shown - What the map shows.
@@ -297,30 +293,22 @@ function writeRanks(
   if (x === undefined || y === undefined) {
     return;
   }
-  const width = x.width / COLUMNS - GAP;
-  if (width < NUMBERED_FROM) {
-    return;
-  }
   const { ctx } = chart;
   const rows = rowsOf(shown.cells.length);
-  const longest = Math.max(...shown.cells.map((cell) => cell.rank));
-  const size = Math.min(RANK_SIZE, Math.floor(width * 0.36));
   ctx.save();
-  ctx.font = `600 ${size}px ${theme.font}`;
+  ctx.font = `600 ${RANK_SIZE}px ${theme.font}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  if (ctx.measureText(String(longest)).width <= width - 2 * OUTLINE - 2) {
-    shown.cells.forEach((cell, at) => {
-      /*- Every color of the scale is light enough for the dark ink.
-          The dim square of a wallet with no share takes the light. */
-      ctx.fillStyle = (steps[at] ?? null) === null ? theme.ink : theme.dark;
-      ctx.fillText(
-        String(cell.rank),
-        x.getPixelForValue(((at % COLUMNS) + 0.5) / COLUMNS),
-        y.getPixelForValue((Math.floor(at / COLUMNS) + 0.5) / rows),
-      );
-    });
-  }
+  shown.cells.forEach((cell, at) => {
+    /*- Every color of the scale is light enough for the dark ink. The
+        dim square of a wallet with no share takes the light. */
+    ctx.fillStyle = (steps[at] ?? null) === null ? theme.ink : theme.dark;
+    ctx.fillText(
+      String(cell.rank),
+      x.getPixelForValue(((at % COLUMNS) + 0.5) / COLUMNS),
+      y.getPixelForValue((Math.floor(at / COLUMNS) + 0.5) / rows),
+    );
+  });
   ctx.restore();
 }
 

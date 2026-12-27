@@ -5,14 +5,14 @@
  * Two dialogs list endpoints: Network Connection, for the pool as it
  * is now, and History Providers, for the chain's past. An endpoint can
  * stand in the same ways in both (`lib/rpc/selection.ts`), and a person
- * ranks both lists. So what the two have in common is here once.
+ * ranks both lists. So the words for it are here once, and the row that
+ * shows them is in `endpoint-row.ts`.
  *
  * @module
  */
 import type { HistoryProviderView } from "../../../lib/rpc/history-providers.ts";
 import { ApiError } from "../../../lib/ui/api.ts";
 import { liveLine } from "../../../lib/ui/dom.ts";
-import { part } from "../../../lib/ui/template.ts";
 
 /** Where an endpoint can stand. */
 export type EndpointState = HistoryProviderView["state"];
@@ -140,20 +140,6 @@ export function choiceTag(place: number): string {
 }
 
 /**
- * Names the two buttons that move a row by what each of them moves.
- *
- * @param row - The row.
- * @param name - The name of the endpoint in it.
- */
-export function nameMoves(row: Element, name: string): void {
-  for (const way of ["up", "down"]) {
-    const button = part(row, way, HTMLButtonElement);
-    button.title = `Move ${name} ${way === "up" ? "Up" : "Down"}`;
-    button.setAttribute("aria-label", button.title);
-  }
-}
-
-/**
  * Shows a dot.
  *
  * @param dot - The dot's element.
@@ -177,19 +163,4 @@ export function createGist(places: GistPlaces): (words: DotWords) => void {
     places.dotText.textContent = ` (${words.says})`;
     say(words.says);
   };
-}
-
-/**
- * Names the endpoints whose rows are given.
- *
- * @param rows - Each endpoint's row, by its name.
- * @param items - The rows' elements, in the order they stand in.
- * @returns The names, in that order.
- */
-export function namesOf(
-  rows: ReadonlyMap<string, { readonly item: Element }>,
-  items: ReadonlyArray<Element>,
-): ReadonlyArray<string> {
-  const names = new Map([...rows].map(([name, { item }]) => [item, name]));
-  return items.flatMap((item) => names.get(item) ?? []);
 }

@@ -7,7 +7,7 @@
  * They also hold the stylesheet to what uses it: a custom property
  * the stylesheet reads with `var()`, or the page's code reads for the
  * charts' colors, is one the stylesheet sets. And they hold it to the
- * project's one theme, a dark one.
+ * project's one theme, a dark one, and to the app's one least width.
  *
  * Every stylesheet in the pages' folder is held to the rules, so a new
  * one is too. The files are read as text and never changed. No
@@ -18,6 +18,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { docsFilesIn } from "./helpers/docs-files.ts";
+import { readMarkup } from "./helpers/page-markup.ts";
 import {
   classesNamed,
   colorCodes,
@@ -203,6 +204,40 @@ describe("a title", () => {
       setIn(":root", "--gofurs-heading"),
       "var(--gofurs-tawny-brown)",
     );
+  });
+});
+
+describe("the app's least width", () => {
+  /**
+   * Reads what a page tells a phone about its width.
+   *
+   * @param page - The page's file.
+   * @returns The text of its `viewport`; `undefined` when it has none.
+   */
+  const viewportOf = (page: string): string | undefined =>
+    readMarkup(repositoryText(`${UI}/${page}`))
+      .elements.find((one) => one.attributes.get("name") === "viewport")
+      ?.attributes.get("content");
+
+  test("is the same in the stylesheet, in the page's markup and in its script", () => {
+    const least = declarations()
+      .filter(
+        ({ property, within }) =>
+          property === "min-width" && within[0]?.startsWith("body"),
+      )
+      .map(({ value }) => value);
+    assert.deepEqual(least, ["750px"]);
+    assert.equal(viewportOf("index.html"), "width=750");
+    assert.match(
+      repositoryText(`${UI}/main.ts`),
+      /^const LEAST_WIDTH = 750;$/m,
+    );
+  });
+
+  test("is asked of no other page: the manual and the Disclosure are text, which fits any screen", () => {
+    for (const page of ["user-manual.html", "disclosure.html"]) {
+      assert.equal(viewportOf(page), "width=device-width, initial-scale=1");
+    }
   });
 });
 

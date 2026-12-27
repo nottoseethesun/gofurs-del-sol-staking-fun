@@ -182,7 +182,7 @@ const PAID_NOTES: Readonly<Record<PaidKnown, string>> = {
 /**
  * What a stake's tooltip says of how to see the stake in full. It is
  * one short line: a tooltip can be no larger than the chart, which is
- * low, and narrow on a phone.
+ * low.
  */
 const CHOOSE_HINT = "Click or tap for more, below";
 

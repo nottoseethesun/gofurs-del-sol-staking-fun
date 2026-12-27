@@ -23,24 +23,24 @@
  */
 import { ranked } from "../../../lib/rpc/ranked.ts";
 import type { RpcStatus } from "../../../lib/rpc/rpc-decider.ts";
-import type { EndpointStatus } from "../../../lib/rpc/selection.ts";
 import { API_PATHS } from "../../../lib/staking/api-paths.ts";
 import { postJson } from "../../../lib/ui/api.ts";
 import { byId, within } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { createRankList } from "../../../lib/ui/rank-list.ts";
-import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import { openDialog, whileOpen } from "./dialogs.ts";
+import {
+  createEndpointRow,
+  namesOf,
+  type EndpointRow,
+} from "./endpoint-row.ts";
 import {
   GIVEN_UP,
   choiceTag,
   createGist,
   endpointWords,
-  nameMoves,
-  namesOf,
   placeWord,
-  showDot,
   unreadWords,
   type DotWords,
 } from "./endpoint-words.ts";
@@ -59,12 +59,6 @@ export interface RpcDialogDeps {
 export interface RpcDialog {
   /** Reads the list again, for the dot on the menu item too. */
   readonly read: () => void;
-}
-
-/** An endpoint's row in the list. */
-interface Row {
-  readonly item: HTMLLIElement;
-  readonly draw: (endpoint: EndpointStatus, place: number) => void;
 }
 
 /**
@@ -123,31 +117,16 @@ export function createRpcDialog(deps: RpcDialogDeps): RpcDialog {
     dotText: byId("gofurs-rpc-dot-text", HTMLSpanElement),
   });
   const said = createSaidLine(byId("gofurs-rpc-said", HTMLSpanElement));
-  const rows = new Map<string, Row>();
+  const rows = new Map<string, EndpointRow>();
   /*- The list as last drawn; none yet. */
   let last: RpcStatus | null = null;
-
-  const createRow = (name: string): Row => {
-    const item = cloneTemplate("gofurs-rpc-template", HTMLLIElement);
-    part(item, "name", HTMLSpanElement).textContent = name;
-    nameMoves(item, name);
-    return {
-      item,
-      draw: (endpoint, place) => {
-        const words = endpointWords(endpoint);
-        showDot(part(item, "dot", HTMLSpanElement), words);
-        part(item, "tag", HTMLSpanElement).textContent = choiceTag(place);
-        part(item, "state", HTMLParagraphElement).textContent = words.says;
-      },
-    };
-  };
 
   const drawList = (status: RpcStatus): void => {
     last = status;
     const items = status.endpoints.map((endpoint, at) => {
-      const row = rows.get(endpoint.name) ?? createRow(endpoint.name);
+      const row = rows.get(endpoint.name) ?? createEndpointRow(endpoint.name);
       rows.set(endpoint.name, row);
-      row.draw(endpoint, at + 1);
+      row.say(endpointWords(endpoint), choiceTag(at + 1));
       return row.item;
     });
     list.show(items);

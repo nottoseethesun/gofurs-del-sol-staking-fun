@@ -413,9 +413,9 @@ const TABLE_NOTES: Readonly<Record<PaidKnown, string>> = {
 
 /** What the column of the earnings' values is headed with. */
 const EARNED_IN_USD: Readonly<Record<PaidKnown, string>> = {
-  all: "Earned, in USD",
-  some: "Earned, in USD",
-  none: "To Claim Now, in USD",
+  all: "Earned, in $usd",
+  some: "Earned, in $usd",
+  none: "To Claim Now, in $usd",
 };
 
 /**
@@ -450,7 +450,7 @@ export function tableOf(
       { heading: "Stake", numeric: false },
       { heading: "State", numeric: false },
       { heading: "Staked", numeric: true },
-      { heading: "Staked, in USD", numeric: true, usd: true },
+      { heading: "Staked, in $usd", numeric: true, usd: true },
       ...(places.same === null
         ? []
         : [{ heading: `${info.tokenText} ${word}`, numeric: true }]),

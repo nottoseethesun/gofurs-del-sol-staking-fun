@@ -120,7 +120,7 @@ export interface TickLook {
 const MOVE_MS = 300;
 
 /** The size of the labels along an axis, in pixels. */
-const TICK_SIZE = 11;
+export const TICK_SIZE = 15;
 
 /** From this value up, an axis writes its numbers short: `20K`. */
 const SHORT_FROM = 10_000;
@@ -243,7 +243,7 @@ export function tickLook(theme: ChartTheme): TickLook {
   return {
     color: theme.text,
     font: { family: theme.font, size: TICK_SIZE },
-    padding: 6,
+    padding: 8,
   };
 }
 

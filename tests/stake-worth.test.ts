@@ -42,7 +42,7 @@ describe("the words beside the values", () => {
   test("each of them says that the prices are today's, and that the values are in US dollars", () => {
     for (const words of [WORTH_LEAD, WORTH_NOTE, WORTH_CAPTION]) {
       assert.match(words, /today's prices/i);
-      assert.match(words, /\bUSD\b|US dollars/);
+      assert.match(words, /\$usd\b|US dollars/);
     }
   });
 
@@ -111,7 +111,7 @@ describe("worthLines", () => {
     ];
     assert.deepEqual(
       worthLines({ staked, earned, verb: "Earned" }, pricesToday()),
-      ["At today's prices, in USD:", "Staked ≈ $4.00", "Earned ≈ $1.50"],
+      ["At today's prices, in $usd:", "Staked ≈ $4.00", "Earned ≈ $1.50"],
     );
   });
 
@@ -127,14 +127,14 @@ describe("worthLines", () => {
   test("a pool that pays no reward has no line of earnings", () => {
     assert.deepEqual(
       worthLines({ staked, earned: [], verb: "Earned" }, pricesToday()),
-      ["At today's prices, in USD:", "Staked ≈ $4.00"],
+      ["At today's prices, in $usd:", "Staked ≈ $4.00"],
     );
   });
 
   test("earnings that are not known have a line, with a missing value", () => {
     assert.deepEqual(
       worthLines({ staked, earned: null, verb: "Earned" }, pricesToday()),
-      ["At today's prices, in USD:", "Staked ≈ $4.00", "Earned ---"],
+      ["At today's prices, in $usd:", "Staked ≈ $4.00", "Earned ---"],
     );
   });
 
@@ -145,7 +145,7 @@ describe("worthLines", () => {
     ];
     assert.deepEqual(
       worthLines({ staked, earned, verb: "Earned" }, pricesToday()),
-      ["At today's prices, in USD:", "Staked ≈ $4.00", "Earned ---"],
+      ["At today's prices, in $usd:", "Staked ≈ $4.00", "Earned ---"],
     );
   });
 });

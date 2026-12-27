@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The app is made to be 750 pixels wide or wider. So a phone lays it
+         out that wide, and scales it to its screen. A tablet's screen is
+         wider: there the script lets the app take the screen's own width. -->
+    <meta name="viewport" content="width=750" />
     <meta name="color-scheme" content="dark" />
     <title>Gofurs del Sol Staking Fun</title>
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -338,7 +341,7 @@
       <div class="gofurs-notices" id="gofurs-notices"></div>
 
       <section class="gofurs-card" aria-labelledby="gofurs-stakes-title">
-        <div class="gofurs-card-head gofurs-card-head-reading">
+        <div class="gofurs-card-head">
           <h2 id="gofurs-stakes-title">Your Stakes</h2>
           <button
             type="button"
@@ -375,7 +378,7 @@
         <!-- In the place of a connected wallet's figures, until it is read. -->
         <p class="gofurs-hidden" id="gofurs-wallet-unread"></p>
 
-        <div class="gofurs-wallet-full gofurs-hidden" id="gofurs-wallet-full">
+        <div class="gofurs-stack gofurs-hidden" id="gofurs-wallet-full">
           <p class="gofurs-wallet-line">
             <span class="gofurs-wallet-label">Wallet</span>
             <a
@@ -388,8 +391,8 @@
             >
           </p>
 
-          <dl class="gofurs-totals">
-            <div class="gofurs-total">
+          <dl class="gofurs-tiles gofurs-tiles-large">
+            <div class="gofurs-tile">
               <dt>
                 Total Staked
                 <button
@@ -401,12 +404,12 @@
                   i
                 </button>
               </dt>
-              <dd class="gofurs-total-amount" id="gofurs-total-staked">---</dd>
+              <dd id="gofurs-total-staked">---</dd>
               <dd class="gofurs-usd" id="gofurs-total-staked-usd">---</dd>
             </div>
-            <div class="gofurs-total">
+            <div class="gofurs-tile">
               <dt>Total Liquid</dt>
-              <dd class="gofurs-total-amount" id="gofurs-total-liquid">---</dd>
+              <dd id="gofurs-total-liquid">---</dd>
               <dd class="gofurs-usd" id="gofurs-total-liquid-usd">---</dd>
             </div>
           </dl>
@@ -422,8 +425,8 @@
             </button>
           </p>
 
-          <dl class="gofurs-sizes">
-            <div class="gofurs-size">
+          <dl class="gofurs-tiles gofurs-tiles-large">
+            <div class="gofurs-tile">
               <dt>
                 Sea Creature Size, by Share of the Staking Pool
                 <button
@@ -435,12 +438,12 @@
                   i
                 </button>
               </dt>
-              <dd class="gofurs-size-name" id="gofurs-size-pool">---</dd>
+              <dd id="gofurs-size-pool">---</dd>
               <dd class="gofurs-tile-note" id="gofurs-size-pool-note">---</dd>
             </div>
-            <div class="gofurs-size">
+            <div class="gofurs-tile">
               <dt>Sea Creature Size, Liquid and Staked Together</dt>
-              <dd class="gofurs-size-name" id="gofurs-size-supply">---</dd>
+              <dd id="gofurs-size-supply">---</dd>
               <dd class="gofurs-tile-note" id="gofurs-size-supply-note">---</dd>
             </div>
           </dl>
@@ -739,7 +742,7 @@
                       type="button"
                       class="gofurs-info"
                       data-help="staking-token"
-                      aria-label="About the Staking Tokens"
+                      aria-label="About the Staking Token"
                     >
                       i
                     </button>
@@ -928,7 +931,7 @@
         </div>
         <div class="gofurs-notices" id="gofurs-pool-flags"></div>
         <dl class="gofurs-tiles gofurs-tiles-three">
-          <div class="gofurs-tile gofurs-tile-lead">
+          <div class="gofurs-tile">
             <dt>
               Staked
               <button
@@ -996,7 +999,7 @@
       </section>
 
       <section class="gofurs-card" aria-labelledby="gofurs-stats-title">
-        <div class="gofurs-card-head gofurs-card-head-reading">
+        <div class="gofurs-card-head">
           <h2 id="gofurs-stats-title">Stats</h2>
           <button
             type="button"
@@ -1027,8 +1030,8 @@
         </div>
         <div class="gofurs-hidden" id="gofurs-stats-notices"></div>
 
-        <dl class="gofurs-tiles" id="gofurs-stats-tiles">
-          <div class="gofurs-tile gofurs-tile-lead">
+        <dl class="gofurs-tiles">
+          <div class="gofurs-tile">
             <dt>Staked, of the Circulating Supply</dt>
             <dd id="gofurs-kpi-staked-share">---</dd>
             <dd>
@@ -2069,191 +2072,135 @@
       </li>
     </template>
 
-    <!-- An rpc endpoint. The pointer drags the row by its grip, and the
-         two buttons move it by one place. -->
-    <template id="gofurs-rpc-template">
+    <!-- A row of a list that a person ranks: an rpc endpoint, or a history
+         provider. The pointer drags the row by its grip, and the two
+         buttons move it by one place. -->
+    <template id="gofurs-endpoint-template">
       <li class="gofurs-address-item gofurs-rank-item">
-        <span
-          class="gofurs-rank-grip"
-          data-part="grip"
-          title="Drag Up or Down"
-          aria-hidden="true"
-        >
-          <svg viewBox="0 0 10 16" fill="currentColor">
-            <circle cx="2.5" cy="3" r="1.4" />
-            <circle cx="7.5" cy="3" r="1.4" />
-            <circle cx="2.5" cy="8" r="1.4" />
-            <circle cx="7.5" cy="8" r="1.4" />
-            <circle cx="2.5" cy="13" r="1.4" />
-            <circle cx="7.5" cy="13" r="1.4" />
-          </svg>
-        </span>
-        <div class="gofurs-address-head gofurs-endpoint-head">
-          <span class="gofurs-address-label">
-            <span class="gofurs-dot" data-part="dot" aria-hidden="true"></span>
-            <span data-part="name"></span>
+        <div class="gofurs-rank-row">
+          <span
+            class="gofurs-rank-grip"
+            data-part="grip"
+            title="Drag Up or Down"
+            aria-hidden="true"
+          >
+            <svg viewBox="0 0 10 16" fill="currentColor">
+              <circle cx="2.5" cy="3" r="1.4" />
+              <circle cx="7.5" cy="3" r="1.4" />
+              <circle cx="2.5" cy="8" r="1.4" />
+              <circle cx="7.5" cy="8" r="1.4" />
+              <circle cx="2.5" cy="13" r="1.4" />
+              <circle cx="7.5" cy="13" r="1.4" />
+            </svg>
           </span>
-          <span class="gofurs-tag" data-part="tag"></span>
-        </div>
-        <p class="gofurs-hint" data-part="state"></p>
-        <div class="gofurs-rank-steps">
-          <button
-            type="button"
-            class="gofurs-rank-step"
-            data-part="up"
-            title="Move Up"
-            aria-label="Move Up"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
+          <div class="gofurs-rank-words">
+            <div class="gofurs-address-head gofurs-endpoint-head">
+              <span class="gofurs-address-label">
+                <span
+                  class="gofurs-dot"
+                  data-part="dot"
+                  aria-hidden="true"
+                ></span>
+                <span data-part="name"></span>
+              </span>
+              <span class="gofurs-tag" data-part="tag"></span>
+            </div>
+            <p class="gofurs-hint" data-part="state"></p>
+          </div>
+          <div class="gofurs-rank-steps">
+            <button
+              type="button"
+              class="gofurs-rank-step"
+              data-part="up"
+              title="Move Up"
+              aria-label="Move Up"
             >
-              <path d="M3.5 10.5 8 6l4.5 4.5" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            class="gofurs-rank-step"
-            data-part="down"
-            title="Move Down"
-            aria-label="Move Down"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M3.5 10.5 8 6l4.5 4.5" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="gofurs-rank-step"
+              data-part="down"
+              title="Move Down"
+              aria-label="Move Down"
             >
-              <path d="M3.5 5.5 8 10l4.5-4.5" />
-            </svg>
-          </button>
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M3.5 5.5 8 10l4.5-4.5" />
+              </svg>
+            </button>
+          </div>
         </div>
       </li>
     </template>
 
-    <!-- A history provider. It is moved as an rpc endpoint is. The row
-         takes the focus when what had it is gone. The page gives the
-         key's field an id of its own. -->
-    <template id="gofurs-provider-template">
-      <li class="gofurs-address-item gofurs-rank-item" tabindex="-1">
-        <span
-          class="gofurs-rank-grip"
-          data-part="grip"
-          title="Drag Up or Down"
-          aria-hidden="true"
-        >
-          <svg viewBox="0 0 10 16" fill="currentColor">
-            <circle cx="2.5" cy="3" r="1.4" />
-            <circle cx="7.5" cy="3" r="1.4" />
-            <circle cx="2.5" cy="8" r="1.4" />
-            <circle cx="7.5" cy="8" r="1.4" />
-            <circle cx="2.5" cy="13" r="1.4" />
-            <circle cx="7.5" cy="13" r="1.4" />
-          </svg>
-        </span>
-        <div class="gofurs-address-head gofurs-endpoint-head">
-          <span class="gofurs-address-label">
-            <span class="gofurs-dot" data-part="dot" aria-hidden="true"></span>
-            <span data-part="name"></span>
-          </span>
-          <span class="gofurs-tag" data-part="tag"></span>
-        </div>
-        <p class="gofurs-hint" data-part="state"></p>
-        <div class="gofurs-rank-steps">
-          <button
-            type="button"
-            class="gofurs-rank-step"
-            data-part="up"
-            title="Move Up"
-            aria-label="Move Up"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
-            >
-              <path d="M3.5 10.5 8 6l4.5 4.5" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            class="gofurs-rank-step"
-            data-part="down"
-            title="Move Down"
-            aria-label="Move Down"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
-            >
-              <path d="M3.5 5.5 8 10l4.5-4.5" />
-            </svg>
-          </button>
-        </div>
-        <form
-          class="gofurs-field gofurs-hidden"
-          data-part="key-form"
-          novalidate
-        >
-          <label for="gofurs-provider-key" data-part="key-label"
-            >Your Key</label
-          >
-          <div class="gofurs-input-row">
-            <input
-              id="gofurs-provider-key"
-              name="key"
-              type="text"
-              autocomplete="off"
-              autocapitalize="none"
-              autocorrect="off"
-              spellcheck="false"
-              maxlength="2048"
-              data-part="key"
-            />
-            <button type="submit" class="gofurs-button" data-part="key-save">
-              <span
-                >Use Key<span
-                  class="gofurs-visually-hidden"
-                  data-part="key-what"
-                ></span
-              ></span>
-            </button>
-          </div>
-          <p class="gofurs-hint" data-part="key-hint">
-            Paste the key alone, or the whole address the service shows with the
-            key in it.
-          </p>
-          <p class="gofurs-field-error" data-part="key-error" role="alert"></p>
-          <a
-            data-part="key-page"
-            href="/user-manual.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Get a key</a
-          >
-        </form>
-        <div class="gofurs-actions gofurs-hidden" data-part="actions">
-          <button
-            type="button"
-            class="gofurs-button gofurs-button-quiet"
-            data-part="drop"
-          >
+    <!-- What the row of a history provider has besides: the field for the
+         person's key, to which the script gives an id of its own, and the
+         button that takes the key or the provider away. -->
+    <template id="gofurs-provider-key-template">
+      <form class="gofurs-field gofurs-hidden" novalidate>
+        <label for="gofurs-provider-key" data-part="key-label">Your Key</label>
+        <div class="gofurs-input-row">
+          <input
+            id="gofurs-provider-key"
+            name="key"
+            type="text"
+            autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            maxlength="2048"
+            data-part="key"
+          />
+          <button type="submit" class="gofurs-button" data-part="key-save">
             <span
-              ><span data-part="drop-word">Remove</span
-              ><span class="gofurs-visually-hidden" data-part="drop-what"></span
+              >Use Key<span
+                class="gofurs-visually-hidden"
+                data-part="key-what"
+              ></span
             ></span>
           </button>
         </div>
-      </li>
+        <p class="gofurs-hint" data-part="key-hint">
+          Paste the key alone, or the whole address the service shows with the
+          key in it.
+        </p>
+        <p class="gofurs-field-error" data-part="key-error" role="alert"></p>
+        <a
+          data-part="key-page"
+          href="/user-manual.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Get a Key</a
+        >
+      </form>
+    </template>
+    <template id="gofurs-provider-actions-template">
+      <div class="gofurs-actions gofurs-hidden">
+        <button
+          type="button"
+          class="gofurs-button gofurs-button-quiet"
+          data-part="drop"
+        >
+          <span
+            ><span data-part="drop-word">Remove</span
+            ><span class="gofurs-visually-hidden" data-part="drop-what"></span
+          ></span>
+        </button>
+      </div>
     </template>
 
     <!-- One of a few choices in a menu. -->
@@ -2381,6 +2328,21 @@
           </section>
         </details>
       </figure>
+    </template>
+
+    <!-- The place of a chart that is wider than its figure. It scrolls
+         sideways, and the copy of the axis of values keeps the figure's
+         edge. The chart's canvas goes before that copy. -->
+    <template id="gofurs-plot-scroll-template">
+      <section class="gofurs-plot-scroll">
+        <div class="gofurs-plot-wide" data-part="wide">
+          <canvas
+            class="gofurs-plot-axis"
+            data-part="axis"
+            aria-hidden="true"
+          ></canvas>
+        </div>
+      </section>
     </template>
 
     <!-- The pieces of a figure's table: a column's heading, a row with
@@ -2676,9 +2638,7 @@
       >
         <span
           ><span data-part="name">A Stake</span
-          ><span class="gofurs-timeline-stake-ended" data-part="ended"
-            >, Unstaked</span
-          ></span
+          ><span data-part="ended">, Unstaked</span></span
         >
       </button>
     </template>

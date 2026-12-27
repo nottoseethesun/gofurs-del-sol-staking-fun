@@ -188,7 +188,7 @@ describe("tipOf", () => {
       `To Claim Now ${solOf("0.0001")}`,
     ]);
     assert.deepEqual(tip.worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ≈ $4.00",
       "To Claim Now ≈ $0.13",
     ]);
@@ -198,17 +198,17 @@ describe("tipOf", () => {
     /*- 2 tokens, and 0.25 with 0.003 SOL; 3.5 tokens, and 0.16 with
         0.0001 SOL; 2 tokens, and rewards worth less than a cent. */
     assert.deepEqual(tipOfFirst([PAST]).worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ≈ $4.00",
       "Earned ≈ $0.80",
     ]);
     assert.deepEqual(tipOfFirst([UNLOCKED]).worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ≈ $7.00",
       "Earned ≈ $0.33",
     ]);
     assert.deepEqual(tipOfFirst([LOCKED]).worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ≈ $4.00",
       "Earned ≈ <$0.01",
     ]);
@@ -220,12 +220,12 @@ describe("tipOf", () => {
       Object.entries(pricesToday()).filter(([of]) => of === mint),
     );
     assert.deepEqual(tipOfFirst([PAST], POOL, gofursOnly).worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ≈ $4.00",
       "Earned ---",
     ]);
     assert.deepEqual(tipOfFirst([PAST], POOL, {}).worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ---",
       "Earned ---",
     ]);
@@ -240,7 +240,7 @@ describe("tipOf", () => {
       "Earned ---",
     ]);
     assert.deepEqual(tip.worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ≈ $4.00",
       "Earned ---",
     ]);
@@ -271,7 +271,7 @@ describe("tipOf", () => {
     const tip = tipOfFirst([LOCKED], poolOf([]));
     assert.deepEqual(tip.amounts, [`Staked ${staked("2")}`]);
     assert.deepEqual(tip.worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ≈ $4.00",
     ]);
     assert.deepEqual(steadyLines(tip.more), [

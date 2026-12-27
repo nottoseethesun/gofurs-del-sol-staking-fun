@@ -7,7 +7,7 @@
  * and whose rows are the days of the week, copied from the page's
  * templates. So a square is a cell that a keyboard can reach and a
  * screen reader can name, its color is the stylesheet's alone, and a
- * year of squares, which is wider than a phone, scrolls inside the
+ * year of squares, which is wider than a small window, scrolls inside the
  * figure. `activity-days.ts` works out which squares there are.
  *
  * The map shows a year at a time: the last twelve months at first, and

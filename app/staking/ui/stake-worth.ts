@@ -26,7 +26,7 @@ import {
 } from "./usd.ts";
 
 /** What stands over the values of a tooltip. */
-export const WORTH_LEAD = "At today's prices, in USD:";
+export const WORTH_LEAD = "At today's prices, in $usd:";
 
 /** What the note under a chart's title says of the values. */
 export const WORTH_NOTE =

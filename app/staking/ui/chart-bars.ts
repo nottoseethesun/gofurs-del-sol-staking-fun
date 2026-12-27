@@ -73,6 +73,12 @@ export interface BarSpec {
    * say; `null` where they do.
    */
   readonly axis: string | null;
+  /**
+   * How many bars show at a time in a chart that scrolls sideways, and
+   * what its note then says of it; `null` for a chart that shows all
+   * its bars.
+   */
+  readonly inView: { readonly bars: number; readonly note: string } | null;
   /** The table's columns. */
   readonly columns: ReadonlyArray<Column>;
   /**
@@ -97,6 +103,20 @@ const MONTH = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   timeZone: "UTC",
 });
+
+/**
+ * Writes the sentence under a chart's title.
+ *
+ * @param spec - The chart.
+ * @param count - How many bars it has.
+ * @returns The chart's note, and how to see the rest of a chart that has
+ *   more bars than show at a time.
+ */
+export function noteOf(spec: BarSpec, count: number): string {
+  return spec.inView !== null && count > spec.inView.bars
+    ? `${spec.note} ${spec.inView.note}`
+    : spec.note;
+}
 
 /** The columns of a chart by month. */
 const MONTH_COLUMNS: ReadonlyArray<Column> = [
@@ -151,8 +171,8 @@ function lockupBars(stats: StatsView, words: Words): BarView {
     const ofPool = formatShare(group.poolShare);
     return {
       name,
-      /*- Two short lines, so that five groups stand side by side on a
-          narrow screen. The axis says that they are days. */
+      /*- Two short lines, so that five groups stand side by side in a
+          chart half a page wide. The axis says that they are days. */
       tick: single ? to : [`${from} to`, to],
       value: words.size(group.tokens),
       lead: tokens,
@@ -366,6 +386,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     sideways: false,
     counts: false,
     axis: "Lock-up, in Days",
+    inView: null,
     columns: [
       { heading: "Lock-up", numeric: false },
       { heading: "Tokens", numeric: true },
@@ -385,6 +406,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     sideways: false,
     counts: false,
     axis: null,
+    inView: null,
     columns: MONTH_COLUMNS,
     view: unlockBars,
   },
@@ -398,6 +420,10 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     sideways: false,
     counts: false,
     axis: null,
+    inView: {
+      bars: 24,
+      note: "Two years show at a time: scroll sideways for more.",
+    },
     columns: MONTH_COLUMNS,
     view: depositBars,
   },
@@ -411,6 +437,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     sideways: true,
     counts: true,
     axis: null,
+    inView: null,
     columns: [
       { heading: "Size", numeric: false },
       { heading: "Stakers", numeric: true },
@@ -428,6 +455,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     sideways: true,
     counts: false,
     axis: null,
+    inView: null,
     columns: [
       { heading: "Staker", numeric: false },
       { heading: "Tokens Staked", numeric: true },

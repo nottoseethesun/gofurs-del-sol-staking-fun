@@ -12,8 +12,8 @@
  * One read keeps the page current: the overview, which holds the
  * pool, the connected wallet, the prices and the wallet's latest
  * transaction (`API_PATHS.overview`). The page asks for it when it
- * starts, when the wallet changes, when the person presses "Read again
- * now", after every action, and otherwise once in every
+ * starts, when the wallet changes, when the person presses "Read Again
+ * Now", after every action, and otherwise once in every
  * `ClientInfo.refreshMs` while the page is in view
  * (`lib/ui/next-read.ts`). Only the answer to the latest ask is drawn
  * (`lib/ui/latest.ts`). A read that fails says so gently, and the
@@ -41,7 +41,11 @@ import {
   NOT_ANSWERING,
   postJson,
 } from "../../../lib/ui/api.ts";
-import { browserFacts, isSafari } from "../../../lib/ui/browser.ts";
+import {
+  browserFacts,
+  isSafari,
+  viewportFor,
+} from "../../../lib/ui/browser.ts";
 import {
   askToPersist,
   browserStore,
@@ -125,6 +129,12 @@ const UNCAUGHT =
 
 /** How long the page waits before it asks a silent app again, in ms. */
 const START_RETRY_MS = 3_000;
+
+/**
+ * The least width of the page, in CSS pixels: the same as in its markup
+ * (`viewport`) and in the style sheet.
+ */
+const LEAST_WIDTH = 750;
 
 /**
  * Asks the server which app it serves, until it answers. A server that
@@ -518,6 +528,8 @@ async function main(): Promise<void> {
     },
   });
   pageLog.info("[page] opened, and waits for the Disclosure");
+  within(document, 'meta[name="viewport"]', HTMLMetaElement).content =
+    viewportFor(window.screen, LEAST_WIDTH);
   setUpCharts();
   setUpDialogs();
   setUpMenus();

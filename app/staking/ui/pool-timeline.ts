@@ -364,7 +364,7 @@ export function tableOf(shown: Shown, staked: string): TableView {
       { heading: "Moment", numeric: false },
       { heading: "Stakes", numeric: true },
       { heading: "Staked", numeric: true },
-      { heading: "Staked, in USD", numeric: true, usd: true },
+      { heading: "Staked, in $usd", numeric: true, usd: true },
       ...(places.same === null
         ? []
         : [{ heading: `${staked} to Claim Now`, numeric: true }]),
@@ -373,7 +373,7 @@ export function tableOf(shown: Shown, staked: string): TableView {
         : [{ heading: `${symbol} to Claim Now`, numeric: true }]),
       ...(paysNone
         ? []
-        : [{ heading: "To Claim Now, in USD", numeric: true, usd: true }]),
+        : [{ heading: "To Claim Now, in $usd", numeric: true, usd: true }]),
     ],
     rows: moments.map(({ at, stretch }) => {
       const { staked: held, earned } = valuedOf(stretch, shown);

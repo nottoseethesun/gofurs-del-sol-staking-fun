@@ -123,7 +123,8 @@ acknowledge it.
 
 - Any common computer: Linux, macOS or Windows, on a 64-bit Intel, AMD,
   Apple or ARM processor.
-- A current web browser: Chrome, Edge, Brave, Firefox or Safari.
+- A current web browser: Chrome, Edge, Brave, Firefox or Safari, in a window at
+  least 750 pixels wide.
 - Only very basic Terminal skills: pasting a command, and pressing Enter.
 
 Keep the computer secure: up to date, free of malware, and in your own

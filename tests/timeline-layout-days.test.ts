@@ -230,7 +230,7 @@ describe("timeRange", () => {
 describe("dayTicks", () => {
   test("an axis with room for every day is marked at the start of each day", () => {
     /*- Three days over 600 pixels: 200 pixels a day, and a day's mark
-        needs 76. */
+        needs 105. */
     assert.deepEqual(dayTicks(utc(2026, 12, 23), utc(2026, 12, 26), 600), {
       step: DAYS,
       at: [
@@ -259,11 +259,11 @@ describe("dayTicks", () => {
     });
   });
 
-  test("six weeks over 630 pixels are marked every week, on its Monday", () => {
-    /*- 15 pixels a day: marks 4 days apart would be 60 pixels apart,
-        too close for the 76 a day's mark needs, and a week's are 105
+  test("six weeks over 714 pixels are marked every week, on its Monday", () => {
+    /*- 17 pixels a day: marks 4 days apart would be 68 pixels apart,
+        too close for the 105 a day's mark needs, and a week's are 119
         apart. 2026-11-01 is a Sunday. */
-    const ticks = dayTicks(utc(2026, 11, 1), utc(2026, 12, 13), 630);
+    const ticks = dayTicks(utc(2026, 11, 1), utc(2026, 12, 13), 714);
     assert.deepEqual(ticks, {
       step: WEEKS,
       at: [
@@ -280,10 +280,10 @@ describe("dayTicks", () => {
     }
   });
 
-  test("a year over 900 pixels is marked at the start of each month", () => {
-    /*- The shortest month, February, is 28 of 365 days: 69 pixels,
-        and a month's mark needs 60. */
-    const ticks = dayTicks(utc(2026, 1, 1), utc(2027, 1, 1), 900);
+  test("a year over 1,000 pixels is marked at the start of each month", () => {
+    /*- The shortest month, February, is 28 of 365 days: 77 pixels,
+        and a month's mark needs 75. */
+    const ticks = dayTicks(utc(2026, 1, 1), utc(2027, 1, 1), 1000);
     assert.deepEqual(ticks.step, MONTHS);
     assert.deepEqual(ticks.at, [
       utc(2026, 1, 1),
@@ -302,11 +302,11 @@ describe("dayTicks", () => {
     ]);
   });
 
-  test("two years over 600 pixels are marked every quarter: January, April, July and October", () => {
-    /*- 24 months are more marks than 600 pixels hold at 60 each. The
+  test("two years over 640 pixels are marked every quarter: January, April, July and October", () => {
+    /*- 24 months are more marks than 640 pixels hold at 75 each. The
         axis starts in the middle of a quarter, so its first mark is
         the start of the next one. */
-    const ticks = dayTicks(utc(2025, 2, 15), utc(2027, 2, 15), 600);
+    const ticks = dayTicks(utc(2025, 2, 15), utc(2027, 2, 15), 640);
     assert.deepEqual(ticks, {
       step: QUARTERS,
       at: [
@@ -323,8 +323,8 @@ describe("dayTicks", () => {
   });
 
   test("four years on a narrow page are marked at the start of each year", () => {
-    /*- 300 pixels hold 6 marks of 60 pixels: half years would be 8
-        marks. A year's mark needs 44. */
+    /*- 300 pixels hold 5 marks of 75 pixels: half years would be 8
+        marks. A year's mark needs 60. */
     const ticks = dayTicks(utc(2024, 11, 1), utc(2028, 12, 1), 300);
     assert.deepEqual(ticks, {
       step: YEARS,
@@ -333,9 +333,9 @@ describe("dayTicks", () => {
   });
 
   test("ten years on a narrow page are marked every other year", () => {
-    /*- 300 pixels hold 7 marks of 44 pixels, and ten years would be
+    /*- 320 pixels hold 6 marks of 60 pixels, and ten years would be
         ten marks. */
-    const ticks = dayTicks(utc(2021, 6, 1), utc(2031, 6, 1), 300);
+    const ticks = dayTicks(utc(2021, 6, 1), utc(2031, 6, 1), 320);
     assert.deepEqual(ticks, {
       step: { unit: "month", every: 24 },
       at: [

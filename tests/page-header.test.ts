@@ -169,7 +169,9 @@ const READINGS: ReadonlyArray<{
 
 describe("the line that says when figures were read", () => {
   test("stands in Your Stakes and in Stats alike: on the title's row, to the right of the title and its circled i", () => {
-    const heads = withClass("gofurs-card-head-reading");
+    const heads = withClass("gofurs-card-head").filter((head) =>
+      elementsIn(head).some((one) => classesOf(one).includes("gofurs-reading")),
+    );
     assert.equal(heads.length, READINGS.length);
     for (const [place, { help, parts }] of READINGS.entries()) {
       const head = heads[place];

@@ -775,7 +775,8 @@
       <ul>
         <li>
           A computer with Linux, macOS or Windows, and a current web browser:
-          Chrome, Edge, Brave, Firefox or Safari.
+          Chrome, Edge, Brave, Firefox or Safari, in a window at least 750
+          pixels wide.
         </li>
         <li>
           A Solana wallet, as an extension in that same browser: Phantom,
@@ -2504,12 +2505,11 @@
           new stake takes the lowest free number.
         </li>
         <li>
-          Beside the title <em>Your Stakes</em>, or below it on a narrow screen,
-          a line says what the app is reading, and then when it read it, and at
-          which slot of the network. As shipped, the app reads the pool and your
-          wallet again every 30 seconds: <code>refreshSeconds</code>, in
-          <code>page.json</code>. <em>Read Again Now</em>, beside that line,
-          reads them at once.
+          Beside the title <em>Your Stakes</em>, a line says what the app is
+          reading, and then when it read it, and at which slot of the network.
+          As shipped, the app reads the pool and your wallet again every 30
+          seconds: <code>refreshSeconds</code>, in <code>page.json</code>.
+          <em>Read Again Now</em>, beside that line, reads them at once.
         </li>
         <li>
           Notices about what the app is doing, and about anything that went
@@ -3483,8 +3483,8 @@
           wallet is, or that it is not in the list, and its row is marked.
         </li>
         <li>
-          On a narrow screen each row is a card of its own, and the list scrolls
-          inside its own frame.
+          The list scrolls inside its own frame. In a narrow window each row is
+          a card of its own.
         </li>
       </ul>
 
@@ -4545,8 +4545,14 @@
           counted in UTC.
         </p>
         <p>
+          The chart shows two years at a time, at first the latest two. Once the
+          stakes go back further, it scrolls sideways: with the scrollbar under
+          it, with a finger, or with the arrow keys once the Tab key has brought
+          you to it. The scale at its left stays in view.
+        </p>
+        <p>
           Pointing at a bar adds how many stakes the month holds. The table
-          under the chart has the same figures.
+          under the chart has the same figures, for every month.
         </p>
         <p>
           This is not a history of all staking. A stake that has been unstaked

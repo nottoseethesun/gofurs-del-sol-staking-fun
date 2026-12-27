@@ -39,13 +39,8 @@ import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
 import { createRankList } from "../../../lib/ui/rank-list.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import { openDialog, whileOpen } from "./dialogs.ts";
-import {
-  GIVEN_UP,
-  createGist,
-  nameMoves,
-  namesOf,
-  showDot,
-} from "./endpoint-words.ts";
+import { createEndpointRow, namesOf } from "./endpoint-row.ts";
+import { GIVEN_UP, createGist } from "./endpoint-words.ts";
 import type { LocalSettings } from "./local-settings.ts";
 import type { Notices } from "./notices.ts";
 import {
@@ -157,24 +152,30 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
 
   const createRow = (name: string): Row => {
     made += 1;
-    const item = cloneTemplate("gofurs-provider-template", HTMLLIElement);
-    const form = part(item, "key-form", HTMLFormElement);
-    const label = part(item, "key-label", HTMLLabelElement);
-    const hint = part(item, "key-hint", HTMLParagraphElement);
-    const page = part(item, "key-page", HTMLAnchorElement);
-    const drop = part(item, "drop", HTMLButtonElement);
-    const save = part(item, "key-save", HTMLButtonElement);
-    const input = part(item, "key", HTMLInputElement);
-    const error = part(item, "key-error", HTMLParagraphElement);
+    const { item, say } = createEndpointRow(name);
+    const form = cloneTemplate("gofurs-provider-key-template", HTMLFormElement);
+    const actions = cloneTemplate(
+      "gofurs-provider-actions-template",
+      HTMLDivElement,
+    );
+    item.append(form, actions);
+    /*- The row takes the focus when what had it is gone. */
+    item.tabIndex = -1;
+    const label = part(form, "key-label", HTMLLabelElement);
+    const hint = part(form, "key-hint", HTMLParagraphElement);
+    const page = part(form, "key-page", HTMLAnchorElement);
+    const save = part(form, "key-save", HTMLButtonElement);
+    const input = part(form, "key", HTMLInputElement);
+    const error = part(form, "key-error", HTMLParagraphElement);
+    const drop = part(actions, "drop", HTMLButtonElement);
+    const dropWord = part(actions, "drop-word", HTMLSpanElement);
     input.id = `gofurs-provider-key-${made}`;
     label.htmlFor = input.id;
     hint.id = `${input.id}-hint`;
     error.id = `${input.id}-error`;
     input.setAttribute("aria-describedby", `${hint.id} ${error.id}`);
-    part(item, "name", HTMLSpanElement).textContent = name;
     label.textContent = `Your Key to ${name}`;
     page.textContent = `Get a Key From ${name}`;
-    nameMoves(item, name);
     for (const what of ["drop-what", "key-what"]) {
       part(item, what, HTMLSpanElement).textContent = `: ${name}`;
     }
@@ -216,19 +217,13 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
       key,
       draw: (provider, words) => {
         shown = words;
-        showDot(part(item, "dot", HTMLSpanElement), words);
-        part(item, "tag", HTMLSpanElement).textContent = words.tag;
-        part(item, "state", HTMLParagraphElement).textContent = words.says;
+        say(words, words.tag);
         setVisible(form, words.asksKey);
         if (provider.keyPage !== null) {
           page.href = provider.keyPage;
         }
-        part(item, "drop-word", HTMLSpanElement).textContent =
-          words.takesAway ?? "";
-        setVisible(
-          part(item, "actions", HTMLDivElement),
-          words.takesAway !== null,
-        );
+        dropWord.textContent = words.takesAway ?? "";
+        setVisible(actions, words.takesAway !== null);
       },
       shows: (control) =>
         control === drop

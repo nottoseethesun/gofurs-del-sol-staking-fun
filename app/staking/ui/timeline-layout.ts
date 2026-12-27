@@ -29,6 +29,7 @@
  * @module
  */
 import { DAY_MS } from "./activity-days.ts";
+import { TICK_SIZE } from "./chart-theme.ts";
 
 /** A stake, as a timeline places it. */
 export interface Span {
@@ -171,9 +172,9 @@ const YEAR = 12;
  * The room a mark of the axis of days needs, in pixels, by what it
  * writes: a day, a month, or a year alone.
  */
-const DAY_ROOM = 76;
-const MONTH_ROOM = 60;
-const YEAR_ROOM = 44;
+const DAY_ROOM = 7 * TICK_SIZE;
+const MONTH_ROOM = 5 * TICK_SIZE;
+const YEAR_ROOM = 4 * TICK_SIZE;
 
 /** The day 1970-01-05 was, counted from 1970-01-01: a Monday. */
 const FIRST_MONDAY = 4;

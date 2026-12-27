@@ -1,8 +1,8 @@
 /**
  * Tests of what the two dialogs that list endpoints share besides the
- * words of a row (`app/staking/ui/endpoint-words.ts`): showing how a list
- * stands as a whole, also one that could not be read, and naming the
- * endpoints by their rows.
+ * words of a row: showing how a list stands as a whole, also one that
+ * could not be read (`app/staking/ui/endpoint-words.ts`), and naming the
+ * endpoints by their rows (`app/staking/ui/endpoint-row.ts`).
  *
  * Both take the elements they work on. So stand-ins take the elements'
  * place here, and one of them counts how often it is written.
@@ -11,11 +11,8 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import {
-  createGist,
-  namesOf,
-  unreadWords,
-} from "../app/staking/ui/endpoint-words.ts";
+import { namesOf } from "../app/staking/ui/endpoint-row.ts";
+import { createGist, unreadWords } from "../app/staking/ui/endpoint-words.ts";
 import { ApiError, NOT_ANSWERING, OTHER_VERSION } from "../lib/ui/api.ts";
 
 /** An element on no page, and what was written into it. */

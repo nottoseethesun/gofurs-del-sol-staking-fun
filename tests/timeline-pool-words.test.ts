@@ -117,7 +117,7 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
       `To Claim Now ${solOf("0.003")}`,
     ]);
     assert.deepEqual(tip.worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ≈ $20.00",
       "To Claim Now ≈ $1.80",
     ]);
@@ -139,7 +139,7 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
       `To Claim Now ${solOf("0.002")}`,
     ]);
     assert.deepEqual(tip.worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ≈ $16.00",
       "To Claim Now ≈ $0.70",
     ]);
@@ -196,7 +196,7 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
     const tip = tipOf(stretchOf(shown, 2), shown);
     assert.equal(tip.amounts[0], `Staked ${staked("10")}`);
     assert.deepEqual(tip.worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ---",
       "To Claim Now ---",
     ]);
@@ -207,7 +207,7 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
     const tip = tipOf(stretchOf(shown, 0), shown);
     assert.deepEqual(tip.amounts, [`Staked ${staked("2")}`]);
     assert.deepEqual(tip.worth, [
-      "At today's prices, in USD:",
+      "At today's prices, in $usd:",
       "Staked ≈ $4.00",
     ]);
     assert.deepEqual(steadyLines(tip.more), [
@@ -231,10 +231,10 @@ describe("tableOf, of the pool", () => {
       { heading: "Moment", numeric: false },
       { heading: "Stakes", numeric: true },
       { heading: "Staked", numeric: true },
-      { heading: "Staked, in USD", numeric: true, usd: true },
+      { heading: "Staked, in $usd", numeric: true, usd: true },
       { heading: "$gofurs to Claim Now", numeric: true },
       { heading: "SOL to Claim Now", numeric: true },
-      { heading: "To Claim Now, in USD", numeric: true, usd: true },
+      { heading: "To Claim Now, in $usd", numeric: true, usd: true },
     ]);
   });
 
@@ -352,9 +352,9 @@ describe("tableOf, of the pool", () => {
         "Moment",
         "Stakes",
         "Staked",
-        "Staked, in USD",
+        "Staked, in $usd",
         "$gofurs to Claim Now",
-        "To Claim Now, in USD",
+        "To Claim Now, in $usd",
       ],
     );
     assert.deepEqual(same.rows[0]?.cells.slice(1), [
@@ -371,9 +371,9 @@ describe("tableOf, of the pool", () => {
         "Moment",
         "Stakes",
         "Staked",
-        "Staked, in USD",
+        "Staked, in $usd",
         "SOL to Claim Now",
-        "To Claim Now, in USD",
+        "To Claim Now, in $usd",
       ],
     );
     assert.deepEqual(other.rows[0]?.cells.slice(1), [
@@ -389,7 +389,7 @@ describe("tableOf, of the pool", () => {
     const table = tableFor(shownFor(openSpans(), poolAt([])));
     assert.deepEqual(
       table.columns.map((column) => column.heading),
-      ["Moment", "Stakes", "Staked", "Staked, in USD"],
+      ["Moment", "Stakes", "Staked", "Staked, in $usd"],
     );
     assert.deepEqual(table.rows[0]?.cells.slice(1), [
       "1",

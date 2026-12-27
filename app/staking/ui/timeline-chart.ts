@@ -37,6 +37,7 @@ import type {
 import type { MatrixDataPoint } from "chartjs-chart-matrix";
 import { legendItem } from "./chart-figure.ts";
 import {
+  TICK_SIZE,
   axisNumber,
   tickLook,
   type ChartTheme,
@@ -593,7 +594,7 @@ export function todayMarks(
           yAdjust: -FLAG_LIFT,
           backgroundColor: theme.dark,
           color: theme.ink,
-          font: { family: theme.font, size: 11, weight: "bold" },
+          font: { family: theme.font, size: TICK_SIZE, weight: "bold" },
           padding: { x: 6, y: 3 },
           borderRadius: 4,
         },

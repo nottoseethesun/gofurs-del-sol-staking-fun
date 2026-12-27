@@ -83,8 +83,10 @@ describe("a title", () => {
     assert.deepEqual(wordsAtFault("The Lock-Up Ends"), ["Lock-Up"]);
   });
 
-  test("leaves a name, the ending of a file's name and an address as they are written", () => {
+  test("leaves a name, a unit, the ending of a file's name and an address as they are written", () => {
     assert.deepEqual(wordsAtFault("Your sGOFURS (Unwrapped)"), []);
+    assert.deepEqual(wordsAtFault("To Claim Now, in $usd"), []);
+    assert.deepEqual(wordsAtFault("$gofurs earned"), ["earned"]);
     assert.deepEqual(wordsAtFault("iCalendar (.ics)"), []);
     assert.deepEqual(wordsAtFault("https://"), []);
   });
