@@ -1580,12 +1580,12 @@ These are what an installed app carries.
 | `semver`                           | `^7.8.6`  | `lib/updates/release-check.ts`: which of two versions is newer; `scripts/test-install/ways.ts`       |
 | `tsx`                              | `^4.19.0` | `npm start`, the installed command, every script                                                     |
 
-esbuild and tsx are runtime dependencies because the build and the
-server run on the person's computer.
-[Technology Choices](architecture.md#technology-choices) says why each
-package was chosen. The development dependencies are the tools of the
-gate, among them TypeScript, ESLint with its plugins, Prettier,
-stylelint, html-validate, markdownlint-cli2, knip and secretlint.
+tsx and esbuild are runtime dependencies: the server runs with tsx, which
+needs esbuild, and an install from source builds the client side with
+esbuild. [Technology Choices](architecture.md#technology-choices) says why
+each package was chosen. The development dependencies are the tools of the
+gate, among them TypeScript, ESLint with its plugins, Prettier, stylelint,
+html-validate, markdownlint-cli2, knip and secretlint.
 
 Three of them measure how much of the code the tests run, in
 `scripts/test-coverage/`: `@bcoe/v8-coverage`, `v8-to-istanbul` and
