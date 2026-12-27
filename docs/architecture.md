@@ -123,9 +123,11 @@ of the app.
   that a person can rank in the Settings menu: how the endpoints stand, and
   how the providers of the chain's past stand and are changed.
 - **`app-files.ts`** is the fixed map of the client's files: where each
-  one is, and the address the browser asks for it by. It reads them all
-  once, as the app starts, and puts the client's settings into the HTML
-  as it is served.
+  one is, and the address that a page names it by. It reads them all
+  once, as the app starts, and puts the client's settings into the HTML.
+  Each file but the pages it serves under a name that has a fingerprint
+  of the content
+  ([The Files the Server Serves](#the-files-the-server-serves)).
 
 Node.js runs no TypeScript from an installed package by itself. So the
 server is started with tsx loaded first. tsx is an outside party's npm
@@ -595,22 +597,33 @@ hyphens.
 
 ### The Files the Server Serves
 
-Besides the API, the server answers ten addresses with files: the page at
-`/`, its script `/app.js`, `/styles.css`, `/user-manual.html`,
-`/disclosure.html`, `/token-logo.png`, `/staking-token-logo.png`, and the
-page's icon in three forms: `/favicon.svg`, `/favicon.ico` and
-`/apple-touch-icon.png`. The map is fixed in
-`app/staking/server/app-files.ts`, so no path comes from a request. The
-server reads each file once, as it starts. So a running app keeps the
-page it started with, whatever a build writes meanwhile, and shows a new
-one after a restart. [The App](engineering.md#the-app) lists the file
-behind each address.
+Besides the API, the server answers with ten files: the page at `/`, its
+script `/app.js`, `/styles.css`, `/user-manual.html`, `/disclosure.html`,
+`/token-logo.png`, `/staking-token-logo.png`, and the page's icon in
+three forms: `/favicon.svg`, `/favicon.ico` and `/apple-touch-icon.png`.
+The map is fixed in `app/staking/server/app-files.ts`, so no path comes
+from a request. The server reads each file once, as it starts. So a
+running app keeps the page it started with, whatever a build writes
+meanwhile, and shows a new one after a restart.
+[The App](engineering.md#the-app) lists the file behind each address.
+
+**A browser keeps all of them but the three pages**, for up to a year,
+and does not ask for them again. That is safe, since the name that such a
+file is served under has a fingerprint, a short hash of its content:
+`/styles.css` is served as `/styles-3f2a9c1de4b5a697.css`. The server
+works the fingerprints out as it starts, and writes each name into the
+pages that use the file (`lib/http/fingerprints.ts`). A file that an
+update changes has another name, so the browser asks for it. A file that
+an update leaves alone is not loaded again. The pages keep their plain
+addresses, which people open and link to. So a browser keeps no copy of a
+page. It asks for the page at each visit, and the page names the files as
+they are now.
 
 The three pages carry a Content Security Policy, a header that tells the
 browser what a page may load. This one admits scripts, styles, images and
 requests from the page's own origin only, and images that the page itself
-holds, as it does the stored logos. Every response forbids framing,
-content sniffing and caching.
+holds, as it does the stored logos. Every response forbids framing and
+content sniffing.
 
 ## Data Flow
 

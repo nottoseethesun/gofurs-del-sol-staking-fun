@@ -4,8 +4,8 @@
  * this machine.
  *
  * The parts are the app's own: its map of the page's addresses
- * (`SERVED`), its API routes, the routes of its Settings menu, the page
- * handler and the Node adapter. What they reach is a
+ * (`LISTED`), the fingerprints in them, its API routes, the routes of its
+ * Settings menu, the page handler and the Node adapter. What they reach is a
  * test's own: a fake staking service and a fake tracker
  * (`server-fakes.ts`), fake settings (`server-settings.ts`), and a small
  * built page in a temp folder in place of the app's `dist/` and `ui/`.
@@ -14,9 +14,10 @@
  *
  * @module
  */
-import { SERVED } from "../../app/staking/server/app-files.ts";
+import { LISTED } from "../../app/staking/server/app-files.ts";
 import { apiRoutes } from "../../app/staking/server/routes.ts";
 import { settingsRoutes } from "../../app/staking/server/settings-routes.ts";
+import { fingerprinted } from "../../lib/http/fingerprints.ts";
 import { pageFiles } from "../../lib/http/page-files.ts";
 import { createPageHandler } from "../../lib/http/page-handler.ts";
 import { withServer, type Listening } from "./http-listening.ts";
@@ -49,6 +50,8 @@ export interface TestApp extends Listening {
   readonly settings: SettingsWorld;
   /** The folder that the page's files were read from at the start. */
   readonly folder: TempFolder;
+  /** Says where a file is served, by its plain address. */
+  readonly addressOf: (address: string) => string;
 }
 
 /**
@@ -72,22 +75,27 @@ export async function withApp<T>(
       await folder.write(name, content);
     }
     const places: Record<string, URL> = {};
-    for (const served of SERVED.values()) {
-      places[served.file] = folder.at(served.file);
+    for (const { file } of LISTED.values()) {
+      places[file] = folder.at(file);
     }
-    const files = pageFiles(places, "app.js");
+    const files = await fingerprinted<string>(
+      pageFiles(places, "app.js"),
+      LISTED,
+      (_name, html) => html,
+    );
     const world = apiWorld(options);
     const settings = settingsWorld();
     return withServer(
       (listen, log) =>
         createPageHandler({
           listen,
-          files: SERVED,
-          read: async (file) => files.read(file),
+          files: files.served,
+          read: files.read,
           routes: [...apiRoutes(world.deps), ...settingsRoutes(settings.deps)],
           log,
         }),
-      (at) => use({ ...at, world, settings, folder }),
+      (at) =>
+        use({ ...at, world, settings, folder, addressOf: files.addressOf }),
     );
   });
 }

@@ -147,13 +147,13 @@ come before the chain is read, so a refusal costs no rpc call.
 - **The other headers.** Every response carries these five, set by `secured` in
   the same module:
 
-  | Header                       | Value                                 | What it does                                                                                                                                                    |
-  | ---------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `x-content-type-options`     | `nosniff`                             | The browser takes a file as the type the server names, and guesses no other                                                                                     |
-  | `x-frame-options`            | `DENY`                                | No page shows the app in a frame, in a browser that does not read `frame-ancestors`                                                                             |
-  | `referrer-policy`            | `no-referrer`                         | A link the person follows tells the site it leads to nothing about the page it came from                                                                        |
-  | `cross-origin-opener-policy` | `same-origin`                         | A window of another origin gets no hold on the app's window                                                                                                     |
-  | `cache-control`              | `no-cache, no-store, must-revalidate` | The browser keeps no copy of a page or of an answer by itself. What the page stores there is a part of its own ([The Browser's Storage](#the-browsers-storage)) |
+  | Header                       | Value                                 | What it does                                                                                                                                                                                                                                                                                                                                                               |
+  | ---------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `x-content-type-options`     | `nosniff`                             | The browser takes a file as the type the server names, and guesses no other                                                                                                                                                                                                                                                                                                |
+  | `x-frame-options`            | `DENY`                                | No page shows the app in a frame, in a browser that does not read `frame-ancestors`                                                                                                                                                                                                                                                                                        |
+  | `referrer-policy`            | `no-referrer`                         | A link the person follows tells the site it leads to nothing about the page it came from                                                                                                                                                                                                                                                                                   |
+  | `cross-origin-opener-policy` | `same-origin`                         | A window of another origin gets no hold on the app's window                                                                                                                                                                                                                                                                                                                |
+  | `cache-control`              | `no-cache, no-store, must-revalidate` | The browser keeps no copy of a page or of an answer by itself. It keeps only the page's script, stylesheet and images, which are the same for everyone: their value is `public, max-age=31536000, immutable` ([The Files It Serves](engineering.md#the-files-it-serves)). What the page stores there is a part of its own ([The Browser's Storage](#the-browsers-storage)) |
 
 **Kept by:** `tests/http-guard.test.ts`, `tests/http-respond.test.ts` and
 `tests/config-settings.test.ts`. `tests/server-security.test.ts` and
@@ -433,18 +433,22 @@ person who starts the app chooses them: `--overrides <folder>`,
   | `npm run build:pages`, a development command                 | Into `_site/`                                                                                                                                                                                                                                                                                                                                                                            |
   | `npm run spec`, a development command                        | Into folders of its own under the system's temp directory, and into `logs/spec-report.txt`                                                                                                                                                                                                                                                                                               |
 
-- **The served-file list.** The server gives a file for ten addresses, from a
-  fixed map: `SERVED` in `app/staking/server/app-files.ts`. A request's path is
-  looked up in the map, and is never joined to a folder. Any other path is
+- **The served-file list.** The server gives ten files, from a fixed map:
+  `LISTED` in `app/staking/server/app-files.ts`. A request's path is looked up
+  among their addresses, and is never joined to a folder. Any other path is
   tried as an API route, then answered 404.
 
-  | Address                                                 | The file                                                                                  |
+  | Plain address                                           | The file                                                                                  |
   | ------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
   | `/`                                                     | `app/staking/dist/index.html`, the page                                                   |
   | `/app.js`                                               | `app/staking/dist/main.js`, the page's script                                             |
   | `/token-logo.png`, `/staking-token-logo.png`            | The file of that name in `app/staking/dist/`: a saved logo; 404 when the build saved none |
   | `/user-manual.html`, `/disclosure.html`, `/styles.css`  | The file of that name in `app/staking/ui/`                                                |
   | `/favicon.svg`, `/favicon.ico`, `/apple-touch-icon.png` | The file of that name in `app/staking/ui/`: the page's icon                               |
+
+  Each but the three pages is served under a name that has a fingerprint of its
+  content too, so that a browser can keep it
+  ([The Files It Serves](engineering.md#the-files-it-serves)).
 
 **Kept by:** `npm run audit:security` runs the rule
 `security/detect-non-literal-fs-filename` of eslint-plugin-security, an outside

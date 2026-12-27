@@ -19,7 +19,11 @@ import {
 } from "../lib/http/respond.ts";
 import { UserError } from "../lib/user-error.ts";
 import { levelsInto, type KeptLine } from "./helpers/base-log.ts";
-import { PAGE_POLICY, SHARED_HEADERS } from "./helpers/http-requests.ts";
+import {
+  KEPT_HEADERS,
+  PAGE_POLICY,
+  SHARED_HEADERS,
+} from "./helpers/http-requests.ts";
 
 /** What the page is told of an error that was not written for it. */
 const GENTLE =
@@ -70,9 +74,17 @@ describe("the page's Content Security Policy", () => {
 });
 
 describe("secured", () => {
-  test("every answer forbids sniffing and framing, sends no referrer, and is never cached", () => {
-    const headers = secured({});
-    for (const [name, value] of SHARED_HEADERS) {
+  test("every answer forbids sniffing and framing, sends no referrer, and is kept by no browser", () => {
+    for (const headers of [secured({}), secured({}, false)]) {
+      for (const [name, value] of SHARED_HEADERS) {
+        assert.equal(headers.get(name), value, name);
+      }
+    }
+  });
+
+  test("an answer that never changes may be kept for a year, and is as strict in all else", () => {
+    const headers = secured({}, true);
+    for (const [name, value] of KEPT_HEADERS) {
       assert.equal(headers.get(name), value, name);
     }
   });

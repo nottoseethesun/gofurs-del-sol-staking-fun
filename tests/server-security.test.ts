@@ -247,9 +247,10 @@ describe("who may talk to the server", () => {
     await withApp({}, async (app) => {
       const { port } = app.listen;
       for (const host of [`127.0.0.1:${port}`, `localhost:${port}`]) {
-        const answer = await rawAnswer(port, rawRequest("GET", "/", host));
+        const request = rawRequest("GET", "/disclosure.html", host);
+        const answer = await rawAnswer(port, request);
         assert.equal(rawStatus(answer), 200, host);
-        assert.equal(rawBody(answer), SMALL_PAGE["index.html"], host);
+        assert.equal(rawBody(answer), SMALL_PAGE["disclosure.html"], host);
       }
     });
   });
@@ -444,7 +445,9 @@ describe("a change", () => {
 });
 
 describe("every answer", () => {
-  test("forbids sniffing, framing and caching, and sets no cookie, whatever it says", async () => {
+  /*- A file whose address has its fingerprint is the one kind that a
+      browser may keep: `server-pages.test.ts` has those. */
+  test("forbids sniffing, framing and keeping a copy, and sets no cookie, whatever it says", async () => {
     const options = {
       historyDeadlineMs: 2,
       service: {
@@ -460,7 +463,7 @@ describe("every answer", () => {
       const ofWallet = JSON.stringify({ wallet: sampleWallet() });
       const asked: ReadonlyArray<readonly [number, string]> = [
         [200, rawMessage("GET", "/", host)],
-        [200, rawMessage("GET", "/styles.css", host)],
+        [200, rawMessage("GET", "/favicon.ico", host)],
         [200, rawMessage("GET", API_PATHS.app, host)],
         [200, rawMessage("POST", API_PATHS.stake, own, stakeText())],
         [400, rawMessage("POST", API_PATHS.stake, own, "{}")],

@@ -69,7 +69,9 @@ first, says so in the log, and ends
   reads only what is new ([The Kept Past](architecture.md#the-kept-past)),
   and a copy of the logo of each of the two tokens. All four stay in the
   browser's own files on the person's computer, under the app's address,
-  until the person or the browser deletes them.
+  until the person or the browser deletes them. The browser's cache also
+  keeps the app's script, stylesheet and images, as it does for any
+  website.
 - **What it starts.** One worker thread, which names the Sea Creature
   sizes. Started by the icon, or with `--open`, it has the system open the
   app's page in the default browser. It leaves no other process behind, no
@@ -80,8 +82,10 @@ first, says so in the log, and ends
   web server of the host's own in front of it
   ([What a Public Host Adds](architecture.md#what-a-public-host-adds)).
   One process serves everyone. What grows with the visitors is the
-  traffic, the app's own and that of the rpc endpoints. The README's
-  [Hosting](../README.md#hosting) says how to set it up.
+  traffic, the app's own and that of the rpc endpoints. A browser loads
+  the app's script, stylesheet and images once for each version of them
+  ([The Files the Server Serves](architecture.md#the-files-the-server-serves)).
+  The README's [Hosting](../README.md#hosting) says how to set it up.
 
 ## The Rpc Endpoints
 

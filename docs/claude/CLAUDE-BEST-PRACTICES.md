@@ -242,8 +242,10 @@ These rules bind every command-line tool — the app's own command, a `scripts/`
 
 ## HTTP Caching
 
-- **Never cache, whatever is served** — every answer carries `Cache-Control: no-cache, no-store, must-revalidate`, which `secured` in `lib/http/respond.ts` sets. `no-cache` alone means "cache but revalidate" — `no-store` is required to actually prevent caching.
-- **Why nothing is cached:** a build replaces the page's files in place, under the same names. A kept copy would then be an old page, shown as if it were the new one, and it would ask a server of another version.
+- **A browser keeps every file that a page names, and nothing else.** A file is kept for a year, and not asked for again: `Cache-Control: public, max-age=31536000, immutable`. A page and an answer of the API are never kept: `no-cache, no-store, must-revalidate`. `secured` in `lib/http/respond.ts` sets either, and the second unless it is told otherwise.
+- **The name a file is served under has a fingerprint of its content**, such as `/styles-3f2a9c1de4b5a697.css`, which makes it safe to keep. The app's server works it out as it starts, from the very bytes it serves, and writes the name into each page (`lib/http/fingerprints.ts`). So no build and no person has to think of it. Scripts, stylesheets, images and fonts are all treated alike.
+- **To add a file**, list it in `LISTED` in `app/staking/server/app-files.ts`, and name it in the page's HTML by its plain address: `/styles.css`. The plain address itself gives no file. So page code never writes one: it takes the address from an answer of the server, as it does for the logos. A stylesheet that is to name a file, such as a font, first needs the same treatment as the pages, in `lib/http/fingerprints.ts`.
+- **Why a page has `no-store`, and not `no-cache` alone:** with `no-cache`, a browser keeps a copy and asks whether it is still good. It does not ask when it is started again and opens its last tabs. After an update, such a tab would show the app's old version.
 
 ## Documentation
 
