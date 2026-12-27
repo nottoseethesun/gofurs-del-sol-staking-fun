@@ -34,7 +34,12 @@ const COPY: RunningCopy = {
   },
 };
 
-/** What opens the browser, once it has ended with a code. */
+/**
+ * Makes what opens the browser, once it has ended.
+ *
+ * @param exitCode - The code it ended with.
+ * @returns The program that was started.
+ */
 function opener(exitCode: number | null): BrowserStart {
   return { exitCode, signalCode: null, once: () => undefined };
 }

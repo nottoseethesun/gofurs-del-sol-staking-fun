@@ -213,7 +213,8 @@ describe("a trial run that shows the transaction would fail", () => {
         name: "UserError",
         status: 422,
         message:
-          "The stake pool is not taking new stakes: its administrator has switched deposits off. (program error 6013)",
+          "The app tried the transaction out on the network, and it would fail, so nothing was sent. " +
+          "The stake pool is not taking new stakes: its authority has switched deposits off. (program error 6013)",
       },
     );
     assert.deepEqual(tracker.opened, []);
@@ -242,6 +243,7 @@ describe("a trial run that shows the transaction would fail", () => {
         name: "UserError",
         status: 422,
         message:
+          "The app tried the transaction out on the network, and it would fail, so nothing was sent. " +
           "The wallet does not hold enough SOL to pay the network fee. (InsufficientFundsForFee)",
       },
     );

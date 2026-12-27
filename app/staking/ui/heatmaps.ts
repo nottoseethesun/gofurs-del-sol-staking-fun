@@ -266,13 +266,13 @@ function titleOf(heat: HeatmapView): string {
   const last = heat.cells.at(-1);
   if (heat.mode === "around" && first !== undefined && last !== undefined) {
     return (
-      `Holders number ${countText(first.rank)} to ` +
-      `${countText(last.rank)}, by all their tokens`
+      `Holders Number ${countText(first.rank)} to ` +
+      `${countText(last.rank)}, by All Their Tokens`
     );
   }
   const count = countText(heat.cells.length);
   return heat.cells.length === 1
-    ? "The largest holder, by all its tokens"
+    ? "The Largest Holder, by All Its Tokens"
     : `The ${count} Largest Holders, by All Their Tokens`;
 }
 

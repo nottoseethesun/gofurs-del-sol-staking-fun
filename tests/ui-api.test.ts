@@ -6,6 +6,7 @@
  * `ApiError` whose message is a sentence for the person at the page:
  * the server's own sentence when it sent one, and a plain one when
  * the app could not be reached or its answer could not be read. A
+ * tab and a server of different versions have a sentence of their own. A
  * call the page ended itself is not a failure, and is handed on as
  * the abort it is. Each call is one small step in the page's log, with
  * no word of what a person may have typed.
@@ -18,9 +19,12 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import { UNKNOWN_ADDRESS } from "../lib/http/unknown-address.ts";
 import {
   ApiError,
   NOT_ANSWERING,
+  OTHER_VERSION,
+  getBytes,
   getJson,
   isAbort,
   logFailed,
@@ -38,7 +42,7 @@ import {
 
 /** What the page says when an answer cannot be read. */
 const UNREADABLE =
-  /^The app sent an answer the page could not read \(status (\d+)\)\. Reload the page and try again\.$/;
+  /^The app's server sent an answer that could not be read \(status (\d+)\)\. Reload this tab and try again\.$/;
 
 /**
  * Makes a server that answers every request with a text as it is.
@@ -176,7 +180,7 @@ describe("readJson", () => {
       [200, "<!doctype html><title>Not the app</title>"],
       [200, ""],
       [200, '{"staked": '],
-      [502, "Bad Gateway"],
+      [500, "Internal Server Error"],
       [404, ""],
     ];
     for (const [status, text] of cases) {
@@ -184,6 +188,32 @@ describe("readJson", () => {
       assert.equal(UNREADABLE.exec(error.message)?.[1], String(status));
       assert.equal(error.status, status);
     }
+  });
+
+  test("says that the app is not answering when a web server in front of it says so in its own words", async () => {
+    for (const [status, text] of [
+      [502, ""],
+      [503, "Service Unavailable"],
+      [504, "<html><title>504 Gateway Time-out</title></html>"],
+    ] as const) {
+      const error = await apiErrorOf(readJson(new Response(text, { status })));
+      assert.equal(error.message, NOT_ANSWERING, String(status));
+      assert.equal(error.status, 0);
+      assert.ok(error.cause instanceof SyntaxError);
+    }
+  });
+
+  test("says that the tab and the server are of different versions when the server does not know the address", async () => {
+    const refusal = new Response(JSON.stringify({ error: UNKNOWN_ADDRESS }), {
+      status: 404,
+    });
+    const error = await apiErrorOf(readJson(refusal));
+    assert.equal(
+      error.message,
+      "This tab and the app's server are of different versions. If you run the app on this computer, stop it and start it again. Then reload this tab.",
+    );
+    assert.equal(error.message, OTHER_VERSION);
+    assert.equal(error.status, 404);
   });
 
   test("says that the answer could not be read when it breaks off on the way", async () => {
@@ -278,6 +308,54 @@ describe("getJson", () => {
       const error = await failureOf(reading);
       assert.equal(isAbort(error), true);
       assert.ok(!(error instanceof ApiError));
+    });
+  });
+});
+
+describe("getBytes", () => {
+  test("asks the path, with nothing more, and gives the file's bytes", async () => {
+    const file = Uint8Array.of(0x89, 0x50, 0, 255, 10);
+    const server: PageServer = () => Promise.resolve(new Response(file));
+    await pageServed(server, async (sent) => {
+      assert.deepEqual(await getBytes("/token-logo.png"), file);
+      assert.deepEqual(
+        sent.map(({ line, init }) => ({ line, init })),
+        [{ line: "GET /token-logo.png", init: {} }],
+      );
+    });
+    assert.deepEqual(logged(), [
+      ["debug", "[api] GET /token-logo.png, <ms>: 200"],
+    ]);
+  });
+
+  test("gives the server's sentence and status when the server has no such file", async () => {
+    const refusal = { error: "The app does not have that file." };
+    await pageServed(pageAnswering(refusal, 404), async () => {
+      const error = await apiErrorOf(getBytes("/token-logo.png"));
+      assert.equal(error.message, refusal.error);
+      assert.equal(error.status, 404);
+    });
+  });
+
+  test("says that the app is not answering when it cannot be reached", async () => {
+    await pageServed(pageUnreachable(), async () => {
+      const error = await apiErrorOf(getBytes("/token-logo.png"));
+      assert.equal(error.message, NOT_ANSWERING);
+      assert.equal(error.status, 0);
+    });
+  });
+
+  test("says that the answer could not be read when the file breaks off on the way", async () => {
+    const broken = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        controller.enqueue(Uint8Array.of(0x89, 0x50));
+        controller.error(new TypeError("terminated"));
+      },
+    });
+    const server: PageServer = () => Promise.resolve(new Response(broken));
+    await pageServed(server, async () => {
+      const error = await apiErrorOf(getBytes("/token-logo.png"));
+      assert.equal(UNREADABLE.exec(error.message)?.[1], "200");
     });
   });
 });

@@ -15,7 +15,7 @@
 import { formatAmount } from "../format-amount.ts";
 import type { PlannedAmount, TxSummary } from "./plan.ts";
 import type { PoolSnapshot, WalletSnapshot } from "./pool-reader.ts";
-import type { StatsData } from "./stats.ts";
+import type { StatsRead } from "./stats.ts";
 
 /** Where the app's transactions happen. */
 export interface TxPlace {
@@ -109,7 +109,7 @@ export function walletLine(
  * @param ms - How long it took, in milliseconds.
  * @returns The line, with its tag.
  */
-export function statsLine(data: StatsData, ms: number): string {
+export function statsLine(data: StatsRead, ms: number): string {
   const { token, stakePool } = data.snapshot.shape;
   return (
     `[stats] pool= ${stakePool} (${token.symbol}): open stakes= ` +

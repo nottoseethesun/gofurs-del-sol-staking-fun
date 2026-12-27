@@ -44,6 +44,7 @@ work without `run`.
 | Script                | Group         | What it does                                                                         |
 | --------------------- | ------------- | ------------------------------------------------------------------------------------ |
 | `start`               | Run and build | Starts the app's server                                                              |
+| `build-and-start`     | Run and build | Builds the app, and then starts it. It takes the options of both                     |
 | `build`               | Run and build | Checks the settings, builds the page, and fetches the coin's logo                    |
 | `build:page`          | Run and build | The same without the logo                                                            |
 | `desktop-icon`        | Run and build | Puts an icon on your desktop that starts the app from this checkout                  |
@@ -111,6 +112,29 @@ tool is never run through `npx`.
 
 ## Run and Build
 
+`npm install` builds the app, so `npm start` is all it takes to run it.
+After a change of the app's code, one command does both steps:
+
+```bash
+npm run build-and-start
+npm run build-and-start -- --port 5050 --no-logo
+```
+
+`npm run build-and-start` runs `scripts/build-and-start/index.ts`. It takes
+every option of [the start](#starting-the-app-npm-start) and of
+[the build](#building-the-page-npm-run-build), and hands each one to the
+program that has it, as it was typed: `--port` to the app, `--no-logo` to
+the build, and `--overrides` to both.
+
+- **A wrong option stops it** before anything is built.
+- **When the build fails, the app is not started.**
+- **When a copy of the app runs already, nothing is built,** since that copy
+  would serve the new page with its old server. The command says at which
+  address the copy runs. Stop it first.
+
+Its exit codes are those of `npm start`. It is also 1 when a copy runs
+already, and when the build failed.
+
 ### Starting the App: npm start
 
 `npm start` runs `exec node --import tsx app/staking/server/index.ts`.
@@ -161,11 +185,12 @@ file under `config/` against its JSON Schema, bundles the page's script
 into `app/staking/dist/main.js`, assembles `app/staking/dist/index.html`,
 and fetches the coin's logo into `app/staking/dist/token-logo.png`.
 
-| Option         | What it does                                      |
-| -------------- | ------------------------------------------------- |
-| `--no-logo`    | Does not fetch the coin's logo; needs no internet |
-| `--launcher`   | Also builds the command that npm installs         |
-| `-h`, `--help` | Prints the help                                   |
+| Option                 | What it does                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `--no-logo`            | Does not fetch the coin's logo; needs no internet                                  |
+| `--overrides <folder>` | Checks and reads the setting overrides in this folder, and not `config/overrides/` |
+| `--launcher`           | Also builds the command that npm installs                                          |
+| `-h`, `--help`         | Prints the help                                                                    |
 
 `npm run build:page` is the build with `--no-logo`. The two scripts npm
 runs by itself are builds too: `postinstall` is the build as it is,

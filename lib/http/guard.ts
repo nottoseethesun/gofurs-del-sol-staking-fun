@@ -59,6 +59,6 @@ export function checkSender(request: Request, listen: ServerSettings): void {
     origins.has(request.headers.get("origin") ?? "") &&
     request.headers.get(ACTION_HEADER) === "1";
   if (!fromPage) {
-    throw new HttpError("That request did not come from this page.", 403);
+    throw new HttpError("That request did not come from the app itself.", 403);
   }
 }

@@ -61,7 +61,7 @@ const STAKING: Readonly<Record<number, string>> = {
     "The lock-up is shorter than the shortest the stake pool allows. " +
     "Choose a longer one.",
   6013:
-    "The stake pool is not taking new stakes: its administrator has " +
+    "The stake pool is not taking new stakes: its authority has " +
     "switched deposits off.",
 };
 
@@ -70,7 +70,7 @@ const TOKEN: Readonly<Record<number, string>> = {
   0: "The wallet's balance is too small to keep a token account open.",
   1:
     "The wallet does not hold enough tokens for this. Check the " +
-    "balances above and try again.",
+    "balances under Your Stakes, and try again.",
   3: "A token account did not match its token.",
   4: "A token account belongs to another wallet.",
   17: "A token account is frozen, so its tokens cannot move.",
@@ -86,6 +86,10 @@ const SYSTEM: Readonly<Record<number, string>> = {
     "needs a little SOL for its account, which returns on unstaking.",
 };
 
+/** What the chain says in two ways: the allowance was too small. */
+const TOO_MUCH_COMPUTING =
+  "The transaction needed more computing than it had allowed for. Try again.";
+
 /** What the chain's own failures mean, by the chain's name for each. */
 const CHAIN: Readonly<Record<string, string>> = {
   InsufficientFundsForFee:
@@ -95,19 +99,14 @@ const CHAIN: Readonly<Record<string, string>> = {
     "transaction would be left below the least it must hold.",
   AccountNotFound: "The wallet has no SOL, so it cannot pay the network fee.",
   BlockhashNotFound:
-    "The transaction was too old by the time the network saw it. " +
-    "Nothing was changed; try again.",
+    "The transaction was too old by the time the network saw it. Try again.",
   AlreadyProcessed: "The network has this transaction already.",
-  ComputationalBudgetExceeded:
-    "The transaction needed more computing than it had allowed for. " +
-    "Nothing was changed; try again.",
-  ProgramFailedToComplete:
-    "The transaction needed more computing than it had allowed for. " +
-    "Nothing was changed; try again.",
+  ComputationalBudgetExceeded: TOO_MUCH_COMPUTING,
+  ProgramFailedToComplete: TOO_MUCH_COMPUTING,
 };
 
 /** The sentence for a failure nothing above explains. */
-const UNEXPLAINED = "The network refused the transaction. Nothing was changed.";
+const UNEXPLAINED = "The network gave a reason that the app does not know.";
 
 /**
  * The table of one program's errors.

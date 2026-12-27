@@ -437,7 +437,7 @@ describe("what a page is told once a transaction settles", () => {
     );
     assert.equal(
       after.transaction?.problem,
-      "The stake pool is not taking new stakes: its administrator has switched deposits off. (program error 6013)",
+      "The stake pool is not taking new stakes: its authority has switched deposits off. (program error 6013)",
     );
     assert.equal(after.wallet?.lamports, "4999994994");
     assert.equal(after.wallet?.stakes.length, 1);

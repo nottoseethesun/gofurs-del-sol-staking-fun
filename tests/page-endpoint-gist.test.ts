@@ -1,7 +1,8 @@
 /**
- * Tests of what the two dialogs that list endpoints share besides their
- * words (`app/staking/ui/endpoint-words.ts`): showing how a list stands
- * as a whole, and naming the endpoints by their rows.
+ * Tests of what the two dialogs that list endpoints share besides the
+ * words of a row (`app/staking/ui/endpoint-words.ts`): showing how a list
+ * stands as a whole, also one that could not be read, and naming the
+ * endpoints by their rows.
  *
  * Both take the elements they work on. So stand-ins take the elements'
  * place here, and one of them counts how often it is written.
@@ -10,7 +11,12 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { namesOf, showGist } from "../app/staking/ui/endpoint-words.ts";
+import {
+  createGist,
+  namesOf,
+  unreadWords,
+} from "../app/staking/ui/endpoint-words.ts";
+import { ApiError, NOT_ANSWERING, OTHER_VERSION } from "../lib/ui/api.ts";
 
 /** An element on no page, and what was written into it. */
 interface StandIn {
@@ -50,10 +56,12 @@ const BAD = { dot: "gofurs-dot-error", says: "No endpoint answers." };
 describe("how a list of endpoints stands as a whole", () => {
   test("is shown in the dialog, and on the menu item by its dot and in words", () => {
     const [line, dot, dotText] = [standIn(), standIn(), standIn()];
-    showGist(
-      { line: line.element, dot: dot.element, dotText: dotText.element },
-      GOOD,
-    );
+    const showGist = createGist({
+      line: line.element,
+      dot: dot.element,
+      dotText: dotText.element,
+    });
+    showGist(GOOD);
     assert.deepEqual(line.written, ["Connected through One."]);
     assert.equal(dot.className(), "gofurs-dot gofurs-dot-good");
     assert.deepEqual(dotText.written, [" (Connected through One.)"]);
@@ -61,19 +69,43 @@ describe("how a list of endpoints stands as a whole", () => {
 
   test("is written into the dialog's line only when it has changed, since a screen reader says it each time", () => {
     const [line, dot, dotText] = [standIn(), standIn(), standIn()];
-    const places = {
+    const showGist = createGist({
       line: line.element,
       dot: dot.element,
       dotText: dotText.element,
-    };
+    });
     for (const words of [GOOD, GOOD, GOOD, BAD, BAD]) {
-      showGist(places, words);
+      showGist(words);
     }
     assert.deepEqual(line.written, [
       "Connected through One.",
       "No endpoint answers.",
     ]);
     assert.equal(dot.className(), "gofurs-dot gofurs-dot-error");
+  });
+});
+
+describe("a list that could not be read", () => {
+  test("is said to be unknown, with the reason that the server gave, or that it gave no answer", () => {
+    for (const message of [OTHER_VERSION, NOT_ANSWERING]) {
+      const status = message === NOT_ANSWERING ? 0 : 404;
+      assert.deepEqual(
+        unreadWords("The connection is", new ApiError(message, status)),
+        {
+          dot: "gofurs-dot-warning",
+          says: `The connection is not known. ${message}`,
+        },
+      );
+    }
+  });
+
+  test("is said to be unknown by a fault of the page's own, whose words are for its log", () => {
+    const { says } = unreadWords("The connection is", new TypeError("x of y"));
+    assert.equal(
+      says,
+      "The connection is not known. Something went wrong in this tab. " +
+        "Reload it to try again.",
+    );
   });
 });
 

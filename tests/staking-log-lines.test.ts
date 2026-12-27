@@ -146,7 +146,6 @@ describe("a read of the figures in the log", () => {
           stakers: new Map(),
           stakerSizes: new Map(),
           sizes: [],
-          beganAt: 0,
           readAt: 0,
         },
         1_250,

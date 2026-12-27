@@ -51,6 +51,7 @@
     "start": "exec node --import tsx app/staking/server/index.ts",
     "build": "node --import tsx scripts/build-page/index.ts",
     "build:page": "node --import tsx scripts/build-page/index.ts --no-logo",
+    "build-and-start": "exec node --import tsx scripts/build-and-start/index.ts",
     "desktop-icon": "node --import tsx scripts/desktop-icon/index.ts",
     "postinstall": "node --import tsx scripts/build-page/index.ts && tsx scripts/desktop-icon/index.ts --install",
     "prepack": "node --import tsx scripts/build-page/index.ts --no-logo --launcher",

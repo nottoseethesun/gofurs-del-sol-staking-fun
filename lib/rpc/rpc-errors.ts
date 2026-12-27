@@ -52,7 +52,7 @@ export class PastListEndedError extends UserError {
   override readonly name = "PastListEndedError";
   constructor() {
     super(
-      "This read of the chain's past was ended, since its list of history " +
+      "This read of the network's past was ended, since its list of history " +
         "providers is no longer in use. Try it again.",
       503,
     );

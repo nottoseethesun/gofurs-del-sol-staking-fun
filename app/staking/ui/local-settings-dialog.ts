@@ -23,7 +23,7 @@ import {
   type OwnSettings,
   type PriceChoices,
 } from "../../../lib/config/own-settings.ts";
-import { byId, within } from "../../../lib/ui/dom.ts";
+import { byId, liveLine, within } from "../../../lib/ui/dom.ts";
 import { openDialog, whileOpen } from "./dialogs.ts";
 import type { LocalSettings } from "./local-settings.ts";
 import { everyText } from "./price-updates.ts";
@@ -54,9 +54,10 @@ const CLEARED =
 
 /** What is said when the browser refused to clear it. */
 const REFUSED =
-  "The browser did not let the app delete what it keeps. The initial " +
-  "settings hold until this tab is closed. You can delete it in the " +
-  "browser's own settings, under this site's data.";
+  "The initial settings hold again in this tab. The browser does not let " +
+  "the app change what it stores, so settings of an earlier visit may " +
+  "still be there. You can delete them in the browser's own settings, " +
+  "under this site's data.";
 
 /**
  * Words how often the prices are updated.
@@ -141,7 +142,9 @@ export function localSettingsWords(
 export function setUpLocalSettingsDialog(deps: LocalSettingsDialogDeps): void {
   const { prices, settings } = deps;
   const dialog = byId("gofurs-local-settings", HTMLDialogElement);
-  const status = byId("gofurs-local-settings-status", HTMLParagraphElement);
+  const sayStatus = liveLine(
+    byId("gofurs-local-settings-status", HTMLParagraphElement),
+  );
   const clear = byId("gofurs-local-settings-clear", HTMLButtonElement);
   const close = within(dialog, "button[value=close]", HTMLButtonElement);
   /*- What came of the last clearing. It holds while nothing is set. */
@@ -157,10 +160,7 @@ export function setUpLocalSettingsDialog(deps: LocalSettingsDialogDeps): void {
     byId("gofurs-local-settings-providers", HTMLElement).textContent =
       words.providers;
     said = isNothingSet ? said : "";
-    /*- A screen reader may read the line out each time it is written. */
-    if (status.textContent !== said) {
-      status.textContent = said;
-    }
+    sayStatus(said);
     /*- The button is off while nothing is set, and would drop the
         focus. */
     if (isNothingSet && document.activeElement === clear) {

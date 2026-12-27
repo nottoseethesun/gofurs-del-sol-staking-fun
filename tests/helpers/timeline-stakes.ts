@@ -292,7 +292,7 @@ export function appInfo(): ClientInfo {
  * @returns The writer.
  */
 export function marksOf(pool: PoolView): TokenMarks {
-  const marks = tokenMarks(STAKED_TEXT, STAKED_TEXT);
+  const marks = tokenMarks(STAKED_TEXT);
   marks.setToken(pool.token);
   return marks;
 }

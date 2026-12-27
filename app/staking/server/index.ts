@@ -40,7 +40,6 @@
  */
 import type { Server } from "node:http";
 import { arch, platform, release } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { address as toAddress } from "@solana/kit";
 import open from "open";
@@ -75,7 +74,6 @@ import { createPageHandler } from "../../../lib/http/page-handler.ts";
 import { requirePageBuilt } from "../../../lib/http/page-files.ts";
 import {
   deferTo,
-  oneCopy,
   type CopiedApp,
   type OneCopy,
   type RunningCopy,
@@ -102,7 +100,6 @@ import {
   shutDownInOrder,
   watchForShutdown,
 } from "../../../lib/shutdown.ts";
-import { API_PATHS } from "../../../lib/staking/api-paths.ts";
 import { apiBodies } from "../../../lib/staking/api-schema.ts";
 import { failureExplainer } from "../../../lib/staking/explain.ts";
 import { createPoolHistory } from "../../../lib/staking/history.ts";
@@ -110,10 +107,6 @@ import { keptChecker } from "../../../lib/staking/kept-schema.ts";
 import { txDescriber } from "../../../lib/staking/log-lines.ts";
 import { createStakingService } from "../../../lib/staking/service.ts";
 import { appFolders, isInstalled } from "../../../lib/storage/app-folders.ts";
-import {
-  RUN_RECORD_FILE,
-  runRecordFile,
-} from "../../../lib/storage/run-record.ts";
 import { tokenMarkGetter } from "../../../lib/token-logo/saved-logo.ts";
 import { createReleaseCheck } from "../../../lib/updates/release-check.ts";
 import { UserError } from "../../../lib/user-error.ts";
@@ -125,6 +118,7 @@ import {
   type UiFile,
 } from "./app-files.ts";
 import { buildCommand, type StartOptions } from "./cli.ts";
+import { onePlace } from "./one-place.ts";
 import { apiRoutes } from "./routes.ts";
 import { settingsRoutes } from "./settings-routes.ts";
 import { loadSettings, type Settings } from "./settings.ts";
@@ -472,11 +466,10 @@ async function startOnce(
   logs: AppLogs,
 ): Promise<Started> {
   const { log } = logs;
-  const { shared } = appFolders(APP, options.data);
-  const place = oneCopy({
+  const place = onePlace({
     app: THIS_COPY,
-    namedAt: API_PATHS.app,
-    file: runRecordFile(join(shared, RUN_RECORD_FILE)),
+    folder: APP,
+    data: options.data,
     log,
   });
   /*- However the app ends, its record is the last thing to go. */

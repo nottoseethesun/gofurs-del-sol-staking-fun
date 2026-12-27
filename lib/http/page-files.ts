@@ -73,7 +73,7 @@ export async function requirePageBuilt(
 ): Promise<void> {
   if (!(await isBuilt())) {
     throw new UserError(
-      `the page is not built; run npm run ${buildScript}, then start again`,
+      `the app is not built; run npm run ${buildScript}, then start again`,
       500,
     );
   }

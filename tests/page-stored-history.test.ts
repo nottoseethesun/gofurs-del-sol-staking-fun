@@ -18,7 +18,9 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { LOGO_KEY } from "../app/staking/ui/coin-logo.ts";
 import { KEPT_KEY } from "../app/staking/ui/kept-past.ts";
+import { SETTINGS_KEY } from "../app/staking/ui/local-settings.ts";
 import { loadHistorySettings } from "../lib/config/feature-settings.ts";
 import { regionOf } from "../scripts/build-page/assemble.ts";
 import { shipped } from "./helpers/config.ts";
@@ -253,10 +255,25 @@ describe("the notice Safari shows before anything is stored", () => {
 
   test("says what will be stored, and what to do when that is not wanted", () => {
     assert.deepEqual(inside(theElement(appPage(), NOTICE), "p").map(textOf), [
-      "For faster loading, this web app will store historical blockchain data in this browser's local storage. It will also store there what you set in its Settings menu.",
+      "For faster loading, this web app will store historical blockchain data and the coin's logo in this browser's local storage. It will also store there what you set in its Settings menu.",
+      "This web app will store the coin's logo, and what you set in its Settings menu, in this browser's local storage.",
       "If that is not desired, click the “Close” button on this web browser tab or window now.",
       "Nothing is stored until you choose Continue. What is stored never holds a wallet's private key or a seed phrase.",
     ]);
+  });
+
+  test("shows at first the words of an app that stores the history, and has those of one that is set not to", () => {
+    const page = appPage();
+    const hidden = ["history", "no-history"].map((name) =>
+      classesOf(theElement(page, `${NOTICE}-${name}`)).includes(
+        "gofurs-hidden",
+      ),
+    );
+    assert.deepEqual(hidden, [false, true]);
+    assert.match(
+      codeOf("storage-notice.ts"),
+      /setVisible\(line\("history"\), storesHistory\);\s*setVisible\(line\("no-history"\), !storesHistory\);/,
+    );
   });
 
   test("has one circle-i, which opens the help topic on the stored history", () => {
@@ -454,7 +471,7 @@ describe("the User Manual on the stored history", () => {
     assert.ok(links.includes("#help-stored-history"));
   });
 
-  test("quotes the page's two notices of a write that did not go well, word for word", () => {
+  test("quotes the app's two notices of a write that did not go well, word for word", () => {
     const code = codeOf("main.ts");
     const guide = manual();
     const quoted = partUnder(guide, theElement(guide, "trouble-stored"))
@@ -464,7 +481,7 @@ describe("the User Manual on the stored history", () => {
       const sentence = sentenceIn(code, name);
       assert.ok(sentence.length > 40, `${name} was not read: "${sentence}"`);
       assert.ok(
-        quoted.includes(`The page says: "${sentence}"`),
+        quoted.includes(`The app says: "${sentence}"`),
         `the manual's trouble does not quote ${name}: "${sentence}"`,
       );
     }
@@ -511,11 +528,11 @@ describe("the security reference on the browser's storage", () => {
     return text.slice(from, to === -1 ? undefined : to).replace(/\s+/g, " ");
   }
 
-  test("names the key the page keeps its one value under", () => {
-    assert.ok(
-      section().includes(`under the key \`${KEPT_KEY}\``),
-      `the section does not name the key ${KEPT_KEY}`,
+  test("names the key of each value the page keeps", () => {
+    const named = [...section().matchAll(/under the key `([^`]+)`/g)].map(
+      ([, key]) => key,
     );
+    assert.deepEqual(named, [SETTINGS_KEY, KEPT_KEY, LOGO_KEY]);
   });
 
   test("states the shipped limits as history.json has them", () => {

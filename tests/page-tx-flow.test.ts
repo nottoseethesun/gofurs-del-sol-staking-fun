@@ -92,17 +92,33 @@ describe("preparing a transaction", () => {
     }));
 
   const REFUSED = "You can stake 60 days at the least.";
-  const failures: ReadonlyArray<readonly [string, number, string]> = [
-    ["a request the app refuses is a warning", 400, "warning"],
-    ["a request the app failed at is an error", 502, "error"],
+  const failures = [
+    {
+      name: "a request the app refuses is a warning, and has the overview read again",
+      status: 400,
+      kind: "warning",
+      after: ["the overview is asked again"],
+    },
+    {
+      name: "a request the app failed at is an error",
+      status: 502,
+      kind: "error",
+      after: [],
+    },
   ];
-  for (const [name, status, kind] of failures) {
-    test(`${name}, in the app's own words, and the next click is sent`, () =>
+  for (const { name, status, kind, after } of failures) {
+    test(`${name}: in the app's own words, in the card too, and the next click is sent`, () =>
       flowBench(async (bench) => {
         void bench.flow.prepare(API_PATHS.stake, STAKE_BODY);
         await bench.answer(PREPARE, { error: REFUSED }, status);
         assert.deepEqual(bench.notice("prepare"), { kind, message: REFUSED });
-        assert.deepEqual(bench.told, ["preparing", "not preparing"]);
+        assert.deepEqual(bench.told, [
+          "preparing",
+          "not preparing",
+          `none was prepared: ${REFUSED}`,
+          "focus on the card",
+          ...after,
+        ]);
         assert.equal(bench.flow.held(), null);
         assert.deepEqual(troubleIn(lines), [
           `[tx] WARN the app prepared none, at /api/stake: ${REFUSED}`,
@@ -121,7 +137,12 @@ describe("preparing a transaction", () => {
         kind: "warning",
         message: NOT_ANSWERING,
       });
-      assert.deepEqual(bench.told, ["preparing", "not preparing"]);
+      assert.deepEqual(bench.told, [
+        "preparing",
+        "not preparing",
+        `none was prepared: ${NOT_ANSWERING}`,
+        "focus on the card",
+      ]);
       assert.equal(bench.windows.length, 0);
     }));
 
@@ -254,7 +275,10 @@ describe("a transaction the network settled", () => {
     },
     {
       state: "failed",
-      notice: { kind: "error", message: "The pool takes no deposit." },
+      notice: {
+        kind: "error",
+        message: "It ran out of time. The pool takes no deposit.",
+      },
       trouble: 1,
     },
     {

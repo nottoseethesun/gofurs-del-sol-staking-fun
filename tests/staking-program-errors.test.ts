@@ -36,7 +36,7 @@ const KNOWN: KnownPrograms = {
 const OTHER_PROGRAM = dummyAddress(77);
 
 /** What is said of a failure the app cannot explain. */
-const UNEXPLAINED = "The network refused the transaction. Nothing was changed.";
+const UNEXPLAINED = "The network gave a reason that the app does not know.";
 
 /**
  * A failure with a program's own code, in a transaction's third
@@ -105,7 +105,7 @@ describe("the staking program's errors", () => {
     /*- DepositsDisabled */
     [
       6013,
-      "The stake pool is not taking new stakes: its administrator has " +
+      "The stake pool is not taking new stakes: its authority has " +
         "switched deposits off.",
     ],
   ];
@@ -119,7 +119,7 @@ describe("the staking program's errors", () => {
     });
   }
 
-  test("a code only the pool's administrator can meet is still answered gently", () => {
+  test("a code only the pool's authority can meet is still answered gently", () => {
     /*- RewardPoolIndexOccupied, InvalidStakePoolDuration and
         InvalidStakePoolWeight: raised by instructions a staker never
         sends. */
@@ -150,7 +150,7 @@ describe("the token program's and the system program's errors", () => {
       [
         1,
         "The wallet does not hold enough tokens for this. Check the " +
-          "balances above and try again.",
+          "balances under Your Stakes, and try again.",
       ],
       /*- MintMismatch */
       [3, "A token account did not match its token."],
@@ -251,19 +251,16 @@ describe("the chain's own failures", () => {
     ],
     [
       "BlockhashNotFound",
-      "The transaction was too old by the time the network saw it. " +
-        "Nothing was changed; try again.",
+      "The transaction was too old by the time the network saw it. Try again.",
     ],
     ["AlreadyProcessed", "The network has this transaction already."],
     [
       "ComputationalBudgetExceeded",
-      "The transaction needed more computing than it had allowed for. " +
-        "Nothing was changed; try again.",
+      "The transaction needed more computing than it had allowed for. Try again.",
     ],
     [
       "ProgramFailedToComplete",
-      "The transaction needed more computing than it had allowed for. " +
-        "Nothing was changed; try again.",
+      "The transaction needed more computing than it had allowed for. Try again.",
     ],
   ];
 
@@ -497,7 +494,7 @@ describe("the explainer built for one staking program", () => {
     const explain = failureExplainer(staking);
     assert.equal(
       explain(coded(6013), staking),
-      "The stake pool is not taking new stakes: its administrator has " +
+      "The stake pool is not taking new stakes: its authority has " +
         "switched deposits off. (program error 6013)",
     );
   });

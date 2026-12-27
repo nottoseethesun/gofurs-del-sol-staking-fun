@@ -26,7 +26,11 @@ import { openDialog } from "./dialogs.ts";
 const NOT_CHECKED = "The check did not work. The app works as before.";
 
 /** The names of the person's own computer in the app's address. */
-const OWN_COMPUTER: ReadonlySet<string> = new Set(["127.0.0.1", "localhost"]);
+const OWN_COMPUTER: ReadonlySet<string> = new Set([
+  "127.0.0.1",
+  "localhost",
+  "[::1]",
+]);
 
 /**
  * Words what a check found.

@@ -35,14 +35,14 @@ import { openDialog, whileOpen } from "./dialogs.ts";
 import {
   GIVEN_UP,
   choiceTag,
+  createGist,
   endpointWords,
   nameMoves,
   namesOf,
   placeWord,
   showDot,
-  showGist,
+  unreadWords,
   type DotWords,
-  type GistPlaces,
 } from "./endpoint-words.ts";
 import { NOT_STORED, type LocalSettings } from "./local-settings.ts";
 import { createSaidLine } from "./said-line.ts";
@@ -66,14 +66,6 @@ interface Row {
   readonly item: HTMLLIElement;
   readonly draw: (endpoint: EndpointStatus, place: number) => void;
 }
-
-/** What is said when the list could not be read. */
-const NOT_READ: DotWords = {
-  dot: "gofurs-dot-warning",
-  says:
-    "The app's server did not answer, so the network connection is not " +
-    "known.",
-};
 
 /**
  * The gist of the network connection.
@@ -125,11 +117,11 @@ export function rpcGist(status: RpcStatus, network: string): DotWords {
 export function createRpcDialog(deps: RpcDialogDeps): RpcDialog {
   const { network, settings } = deps;
   const dialog = byId("gofurs-rpc", HTMLDialogElement);
-  const gist: GistPlaces = {
+  const showGist = createGist({
     line: byId("gofurs-rpc-status", HTMLParagraphElement),
     dot: byId("gofurs-rpc-dot", HTMLSpanElement),
     dotText: byId("gofurs-rpc-dot-text", HTMLSpanElement),
-  };
+  });
   const said = createSaidLine(byId("gofurs-rpc-said", HTMLSpanElement));
   const rows = new Map<string, Row>();
   /*- The list as last drawn; none yet. */
@@ -197,12 +189,12 @@ export function createRpcDialog(deps: RpcDialogDeps): RpcDialog {
       if (status.current !== last?.current) {
         pageLog.info(`[rpc] the app reads the chain through ${status.current}`);
       }
-      showGist(gist, rpcGist(status, network));
+      showGist(rpcGist(status, network));
       drawList(status);
       again.arm();
     },
-    fail: () => {
-      showGist(gist, NOT_READ);
+    fail: (error) => {
+      showGist(unreadWords("The network connection is", error));
       again.arm();
     },
   });

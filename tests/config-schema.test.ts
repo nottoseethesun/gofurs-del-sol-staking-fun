@@ -7,7 +7,8 @@
  * file that breaks its schema. Each problem names the file and, where
  * there is one, the key.
  *
- * Only shipped files are read, never this machine's own overrides.
+ * Only shipped files are read, and overrides in a folder of the test's
+ * own, never this machine's.
  *
  * @module
  */
@@ -16,6 +17,7 @@ import { describe, test } from "node:test";
 import {
   LAYERED_FILE_SCHEMAS,
   checkConfigFiles,
+  checkConfigTree,
 } from "../lib/config/file-schemas.ts";
 import { isJsonObject, loadConfigFile } from "../lib/config/load.ts";
 import { listConfigTree } from "../lib/config/read-config.ts";
@@ -25,6 +27,7 @@ import { loadExplorer, loadNetwork } from "../lib/config/settings.ts";
 import { loadStakingSettings } from "../lib/config/staking-settings.ts";
 import { refusalOf } from "./helpers/base-config-refusal.ts";
 import { memory, overriding, shipped } from "./helpers/config.ts";
+import { tempFolder } from "./helpers/scripts-temp-folder.ts";
 
 /**
  * Lists the files the repository ships under `config/defaults/`, and
@@ -193,5 +196,22 @@ describe("checkConfigFiles", () => {
         }),
       (error: unknown) => error === bug,
     );
+  });
+});
+
+describe("checkConfigTree", () => {
+  test("with a folder of a person's own, checks each default with its override from there, and no other file of the folder", async () => {
+    const folder = await tempFolder("config-tree");
+    try {
+      await folder.write("server.json", JSON.stringify({ port: 5050 }));
+      await folder.write("notes.json", JSON.stringify({ of: "the person's" }));
+      assert.deepEqual(checkConfigTree(folder.path), []);
+      await folder.write("server.json", JSON.stringify({ port: 0 }));
+      const [problem, ...more] = checkConfigTree(folder.path);
+      assert.match(problem ?? "", /^config server\.json: "port" must be /);
+      assert.deepEqual(more, []);
+    } finally {
+      await folder.dispose();
+    }
   });
 });

@@ -275,7 +275,7 @@ describe("prepareStake", () => {
         name: "UserError",
         status: 409,
         message:
-          "This wallet's stakes have changed since the page last read them. They have been read again: check them, then stake again if you still mean to.",
+          "This wallet's stakes have changed since the app last read them. They have been read again: check them, then stake again if you still mean to.",
       },
     );
     assert.deepEqual(tracker.opened, []);
@@ -526,7 +526,8 @@ describe("prepareUnstake", () => {
         name: "UserError",
         status: 422,
         message:
-          "This stake is still locked. It can be unstaked from 2029-10-06T08:00:00.000Z.",
+          "This stake is still locked. It can be unstaked from 2029-10-06 08:00:00 UTC. " +
+          "Your Stakes shows that moment in your local time too, under Unlocks.",
       },
     );
     assert.deepEqual(tracker.opened, []);

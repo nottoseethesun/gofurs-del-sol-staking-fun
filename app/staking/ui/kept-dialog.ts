@@ -7,12 +7,13 @@
  * much is there, and lets the person delete it. What is deleted is
  * only a copy of what the network holds. Once it is deleted, in this
  * tab or elsewhere in the browser, the page stores nothing more until
- * it is reloaded or opened again, and the dialog says so.
+ * it is reloaded or opened again, and the dialog says so. What it says
+ * stays current while it is open.
  *
  * @module
  */
-import { byId } from "../../../lib/ui/dom.ts";
-import { openDialog } from "./dialogs.ts";
+import { byId, liveLine, within } from "../../../lib/ui/dom.ts";
+import { openDialog, whileOpen } from "./dialogs.ts";
 import { bothTimes, countText } from "./format.ts";
 import type { KeptFacts, PastKeeper } from "./kept-past.ts";
 
@@ -32,7 +33,7 @@ export interface KeptWords {
 
 /** What the dialog says where the browser stores nothing. */
 const NOT_STORING =
-  "Nothing is stored: this browser does not let the page store data, " +
+  "Nothing is stored: this browser does not let the app store data, " +
   "or the app is set to store none. The history is read from the " +
   "network at each visit.";
 
@@ -46,17 +47,17 @@ const STORING =
 /** What the dialog says once the stored history was deleted. */
 const DELETED =
   "The stored history was deleted, in this tab or elsewhere in this " +
-  "browser. This page stores nothing more until it is reloaded or " +
-  "opened again.";
+  "browser. The app stores nothing more in this tab until the tab is " +
+  "reloaded or opened again.";
 
 /** What the dialog says after a write the browser had no room for. */
 const WAS_FULL =
-  "The browser had no room left the last time the page stored the " +
+  "The browser had no room left the last time the app stored the " +
   "history, so less of it is stored.";
 
 /** What the dialog says after a write the browser refused. */
 const WAS_REFUSED =
-  "The browser refused the last time the page tried to store the history.";
+  "The browser refused the last time the app tried to store the history.";
 
 /**
  * Words what is stored.
@@ -100,30 +101,48 @@ export function setUpKeptDialog(
   keeper: Pick<PastKeeper, "facts" | "forget">,
 ): void {
   const dialog = byId("gofurs-kept", HTMLDialogElement);
-  const status = byId("gofurs-kept-status", HTMLParagraphElement);
+  const sayStatus = liveLine(byId("gofurs-kept-status", HTMLParagraphElement));
   const forget = byId("gofurs-kept-forget", HTMLButtonElement);
+  const close = within(dialog, "button[value=close]", HTMLButtonElement);
+  /*- What came of the last press of Delete; empty for none. */
+  let said = "";
 
-  const draw = (said: string): void => {
+  const draw = (): void => {
     const facts = keeper.facts();
     const words = keptWords(facts);
     byId("gofurs-kept-about", HTMLParagraphElement).textContent = words.about;
     byId("gofurs-kept-pool", HTMLElement).textContent = words.pool;
     byId("gofurs-kept-wallets", HTMLElement).textContent = words.wallets;
     byId("gofurs-kept-space", HTMLElement).textContent = words.space;
-    status.textContent = said === "" ? words.trouble : said;
-    forget.disabled = facts.characters === 0;
+    sayStatus(said === "" ? words.trouble : said);
+    const isNothing = facts.characters === 0;
+    /*- The button is off while nothing is stored, and would drop the
+        focus. */
+    if (isNothing && document.activeElement === forget) {
+      close.focus();
+    }
+    forget.disabled = isNothing;
+    again.arm();
   };
+  /*- A read under way stores what it found once it is over, and another
+      tab can delete all of it. */
+  const again = whileOpen(dialog, draw);
 
   forget.addEventListener("click", () => {
-    draw(
+    said =
       keeper.forget() === "kept"
         ? "Deleted."
-        : "The browser did not let the page delete it. You can delete " +
-            "it in the browser's own settings, under this site's data.",
-    );
+        : "The browser did not let the app delete it. You can delete " +
+          "it in the browser's own settings, under this site's data.";
+    /*- Safari gives a pressed button no focus, and takes it from the
+        one that had it. */
+    close.focus();
+    draw();
   });
+  dialog.addEventListener("close", again.disarm);
   byId("gofurs-open-kept", HTMLButtonElement).addEventListener("click", () => {
-    draw("");
+    said = "";
     openDialog(dialog);
+    draw();
   });
 }

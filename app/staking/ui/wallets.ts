@@ -82,8 +82,6 @@ export interface WalletsDeps {
 export interface Wallets {
   /** The connected account's address; `null` when none is connected. */
   readonly address: () => string | null;
-  /** The connected wallet's name; `null` when none is connected. */
-  readonly name: () => string | null;
   /** Opens the list of wallets to pick from. */
   readonly choose: () => void;
   /**
@@ -108,7 +106,7 @@ const SOLANA_CHAINS = "solana:";
 /** What the list says when this browser has no wallet to offer. */
 const NO_WALLET =
   "No Solana wallet that can sign was found in this browser. Install a " +
-  "wallet's browser extension, unlock it, then reload this page.";
+  "wallet's browser extension, unlock it, then reload this tab.";
 
 /** What the list says above the wallets it offers. */
 const PICK = "Pick the wallet to connect. Its own window asks you to approve.";
@@ -250,7 +248,7 @@ export function createWallets(deps: WalletsDeps): Wallets {
         set(null);
         notices.show(
           "status",
-          `${wallet.name} disconnected from this page.`,
+          `${wallet.name} disconnected from the app.`,
           "wallet",
         );
       } else if (account.address !== connected.account.address) {
@@ -374,7 +372,6 @@ export function createWallets(deps: WalletsDeps): Wallets {
 
   return {
     address: () => connected?.account.address ?? null,
-    name: () => connected?.wallet.name ?? null,
     choose: () => {
       choose(null);
     },

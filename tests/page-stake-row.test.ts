@@ -93,7 +93,7 @@ function claimLine(
   claimable: ReadonlyArray<string>,
   pool: PoolView = POOL,
 ): string {
-  const marks = tokenMarks("$gofurs", "$gofurs");
+  const marks = tokenMarks("$gofurs");
   marks.setToken(pool.token);
   return marks.text(...claimablePieces(claimable, pool));
 }
@@ -293,7 +293,7 @@ describe("walletWarnings", () => {
   test("says that no stake number is free, with how many the app looks up", () => {
     const wallet = pageWallet({ freeNonce: null, slotsLookedUp: 12 });
     assert.deepEqual(walletWarnings(POOL, wallet), [
-      "This wallet has used all 12 stake numbers the app looks up, so it cannot make another stake here.",
+      "This wallet has used all 12 stake numbers the app looks up, so it cannot make another stake here. Unstake one first.",
     ]);
   });
 

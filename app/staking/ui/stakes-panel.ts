@@ -107,7 +107,8 @@ export function walletWarnings(
   if (wallet.freeNonce === null) {
     warnings.push(
       `This wallet has used all ${wallet.slotsLookedUp} stake numbers the ` +
-        "app looks up, so it cannot make another stake here.",
+        "app looks up, so it cannot make another stake here. Unstake one " +
+        "first.",
     );
   }
   return warnings;

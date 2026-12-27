@@ -1,7 +1,8 @@
 /**
  * Tests of how the app's page (`app/staking/ui/index.html`) is laid out:
- * the header's link and its two icons, the line above the cards, the
- * line of the Stats section, and the order of the cards.
+ * the header's link, the place of the coin's logo and the two icons, the
+ * line above the cards, the line of the Stats section, and the order of
+ * the cards.
  *
  * The page is read as text and never changed. No browser is used.
  *
@@ -66,7 +67,29 @@ describe("the header", () => {
     assert.ok(classes.includes("gofurs-brand-name"), "the app's name");
     assert.equal(
       textOf(link),
-      "Gofurs del Sol Staking Fun (to the top of this page)",
+      "Gofurs del Sol Staking Fun (to the top of the app)",
+    );
+  });
+
+  test("has the coin's logo between the link and the buttons: no image that could be missing, and nothing that is read aloud", () => {
+    const [header] = withClass("gofurs-header");
+    assert.ok(header);
+    const [logo, ...others] = withClass("gofurs-header-coin");
+    assert.ok(logo);
+    assert.equal(others.length, 0);
+    assert.equal(logo.name, "span");
+    assert.equal(logo.attributes.get("aria-hidden"), "true");
+    assert.equal(textOf(logo), "");
+    const inner = descendantsOf(header);
+    const link = inner.indexOf(theElement(PAGE, "gofurs-home"));
+    const buttons = inner.findIndex((one) =>
+      classesOf(one).includes("gofurs-header-tools"),
+    );
+    const at = inner.indexOf(logo);
+    assert.ok(link < at && at < buttons, "it stands elsewhere");
+    assert.deepEqual(
+      inner.filter((one) => one.name === "img"),
+      [],
     );
   });
 

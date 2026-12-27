@@ -61,15 +61,15 @@ export const UNREAD_WORDS: Readonly<Record<WalletUnread, UnreadWords>> = {
   failed: {
     card:
       "This wallet is connected, and could not be read from the network " +
-      "just now. The page tries again by itself.",
+      "just now. The app tries again by itself.",
     amount: "How much this wallet can stake could not be read just now.",
     button: "Stake",
     stake:
-      "Staking waits until this wallet is read. The page tries again by " +
+      "Staking waits until this wallet is read. The app tries again by " +
       "itself.",
     size: "the wallet could not be read",
     timeline:
-      "This wallet's stakes could not be read just now. The page tries " +
+      "This wallet's stakes could not be read just now. The app tries " +
       "again by itself.",
   },
 };

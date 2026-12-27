@@ -202,6 +202,20 @@ describe("a browser that refuses to store", () => {
     assert.deepEqual(browser.tab().current(), {});
   });
 
+  test("a setting that was not stored lies over what another tab sets meanwhile, and takes nothing of it away", () => {
+    const browser = browserWith();
+    const [one, other] = [browser.tab(), browser.tab()];
+    other.set({ usdPriceMinutes: 60, rpcOrder: ["One", "Two"] });
+    browser.refuses = true;
+    one.set({ usdPriceMinutes: 5 });
+    browser.refuses = false;
+    other.set(LIST);
+    const all = { ...LIST, usdPriceMinutes: 5, rpcOrder: ["One", "Two"] };
+    assert.deepEqual(one.current(), all);
+    assert.equal(one.set({ rpcOrder: ["Two", "One"] }), "kept");
+    assert.deepEqual(other.current(), { ...all, rpcOrder: ["Two", "One"] });
+  });
+
   test("once it stores again, the storage has the last word", () => {
     const browser = browserWith();
     const [one, other] = [browser.tab(), browser.tab()];

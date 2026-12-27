@@ -10,13 +10,16 @@
  * internet, and the one step that may fail without failing the build:
  * the app then writes the token's symbol as text.
  *
+ * With `--overrides`, each step goes by the folder that the app is
+ * started with, and not by `config/overrides/`.
+ *
  * `buildCommand` declares the command inside a function. So tests can
  * parse several argument lists, with steps of their own. `index.ts`
  * attaches esbuild, the real check of `config/` and the real fetch.
  *
  * @module
  */
-import { Command } from "commander";
+import { Command, Option } from "commander";
 import { UserError } from "../../lib/user-error.ts";
 
 /** Why nothing was built: a file under `config/` breaks its schema. */
@@ -30,23 +33,45 @@ export interface BuildOptions {
   readonly logo: boolean;
   /** Whether the installed command is bundled too. */
   readonly launcher?: boolean;
+  /** A folder of override files, in place of `config/overrides/`. */
+  readonly overrides?: string;
 }
 
-/** What a build runs. */
+/**
+ * What a build runs. Where a step reads the settings, it is given the
+ * folder of the overrides; `null` for `config/overrides/`.
+ */
 export interface BuildSteps {
   /** Checks every JSON file under `config/`; each problem, one line. */
-  readonly checkConfig: () => ReadonlyArray<string>;
+  readonly checkConfig: (overrides: string | null) => ReadonlyArray<string>;
   /** Builds the client; `index.ts` attaches esbuild. */
-  readonly buildPage: () => Promise<void>;
+  readonly buildPage: (overrides: string | null) => Promise<void>;
   /** Bundles the command that npm installs. */
   readonly buildLauncher: () => Promise<void>;
   /**
    * Fetches the coin's logo and saves it. It reports a failure through
    * the log, and never throws one.
    */
-  readonly saveLogo: () => Promise<void>;
+  readonly saveLogo: (overrides: string | null) => Promise<void>;
   /** Writes one line. */
   readonly log: (line: string) => void;
+}
+
+/**
+ * Declares the options. `npm run build-and-start` takes them as well
+ * (`scripts/build-and-start/cli.ts`).
+ *
+ * @returns Fresh options, in the order the help lists them.
+ */
+export function buildOptions(): ReadonlyArray<Option> {
+  return [
+    new Option("--no-logo", "do not fetch the coin's logo; needs no internet"),
+    new Option("--launcher", "also build the command that npm installs"),
+    new Option(
+      "--overrides <folder>",
+      "read setting overrides from this folder",
+    ),
+  ];
 }
 
 /**
@@ -56,19 +81,21 @@ export interface BuildSteps {
  * @returns A fresh command.
  */
 export function buildCommand(steps: BuildSteps): Command {
-  return new Command("build-page")
-    .description(
-      "Build the app's client, the part that runs in the web browser, into " +
-        "app/staking/dist/, and save the coin's logo beside it.",
-    )
-    .option("--no-logo", "do not fetch the coin's logo; needs no internet")
-    .option("--launcher", "also build the command that npm installs")
+  const command = new Command("build-page").description(
+    "Build the app's client, the part that runs in the web browser, into " +
+      "app/staking/dist/, and save the coin's logo beside it.",
+  );
+  for (const option of buildOptions()) {
+    command.addOption(option);
+  }
+  return command
     .addHelpText(
       "after",
       `
 Run it through npm:
-  npm run build        the client, and the coin's logo
-  npm run build:page   the client only; needs no internet
+  npm run build             the client, and the coin's logo
+  npm run build:page        the client only; needs no internet
+  npm run build-and-start   the build, and then the app
 
 npm runs it with --launcher before it packs the app for publishing. That
 also bundles the installed command, app/staking/dist/launcher.js, which
@@ -79,7 +106,9 @@ npm also runs the build when it installs the app.
 First it checks every JSON file under config/, at any depth, against
 its JSON Schema: each default with this machine's override merged, and
 no file without a schema. A file that breaks one is named, with its key,
-and nothing is built.
+and nothing is built. With --overrides, the overrides come from the
+folder it names, and config/overrides/ is not read. Name the folder that
+the app is started with.
 
 The client is its script, bundled with esbuild, and its HTML, with the
 Disclosure and the User Manual's short explanations put in place. The
@@ -101,7 +130,8 @@ Exit codes: 0 built, 1 bad arguments, a file under config/ that breaks
 its JSON Schema, or the client could not be built.`,
     )
     .action(async (options: BuildOptions) => {
-      const problems = steps.checkConfig();
+      const { overrides = null } = options;
+      const problems = steps.checkConfig(overrides);
       for (const problem of problems) {
         steps.log(`[build] ${problem}`);
       }
@@ -111,12 +141,12 @@ its JSON Schema, or the client could not be built.`,
         );
       }
       steps.log("[build] config/: every JSON file passes its JSON Schema");
-      await steps.buildPage();
+      await steps.buildPage(overrides);
       if (options.launcher === true) {
         await steps.buildLauncher();
       }
       if (options.logo) {
-        await steps.saveLogo();
+        await steps.saveLogo(overrides);
       }
     });
 }

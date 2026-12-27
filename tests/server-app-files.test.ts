@@ -23,7 +23,7 @@ import {
   appFiles,
   readSavedLogo,
 } from "../app/staking/server/app-files.ts";
-import { isLogoAddress } from "../app/staking/ui/marks.ts";
+import { isLogoAddress } from "../app/staking/ui/coin-logo.ts";
 import { loadClientSettings } from "../lib/config/client-settings.ts";
 import { isMissing } from "../lib/storage/build-file.ts";
 import { overriding, shipped } from "./helpers/config.ts";

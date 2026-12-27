@@ -8,7 +8,7 @@
  *
  * @module
  */
-import { Command, InvalidArgumentError } from "commander";
+import { Command, InvalidArgumentError, Option } from "commander";
 import { APP_PACKAGE } from "../../../lib/app-name.ts";
 
 /** What the options parse to. */
@@ -96,27 +96,47 @@ function parsePort(value: string): number {
 }
 
 /**
+ * Declares the options. `npm run build-and-start` takes them as well
+ * (`scripts/build-and-start/cli.ts`).
+ *
+ * @returns Fresh options, in the order the help lists them.
+ */
+export function startOptions(): ReadonlyArray<Option> {
+  return [
+    new Option("--open", "open the app in your default browser"),
+    new Option("--port <number>", "listen on this port").argParser(parsePort),
+    new Option(
+      "--overrides <folder>",
+      "read setting overrides from this folder",
+    ),
+    new Option(
+      "--data <folder>",
+      "keep all that the app writes in this folder",
+    ),
+    new Option("--log-file [path]", "keep the log in this file"),
+    new Option(
+      "--delete-pre-existing-log-file",
+      "delete the log of the earlier runs",
+    ),
+    new Option("-v, --verbose", "log each small step too, such as a request"),
+  ];
+}
+
+/**
  * Declares the command.
  *
  * @param version - The app's version, for `--version`.
  * @returns A fresh command.
  */
 export function buildCommand(version: string): Command {
-  return new Command(APP_PACKAGE)
+  const command = new Command(APP_PACKAGE)
     .description(
       "Gofurs del Sol Staking Fun: stake GOFURS, claim rewards and " +
         "unstake, in your web browser.",
     )
-    .version(version)
-    .option("--open", "open the app in your default browser")
-    .option("--port <number>", "listen on this port", parsePort)
-    .option("--overrides <folder>", "read setting overrides from this folder")
-    .option("--data <folder>", "keep all that the app writes in this folder")
-    .option("--log-file [path]", "keep the log in this file")
-    .option(
-      "--delete-pre-existing-log-file",
-      "delete the log of the earlier runs",
-    )
-    .option("-v, --verbose", "log each small step too, such as a request")
-    .addHelpText("after", HELP_AFTER);
+    .version(version);
+  for (const option of startOptions()) {
+    command.addOption(option);
+  }
+  return command.addHelpText("after", HELP_AFTER);
 }

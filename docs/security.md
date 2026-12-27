@@ -111,7 +111,7 @@ come before the chain is read, so a refusal costs no rpc call.
 | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The `Host` check                     | Its `Host` header is not `<host>:<port>`, `127.0.0.1:<port>` or `localhost:<port>`                                                                                                                                                                       | 421, `This server answers only on this machine.`                                    | DNS rebinding: a website points its own domain name at `127.0.0.1`, so that its page's requests arrive at a local server. Such a request still carries the website's name in `Host`                                       |
 | GET and POST only                    | Its method is any other. GET reads. POST changes something, or brings along what the person set in the app. A TRACE is refused sooner: it cannot be held as a `Request`, so `lib/http/node-adapter.ts` answers it 400, `That request could not be read.` | 405, `This server does not answer that method.`, with the header `allow: GET, POST` | A request that reaches a route by a method the checks were not written for                                                                                                                                                |
-| A POST comes from the app's own page | It is a POST whose `Origin` header is not `http://` followed by one of those three values, or which lacks the header `x-gofurs: 1`                                                                                                                       | 403, `That request did not come from this page.`                                    | A change asked for by a page of another origin. A browser lets such a page send a header like `x-gofurs` only once the server has allowed it, in answer to a CORS preflight request, and this server sends no CORS header |
+| A POST comes from the app's own page | It is a POST whose `Origin` header is not `http://` followed by one of those three values, or which lacks the header `x-gofurs: 1`                                                                                                                       | 403, `That request did not come from the app itself.`                               | A change asked for by a page of another origin. A browser lets such a page send a header like `x-gofurs` only once the server has allowed it, in answer to a CORS preflight request, and this server sends no CORS header |
 
 - **Loopback only.** A loopback address is one that only programs on the same
   computer can reach. The server listens on `host` and `port` of
@@ -495,18 +495,22 @@ runs over every file.
 
 ## The Browser's Storage
 
-The page keeps two values in the browser's local storage, each only once there
-is something to keep:
+The app has no account of anyone, so what it keeps for a person is in that
+person's own browser. The page keeps three values in the browser's local
+storage, each only once there is something to keep:
 
 - **What the person set in the app**, under the key
-  `gofurs-del-sol-staking:settings`: how often prices are updated, and their
-  list of history providers, with their keys to those that need one.
+  `gofurs-del-sol-staking:settings`: their order of the rpc endpoints, by
+  name; their list of history providers, with their keys to those that need
+  one; and how often prices are updated.
 - **The final part of the chain's past**, under the key
   `gofurs-del-sol-staking:past`, for faster loading: a copy of what the app
   worked out from it ([The Kept Past](architecture.md#the-kept-past)).
+- **A copy of the coin's logo**, under the key `gofurs-del-sol-staking:logo`,
+  so that the logo shows also when the request for it fails.
 
 A browser keeps a store for each address, whatever program answers there. So
-the two are read by whoever can use the browser's profile, and by a page that
+the three are read by whoever can use the browser's profile, and by a page that
 another program serves at the app's address, `http://127.0.0.1:4747` as
 shipped, while the app is not running. No other website reads them, and the
 page's Content Security Policy lets no script run there but the app's own.
@@ -562,13 +566,26 @@ The final part of the past:
 - **The stop is never stored.** Each page holds in its memory that it stopped,
   so the stop ends when its tab is reloaded or closed.
 
-Of both:
+The copy of the coin's logo:
+
+- **What it holds.** The picture alone, as text: about 30,000 characters as
+  shipped. Nothing of it is the person's.
+- **What it can do.** Nothing but be shown. The page takes a stored text only
+  when it is the data of a PNG, and shows it as an element's background. So
+  neither the stored text nor the picture can run as code.
+- **When it changes.** At each visit the page asks the server for its picture,
+  and stores that one when it is another. When the server has none, or does not
+  answer, the copy stays.
+- **How it is deleted.** In the browser's own settings, with the rest of the
+  site's data. The next visit stores it again.
+
+Of all three:
 
 - **One module.** `lib/ui/browser-store.ts` is the only page code that reaches
   the browser's storage. It takes the storage from the page's entry point, and
-  answers every way a read or a write can fail. What is kept is decided in two
-  places alone, `app/staking/ui/local-settings.ts` and
-  `app/staking/ui/kept-past.ts`.
+  answers every way a read or a write can fail. What is kept is decided in three
+  places alone: `app/staking/ui/local-settings.ts`,
+  `app/staking/ui/kept-past.ts` and `app/staking/ui/coin-logo.ts`.
 - **Safari's notice.** Safari deletes what a site has stored once seven days of
   use have passed without a click, a tap or a key press on the site, and tells
   neither the person nor the page. So in Safari alone, at each visit, the page
@@ -584,7 +601,8 @@ Of both:
 `tests/ui-browser-store.test.ts` covers each way the storage can fail, and
 what the page hears of another tab. `tests/page-local-settings.test.ts` and
 `tests/own-settings.test.ts` cover what the person set, and that no line of the
-page's log has a key or an address of it. `tests/page-kept-past.test.ts`,
+page's log has a key or an address of it. `tests/page-coin-logo.test.ts` covers
+the copy of the logo. `tests/page-kept-past.test.ts`,
 `tests/page-kept-keeper.test.ts` and `tests/page-kept-hand.test.ts` cover what
 is kept, when, and what is handed to the app, and
 `tests/page-kept-facts.test.ts` that a deletion stops the writing, and for how
@@ -707,16 +725,16 @@ as text.
 
 ## Runtime Hardening
 
-| Control                      | What the app does                                                                                                                                                                                                                                                                                                                                                                                                                                              | Where                                                                                    |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Graceful shutdown            | The first Ctrl+C, a SIGTERM, or a closed window starts an orderly shutdown. The app answers the page's waits for news. It ends its waits on the rpc endpoints, on the providers of the past, and on the services for prices and updates. It stops listening, waits until the requests in flight are answered, and logs each step. A second Ctrl+C quits at once. A transaction on its way when the app stops is still settled by the chain                     | `lib/shutdown.ts`                                                                        |
-| Request deadlines            | A request that reads the chain waits `readDeadlineSeconds` at most. The read of a wallet's past stakes, and a calendar file, which needs that past, wait `historyDeadlineSeconds`: 30 and 600 seconds as shipped, in `config/defaults/page.json`. Past its deadline a request is answered 503 with a sentence the page shows. A transaction still being prepared then is not registered, so none is left waiting for a signature that nobody asked for         | `lib/http/deadline.ts`                                                                   |
-| Body size limits             | 16 KiB for a request's body, 56 KiB for one that brings along what the person set, and 1,232 bytes for a signed transaction. The one body that hands back what the browser kept of the past may take 56 KiB more than the page may keep: 2,000,000 characters as shipped, `browser.characters` in `history.json`                                                                                                                                               | `lib/http/body.ts`, `lib/chain/signed.ts`                                                |
-| One copy at a time           | A start looks for a copy that runs, by its record and by the port. When there is one, the start says so in the log and ends, and leaves that copy as it is. So two copies never write into one log, or ask the same endpoints twice over. The port is taken before the chain is asked for anything. Until the app is ready it serves its page, and answers a request of the API 503, `The app is still starting. The page goes on by itself once it is ready.` | `lib/launcher/one-copy.ts`, `lib/http/node-adapter.ts`, `app/staking/server/starting.ts` |
-| Uncaught errors              | An error that nothing caught is written to the log and to the error log with its stack, and then ends the app with exit code 1. One in the page goes to the browser's console, and the page tells the person                                                                                                                                                                                                                                                   | `lib/log/crash-watch.ts`, `lib/ui/uncaught.ts`                                           |
-| Endpoint names, never URLs   | An rpc endpoint's URL can carry an api key. The log, every error, the page and the route `/api/rpc-endpoints` name an endpoint by its `name`. `redact` replaces the URL, and a key in it, by the name in every failure the Rpc Decider logs, and in what an endpoint's own answer says is wrong. The decider's maps are keyed by a SHA-256 hash of the URL                                                                                                     | `lib/rpc/endpoint-transport.ts`, `lib/rpc/endpoint.ts`                                   |
-| What an error tells the page | An error written for a person reaches the page as its own sentence. Any other is logged with its stack, and answered 500, `Something went wrong in the app. Its error log says what: the User Manual, under Troubleshooting, says where that is.` So no stack trace reaches the page                                                                                                                                                                           | `lib/http/respond.ts`                                                                    |
-| One retry                    | The Rpc Decider is the only code that asks a failed rpc call again. It paces requests under each endpoint's limits, and holds every request for a pause when all endpoints fail                                                                                                                                                                                                                                                                                | `lib/rpc/rpc-decider.ts`                                                                 |
+| Control                      | What the app does                                                                                                                                                                                                                                                                                                                                                                                                                                        | Where                                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Graceful shutdown            | The first Ctrl+C, a SIGTERM, or a closed window starts an orderly shutdown. The app answers the page's waits for news. It ends its waits on the rpc endpoints, on the providers of the past, and on the services for prices and updates. It stops listening, waits until the requests in flight are answered, and logs each step. A second Ctrl+C quits at once. A transaction on its way when the app stops is still settled by the chain               | `lib/shutdown.ts`                                                                        |
+| Request deadlines            | A request that reads the chain waits `readDeadlineSeconds` at most. The read of a wallet's past stakes, and a calendar file, which needs that past, wait `historyDeadlineSeconds`: 30 and 600 seconds as shipped, in `config/defaults/page.json`. Past its deadline a request is answered 503 with a sentence the page shows. A transaction still being prepared then is not registered, so none is left waiting for a signature that nobody asked for   | `lib/http/deadline.ts`                                                                   |
+| Body size limits             | 16 KiB for a request's body, 56 KiB for one that brings along what the person set, and 1,232 bytes for a signed transaction. The one body that hands back what the browser kept of the past may take 56 KiB more than the page may keep: 2,000,000 characters as shipped, `browser.characters` in `history.json`                                                                                                                                         | `lib/http/body.ts`, `lib/chain/signed.ts`                                                |
+| One copy at a time           | A start looks for a copy that runs, by its record and by the port. When there is one, the start says so in the log and ends, and leaves that copy as it is. So two copies never write into one log, or ask the same endpoints twice over. The port is taken before the chain is asked for anything. Until the app is ready it serves its page, and answers a request of the API 503, `The app is still starting. It goes on by itself once it is ready.` | `lib/launcher/one-copy.ts`, `lib/http/node-adapter.ts`, `app/staking/server/starting.ts` |
+| Uncaught errors              | An error that nothing caught is written to the log and to the error log with its stack, and then ends the app with exit code 1. One in the page goes to the browser's console, and the page tells the person                                                                                                                                                                                                                                             | `lib/log/crash-watch.ts`, `lib/ui/uncaught.ts`                                           |
+| Endpoint names, never URLs   | An rpc endpoint's URL can carry an api key. The log, every error, the page and the route `/api/rpc-endpoints` name an endpoint by its `name`. `redact` replaces the URL, and a key in it, by the name in every failure the Rpc Decider logs, and in what an endpoint's own answer says is wrong. The decider's maps are keyed by a SHA-256 hash of the URL                                                                                               | `lib/rpc/endpoint-transport.ts`, `lib/rpc/endpoint.ts`                                   |
+| What an error tells the page | An error written for a person reaches the page as its own sentence. Any other is logged with its stack, and answered 500, `Something went wrong in the app. Its error log says what: the User Manual, under Troubleshooting, says where that is.` So no stack trace reaches the page                                                                                                                                                                     | `lib/http/respond.ts`                                                                    |
+| One retry                    | The Rpc Decider is the only code that asks a failed rpc call again. It paces requests under each endpoint's limits, and holds every request for a pause when all endpoints fail                                                                                                                                                                                                                                                                          | `lib/rpc/rpc-decider.ts`                                                                 |
 
 **Kept by:** `tests/shutdown.test.ts`, `tests/server-routes-deadlines.test.ts`,
 `tests/http-body.test.ts`, `tests/http-node-adapter.test.ts`,

@@ -225,8 +225,8 @@ first day out.
 
 Quote a message, a column header or a file name as the code writes it.
 Put it in a code span, with the same capitals, spaces and punctuation.
-An example is `That request did not come from this page.`, the server's
-answer to a change that did not come from its own page. Where the
+An example is `That request did not come from the app itself.`, the
+server's answer to a change that another website asked for. Where the
 message holds a value, quote the fixed part and mark the rest:
 `[keys] … files; no Solana keypair or seed phrase in any`, the last line
 of `npm run audit:keys` when it finds none.

@@ -16,7 +16,7 @@
  */
 import type { TxState, TxView } from "../../../lib/chain/tx-tracker.ts";
 import type { PlannedAmount } from "../../../lib/staking/plan.ts";
-import { byId, setVisible } from "../../../lib/ui/dom.ts";
+import { byId, liveLine, onPress, setVisible } from "../../../lib/ui/dom.ts";
 import type { ClientInfo } from "./client-info.ts";
 import { MISSING, bothTimes, daysText, solText } from "./format.ts";
 import { showTransaction } from "./links.ts";
@@ -54,6 +54,11 @@ export interface TxPanel {
   readonly draw: (view: TxView | null, local: TxLocal) => void;
   /** Says, or stops saying, that a transaction is being prepared. */
   readonly preparing: (on: boolean) => void;
+  /**
+   * Says why none was prepared, until the next one is asked for or the
+   * card has another transaction to show.
+   */
+  readonly refused: (why: string) => void;
   /** Moves the focus to the card, as a transaction is prepared. */
   readonly focus: () => void;
 }
@@ -61,12 +66,12 @@ export interface TxPanel {
 /** What the card says when the app stops answering its wait. */
 const SILENT =
   "The app's server is not answering, so this may be out of date. The " +
-  "page keeps asking. A transaction that was sent is settled by the " +
+  "app keeps asking it. A transaction that was sent is settled by the " +
   "network either way.";
 
 /** What the card says of a transaction another page prepared. */
 const NOT_OWN =
-  "This transaction was prepared in another tab, or before this page " +
+  "This transaction was prepared in another tab, or before this tab " +
   "was reloaded. Sign it here with the button below, or cancel it.";
 
 /**
@@ -173,24 +178,30 @@ export function createTxPanel(
   const title = at("title");
   const empty = at("empty");
   const preparingLine = at("preparing");
+  const refusedLine = at("refused");
   const full = at("full");
   /*- Whether a transaction is drawn, and whether one is being
       prepared: together they say which of the card's lines stands. */
   let drawn = false;
   let preparing = false;
+  /*- Why the last one that was asked for was not prepared. */
+  let refusal: string | null = null;
 
   const drawLines = (): void => {
     setVisible(preparingLine, preparing);
-    setVisible(empty, !drawn && !preparing);
+    setVisible(refusedLine, refusal !== null);
+    refusedLine.textContent = refusal ?? "";
+    setVisible(empty, !drawn && !preparing && refusal === null);
   };
   const steps = [...at("steps").querySelectorAll("li")];
-  const status = at("status");
   const problem = at("problem");
+  const sayStatus = liveLine(at("status"));
+  const sayProblem = liveLine(problem);
   const signature = byId("gofurs-tx-signature", HTMLAnchorElement);
   const sign = byId("gofurs-tx-sign", HTMLButtonElement);
   const cancel = byId("gofurs-tx-cancel", HTMLButtonElement);
 
-  sign.addEventListener("click", actions.sign);
+  const signPress = onPress(sign, actions.sign);
   cancel.addEventListener("click", actions.cancel);
 
   const drawSteps = (view: TxView): void => {
@@ -208,9 +219,15 @@ export function createTxPanel(
 
   const drawButtons = (view: TxView, local: TxLocal): void => {
     const waiting = view.state === "awaiting-signature";
+    const canCancel = waiting && !local.kept;
+    const had = document.activeElement;
     setVisible(sign, waiting);
-    setVisible(cancel, waiting && !local.kept);
-    sign.disabled = local.prompting;
+    setVisible(cancel, canCancel);
+    /*- A button that goes away would drop the focus. */
+    if ((had === sign && !waiting) || (had === cancel && !canCancel)) {
+      title.focus({ preventScroll: true });
+    }
+    signPress.setOff(local.prompting);
     sign.textContent = local.kept
       ? "Hand the signed transaction to the app again"
       : local.prompting
@@ -221,6 +238,7 @@ export function createTxPanel(
   return {
     draw: (view, local) => {
       drawn = view !== null;
+      refusal = null;
       drawLines();
       setVisible(full, view !== null);
       if (view === null) {
@@ -229,12 +247,13 @@ export function createTxPanel(
       marks.put(at("what"), ...whatItDoes(view));
       drawSteps(view);
       const waiting = view.state === "awaiting-signature";
-      status.textContent =
+      sayStatus(
         waiting && !local.own && !local.prompting && !local.kept
           ? NOT_OWN
-          : view.status;
+          : view.status,
+      );
       const trouble = local.silent ? SILENT : view.problem;
-      problem.textContent = trouble ?? "";
+      sayProblem(trouble ?? "");
       setVisible(problem, trouble !== null);
       if (view.signature === null) {
         signature.removeAttribute("href");
@@ -251,6 +270,13 @@ export function createTxPanel(
     },
     preparing: (on) => {
       preparing = on;
+      if (on) {
+        refusal = null;
+      }
+      drawLines();
+    },
+    refused: (why) => {
+      refusal = `No transaction was prepared. ${why}`;
       drawLines();
     },
     focus: () => {

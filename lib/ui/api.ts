@@ -11,7 +11,11 @@
  * Every way a call can fail ends as an {@link ApiError} whose message
  * is a sentence for the person at the page: the server's own sentence
  * when it sent one, and a plain one when the app could not be reached
- * or its answer could not be read. The error's cause then says why.
+ * or its answer could not be read. The error's cause then says why. Two
+ * cases have a sentence of their own. A tab and a server of different
+ * versions are told by the server not knowing an address. And the web
+ * server that a host puts in front of the app answers in its own words
+ * when the app itself does not.
  *
  * Each call is one `verbose` line of the page's log: its method and its
  * path, how it ended, and how long it took. A path is logged without its
@@ -20,6 +24,8 @@
  * @module
  */
 import { reasonOf } from "../error-message.ts";
+import { UNKNOWN_ADDRESS } from "../http/unknown-address.ts";
+import { isRecord } from "../is-record.ts";
 import { pageLog } from "./page-log.ts";
 
 /** The header the server requires on every POST. */
@@ -33,6 +39,18 @@ export const NOT_ANSWERING =
   "The app's server is not answering. If you run it on this computer, " +
   "check that the window it runs in is still open, and start the app " +
   "again if it is not. Then try again.";
+
+/** What the client says when its server does not know what it asks for. */
+export const OTHER_VERSION =
+  "This tab and the app's server are of different versions. If you run " +
+  "the app on this computer, stop it and start it again. Then reload " +
+  "this tab.";
+
+/**
+ * The statuses by which a web server in front of the app says that the
+ * app itself did not answer.
+ */
+const IN_FRONT: ReadonlySet<number> = new Set([502, 503, 504]);
 
 /** A failed call, with a message for the person at the page. */
 export class ApiError extends Error {
@@ -83,6 +101,55 @@ export function logFailed(line: string, error: unknown): void {
 }
 
 /**
+ * Reads an answer's body.
+ *
+ * @param response - The server's response.
+ * @param read - Reads the body.
+ * @returns The body.
+ * @throws {ApiError} When it cannot be read. The app's own refusals can
+ *   always be read. So one of a web server in front of it, which cannot,
+ *   says that the app did not answer.
+ */
+async function bodyOf<T>(
+  response: Response,
+  read: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    if (isAbort(error)) {
+      throw error;
+    }
+    if (IN_FRONT.has(response.status)) {
+      throw new ApiError(NOT_ANSWERING, 0, { cause: error });
+    }
+    throw new ApiError(
+      `The app's server sent an answer that could not be read (status ` +
+        `${response.status}). Reload this tab and try again.`,
+      response.status,
+      { cause: error },
+    );
+  }
+}
+
+/**
+ * Words the server's refusal.
+ *
+ * @param status - The answer's status.
+ * @param body - The answer's body.
+ * @returns The message for the person at the page.
+ */
+function refusalText(status: number, body: unknown): string {
+  const message = isRecord(body) ? body.error : undefined;
+  if (message === UNKNOWN_ADDRESS) {
+    return OTHER_VERSION;
+  }
+  return typeof message === "string"
+    ? message
+    : `The app answered with status ${status}.`;
+}
+
+/**
  * Reads a response: its JSON on success, or its error message.
  *
  * The page and the server ship together. So a successful body has the
@@ -94,30 +161,27 @@ export function logFailed(line: string, error: unknown): void {
  * @throws {ApiError} When the status is not 2xx, or the body is not JSON.
  */
 export async function readJson<T>(response: Response): Promise<T> {
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch (error) {
-    if (isAbort(error)) {
-      throw error;
-    }
-    throw new ApiError(
-      `The app sent an answer the page could not read (status ` +
-        `${response.status}). Reload the page and try again.`,
-      response.status,
-      { cause: error },
-    );
-  }
+  const body = await bodyOf<unknown>(response, () => response.json());
   if (!response.ok) {
-    const message = (body as { error?: unknown } | null)?.error;
-    throw new ApiError(
-      typeof message === "string"
-        ? message
-        : `The app answered with status ${response.status}.`,
-      response.status,
-    );
+    throw new ApiError(refusalText(response.status, body), response.status);
   }
   return body as T;
+}
+
+/**
+ * Reads a response that is a file.
+ *
+ * @param response - The server's response.
+ * @returns The file's bytes.
+ * @throws {ApiError} When the status is not 2xx, or the bytes did not all
+ *   come.
+ */
+async function readBytes(response: Response): Promise<Uint8Array> {
+  if (!response.ok) {
+    /*- It throws: a refusal is JSON, whatever was asked for. */
+    return readJson<never>(response);
+  }
+  return new Uint8Array(await bodyOf(response, () => response.arrayBuffer()));
 }
 
 /**
@@ -157,12 +221,17 @@ function endedText(error: unknown): string {
 /**
  * Makes one call: sends it, reads its answer, and logs how it ended.
  *
- * @param path - The API path.
+ * @param path - The path.
  * @param init - The request.
- * @returns The parsed body.
+ * @param read - Reads the answer.
+ * @returns What was read.
  * @throws {ApiError} When the call fails in any way but an abort.
  */
-async function call<T>(path: string, init: RequestInit): Promise<T> {
+async function call<T>(
+  path: string,
+  init: RequestInit,
+  read: (response: Response) => Promise<T>,
+): Promise<T> {
   const from = performance.now();
   const [bare = path] = path.split("?", 1);
   const log = (ended: string): void => {
@@ -173,7 +242,7 @@ async function call<T>(path: string, init: RequestInit): Promise<T> {
   };
   try {
     const response = await send(path, init);
-    const body = await readJson<T>(response);
+    const body = await read(response);
     log(String(response.status));
     return body;
   } catch (error) {
@@ -194,7 +263,18 @@ export async function getJson<T>(
   path: string,
   signal?: AbortSignal,
 ): Promise<T> {
-  return call<T>(path, signal === undefined ? {} : { signal });
+  return call(path, signal === undefined ? {} : { signal }, readJson<T>);
+}
+
+/**
+ * Reads one of the app's files from the server, such as an image.
+ *
+ * @param path - The file's path.
+ * @returns The file's bytes.
+ * @throws {ApiError} When the call fails.
+ */
+export async function getBytes(path: string): Promise<Uint8Array> {
+  return call(path, {}, readBytes);
 }
 
 /**
@@ -211,10 +291,14 @@ export async function postJson<T>(
   body: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
-  return call<T>(path, {
-    method: "POST",
-    headers: { ...ACTION_HEADERS, "content-type": "application/json" },
-    body: JSON.stringify(body),
-    ...(signal === undefined ? {} : { signal }),
-  });
+  return call(
+    path,
+    {
+      method: "POST",
+      headers: { ...ACTION_HEADERS, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      ...(signal === undefined ? {} : { signal }),
+    },
+    readJson<T>,
+  );
 }

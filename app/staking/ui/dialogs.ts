@@ -68,9 +68,17 @@ export function setUpDialogs(): void {
     return;
   }
   for (const dialog of document.querySelectorAll("dialog")) {
+    /*- Whether the latest press began on the backdrop. One that began in
+        the dialog and ends outside, as when a text is selected, closes
+        nothing. */
+    let isFromBackdrop = false;
+    dialog.addEventListener("pointerdown", (event) => {
+      isFromBackdrop = onBackdrop(dialog, event);
+    });
     dialog.addEventListener("click", (event) => {
       if (
         dialog.getAttribute("closedby") === "any" &&
+        isFromBackdrop &&
         onBackdrop(dialog, event)
       ) {
         dialog.close();

@@ -228,6 +228,14 @@ function tell(
   }
 }
 
+/** How the checks of an install ended. */
+interface Checked {
+  /** Whether every check held. */
+  readonly held: boolean;
+  /** Whether its container was made. */
+  readonly made: boolean;
+}
+
 /**
  * Takes one install through its checks, in a container of its own, and
  * ends the serving of the package. The container stays.
@@ -236,14 +244,14 @@ function tell(
  * @param published - Whether what npm and GitHub hand out is installed.
  * @param subject - What is tested.
  * @param tools - What the test reaches.
- * @returns Whether every check held.
+ * @returns How they ended.
  */
 async function checkInstall(
   install: Install,
   published: boolean,
   { commands, expected }: Subject,
   tools: InstallTools,
-): Promise<boolean> {
+): Promise<Checked> {
   const { log, now, pause, stopAsked } = tools;
   const from = `[test-install] ${titleOf(install)}:`;
   const system = SYSTEMS[install.system];
@@ -262,6 +270,7 @@ async function checkInstall(
     log.info(`${from}   ${what}`);
   };
   const served: Array<ServedPackage> = [];
+  let made = false;
   try {
     begin(`creating a new container, ${container}`);
     /*- There is one of this name after a run with --keep, and after one
@@ -271,6 +280,7 @@ async function checkInstall(
     }
     goOn();
     await prepared("creating it", tools.launch(container, system));
+    made = true;
     const computer = computerIn(container, tools, begin, goOn);
     const trial: Trial = {
       computer,
@@ -296,10 +306,10 @@ async function checkInstall(
     }
     const seconds = Math.round((now() - began) / 1000);
     log.info(`${from} every check held, in ${seconds} s`);
-    return true;
+    return { held: true, made };
   } catch (error) {
     tell(install, error, tools);
-    return false;
+    return { held: false, made };
   } finally {
     for (const { close } of served) {
       await close();
@@ -324,7 +334,13 @@ async function testInstall(
   subject: Subject,
   tools: InstallTools,
 ): Promise<boolean> {
-  const held = await checkInstall(install, published, subject, tools);
+  const { held, made } = await checkInstall(install, published, subject, tools);
+  if (!made) {
+    /*- A launch that failed can leave a container all the same. Mostly
+        there is none, and a deletion that fails then is no news. */
+    await tools.remove(containerFor(install));
+    return false;
+  }
   return (await leave(install, keep, tools)) && held;
 }
 

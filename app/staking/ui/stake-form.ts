@@ -129,7 +129,7 @@ const PREVIEW_IDLE =
 
 /** What the preview says when the server could not be asked. */
 const PREVIEW_FAILED =
-  "The preview could not be worked out just now. The page tries again by " +
+  "The preview could not be worked out just now. The app tries again by " +
   "itself. Staking is not affected.";
 
 /**
@@ -194,8 +194,8 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
   let preview: { readonly asked: string; readonly view: PreviewView } | null =
     null;
   let waiting: number | null = null;
-  /*- Whether the last question about the preview failed. */
-  let failed = false;
+  /*- What the last question about the preview was, when it failed. */
+  let failed: string | null = null;
 
   const balance = (): bigint | null =>
     wallet === null ? null : BigInt(wallet.tokens.amount);
@@ -275,13 +275,13 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
         signal,
       ),
     draw: (view, body) => {
-      failed = false;
+      failed = null;
       preview = { asked: JSON.stringify(body), view };
       previewStatus.textContent = "";
       drawPreview(view);
     },
-    fail: (error) => {
-      failed = true;
+    fail: (error, body) => {
+      failed = JSON.stringify(body);
       preview = null;
       setVisible(previewFacts, false);
       previewStatus.textContent =
@@ -309,13 +309,18 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
     }
     /*- An answer still on its way is to what the form held before. */
     previewer.cancel();
-    failed = false;
+    const before = failed;
+    failed = null;
     const body = bodyOf();
     if (body === null) {
       preview = null;
       setVisible(previewFacts, false);
       previewStatus.textContent = PREVIEW_IDLE;
       return;
+    }
+    /*- What was wrong was said of what the form held then. */
+    if (before !== null && before !== JSON.stringify(body)) {
+      previewStatus.textContent = "";
     }
     /*- Seen only when the answer takes long (`styles.css`). */
     previewFacts.classList.add("gofurs-dimmed");
@@ -332,11 +337,13 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
     /*- What stands in for a wallet that has no figures. */
     const words = wallet === null ? UNREAD_WORDS[unread] : null;
     const isWaiting = wallet === null && unread !== "none";
-    submit.disabled = held !== null || closed || full;
-    /*- Connecting a wallet from this button gives the focus back to it.
-        So the button is not `disabled` while that wallet is read, which
-        would drop the focus: it says that it is off, and does nothing. */
-    submit.setAttribute("aria-disabled", String(isWaiting));
+    submit.disabled = closed || full;
+    /*- Connecting a wallet from this button gives the focus back to it,
+        and so does the question that a stake is confirmed in. So the
+        button is not `disabled` while that wallet is read, or while a
+        transaction is prepared, which would drop the focus: it says that
+        it is off, and does nothing. */
+    submit.setAttribute("aria-disabled", String(isWaiting || held !== null));
     submit.textContent = words?.button ?? "Stake";
     at("stake-hint").textContent =
       held ??
@@ -344,7 +351,8 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
         ? "The pool takes no new stakes now: its authority has switched " +
           "deposits off."
         : full
-          ? "This wallet has used every stake number the app looks up."
+          ? "This wallet has used every stake number the app looks up. " +
+            "Unstake one first."
           : (words?.stake ?? ""));
   };
 
@@ -444,6 +452,9 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
       }
       return;
     }
+    if (deps.held() !== null) {
+      return;
+    }
     amount.touched = true;
     days.touched = true;
     check(null);
@@ -482,7 +493,7 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
       drawHints();
       drawButton();
       check(null);
-      if (walletChanged || failed) {
+      if (walletChanged || failed !== null) {
         askPreview();
       }
     },

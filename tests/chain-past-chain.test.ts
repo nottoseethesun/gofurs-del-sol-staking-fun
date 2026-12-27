@@ -148,7 +148,7 @@ describe("a list", () => {
       assert.ok(error instanceof RpcUnavailableError);
       assert.equal(
         error.message,
-        "The chain's past cannot be read right now. " +
+        "The network's past cannot be read right now. " +
           "a: fetch failed: connect ECONNREFUSED a. " +
           "b: it serves another network. Look at the list under Settings, " +
           "History Providers. If you run the app yourself, check this " +

@@ -3,10 +3,11 @@
  * keeps data in the browser (`eslint.config.ts` forbids it).
  *
  * A browser gives a site a small store that outlives the page: its
- * local storage, text kept under a key. The page keeps two values in it,
- * each as JSON under a key of its own: what the person set in the app
- * (`app/staking/ui/local-settings.ts`), and the final part of the chain's
- * past (`app/staking/ui/kept-past.ts`).
+ * local storage, text kept under a key. The page keeps three values in
+ * it, each as JSON under a key of its own: what the person set in the app
+ * (`app/staking/ui/local-settings.ts`), the final part of the chain's
+ * past (`app/staking/ui/kept-past.ts`), and the coin's logo
+ * (`app/staking/ui/coin-logo.ts`).
  *
  * - **The storage is handed in.** The page's entry point asks the
  *   browser for it ({@link localStorageOrNull}) and passes it on, so
@@ -24,7 +25,9 @@
  * - **Another tab's deletion is heard.** A browser tells each page of
  *   a site what the site's other pages change in the storage
  *   ({@link storageNews}). So a value that one tab removes is known
- *   to be gone in every tab.
+ *   to be gone in every tab. The news can come late, and the page may
+ *   have written meanwhile. So it is also told whether what is stored now
+ *   is such a write of its own ({@link BrowserStore.onCleared}).
  *
  * @module
  */
@@ -44,6 +47,8 @@ export type StoreOutcome = "kept" | "full" | "refused";
 export interface StorageChange {
   /** The key that changed; `null` when the whole storage was emptied. */
   readonly key: string | null;
+  /** The text under the key until then; `null` when there was none. */
+  readonly oldValue: string | null;
   /** The text now under the key; `null` when there is none. */
   readonly newValue: string | null;
   /** The storage that changed. */
@@ -71,8 +76,13 @@ export interface BrowserStore {
    * Hears when another page of the site removes the kept value, or
    * empties the storage. Nothing is heard where the store was given
    * no news of the storage.
+   *
+   * `isCrossed` tells whether what is stored now is this page's own last
+   * write, which came after that removal, as the news of it was still on
+   * its way. A value that another page stored since is not, also when it
+   * is the very same.
    */
-  readonly onCleared: (heard: () => void) => void;
+  readonly onCleared: (heard: (isCrossed: boolean) => void) => void;
 }
 
 /** The names browsers give the error of a storage with no room left. */
@@ -142,6 +152,19 @@ export function browserStore(
   key: string,
   news: StorageNews | null = null,
 ): BrowserStore {
+  /*- The text this page wrote last, until another page's change took its
+      place; `null` for none. */
+  let mine: string | null = null;
+
+  const isMine = (): boolean => {
+    try {
+      return mine !== null && storage?.getItem(key) === mine;
+    } catch (error) {
+      logTrouble("what is stored cannot be read", error);
+      return false;
+    }
+  };
+
   const change = (work: (held: StorageLike) => void): StoreOutcome => {
     if (storage === null) {
       return "refused";
@@ -174,7 +197,9 @@ export function browserStore(
     },
     write: (value) =>
       change((held) => {
-        held.setItem(key, JSON.stringify(value));
+        const text = JSON.stringify(value);
+        held.setItem(key, text);
+        mine = text;
       }),
     clear: () =>
       change((held) => {
@@ -185,15 +210,25 @@ export function browserStore(
         return;
       }
       news((changed) => {
-        /*- Emptying the whole storage names no key. */
-        const mine = changed.key === key || changed.key === null;
-        if (
-          changed.storageArea === storage &&
-          mine &&
-          changed.newValue === null
-        ) {
-          heard();
+        /*- Emptying the whole storage names no key, and no old value. */
+        const isEmptied = changed.key === null;
+        if (changed.storageArea !== storage) {
+          return;
         }
+        if (!isEmptied && changed.key !== key) {
+          return;
+        }
+        /*- The news comes in the order of the changes, and each says what
+            it took the place of. */
+        if (!isEmptied && changed.oldValue === mine) {
+          mine = null;
+        }
+        if (changed.newValue !== null) {
+          return;
+        }
+        const isCrossed = isMine();
+        mine = null;
+        heard(isCrossed);
       });
     },
   };

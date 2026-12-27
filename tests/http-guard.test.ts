@@ -26,7 +26,7 @@ const NOT_THIS_MACHINE = "This server answers only on this machine.";
 const NOT_THAT_METHOD = "This server does not answer that method.";
 
 /** What the guard says to a change that is not the page's own. */
-const NOT_THIS_PAGE = "That request did not come from this page.";
+const NOT_THE_APP = "That request did not come from the app itself.";
 
 /** The headers of a change from the app's own page. */
 const FROM_PAGE = { host: HOST, origin: ORIGIN, "x-gofurs": "1" } as const;
@@ -163,17 +163,17 @@ describe("a change", () => {
     for (const origin of origins) {
       const refused = refusal("POST", { ...FROM_PAGE, origin });
       assert.equal(refused?.status, 403, origin);
-      assert.equal(refused?.message, NOT_THIS_PAGE, origin);
+      assert.equal(refused?.message, NOT_THE_APP, origin);
     }
     const unnamed = refusal("POST", { host: HOST, "x-gofurs": "1" });
     assert.equal(unnamed?.status, 403);
-    assert.equal(unnamed?.message, NOT_THIS_PAGE);
+    assert.equal(unnamed?.message, NOT_THE_APP);
   });
 
   test("one without the action header set to 1 is refused with 403", () => {
     const missing = refusal("POST", { host: HOST, origin: ORIGIN });
     assert.equal(missing?.status, 403);
-    assert.equal(missing?.message, NOT_THIS_PAGE);
+    assert.equal(missing?.message, NOT_THE_APP);
     for (const value of ["0", "11", "true", "yes", ""]) {
       const refused = refusal("POST", { ...FROM_PAGE, "x-gofurs": value });
       assert.equal(refused?.status, 403, `x-gofurs: ${value}`);

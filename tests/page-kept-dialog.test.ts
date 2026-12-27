@@ -104,7 +104,7 @@ describe("keptWords", () => {
   test("says why nothing is stored where the browser keeps nothing for the page", () => {
     assert.deepEqual(keptWords(factsOf({ available: false }), when), {
       about:
-        "Nothing is stored: this browser does not let the page store data, or the app is set to store none. The history is read from the network at each visit.",
+        "Nothing is stored: this browser does not let the app store data, or the app is set to store none. The history is read from the network at each visit.",
       pool: "Not stored yet.",
       wallets: "0 stored, of at most 3.",
       space: "0 characters, of at most 50,000.",
@@ -114,7 +114,7 @@ describe("keptWords", () => {
 
   test("says that the stored history was deleted, and that nothing more is stored, once it was", () => {
     const deleted =
-      "The stored history was deleted, in this tab or elsewhere in this browser. This page stores nothing more until it is reloaded or opened again.";
+      "The stored history was deleted, in this tab or elsewhere in this browser. The app stores nothing more in this tab until the tab is reloaded or opened again.";
     assert.deepEqual(keptWords(factsOf({ deleted: true }), when), {
       about: deleted,
       pool: "Not stored yet.",
@@ -127,14 +127,14 @@ describe("keptWords", () => {
   test("says that the browser had no room, after a write it had no room for", () => {
     assert.equal(
       keptWords(factsOf({ outcome: "full" }), when).trouble,
-      "The browser had no room left the last time the page stored the history, so less of it is stored.",
+      "The browser had no room left the last time the app stored the history, so less of it is stored.",
     );
   });
 
   test("says that the browser refused, after a write it refused", () => {
     assert.equal(
       keptWords(factsOf({ outcome: "refused" }), when).trouble,
-      "The browser refused the last time the page tried to store the history.",
+      "The browser refused the last time the app tried to store the history.",
     );
   });
 

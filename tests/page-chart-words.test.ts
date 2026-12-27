@@ -72,7 +72,7 @@ const THEME: ChartTheme = {
  */
 function words(): Words {
   const token = pageToken("GOFURS", 6, 1);
-  const marks = tokenMarks("$gofurs", "$gofurs");
+  const marks = tokenMarks("$gofurs");
   marks.setToken(token);
   return wordsFor(pageInfo(), marks, token);
 }

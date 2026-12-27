@@ -2,8 +2,8 @@
  * Tests of the page's one way to its browser's storage
  * (`lib/ui/browser-store.ts`).
  *
- * The page keeps one value in the browser's local storage, as JSON
- * under a key. A browser may withhold its storage, refuse a write, or
+ * The page keeps each of its values in the browser's local storage, as
+ * JSON under a key of its own. A browser may withhold its storage, refuse a write, or
  * have no room left. None of that is thrown: a read then gives
  * `null`, and a write says which of the three happened: `kept`,
  * `full` or `refused`. The page's log says what the browser threw.
@@ -42,6 +42,9 @@ const KEY = "test:kept";
 
 /** Another key, which the store has nothing to do with. */
 const OTHER_KEY = "test:other";
+
+/** What a browser tells of a value that another tab removed. */
+const REMOVED = { key: KEY, oldValue: '"kept"', newValue: null };
 
 /** A storage on no page, and the texts it holds. */
 interface MadeUpStorage {
@@ -347,7 +350,7 @@ describe("browserStore: onCleared", () => {
       heard += 1;
     });
     for (const change of changes) {
-      made.tell({ key: KEY, newValue: null, storageArea: storage, ...change });
+      made.tell({ ...REMOVED, storageArea: storage, ...change });
     }
     return heard;
   }
@@ -409,7 +412,7 @@ describe("browserStore: onCleared", () => {
       heard += 1;
     });
     assert.equal(made.listeners(), 0);
-    made.tell({ key: KEY, newValue: null, storageArea: null });
+    made.tell({ ...REMOVED, storageArea: null });
     assert.equal(heard, 0);
   });
 
@@ -423,6 +426,87 @@ describe("browserStore: onCleared", () => {
     });
     assert.equal(store.clear(), "kept");
     assert.equal(heard, 0);
+  });
+});
+
+describe("browserStore: whose write is stored as another tab's removal is heard", () => {
+  /** What this page writes in each test, and as its text is stored. */
+  const OWN = { own: 1 };
+  const OWN_TEXT = '{"own":1}';
+
+  /** A page's store that has written once, and what it hears. */
+  interface Page {
+    readonly items: Map<string, string>;
+    /** Tells the page of what another tab did, from the oldest on. */
+    readonly tell: (...changes: ReadonlyArray<Partial<StorageChange>>) => void;
+    /** Whether the page's write crossed, for each removal heard. */
+    readonly crossed: ReadonlyArray<boolean>;
+  }
+
+  /**
+   * Opens a page that writes its value.
+   *
+   * @returns The page.
+   */
+  function pageThatWrote(): Page {
+    const { storage, items } = storageOf({ [KEY]: '"before"' });
+    const made = newsOf();
+    const crossed: Array<boolean> = [];
+    const store = browserStore(storage, KEY, made.news);
+    store.onCleared((isCrossed) => {
+      crossed.push(isCrossed);
+    });
+    assert.equal(store.write(OWN), "kept");
+    return {
+      items,
+      tell: (...changes) => {
+        for (const change of changes) {
+          made.tell({ ...REMOVED, storageArea: storage, ...change });
+        }
+      },
+      crossed,
+    };
+  }
+
+  test("it is this page's, when the removal took away what stood there before that write", () => {
+    const { tell, crossed } = pageThatWrote();
+    tell({ oldValue: '"before"' });
+    assert.deepEqual(crossed, [true]);
+  });
+
+  test("it is this page's as well when the whole storage was emptied before that write", () => {
+    const { tell, crossed } = pageThatWrote();
+    tell({ key: null, oldValue: null });
+    assert.deepEqual(crossed, [true]);
+  });
+
+  test("it is another tab's, when the removal took away this page's write, though the text is the very same", () => {
+    const { tell, crossed } = pageThatWrote();
+    tell({ oldValue: OWN_TEXT });
+    assert.deepEqual(crossed, [false]);
+  });
+
+  test("it is another tab's, when that tab had put a value of its own in place of this page's write first", () => {
+    const { tell, crossed } = pageThatWrote();
+    tell(
+      { oldValue: OWN_TEXT, newValue: '"theirs"' },
+      { oldValue: '"theirs"' },
+      { oldValue: null, newValue: OWN_TEXT },
+    );
+    assert.deepEqual(crossed, [false]);
+  });
+
+  test("it is another tab's, when the text is another", () => {
+    const { items, tell, crossed } = pageThatWrote();
+    items.set(KEY, '"theirs"');
+    tell({ oldValue: '"before"' });
+    assert.deepEqual(crossed, [false]);
+  });
+
+  test("it is told of one removal alone: from then on nothing of this page's is there", () => {
+    const { tell, crossed } = pageThatWrote();
+    tell({ oldValue: '"before"' }, { oldValue: '"before"' });
+    assert.deepEqual(crossed, [true, false]);
   });
 });
 
@@ -448,7 +532,7 @@ describe("storageNews", () => {
       listened.map(([type]) => type),
       ["storage"],
     );
-    const change = { key: KEY, newValue: null, storageArea: null };
+    const change = { ...REMOVED, storageArea: null };
     listened[0]?.[1](change);
     assert.deepEqual(heard, [change]);
   });

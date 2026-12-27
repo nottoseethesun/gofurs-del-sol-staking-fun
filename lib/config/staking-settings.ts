@@ -95,7 +95,12 @@ export interface StatsSettings {
 /** The most stake slots one read can cover, beside the pool's accounts. */
 export const MAX_RECEIPT_SLOTS = 80;
 
-/** A map from an address to a value. */
+/**
+ * Builds the schema of a map from an address to a value.
+ *
+ * @param value - The schema of each value.
+ * @returns The map's schema.
+ */
 function byAddress(value: SchemaObject): SchemaObject {
   return {
     type: "object",

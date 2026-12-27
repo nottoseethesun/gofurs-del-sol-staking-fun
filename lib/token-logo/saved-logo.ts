@@ -10,7 +10,8 @@
  * the text. An address always begins with a slash, and the text never
  * does (`lib/config/logo-settings.ts` refuses one that would), so the
  * page can tell the two apart (`isLogoAddress` in
- * `app/staking/ui/marks.ts`).
+ * `app/staking/ui/coin-logo.ts`). A browser stores a copy of the logo,
+ * and goes on to show that where the app has none.
  *
  * @module
  */
@@ -44,28 +45,27 @@ export async function tokenMarkGetter(
   deps: TokenMarkDeps,
 ): Promise<() => string> {
   const text = (): string => deps.text;
+  const shown = `a browser that stores no copy of it shows ${deps.text}`;
   let bytes: Uint8Array | null;
   try {
     bytes = await deps.read();
   } catch (error) {
     deps.log.warn(
       `[staking] the saved coin logo cannot be read (${String(error)}): ` +
-        `amounts show ${deps.text}`,
+        shown,
     );
     return text;
   }
   if (bytes === null) {
     deps.log.warn(
-      `[staking] no coin logo is saved: amounts show ${deps.text}. ` +
-        "npm run build fetches it.",
+      `[staking] no coin logo is saved: ${shown}. npm run build fetches it.`,
     );
     return text;
   }
   const problem = logoProblem(bytes, deps.limits);
   if (problem !== null) {
     deps.log.warn(
-      `[staking] the saved coin logo is not used, as ${problem}: ` +
-        `amounts show ${deps.text}`,
+      `[staking] the saved coin logo is not used, as ${problem}: ${shown}`,
     );
     return text;
   }

@@ -22,15 +22,16 @@ export const UNEXPECTED =
 
 /**
  * The Content Security Policy for a page. It admits scripts, styles,
- * images and requests from the page's own origin only. It forbids
- * inline scripts and styles, forms that post anywhere, a `<base>`, and
- * framing.
+ * images and requests from the page's own origin only. An image may also
+ * be one that the page has in memory (`data:`), as the coin's logo is. It
+ * forbids inline scripts and styles, forms that post anywhere, a
+ * `<base>`, and framing.
  */
 export const PAGE_CSP = [
   "default-src 'none'",
   "script-src 'self'",
   "style-src 'self'",
-  "img-src 'self'",
+  "img-src 'self' data:",
   "connect-src 'self'",
   "form-action 'none'",
   "base-uri 'none'",

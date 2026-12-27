@@ -2,11 +2,11 @@
  * Amounts of tokens, as the page writes them.
  *
  * An amount of the staked token has the token's mark in front of it:
- * the coin's logo when the build saved one, and the token's symbol as
- * text, such as `$gofurs`, when it did not. The server says which
- * (`ClientInfo.tokenMark`): an address that begins with a slash is the
- * logo's, and anything else is the text. An amount of any other token
- * has its ticker after it, as in `1.5 SOL`.
+ * the coin's logo where the page has one (`coin-logo.ts`), and the
+ * token's symbol as text, such as `$gofurs`, where it has none. Each
+ * amount is written with both, and the style sheet shows the one that
+ * holds. So a logo that comes late reaches every amount at once. An
+ * amount of any other token has its ticker after it, as in `1.5 SOL`.
  *
  * Where only text can stand, as in a chart's tooltip, a table or a
  * label read aloud, the mark is the text.
@@ -14,7 +14,6 @@
  * @module
  */
 import { formatAmount } from "../../../lib/format-amount.ts";
-import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 
 /** A token, as far as writing an amount of it needs. */
@@ -65,16 +64,6 @@ export interface TokenMarks {
 }
 
 /**
- * Tells a logo's address from the text that stands in for a logo.
- *
- * @param mark - What the server gave as the token's mark.
- * @returns `true` when it is the address of an image.
- */
-export function isLogoAddress(mark: string): boolean {
-  return mark.startsWith("/");
-}
-
-/**
  * Writes an amount's number.
  *
  * @param amount - The amount.
@@ -91,16 +80,11 @@ function numberOf(amount: Amount): string {
 /**
  * Builds the writer of amounts.
  *
- * @param mark - The token's mark, as the server gave it: the saved
- *   logo's address, or the text.
- * @param text - The text that stands in for the logo.
+ * @param text - The text that stands in for the coin's logo.
  * @returns The writer.
  */
-export function tokenMarks(mark: string, text: string): TokenMarks {
+export function tokenMarks(text: string): TokenMarks {
   let staked: AmountToken | null = null;
-  /*- Set when the browser could not load the logo. Every amount
-      written afterward has the text in front. */
-  let logoFailed = !isLogoAddress(mark);
 
   const isStaked = (token: AmountToken): boolean =>
     staked !== null &&
@@ -121,34 +105,9 @@ export function tokenMarks(mark: string, text: string): TokenMarks {
   /** One amount of the staked token, with its mark in front. */
   const marked = (amount: Amount): Element => {
     const root = cloneTemplate("gofurs-amount-template", HTMLSpanElement);
-    const logo = part(root, "logo", HTMLImageElement);
-    const words = part(root, "mark", HTMLSpanElement);
+    part(root, "logo", HTMLSpanElement).setAttribute("aria-label", text);
+    part(root, "mark", HTMLSpanElement).textContent = text;
     part(root, "number", HTMLSpanElement).textContent = numberOf(amount);
-    const useText = (): void => {
-      logoFailed = true;
-      logo.remove();
-      words.textContent = text;
-      root.prepend(words);
-    };
-    if (logoFailed) {
-      useText();
-      return root;
-    }
-    words.remove();
-    logo.alt = text;
-    logo.addEventListener(
-      "error",
-      () => {
-        if (!logoFailed) {
-          pageLog.warn(
-            `[page] the coin's logo did not load, so amounts show ${text}`,
-          );
-        }
-        useText();
-      },
-      { once: true },
-    );
-    logo.src = mark;
     return root;
   };
 

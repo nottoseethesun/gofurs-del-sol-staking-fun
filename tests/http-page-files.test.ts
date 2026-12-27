@@ -105,7 +105,7 @@ describe("requirePageBuilt", () => {
             assert.equal(error.status, 500);
             assert.equal(
               error.message,
-              "the page is not built; run npm run build:page, then start again",
+              "the app is not built; run npm run build:page, then start again",
             );
             return true;
           },

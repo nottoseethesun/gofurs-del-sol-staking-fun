@@ -22,19 +22,11 @@ export const EXIT = {
   changed: 3,
 } as const;
 
-/** A path no test may change. */
-export interface KeptPath {
-  /** The path, from the repository's root. */
-  readonly path: string;
-  /** The entries within it that are left out of the comparison. */
-  readonly skip: ReadonlyArray<string>;
-}
-
 /**
- * The paths no test may change. `config/` is the shipped defaults, with
- * this machine's overrides.
+ * The paths no test may change, from the repository's root. `config/`
+ * is the shipped defaults, with this machine's overrides.
  */
-export const KEPT: ReadonlyArray<KeptPath> = [{ path: "config", skip: [] }];
+export const KEPT: ReadonlyArray<string> = ["config"];
 
 /** The npm script that runs the tests. */
 export const TESTS = "test:coverage";

@@ -26,8 +26,9 @@
         <h1 class="gofurs-brand-name">
           Gofurs del Sol <span class="gofurs-brand-app">Staking Fun</span>
         </h1>
-        <span class="gofurs-visually-hidden">(to the top of this page)</span>
+        <span class="gofurs-visually-hidden">(to the top of the app)</span>
       </a>
+      <span class="gofurs-header-coin" aria-hidden="true"></span>
       <div class="gofurs-header-tools">
         <button
           type="button"
@@ -811,6 +812,10 @@
             is not asked yet.</span
           >
         </p>
+        <p
+          class="gofurs-notice gofurs-notice-warning gofurs-hidden"
+          id="gofurs-tx-refused"
+        ></p>
         <div class="gofurs-stack gofurs-hidden" id="gofurs-tx-full">
           <p class="gofurs-tx-what" id="gofurs-tx-what"></p>
           <ol class="gofurs-steps" id="gofurs-tx-steps">
@@ -895,7 +900,7 @@
           </button>
         </div>
         <div class="gofurs-notices" id="gofurs-pool-flags"></div>
-        <dl class="gofurs-tiles gofurs-tiles-three" id="gofurs-pool-tiles">
+        <dl class="gofurs-tiles gofurs-tiles-three">
           <div class="gofurs-tile gofurs-tile-lead">
             <dt>
               Staked
@@ -1098,12 +1103,12 @@
 
         <div class="gofurs-heatmaps">
           <div class="gofurs-card-head">
-            <h3 id="gofurs-heatmaps-title">The Largest Holders</h3>
+            <h3>The Largest Holders</h3>
             <button
               type="button"
               class="gofurs-info"
               data-help="heatmaps"
-              aria-label="About the holder heatmaps"
+              aria-label="About the holder heat maps"
             >
               i
             </button>
@@ -1124,13 +1129,7 @@
                   placeholder="A Solana wallet address"
                   aria-describedby="gofurs-search-hint gofurs-search-error gofurs-search-status"
                 />
-                <button
-                  type="submit"
-                  class="gofurs-button"
-                  id="gofurs-search-go"
-                >
-                  Find
-                </button>
+                <button type="submit" class="gofurs-button">Find</button>
                 <button
                   type="button"
                   class="gofurs-button gofurs-button-quiet"
@@ -1257,10 +1256,15 @@
         </button>
       </div>
       <div class="gofurs-dialog-body">
-        <p>
+        <p id="gofurs-storage-notice-history">
           For faster loading, this web app will store historical blockchain data
-          in this browser's local storage. It will also store there what you set
-          in its Settings menu.
+          and the coin's logo in this browser's local storage. It will also
+          store there what you set in its Settings menu.
+        </p>
+        <!-- In its place, of an app that is set to store no history. -->
+        <p class="gofurs-hidden" id="gofurs-storage-notice-no-history">
+          This web app will store the coin's logo, and what you set in its
+          Settings menu, in this browser's local storage.
         </p>
         <p>
           If that is not desired, click the “Close” button on this web browser
@@ -1745,7 +1749,7 @@
                   >Start the app again, with <code>npm start</code> or by its
                   icon, if you made one.</span
                 >
-                Then reload this page.
+                Then reload this tab.
               </li>
             </ol>
             <p>
@@ -1947,7 +1951,6 @@
         <button
           type="submit"
           class="gofurs-button gofurs-button-action"
-          id="gofurs-confirm-go"
           value="go"
         >
           Continue to your wallet
@@ -1973,16 +1976,16 @@
     <!-- An amount of the staked token: the coin's logo when the build
          saved one, and the token's symbol as text when it did not. The
          page keeps one of the two and removes the other. -->
+    <!-- The style sheet shows the logo where the page has one, and the text
+         where it has none. -->
     <template id="gofurs-amount-template">
       <span class="gofurs-amount">
-        <img
+        <span
           class="gofurs-coin"
           data-part="logo"
-          src="/favicon.svg"
-          alt=""
-          width="16"
-          height="16"
-        />
+          role="img"
+          aria-label="---"
+        ></span>
         <span class="gofurs-coin-text" data-part="mark"></span>
         <span data-part="number"></span>
       </span>

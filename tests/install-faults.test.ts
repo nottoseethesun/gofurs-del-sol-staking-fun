@@ -404,6 +404,27 @@ describe("a way that fails", () => {
     ]);
   });
 
+  test("for want of a container calls none kept, and none left to delete by hand", async () => {
+    const npm = onUbuntu("npm");
+    for (const keep of [false, true]) {
+      const computer = fakeComputer({
+        launching: () => {
+          throw new Error("Launching the container failed with exit code 1");
+        },
+      });
+      await testInstalls([npm], { keep }, subject(), computer.tools);
+      assert.deepEqual(
+        computer.lines
+          .map(({ line }) => line)
+          .filter((line) => /is kept|by hand|lxc delete/.test(line)),
+        [],
+        String(keep),
+      );
+      /*- LXD may have made a part of one before it failed. */
+      assert.equal(computer.events.at(-1), `deleted ${containerFor(npm)}`);
+    }
+  });
+
   test("for a mistake in the test itself keeps the stack of it", async () => {
     const mistake = new TypeError("a mistake");
     const computer = fakeComputer({

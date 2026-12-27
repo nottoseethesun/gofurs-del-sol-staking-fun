@@ -110,7 +110,9 @@ describe("the page's files, as the app serves them", () => {
     await withApp({}, async ({ origin, lines }) => {
       const response = await fetch(`${origin}/token-logo.png`);
       assert.equal(response.status, 404);
-      assert.deepEqual(await response.json(), { error: "Not found." });
+      assert.deepEqual(await response.json(), {
+        error: "The app does not have that file.",
+      });
       assert.deepEqual(lines, []);
     });
   });

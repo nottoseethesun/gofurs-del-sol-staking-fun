@@ -47,7 +47,7 @@ const GENTLE =
   "Manual, under Troubleshooting, says where that is.";
 
 /** What a change is told when it did not come from the app's page. */
-const NOT_THIS_PAGE = "That request did not come from this page.";
+const NOT_THE_APP = "That request did not come from the app itself.";
 
 /**
  * Each path of the API that takes a POST: a change, or a read whose
@@ -368,7 +368,7 @@ describe("a change", () => {
         }
         const answer = await post(app, API_PATHS.stake, headers, stakeText());
         assert.equal(rawStatus(answer), 403, String(origin));
-        assert.equal(await sentenceOf(answer), NOT_THIS_PAGE, String(origin));
+        assert.equal(await sentenceOf(answer), NOT_THE_APP, String(origin));
       }
       assert.deepEqual(app.world.calls, []);
     });
@@ -394,7 +394,7 @@ describe("a change", () => {
         }
         const answer = await post(app, API_PATHS.stake, headers, stakeText());
         assert.equal(rawStatus(answer), 403, String(value));
-        assert.equal(await sentenceOf(answer), NOT_THIS_PAGE, String(value));
+        assert.equal(await sentenceOf(answer), NOT_THE_APP, String(value));
       }
       assert.deepEqual(app.world.calls, []);
     });
@@ -419,7 +419,7 @@ describe("a change", () => {
         );
         const answer = await post(app, path, form, stakeText());
         assert.equal(rawStatus(answer), 403, path);
-        assert.equal(await sentenceOf(answer), NOT_THIS_PAGE, path);
+        assert.equal(await sentenceOf(answer), NOT_THE_APP, path);
       }
       assert.deepEqual(app.world.calls, []);
     });

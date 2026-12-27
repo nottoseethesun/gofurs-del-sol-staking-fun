@@ -19,6 +19,7 @@ import type {
   StakeView,
   WalletView,
 } from "../../../lib/staking/view-types.ts";
+import { onPress } from "../../../lib/ui/dom.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import {
   bothTimes,
@@ -176,12 +177,12 @@ export function createStakeRow(
   /*- The stake the buttons act on: the one last filled in. */
   let shown: StakeView | null = null;
 
-  claim.addEventListener("click", () => {
+  const claimPress = onPress(claim, () => {
     if (shown !== null) {
       actions.claim(shown);
     }
   });
-  unstake.addEventListener("click", () => {
+  const unstakePress = onPress(unstake, () => {
     if (shown !== null) {
       actions.unstake(shown);
     }
@@ -226,8 +227,10 @@ export function createStakeRow(
       at("claim-what").textContent = ` of stake ${number}`;
       at("unstake-what").textContent = ` stake ${number}`;
       const rewards = hasRewards(stake);
-      claim.disabled = facts.held !== null || !rewards;
-      unstake.disabled = facts.held !== null || unstakeBlock(facts) !== null;
+      claim.disabled = !rewards;
+      unstake.disabled = unstakeBlock(facts) !== null;
+      claimPress.setOff(facts.held !== null);
+      unstakePress.setOff(facts.held !== null);
       note.textContent =
         facts.held ??
         [rewards ? null : "It has no reward to claim yet.", unstakeNote(facts)]

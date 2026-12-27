@@ -10,6 +10,8 @@
  * @module
  */
 import type { HistoryProviderView } from "../../../lib/rpc/history-providers.ts";
+import { ApiError } from "../../../lib/ui/api.ts";
+import { liveLine } from "../../../lib/ui/dom.ts";
 import { part } from "../../../lib/ui/template.ts";
 
 /** Where an endpoint can stand. */
@@ -99,6 +101,24 @@ export function endpointWords(endpoint: {
 }
 
 /**
+ * Words how a list stands that could not be read.
+ *
+ * @param what - What is not known then, with its verb, such as `The
+ *   history providers are`.
+ * @param error - Why. The words of an answer of the server's, or of none
+ *   at all, are for the person. Any other error is a fault of the page's
+ *   own, which its log has.
+ * @returns The dot's class, and what is not known, and why.
+ */
+export function unreadWords(what: string, error: unknown): DotWords {
+  const why =
+    error instanceof ApiError
+      ? error.message
+      : "Something went wrong in this tab. Reload it to try again.";
+  return { dot: "gofurs-dot-warning", says: `${what} not known. ${why}` };
+}
+
+/**
  * Words a place in a list.
  *
  * @param place - The place; 1 is the first.
@@ -143,19 +163,19 @@ export function showDot(dot: Element, words: DotWords): void {
 }
 
 /**
- * Shows how a list's endpoints stand as a whole: in the dialog, and on
- * the menu item that opens it.
+ * Builds what shows how a list's endpoints stand as a whole: in the
+ * dialog, and on the menu item that opens it.
  *
  * @param places - Where it is shown.
- * @param words - How they stand.
+ * @returns Shows it.
  */
-export function showGist(places: GistPlaces, words: DotWords): void {
-  showDot(places.dot, words);
-  places.dotText.textContent = ` (${words.says})`;
-  /*- A screen reader says the line each time it is written. */
-  if (places.line.textContent !== words.says) {
-    places.line.textContent = words.says;
-  }
+export function createGist(places: GistPlaces): (words: DotWords) => void {
+  const say = liveLine(places.line);
+  return (words) => {
+    showDot(places.dot, words);
+    places.dotText.textContent = ` (${words.says})`;
+    say(words.says);
+  };
 }
 
 /**

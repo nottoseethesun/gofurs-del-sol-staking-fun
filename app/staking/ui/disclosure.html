@@ -298,7 +298,7 @@
       <p>
         The software works with the following programs and services solely
         because the Gofurs del Sol stake pool runs on them, because they are
-        needed to reach it, or because they supply a figure the page shows:
+        needed to reach it, or because they supply a figure the software shows:
       </p>
       <ul>
         <li>
@@ -320,8 +320,8 @@
           <strong>Your browser wallet</strong>, which signs each transaction.
         </li>
         <li>
-          <strong>A block explorer</strong>, to which addresses and transaction
-          signatures on the page link.
+          <strong>A block explorer</strong>, to which the software links
+          addresses and transaction signatures.
         </li>
         <li>
           <strong>A price service</strong>, from which the software takes the
@@ -396,7 +396,7 @@
 
       <h2>The "Buy Gofurs del Sol" Link</h2>
       <p>
-        The app's page has a button named "Buy Gofurs del Sol". It is a
+        The software has a button named "Buy Gofurs del Sol". It is a
         convenience link to a third-party website: as shipped, a page of
         Raydium, a decentralized exchange on Solana, with a swap from SOL to
         Gofurs del Sol filled in. Pressing the button first shows a notice. Only
@@ -478,12 +478,12 @@
           code.
         </li>
         <li>
-          <strong>The block explorer.</strong> Addresses and transaction
-          signatures on the page are links to a block explorer: as shipped,
-          Solscan. So is each square of the heat maps in the Stats section. When
-          you open such a link, your browser goes to the explorer's website,
-          which can see your IP address and which address or transaction you
-          opened.
+          <strong>The block explorer.</strong> The addresses and transaction
+          signatures that the software shows are links to a block explorer: as
+          shipped, Solscan. So is each square of the heat maps in the Stats
+          section. When you open such a link, your browser goes to the
+          explorer's website, which can see your IP address and which address or
+          transaction you opened.
         </li>
         <li>
           <strong>The price service.</strong> For its estimates in US dollars,
@@ -492,7 +492,7 @@
           is GeckoTerminal. It can see your computer's IP address and which
           tokens were asked about. The software sends it no wallet address. The
           software first asks when it starts, before this Disclosure is
-          acknowledged, and then while the page is open, as often as the
+          acknowledged, and then while it is open in a browser, as often as the
           Settings menu says.
         </li>
         <li>
@@ -500,7 +500,7 @@
           or built, it fetches the Gofurs del Sol logo once, from an address
           named in its settings: as shipped, a host of Raydium's. That host can
           see the IP address of the computer at that moment, and which token's
-          logo was asked for. While the app runs, the page loads the logo from
+          logo was asked for. While the software runs, it loads the logo from
           your own computer only.
         </li>
         <li>
@@ -570,16 +570,16 @@
       <p>
         The software shows a transaction's signature, its state and its network
         fee while it follows that transaction. This information comes from the
-        public blockchain, read by the program that serves the page. That
-        program keeps its record of the transactions it has followed in its
-        memory only: the record is gone when the program stops. Nothing of it is
-        transmitted to, stored by, or accessible to the contributors of this
-        project.
+        public blockchain, read by the software's server: the program that
+        serves the software to your browser. The server keeps its record of the
+        transactions it has followed in its memory only: the record is gone when
+        the server stops. Nothing of it is transmitted to, stored by, or
+        accessible to the contributors of this project.
       </p>
 
       <!-- OWNER REVIEW: stored-history wording -->
       <p>
-        For faster loading, the software's page stores a part of the public
+        For faster loading, the software stores a part of the public
         blockchain's past in your web browser's local storage, on your own
         computer: the stake pool's transactions counted by day, and the past
         stakes of each wallet you connect, with that wallet's address. Anyone
@@ -593,11 +593,12 @@
       <p>
         What you set in the app's Settings menu is stored in your web browser's
         local storage as well: how often the prices in US dollars are updated,
-        and your list of history providers, with any key you entered to them.
-        Anyone who can use that browser on your computer can read it there, and
-        so can a browser extension that you allowed to read every website. The
-        page sends it to the program that serves it, with the requests whose
-        answers go by it. That program writes none of it down. It sends a key to
+        the order you gave the RPC endpoints, and your list of history
+        providers, with any key you entered to them. Anyone who can use that
+        browser on your computer can read it there, and so can a browser
+        extension that you allowed to read every website. The software sends it
+        from your browser to the software's server, with the requests whose
+        answers go by it. The server writes none of it down. It sends a key to
         the service the key belongs to, and to no one else. Such a key is not a
         wallet's private key, and can move no tokens. What you set stays until
         you clear it, under Settings, Clear Local Settings, or until the browser
@@ -632,12 +633,12 @@
         <li>
           The software answers only requests addressed to that computer. It
           takes a request to prepare a transaction, or to send a signed one,
-          only from its own page.
+          only from its own address.
         </li>
         <li>
-          The page is served under a strict Content Security Policy: it loads
-          its script, its styles and its images from the address it is served
-          at, and from nowhere else.
+          The software is served under a strict Content Security Policy: it
+          loads its script, its styles and its images from the address it is
+          served at, and from nowhere else.
         </li>
         <li>
           Before it sends a transaction that your wallet has signed, the
@@ -662,8 +663,8 @@
       <h2>User Education</h2>
       <p>
         The software explains itself. A circled "i" beside each figure and each
-        choice on the page opens a short explanation of what the thing is, what
-        its figures mean, and what you can do. The
+        choice opens a short explanation of what the thing is, what its figures
+        mean, and what you can do. The
         <a href="user-manual.html" target="_blank" rel="noopener"
           >User Manual</a
         >
@@ -685,23 +686,24 @@
 
       <p>
         What the User Manual, its Frequently Asked Questions and the
-        explanations on the page say about how staking works is this project's
-        own reading of the staking program's published source and of the pool's
-        accounts on the network. A best effort was made to get it right. It has
-        not been audited, and its accuracy cannot be guaranteed: see
+        explanations in the software say about how staking works is this
+        project's own reading of the staking program's published source and of
+        the pool's accounts on the network. A best effort was made to get it
+        right. It has not been audited, and its accuracy cannot be guaranteed:
+        see
         <a href="user-manual.html#accuracy" target="_blank" rel="noopener"
           >A Best Effort, Not an Audit</a
-        >. The figures the page works out from those accounts, such as those of
-        its Stats section, rest on the same reading, and the same holds for
+        >. The figures the software works out from those accounts, such as those
+        of its Stats section, rest on the same reading, and the same holds for
         them. The staking program on the network alone decides what happens to a
         stake.
       </p>
       <p>
-        Before any stake, the page shows a preview of it: its weight, its
+        Before any stake, the software shows a preview of it: its weight, its
         shares, the staking tokens it would bring, and when it would unlock.
-        Before any transaction, the page shows a summary, and your wallet then
-        shows the transaction itself. Nothing is sent until you approve it in
-        your wallet.
+        Before any transaction, the software shows a summary, and your wallet
+        then shows the transaction itself. Nothing is sent until you approve it
+        in your wallet.
       </p>
 
       <h2>Taxes and the Law</h2>

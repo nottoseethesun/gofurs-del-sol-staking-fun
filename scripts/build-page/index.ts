@@ -30,7 +30,7 @@ import { build } from "esbuild";
 import { loadClientSettings } from "../../lib/config/client-settings.ts";
 import { checkConfigTree } from "../../lib/config/file-schemas.ts";
 import { loadLogoSettings } from "../../lib/config/logo-settings.ts";
-import { readConfigText } from "../../lib/config/read-config.ts";
+import { configReader } from "../../lib/config/read-config.ts";
 import { withSettings } from "../../lib/config/settings-block.ts";
 import { loadStakingSettings } from "../../lib/config/staking-settings.ts";
 import { writeLine } from "../../lib/log/log-line.ts";
@@ -78,8 +78,11 @@ function kilobytes(bytes: number): string {
 /**
  * Bundles the client's script, and assembles its HTML with the settings
  * the client starts with.
+ *
+ * @param overrides - The folder of the overrides; `null` for the usual
+ *   one.
  */
-async function buildPage(): Promise<void> {
+async function buildPage(overrides: string | null): Promise<void> {
   const result = await build({
     entryPoints: [fileURLToPath(new URL("main.ts", UI))],
     bundle: true,
@@ -106,7 +109,7 @@ async function buildPage(): Promise<void> {
   const page = new URL("index.html", DIST);
   const html = withSettings(
     withIncludes(source, sources),
-    loadClientSettings(readConfigText),
+    loadClientSettings(configReader(overrides)),
   );
   await writeBuilt(page, html);
   writeLine(`[build] ${shown(page)} ${kilobytes(Buffer.byteLength(html))}`);
@@ -141,12 +144,13 @@ async function buildLauncher(): Promise<void> {
 /**
  * Fetches the coin's logo and saves it beside the page. A failure is
  * said in the log, and a logo saved earlier is kept.
+ *
+ * @param overrides - The folder of the overrides; `null` for the usual
+ *   one.
  */
-async function saveLogo(): Promise<void> {
-  const settings = loadLogoSettings(
-    loadStakingSettings(readConfigText).mint,
-    readConfigText,
-  );
+async function saveLogo(overrides: string | null): Promise<void> {
+  const read = configReader(overrides);
+  const settings = loadLogoSettings(loadStakingSettings(read).mint, read);
   const saved = new URL("token-logo.png", DIST);
   try {
     const bytes = await fetchLogo(settings);

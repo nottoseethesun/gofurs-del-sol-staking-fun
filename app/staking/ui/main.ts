@@ -14,10 +14,10 @@
  * transaction (`API_PATHS.overview`). The page asks for it when it
  * starts, when the wallet changes, when the person presses "Read again
  * now", after every action, and otherwise once in every
- * `ClientInfo.refreshMs` while the page is in view. Only the answer to
- * the latest ask is drawn (`lib/ui/latest.ts`). A read that fails
- * says so gently, and the figures of the read before stay in place,
- * with the time they are from.
+ * `ClientInfo.refreshMs` while the page is in view
+ * (`lib/ui/next-read.ts`). Only the answer to the latest ask is drawn
+ * (`lib/ui/latest.ts`). A read that fails says so gently, and the
+ * figures of the read before stay in place, with the time they are from.
  *
  * What the page does, and what goes wrong, is in its log, which the
  * browser's console shows (`lib/ui/page-log.ts`). An error that nothing
@@ -35,6 +35,7 @@ import {
 import type { OverviewView } from "../../../lib/staking/service.ts";
 import {
   ApiError,
+  getBytes,
   getJson,
   logFailed,
   NOT_ANSWERING,
@@ -49,7 +50,7 @@ import {
   storageNews,
   type StorageLike,
 } from "../../../lib/ui/browser-store.ts";
-import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
+import { byId, onPress, setVisible, within } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { nextRead } from "../../../lib/ui/next-read.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
@@ -60,6 +61,12 @@ import { setUpCalendar } from "./calendar-download.ts";
 import { readTheme } from "./chart-theme.ts";
 import { setUpCharts } from "./charts.ts";
 import { clientSettings, type ClientInfo } from "./client-info.ts";
+import {
+  decodePicture,
+  LOGO_KEY,
+  readCoinLogo,
+  showCoinLogo,
+} from "./coin-logo.ts";
 import { createConfirm } from "./confirm.ts";
 import { createCopier } from "./copy.ts";
 import { setUpDialogs } from "./dialogs.ts";
@@ -106,11 +113,11 @@ interface Ask {
 
 /** What the status line says when the read failed with no words. */
 const COULD_NOT_READ =
-  "The pool could not be read just now. The page tries again by itself.";
+  "The pool could not be read just now. The app tries again by itself.";
 
 /** What the page says of a fault of its own that nothing caught. */
 const UNCAUGHT =
-  "Something on this page did not work as it should. If the page no " +
+  "Something in this browser tab did not work as it should. If it no " +
   "longer responds, reload it. The browser's console says what went " +
   "wrong: the User Manual, under Troubleshooting, says how to open it.";
 
@@ -172,7 +179,7 @@ function run(ready: Ready): void {
   const spinner = within(reading, ".gofurs-spinner", HTMLSpanElement);
   const words = byId("gofurs-read-text", HTMLSpanElement);
   const again = byId("gofurs-refresh", HTMLButtonElement);
-  const marks = tokenMarks(info.tokenMark, info.tokenText);
+  const marks = tokenMarks(info.tokenText);
   const copy = createCopier();
   const settings = createSettingsDialogs({ info, copy, help, disclosure });
   const pool = createPoolPanel(marks);
@@ -227,7 +234,7 @@ function run(ready: Ready): void {
   /*- Whether the latest read of the connected wallet failed. */
   let hasFailed = false;
 
-  /*- These four name one another, so each is reached through a
+  /*- These five name one another, so each is reached through a
       function that is called only once all of them stand. */
   const held = (): string | null => flow.held();
   const wallets: Wallets = createWallets({
@@ -236,12 +243,14 @@ function run(ready: Ready): void {
     copy,
     changed: () => {
       flow.walletChanged();
+      calendar.walletChanged();
       hasFailed = false;
       last = last === null ? null : { ...last, wallet: null };
       drawRead();
       read(false);
     },
   });
+  const calendar = setUpCalendar(wallets.address, keeper, local);
   const panel = createTxPanel(info, marks, {
     sign: () => {
       flow.sign();
@@ -256,6 +265,7 @@ function run(ready: Ready): void {
     wallets,
     draw: panel.draw,
     preparing: panel.preparing,
+    refused: panel.refused,
     focus: panel.focus,
     refresh: () => {
       read(true);
@@ -352,7 +362,7 @@ function run(ready: Ready): void {
       last = view;
       hasFailed = false;
       setVisible(spinner, false);
-      again.disabled = false;
+      againPress.setOff(false);
       words.textContent = `Read ${localTime(view.pool.chainTime)} · slot ${view.pool.slot}`;
       notices.clear("read");
       drawRead();
@@ -366,7 +376,7 @@ function run(ready: Ready): void {
       const message =
         error instanceof ApiError ? error.message : COULD_NOT_READ;
       setVisible(spinner, false);
-      again.disabled = false;
+      againPress.setOff(false);
       hasFailed = true;
       if (walletRead() === null) {
         drawWallet();
@@ -384,10 +394,14 @@ function run(ready: Ready): void {
     },
   });
 
+  const againPress = onPress(again, () => {
+    read(true);
+  });
+
   const read = (fresh: boolean): void => {
     timer.disarm();
     setVisible(spinner, true);
-    again.disabled = true;
+    againPress.setOff(true);
     words.textContent = "Reading the pool from the network…";
     void reader.ask({ wallet: wallets.address(), fresh });
   };
@@ -405,10 +419,6 @@ function run(ready: Ready): void {
     history.refresh(false);
   };
 
-  again.addEventListener("click", () => {
-    read(true);
-  });
-  setUpCalendar(wallets.address, keeper, local);
   read(false);
   stats.refresh(false);
 }
@@ -421,33 +431,28 @@ const STORAGE_FULL =
 
 /** What the page says once, when the browser refused to store the past. */
 const STORAGE_REFUSED =
-  "This browser did not let the page store the history the app read. " +
-  "The app works as before: the history is read from the network at " +
-  "each visit.";
+  "This browser did not let the app store the history it read. The app " +
+  "works as before: the history is read from the network at each visit.";
 
 /**
- * Sets up the keeping of the chain's past in this browser. In Safari
- * it first shows the notice about it, and waits for the person to go
- * on: until then nothing is stored.
+ * Sets up the keeping of the chain's past in this browser.
  *
  * @param info - What the client knows from the start.
  * @param storage - The browser's storage; `null` where it has none for
  *   the app.
  * @param local - What the person set in this browser.
  * @param notices - The client's notices.
- * @param words - Where the client says what it waits for.
- * @returns The keeping, allowed to write.
+ * @returns The keeping, which may not write yet.
  */
-async function pastKeeper(
+function pastKeeper(
   info: ClientInfo,
   storage: StorageLike | null,
   local: LocalSettings,
   notices: Notices,
-  words: HTMLElement,
-): Promise<PastKeeper> {
+): PastKeeper {
   /*- A write that did not go well is said once, and not at each one. */
   let told = false;
-  const keeper = createPastKeeper({
+  return createPastKeeper({
     store: browserStore(storage, KEPT_KEY, storageNews()),
     available: storage !== null,
     limits: info.keptPast,
@@ -463,23 +468,38 @@ async function pastKeeper(
       }
     },
   });
-  if (keeper.facts().available && isSafari(browserFacts())) {
-    words.textContent =
-      "Waiting for the notice about stored data to be acknowledged.";
-    await storageNoticeAcknowledged();
-    pageLog.info("[stored] Safari's notice was acknowledged");
-    /*- Asked right after the person's click. The browser alone
-        decides, and the page works either way. */
-    void askToPersist(storageManagerOrNull()).then((agreed) => {
-      pageLog.info(
-        "[stored] the browser is to keep what is stored: agreed= " +
-          `${agreed ?? "it cannot be asked"}`,
-      );
-    });
-    words.textContent = "Starting…";
+}
+
+/**
+ * Waits until the client may store data in this browser. In Safari it
+ * first shows the notice about it, and waits for the person to go on.
+ *
+ * @param info - What the client knows from the start.
+ * @param storage - The browser's storage; `null` where it has none for
+ *   the app.
+ * @param words - Where the client says what it waits for.
+ */
+async function storingAllowed(
+  info: ClientInfo,
+  storage: StorageLike | null,
+  words: HTMLElement,
+): Promise<void> {
+  if (storage === null || !isSafari(browserFacts())) {
+    return;
   }
-  keeper.allow();
-  return keeper;
+  words.textContent =
+    "Waiting for the notice about stored data to be acknowledged.";
+  await storageNoticeAcknowledged(info.keptPast.characters > 0);
+  pageLog.info("[stored] Safari's notice was acknowledged");
+  /*- Asked right after the person's click. The browser alone decides,
+      and the page works either way. */
+  void askToPersist(storageManagerOrNull()).then((agreed) => {
+    pageLog.info(
+      "[stored] the browser is to keep what is stored: agreed= " +
+        `${agreed ?? "it cannot be asked"}`,
+    );
+  });
+  words.textContent = "Starting…";
 }
 
 /**
@@ -516,7 +536,16 @@ async function main(): Promise<void> {
   const local = createLocalSettings(
     browserStore(storage, SETTINGS_KEY, storageNews()),
   );
-  const keeper = await pastKeeper(info, storage, local, notices, words);
+  const keeper = pastKeeper(info, storage, local, notices);
+  await storingAllowed(info, storage, words);
+  keeper.allow();
+  void readCoinLogo({
+    mark: info.tokenMark,
+    load: getBytes,
+    store: browserStore(storage, LOGO_KEY),
+    decode: decodePicture,
+    show: showCoinLogo,
+  });
   run({ info, notices, help, disclosure, local, keeper });
 }
 

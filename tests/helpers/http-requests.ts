@@ -45,12 +45,13 @@ export const SHARED_HEADERS: ReadonlyArray<readonly [string, string]> = [
 
 /**
  * The Content Security Policy every page is served under: scripts,
- * styles, images and requests from the page's own origin alone, and no
- * form target, `<base>` or frame.
+ * styles, images and requests from the page's own origin alone, or an
+ * image that the page has in memory, and no form target, `<base>` or
+ * frame.
  */
 export const PAGE_POLICY =
   "default-src 'none'; script-src 'self'; style-src 'self'; " +
-  "img-src 'self'; connect-src 'self'; form-action 'none'; " +
+  "img-src 'self' data:; connect-src 'self'; form-action 'none'; " +
   "base-uri 'none'; frame-ancestors 'none'";
 
 /**

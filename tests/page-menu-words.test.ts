@@ -64,7 +64,7 @@ describe("what a check for updates found", () => {
 
 describe("the steps to install an update", () => {
   test("are for a copy on the person's own computer, and not for one that someone hosts", () => {
-    for (const own of ["127.0.0.1", "localhost"]) {
+    for (const own of ["127.0.0.1", "localhost", "[::1]"]) {
       assert.equal(runsOnOwnComputer(own), true, own);
     }
     for (const hosted of [

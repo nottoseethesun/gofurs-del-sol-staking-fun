@@ -40,6 +40,7 @@
  */
 import type { Address } from "@solana/kit";
 import type { ChainClient, SignatureInfo } from "../chain/chain-client.ts";
+import { cached } from "../cached.ts";
 import { edgeAfter, type Edge } from "../chain/edge.ts";
 import { listNewer } from "../chain/past-list.ts";
 import { messageOf } from "../error-message.ts";
@@ -68,7 +69,10 @@ export interface PoolActivity {
   readonly to: string;
   /** Whether the count reaches back to the pool's first transaction. */
   readonly complete: boolean;
-  /** When the count was last brought up to date, in ms since 1970. */
+  /**
+   * When the reading that last brought the count up to date began, in
+   * ms since 1970. A transaction that landed after it can be missing.
+   */
   readonly readAt: number;
 }
 
@@ -80,7 +84,7 @@ export interface PoolPast {
   readonly openedAt: bigint;
   /** Each day that had a final transaction, oldest first. */
   readonly days: ReadonlyArray<ActivityDay>;
-  /** When the pool's past was last brought up to date, in ms since 1970. */
+  /** When the reading that last brought it up to date began, as above. */
   readonly readAt: number;
 }
 
@@ -117,13 +121,15 @@ export interface PoolHistory {
    */
   readonly activity: () => PoolActivity | null;
   /**
-   * Brings the pool's past up to date: lists what is new, or all of it
-   * when nothing has been read. Calls made while one is under way share
-   * it. It never rejects: a failure is logged, and the next call tries
-   * again.
+   * Brings the pool's past up to date with this ask: lists what is new,
+   * or all of it when nothing has been read. A reading under way may
+   * have made its list before what the ask is to show. So the calls
+   * made meanwhile wait for it, and share the one that follows
+   * (`lib/cached.ts`). It never rejects: a failure is logged, and the
+   * next call tries again.
    */
   readonly catchUp: () => Promise<void>;
-  /** Settles once the reading under way, if any, has ended. */
+  /** Settles once the readings asked for so far have ended. */
   readonly settled: () => Promise<void>;
   /**
    * Takes the final part of the pool's past as it was kept elsewhere,
@@ -348,7 +354,7 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
   const now = deps.now ?? Date.now;
   const log = poolLog(deps);
   let readAt: number | null = null;
-  let reading: Promise<void> | null = null;
+  let isReading = false;
   /*- When the latest reading failed; `null` when it did not. */
   let failedAt: number | null = null;
   /*- The failure last logged. A failure that repeats is logged once,
@@ -357,13 +363,14 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
 
   const read = async (): Promise<void> => {
     const began = now();
+    isReading = true;
     try {
       const { added, untimed, finalSlot } = await log.read();
-      readAt = now();
+      readAt = began;
       const line =
         `[history] the past of pool= ${deps.stakePool}: ${added} ` +
         `transactions more, final up to slot ${finalSlot}, without their ` +
-        `time yet= ${untimed}, read in ${readAt - began} ms`;
+        `time yet= ${untimed}, read in ${now() - began} ms`;
       if (added > 0) {
         deps.log.info(line);
       } else {
@@ -385,14 +392,17 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
         said = line;
         deps.log.warn(line);
       }
+    } finally {
+      isReading = false;
     }
   };
 
+  /*- One reading at a time, and none is kept: what it found is above. */
+  const readings = cached(read, 0, now);
+  let asked: Promise<void> = Promise.resolve();
   const catchUp = async (): Promise<void> => {
-    reading ??= read().finally(() => {
-      reading = null;
-    });
-    return reading;
+    asked = readings.get(true);
+    return asked;
   };
 
   return {
@@ -402,25 +412,19 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
         the long first reading on its own, ahead of the page that may
         spare it. */
     openedAt: () => {
-      if (
-        reading === null &&
-        failedAt !== null &&
-        now() - failedAt >= deps.retryMs
-      ) {
+      if (!isReading && failedAt !== null && now() - failedAt >= deps.retryMs) {
         void catchUp();
       }
       return log.opened();
     },
     activity: () => (readAt === null ? null : log.activity(readAt)),
     catchUp,
-    settled: async () => {
-      await reading;
-    },
+    settled: async () => asked,
     /*- One step with no wait in it. A reading under way lists what is
         newer than the edge it began with, and would be counted on top
         of what was taken here. So nothing is taken while one runs. */
     seed: (past) => {
-      if (reading !== null || !log.seed(past)) {
+      if (isReading || !log.seed(past)) {
         return false;
       }
       /*- A moment still to come was written by a clock that was wrong. */

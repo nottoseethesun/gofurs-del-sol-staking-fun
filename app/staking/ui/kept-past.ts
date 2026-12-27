@@ -41,7 +41,8 @@
  *   comes, a browser can also show the page the value that was
  *   deleted, and the page can write in that moment. So as it hears of
  *   a deletion, the page removes what the storage holds, if that is
- *   its own last write. What another page wrote is not its to remove.
+ *   such a write of its own (`lib/ui/browser-store.ts`). What another
+ *   page wrote is not its to remove.
  * - **Stopped for one page only.** That a page stopped is held in its
  *   memory, and never in the storage. So it ends with the page: once
  *   reloaded or opened again, the page keeps the past as before.
@@ -526,8 +527,6 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
   if (available) {
     pageLog.info(`[stored] found in this browser: ${storedText(held)}`);
   }
-  /*- What this page wrote last; `null` when it wrote nothing. */
-  let written: KeptStore | null = null;
   let allowed = false;
   /*- Whether what was kept was deleted, in this tab or elsewhere in
       this browser. It is never stored, so it ends with the page. */
@@ -541,11 +540,8 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
   };
   /*- The browser's news that another page deleted what was kept. A
       write of this page's may have crossed that deletion. */
-  const hearDeletion = (): void => {
-    if (
-      written !== null &&
-      JSON.stringify(store.read()) === JSON.stringify(written)
-    ) {
+  const hearDeletion = (isCrossed: boolean): void => {
+    if (isCrossed) {
       store.clear();
       pageLog.info("[stored] this page's write crossed a deletion: removed");
     }
@@ -581,7 +577,6 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
     }
     if (ended === "kept") {
       held = cut;
-      written = cut;
       pageLog.info(`[stored] stored: ${storedText(cut)}`);
     } else {
       const why = ended === "full" ? "no room is left" : "it was refused";

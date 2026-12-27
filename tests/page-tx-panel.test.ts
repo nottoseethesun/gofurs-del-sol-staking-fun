@@ -63,7 +63,7 @@ function sol(amount: string): PlannedAmount {
  * @returns The line, with the staked token's mark as text.
  */
 function lineOf(changes: Partial<TxSummary>): string {
-  const marks = tokenMarks("$gofurs", "$gofurs");
+  const marks = tokenMarks("$gofurs");
   marks.setToken({ symbol: "GOFURS", decimals: 6 });
   return marks.text(...whatItDoes(pageTx(txSummary(changes))));
 }

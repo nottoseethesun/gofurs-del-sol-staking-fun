@@ -169,6 +169,15 @@
   --gofurs-radius: 10px;
   --gofurs-target: 48px;
   --gofurs-wide: 1180px;
+
+  /* What the sticky header needs above whatever a link jumps to, so
+     that it covers none of it. */
+  --gofurs-header-room: 140px;
+
+  /* The coin's logo, as the page's script hands it over; none until then. */
+  --gofurs-coin-logo: none;
+
+  /* Fonts. */
   --gofurs-sans: system-ui, -apple-system, "Segoe UI", roboto, sans-serif;
   --gofurs-mono: ui-monospace, "SF Mono", menlo, consolas, monospace;
 }
@@ -279,12 +288,17 @@ a:hover {
 
 /* ─── Header ─────────────────────────────────────────────────────── */
 
+/* The first row is as tall as the coin's logo from the start, so that
+   nothing moves once the logo is there. */
 .gofurs-header {
   position: sticky;
   top: 0;
   z-index: 5;
   display: grid;
+  grid-template-rows: minmax(32px, auto);
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 8px;
+  align-items: center;
   padding: 10px var(--gofurs-gap);
   border-bottom: 2px solid transparent;
   background:
@@ -321,12 +335,13 @@ a:hover {
   );
 }
 
+/* The name is always shown whole. Where a person has set large text, it
+   takes a second line. */
 .gofurs-brand-name {
-  overflow: hidden;
+  min-width: 0;
   font-size: 1.15rem;
   line-height: 1.2;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 
 .gofurs-brand-app {
@@ -339,7 +354,7 @@ a:hover {
    the ring of :focus-visible. The margin takes the padding back. */
 .gofurs-brand-link {
   justify-self: start;
-  max-width: 100%;
+  max-width: calc(100% + 12px);
   padding: 8px 6px;
   margin: -8px -6px;
   color: inherit;
@@ -354,8 +369,36 @@ a:hover {
   outline-offset: -3px;
 }
 
+/* The coin's logo, in the top row and in front of an amount. The page's
+   script hands the picture over once it has one that the browser can show
+   (`coin-logo.ts`). Until then nothing stands in its place in the top row,
+   and an amount has the token's text in front. */
+.gofurs-header-coin,
+.gofurs-coin {
+  display: none;
+  border-radius: 50%;
+  background: var(--gofurs-coin-logo) center / cover no-repeat;
+}
+
+/* On a narrow screen it stands in the middle of the room beside the app's
+   name, which leaves it that much. On a wide one it is in the middle of the
+   row. */
+.gofurs-with-coin-logo .gofurs-header {
+  grid-template-columns: auto minmax(32px, 1fr);
+}
+
+.gofurs-with-coin-logo .gofurs-header-coin {
+  display: block;
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: center;
+  width: 32px;
+  height: 32px;
+}
+
 .gofurs-header-tools {
   display: flex;
+  grid-column: 1 / -1;
   gap: 8px;
   align-items: center;
 }
@@ -479,7 +522,8 @@ a:hover {
 
 /* ─── Menus ──────────────────────────────────────────────────────── */
 
-/* A menu opens just under its button, which it is tied to. */
+/* A menu opens just under its button, which it is tied to. Where the
+   window is too low for all of it, its items scroll. */
 .gofurs-menu {
   position: fixed;
   inset: auto;
@@ -487,6 +531,8 @@ a:hover {
   max-width: calc(100vw - 2 * var(--gofurs-gap));
   margin: 0;
   padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--gofurs-line);
   border-radius: var(--gofurs-radius);
   background: var(--gofurs-raised);
@@ -500,19 +546,18 @@ a:hover {
   gap: 2px;
 }
 
+/* The percentage is of the room below the button. */
 @supports (position-area: block-end) {
   .gofurs-menu {
+    max-height: calc(100% - 12px);
     margin-block-start: 6px;
     position-area: block-end span-inline-start;
-    position-try-fallbacks:
-      flip-inline,
-      flip-block,
-      flip-block flip-inline;
+    position-try-fallbacks: flip-inline;
   }
 }
 
 /* Where the browser cannot tie the two together, the page's script sets
-   the place (`menus.ts`). Until it has, the menu stands under the
+   the place and the height (`menus.ts`). Until it has, the menu stands under the
    header's right end. The header is one row less tall on a wide screen.
    A browser that can tie them would count these distances from the
    button, and open the menu far below it. */
@@ -637,16 +682,20 @@ a:hover {
   white-space: nowrap;
 }
 
-.gofurs-coin {
+.gofurs-with-coin-logo .gofurs-coin {
+  display: block;
   align-self: center;
   inline-size: 1.15em;
   block-size: 1.15em;
-  border-radius: 50%;
 }
 
 .gofurs-coin-text {
   color: var(--gofurs-muted);
   font-size: 0.85em;
+}
+
+.gofurs-with-coin-logo .gofurs-coin-text {
+  display: none;
 }
 
 /* ─── The page ───────────────────────────────────────────────────── */
@@ -657,6 +706,7 @@ a:hover {
   max-width: var(--gofurs-wide);
   margin: 0 auto;
   padding: var(--gofurs-gap);
+  scroll-margin-top: var(--gofurs-header-room);
 }
 
 .gofurs-main > * {
@@ -2337,11 +2387,19 @@ tr[data-found="true"] > * {
   }
 }
 
+/* A provider that a person added is named by its host, which can be one
+   long word. */
 .gofurs-address-label {
   display: inline-flex;
   gap: 8px;
   align-items: center;
+  min-width: 0;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.gofurs-address-label > .gofurs-dot {
+  flex: none;
 }
 
 .gofurs-address-full {
@@ -2375,9 +2433,8 @@ main.gofurs-document {
   padding: 20px var(--gofurs-gap) 48px;
 }
 
-/* The sticky header must not cover what a link jumps to. */
 .gofurs-document [id] {
-  scroll-margin-top: 140px;
+  scroll-margin-top: var(--gofurs-header-room);
 }
 
 .gofurs-document nav ol,
@@ -2488,18 +2545,25 @@ main.gofurs-document {
 /* From here on the app's whole name and the header's buttons fit in one
    row, with a wallet connected too. */
 @media (width >= 760px) {
-  .gofurs-header {
-    grid-template-columns: 1fr auto;
-    align-items: center;
+  :root {
+    --gofurs-header-room: 84px;
+  }
+
+  /* The two sides are of one width, so the logo is in the middle. */
+  .gofurs-header,
+  .gofurs-with-coin-logo .gofurs-header {
+    grid-template-columns: 1fr auto 1fr;
     padding-inline: 20px;
+  }
+
+  .gofurs-header-tools {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
   }
 
   .gofurs-wallet-button {
     flex: none;
-  }
-
-  .gofurs-document [id] {
-    scroll-margin-top: 84px;
   }
 
   .gofurs-main {

@@ -9,7 +9,8 @@
  *   own nor ends the one under way.
  * - **A drag can be given up.** Escape does so, and so does whatever
  *   takes the pointer away, such as another window. The row then goes
- *   back, and nothing has changed.
+ *   back, nothing has changed, and the caller is told, so that it can
+ *   say so.
  * - **The list scrolls by itself** while the pointer is near its upper
  *   or lower edge, so that every place can be reached on a small screen.
  * - **The buttons do what a drag does**, for the keyboard, for a screen
@@ -49,7 +50,7 @@ export interface RankListDeps {
     row: HTMLLIElement,
     rows: ReadonlyArray<HTMLLIElement>,
   ) => void;
-  /** Told once the person has given up a drag. */
+  /** Told once a drag was given up, or its pointer was taken away. */
   readonly givenUp: () => void;
 }
 
@@ -422,8 +423,12 @@ export function createRankList(deps: RankListDeps): RankList {
         drop();
       }
     });
-    on("pointercancel", letGo);
-    on("lostpointercapture", letGo);
+    const giveUp = (): void => {
+      letGo();
+      deps.givenUp();
+    };
+    on("pointercancel", giveUp);
+    on("lostpointercapture", giveUp);
     scroller.addEventListener("scroll", follow, { signal });
     /*- Caught on its way down, so that Escape ends the drag and leaves
         the dialog open. */
@@ -433,8 +438,7 @@ export function createRankList(deps: RankListDeps): RankList {
         if (event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
-          letGo();
-          deps.givenUp();
+          giveUp();
         }
       },
       { capture: true, signal },

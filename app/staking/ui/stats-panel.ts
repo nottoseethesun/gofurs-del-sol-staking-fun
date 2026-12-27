@@ -6,10 +6,9 @@
  *
  * The section reads its figures from the server (`API_PATHS.stats`),
  * when it is asked to and then by itself, once in every
- * `ClientInfo.statsRefreshMs` while the page is in view. One timer waits
- * for the next read, and each read sets it again. A read that comes
- * due while the page is out of view waits until the page is seen. Only
- * the answer to the latest read is drawn (`lib/ui/latest.ts`).
+ * `ClientInfo.statsRefreshMs` while the page is in view
+ * (`lib/ui/next-read.ts`). Only the answer to the latest read is drawn
+ * (`lib/ui/latest.ts`).
  *
  * The status line says what is being read, and then when the figures
  * shown were read. A read that fails says so gently, and the figures
@@ -39,7 +38,7 @@ import type {
   WalletView,
 } from "../../../lib/staking/view-types.ts";
 import { ApiError, postJson } from "../../../lib/ui/api.ts";
-import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
+import { byId, onPress, setVisible, within } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { nextRead } from "../../../lib/ui/next-read.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
@@ -339,7 +338,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
       again stay in place, dimmed. */
   const setBusy = (busy: boolean): void => {
     setVisible(spinner, busy);
-    again.disabled = busy;
+    againPress.setOff(busy);
     for (const host of [chartsHost, mapsHost, listHost]) {
       host.classList.toggle("gofurs-dimmed", busy && view !== null);
     }
@@ -459,7 +458,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
     },
   });
 
-  again.addEventListener("click", () => {
+  const againPress = onPress(again, () => {
     read(true);
   });
   say(WAITING);

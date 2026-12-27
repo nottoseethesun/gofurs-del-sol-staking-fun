@@ -87,7 +87,11 @@ export function silent(): never {
   throw new DOMException("the time is up", "TimeoutError");
 }
 
-/** The answer of a copy of the app. */
+/**
+ * Answers as a copy of the app does while it starts.
+ *
+ * @returns The answer's JSON.
+ */
 export function theApp(): unknown {
   return { name: APP.name, error: "still starting" };
 }
@@ -113,7 +117,14 @@ export function asking(
   };
 }
 
-/** What a start reaches here, but for its record and its answers. */
+/**
+ * Makes what a start of the app reaches in these tests.
+ *
+ * @param file - The record of the copy that runs.
+ * @param answers - What answers at each address.
+ * @param more - What a test sets itself.
+ * @returns What the start works with.
+ */
 export function parts(
   file: RunRecordFile,
   answers: Answers = {},
@@ -163,7 +174,12 @@ export async function giveBack({ server }: Reserved): Promise<void> {
   }
 }
 
-/** The address of a port of this computer, with the path that names the app. */
+/**
+ * Finds the address at which a copy of the app says its name.
+ *
+ * @param listen - Where the copy listens, on this computer.
+ * @returns The address.
+ */
 export function namedAt(listen: ServerSettings): string {
   return `http://127.0.0.1:${listen.port}${NAMED_AT}`;
 }

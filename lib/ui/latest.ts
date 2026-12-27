@@ -28,8 +28,6 @@ export interface Latest<A> {
   readonly ask: (args: A) => Promise<void>;
   /** Drops whatever answer is still on its way. */
   readonly cancel: () => void;
-  /** Whether an answer that would be drawn is still on its way. */
-  readonly waiting: () => boolean;
 }
 
 /** What a latest-wins read is made of. */
@@ -54,7 +52,6 @@ export interface LatestDeps<A, T> {
  */
 export function latest<A, T>(deps: LatestDeps<A, T>): Latest<A> {
   let asked = 0;
-  let settled = 0;
   let running: AbortController | null = null;
   const logDrop = (mine: number): void => {
     pageLog.verbose(
@@ -77,13 +74,11 @@ export function latest<A, T>(deps: LatestDeps<A, T>): Latest<A> {
           logDrop(mine);
           return;
         }
-        settled = mine;
         deps.draw(value, args);
       } catch (error) {
         if (mine !== asked) {
           logDrop(mine);
         } else if (!isAbort(error)) {
-          settled = mine;
           logFailed(`[${deps.tag}] could not get ${deps.what}`, error);
           deps.fail(error, args);
         }
@@ -91,10 +86,8 @@ export function latest<A, T>(deps: LatestDeps<A, T>): Latest<A> {
     },
     cancel: () => {
       asked += 1;
-      settled = asked;
       running?.abort();
       running = null;
     },
-    waiting: () => settled !== asked,
   };
 }

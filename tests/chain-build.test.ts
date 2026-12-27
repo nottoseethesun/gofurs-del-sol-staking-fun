@@ -370,7 +370,11 @@ describe("buildTransaction: the trial run", () => {
       buildTransaction(deps, WALLET, PLANNED),
       (error: unknown) => {
         assert.ok(error instanceof UserError);
-        assert.equal(error.message, REASON);
+        assert.equal(
+          error.message,
+          "The app tried the transaction out on the network, and it would " +
+            `fail, so nothing was sent. ${REASON}`,
+        );
         assert.equal(error.status, 422);
         return true;
       },

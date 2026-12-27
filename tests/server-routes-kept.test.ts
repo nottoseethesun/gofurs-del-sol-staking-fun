@@ -41,7 +41,7 @@ import { serviceHarness } from "./helpers/service-fakes.ts";
 import { serviceWorld } from "./helpers/service-world.ts";
 
 /** What a change is told when it did not come from the app's client. */
-const NOT_THIS_PAGE = "That request did not come from this page.";
+const NOT_THE_APP = "That request did not come from the app itself.";
 
 /** What the service says of text that is no wallet address. */
 const NOT_A_WALLET = "That is not a Solana wallet address.";
@@ -248,7 +248,7 @@ describe("a hand-over that is not the client's own", () => {
     for (const stranger of strangers) {
       const response = await world.handler(stranger);
       assert.equal(response.status, 403);
-      assert.equal(await errorOf(response), NOT_THIS_PAGE);
+      assert.equal(await errorOf(response), NOT_THE_APP);
       assert.equal(stranger.bodyUsed, false);
     }
     assert.deepEqual(world.calls, []);

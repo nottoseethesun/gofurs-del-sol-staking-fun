@@ -136,7 +136,7 @@ export function macShortcut(
 export function commandFile(icon: DesktopIcon): string {
   return [
     "#!/bin/sh",
-    `# Starts ${icon.name}, and opens its page.`,
+    `# Starts ${icon.name}, and opens it in the browser.`,
     "# The icon on the desktop leads here, and was made with this file.",
     `exec ${icon.command.map(shellWord).join(" ")}`,
     "",

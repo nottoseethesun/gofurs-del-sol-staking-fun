@@ -231,7 +231,7 @@ describe("a stake the program would refuse", () => {
         planSettings(),
       ),
       refusal(
-        "The stake pool is not taking new stakes: its administrator has " +
+        "The stake pool is not taking new stakes: its authority has " +
           "switched deposits off.",
         422,
       ),
@@ -376,7 +376,7 @@ describe("a stake the program would refuse", () => {
         planSettings(),
       ),
       refusal(
-        "This wallet's stakes have changed since the page last read " +
+        "This wallet's stakes have changed since the app last read " +
           "them. They have been read again: check them, then stake " +
           "again if you still mean to.",
         409,

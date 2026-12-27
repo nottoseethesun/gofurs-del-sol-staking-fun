@@ -24,6 +24,15 @@ const HEADING = /^h[1-6]$/;
 /** A title in the page's code: a text in quotes, of its own line. */
 const IN_CODE = /(?:\btitle: |\bTITLE =\s+)"([^"]+)"/g;
 
+/** A function whose every text is a title, or a part of one. */
+const TITLING = /^function titleOf\(.*?^\}/gms;
+
+/** Where one text goes on in the next. */
+const JOINED = /["`]\s*\+\s*["`]/g;
+
+/** A text of two words or more, in quotes or with values in it. */
+const TEXT = /"([^"\n]+ [^"\n]+)"|`([^`]+ [^`]+)`/g;
+
 /** A title, and where it stands. */
 interface Placed {
   readonly at: string;
@@ -57,6 +66,25 @@ function titlesInCode(): Array<Placed> {
       at: file,
       title: String(match[1]),
     })),
+  );
+}
+
+/**
+ * Lists the titles that a function of the page's code puts together. A
+ * number stands for each value in one.
+ *
+ * @returns Each title, with its module.
+ */
+function titlesPutTogether(): Array<Placed> {
+  return docsFilesIn(UI, ".ts").flatMap((file) =>
+    [...repositoryText(file).matchAll(TITLING)]
+      .flatMap(([titling]) => [
+        ...titling.replaceAll(JOINED, "").matchAll(TEXT),
+      ])
+      .map(([, plain, filled]) => ({
+        at: file,
+        title: (plain ?? String(filled)).replaceAll(/\$\{[^}]*\}/g, "1"),
+      })),
   );
 }
 
@@ -108,6 +136,15 @@ describe("the app's titles", () => {
   test("are written as titles in the page's code", () => {
     const found = titlesInCode();
     assert.ok(found.length > 5, `only ${found.length} titles were read`);
+    assert.deepEqual(faults(found), []);
+  });
+
+  test("are written as titles where the page's code puts them together", () => {
+    const found = titlesPutTogether();
+    assert.ok(
+      found.some(({ title }) => title.startsWith("Holders Number 1 to 1, ")),
+      found.map(({ title }) => title).join("; "),
+    );
     assert.deepEqual(faults(found), []);
   });
 });

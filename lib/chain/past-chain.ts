@@ -147,7 +147,7 @@ function noneUsable(endpoints: ReadonlyArray<EndpointStatus>): string {
     .map((endpoint) => `${endpoint.name}: ${whyUnusable(endpoint)}.`)
     .join(" ");
   return (
-    `The chain's past cannot be read right now. ${reasons} Look at the ` +
+    `The network's past cannot be read right now. ${reasons} Look at the ` +
     "list under Settings, History Providers. If you run the app yourself, " +
     "check this computer's connection too."
   );

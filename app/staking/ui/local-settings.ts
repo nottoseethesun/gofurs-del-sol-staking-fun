@@ -18,8 +18,9 @@
  * - **Checked each time it is read.** A stored value of any other shape
  *   than the client writes counts as nothing set, and is not mended
  *   (`lib/config/own-settings.ts`).
- * - **Never lost without a word.** A browser may refuse to store it. It
- *   then holds until the tab is closed, and the person is told so.
+ * - **Never lost without a word.** A browser may refuse to store a
+ *   setting. That one then holds until the tab is closed, over what the
+ *   browser stores, and the person is told so.
  * - **A changed list takes the place of the one it was made from, and of
  *   no other.** The server works it out, and may check a provider for
  *   seconds first. Another tab may set another list meanwhile, and the
@@ -28,7 +29,7 @@
  * - **A clearing holds in every tab.** The browser tells the others of it
  *   a moment late. As a tab hears of it, it lets go of what it alone held.
  *   It also removes its own last write, if that crossed the clearing and
- *   is still what the browser stores.
+ *   is still what the browser stores (`lib/ui/browser-store.ts`).
  * - **Never in the log.** A list can hold a key, or an address with a
  *   key in it. The log says what is set, and never the value of a key
  *   or an address.
@@ -152,14 +153,14 @@ function listText({ own }: OwnBody): string {
 export function createLocalSettings(
   store: Pick<BrowserStore, "clear" | "onCleared" | "read" | "write">,
 ): LocalSettings {
-  /*- What holds in this tab alone, since the browser did not store it;
-      `null` when the storage has the last word. */
-  let unstored: OwnSettings | null = null;
+  /*- What the browser did not store. It holds in this tab alone. */
+  let unstored: OwnSettings = {};
+  /*- Whether the browser did not let go of what the person cleared. This
+      tab then goes by what is stored no more. */
+  let isLeft = false;
   /*- A stored value that does not fit is said once, not at each use. */
   let isSaid = false;
   let clearings = 0;
-  /*- What this tab wrote last, as a text; `null` when it wrote nothing. */
-  let written: string | null = null;
 
   const stored = (): OwnSettings => {
     const value = store.read();
@@ -177,7 +178,10 @@ export function createLocalSettings(
     return own ?? {};
   };
 
-  const current = (): OwnSettings => unstored ?? stored();
+  const current = (): OwnSettings => ({
+    ...(isLeft ? {} : stored()),
+    ...unstored,
+  });
 
   const along = (): OwnBody => {
     const own = current();
@@ -188,10 +192,10 @@ export function createLocalSettings(
     const next = { ...current(), ...change };
     const outcome = store.write(next);
     if (outcome === "kept") {
-      unstored = null;
-      written = JSON.stringify(next);
+      unstored = {};
+      isLeft = false;
     } else {
-      unstored = next;
+      unstored = { ...unstored, ...change };
     }
     pageLog.info(
       `[settings] set now: ${setText(next)}; stored= ${outcome === "kept"}`,
@@ -201,14 +205,14 @@ export function createLocalSettings(
 
   /*- The browser's news that another tab cleared the settings. A write of
       this tab's may have crossed that clearing. */
-  store.onCleared(() => {
+  store.onCleared((isCrossed) => {
     clearings += 1;
-    unstored = null;
-    if (written !== null && JSON.stringify(store.read()) === written) {
+    unstored = {};
+    isLeft = false;
+    if (isCrossed) {
       store.clear();
       pageLog.info("[settings] this tab's write crossed a clearing: removed");
     }
-    written = null;
     pageLog.info("[settings] cleared in another tab");
   });
 
@@ -229,8 +233,8 @@ export function createLocalSettings(
     clear: () => {
       const outcome = store.clear();
       clearings += 1;
-      unstored = outcome === "kept" ? null : {};
-      written = null;
+      unstored = {};
+      isLeft = outcome !== "kept";
       pageLog.info(`[settings] cleared; stored= ${outcome === "kept"}`);
       return outcome;
     },

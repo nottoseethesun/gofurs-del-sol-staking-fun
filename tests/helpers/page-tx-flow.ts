@@ -258,6 +258,9 @@ export async function flowBench(
     preparing: (on) => {
       told.push(on ? "preparing" : "not preparing");
     },
+    refused: (why) => {
+      told.push(`none was prepared: ${why}`);
+    },
     focus: () => {
       told.push("focus on the card");
     },

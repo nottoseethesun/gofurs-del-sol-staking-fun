@@ -2,8 +2,10 @@
  * Tests of the installed command's decisions
  * (`lib/launcher/launch.ts`): what Node is started with, which signals
  * are passed on to the server, the exit code the command ends with, and
- * when its window stays open. The server's process is a fake, so
- * nothing is started. The wait for Enter in that window is tested in
+ * when its window stays open; and the build that `npm run
+ * build-and-start` runs to its end first. The process that is started is
+ * a fake, so nothing runs. The real one is tested in
+ * `process-host.test.ts`, and the wait for Enter in that window in
  * `enter-key.test.ts`.
  *
  * @module
@@ -17,6 +19,7 @@ import {
   holdsWindow,
   launch,
   nodeArguments,
+  runToEnd,
   type LaunchHost,
   type LaunchPlace,
   type LaunchPlan,
@@ -284,6 +287,32 @@ describe("what goes wrong", () => {
       end(null, asked);
       assert.deepEqual(lines, [], asked);
     }
+  });
+});
+
+describe("a program that is run to its end", () => {
+  test("is started like the server, and its exit code is waited for", async () => {
+    for (const [code, signal, exit] of [
+      [0, null, 0],
+      [3, null, 3],
+      [null, "SIGINT", 130],
+    ] as const) {
+      const { host, started, codes, heard, end } = world();
+      const ended = runToEnd(PLAN, host);
+      assert.deepEqual(started, [nodeArguments(PLAN)]);
+      assert.deepEqual(heard(), [], "a Ctrl+C ends the launcher itself");
+      end(code, signal);
+      assert.equal(await ended, exit);
+      assert.deepEqual(codes, [], "its exit code is not the launcher's yet");
+    }
+  });
+
+  test("that cannot be started fails with the reason", async () => {
+    const { host, fail } = world();
+    const ended = runToEnd(PLAN, host);
+    const error = new Error("spawn node ENOENT");
+    fail(error);
+    await assert.rejects(ended, error);
   });
 });
 

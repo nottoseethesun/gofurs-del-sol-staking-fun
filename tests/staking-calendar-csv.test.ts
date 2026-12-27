@@ -217,10 +217,23 @@ describe("Google Calendar's CSV file", () => {
     ]);
   });
 
-  test("both of a stake's rows carry its note, which names the zone of the times", () => {
+  test("both of a stake's rows carry its note, and the reminder's says how much later the stake unlocks", () => {
     const [reminder, unlock, , other] = notesOf("google-csv");
-    assert.equal(reminder, unlock);
+    const ofReminder =
+      'A stake of 12.5 GOPHER unlocks in 6 hours, at the time beside "Unlocks" below, by the ';
+    assert.ok(reminder?.startsWith(ofReminder), reminder);
+    assert.equal(
+      reminder?.replace(
+        ofReminder,
+        "A stake of 12.5 GOPHER unlocks at this moment, by the ",
+      ),
+      unlock,
+    );
     assert.notEqual(other, unlock);
+  });
+
+  test("a note names the zone of its row's times", () => {
+    const [, unlock] = notesOf("google-csv");
     assert.ok(
       unlock?.endsWith(
         "\n\nWritten by Gopher Staking on 2026-06-15 09:30 UTC / 2026-06-15 " +

@@ -176,14 +176,16 @@ describe("a clearing while a change is under way", () => {
     );
   });
 
-  test("leaves what another tab has stored since", () => {
-    const { settings, browser } = tabWith();
-    settings.set({ usdPriceMinutes: 5 });
-    browser.emptyUnheard();
-    browser.put({ usdPriceMinutes: 60 });
-    browser.hearEmptied();
-    assert.deepEqual(settings.current(), { usdPriceMinutes: 60 });
-    assert.equal(browser.clears(), 0);
+  test("leaves what another tab has stored since, also when that is the very same", () => {
+    for (const usdPriceMinutes of [60, 5]) {
+      const { settings, browser } = tabWith();
+      settings.set({ usdPriceMinutes: 5 });
+      browser.emptyUnheard();
+      browser.put({ usdPriceMinutes });
+      browser.hearEmptied();
+      assert.deepEqual(settings.current(), { usdPriceMinutes });
+      assert.equal(browser.clears(), 0);
+    }
   });
 
   test("ends what a tab alone held, since its browser had not stored it", () => {
