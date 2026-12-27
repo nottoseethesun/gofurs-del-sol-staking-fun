@@ -172,12 +172,26 @@ for your computer, then [check](#check) the result.
 
 #### macOS and Linux: Homebrew (Recommended)
 
+On a Mac with an Intel processor, use [nvm](#mac-with-an-intel-processor-nvm)
+instead: Homebrew would compile Node.js there, which can take days.
+
 1. **Homebrew.** Go to [https://brew.sh/](https://brew.sh/), and follow the
    install instructions there.
 2. **Node.js**, through Homebrew:
 
    ```bash
    brew install node
+   ```
+
+#### Mac With an Intel Processor: nvm
+
+1. **nvm.** Go to
+   [https://github.com/nvm-sh/nvm](https://github.com/nvm-sh/nvm), and follow
+   the install instructions there.
+2. **Node.js**, through nvm:
+
+   ```bash
+   nvm install 26
    ```
 
 #### Linux: Debian and Ubuntu
@@ -230,8 +244,8 @@ sudo dnf install -y nodejs
 for the app.** With the bare name, Windows PowerShell, which Terminal opens,
 runs a PowerShell script, and as Windows comes it runs none: it says
 `npm.ps1 cannot be loaded`. The commands for an install from npm show their
-Windows form too. Change the others the same way: `npm start` becomes
-`npm.cmd start`.
+Windows form too. The other ways to install run in WSL, where you type each
+command as it stands.
 [PowerShell Scripts on Windows](docs/infra.md#powershell-scripts-on-windows)
 says why, and how to type the bare names instead.
 

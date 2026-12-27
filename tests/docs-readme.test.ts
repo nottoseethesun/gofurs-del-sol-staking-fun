@@ -85,6 +85,11 @@ const COVERED: ReadonlyArray<{
     command: /^brew install\b/,
   },
   {
+    computer: "a Mac with an Intel processor, with nvm",
+    heading: /Intel/,
+    command: /^nvm install 26$/,
+  },
+  {
     computer: "Windows, with Chocolatey",
     heading: /Windows/,
     command: /^choco install\b/,
