@@ -80,7 +80,7 @@ changes what the code does. An audit covers every text a reader meets:
   - `docs/test-details.md` (the tests);
   - `docs/blockchain-contract-info.md` (the programs the staking runs
     on);
-  - `config/README.md` (every setting) and
+  - `docs/configuration.md` (every setting) and
     `config/overrides/README.md` (how to override one);
   - `spec/README.md` (the concurrency models);
 - the help a command line prints for `--help`: the app's, and that of

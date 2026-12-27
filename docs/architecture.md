@@ -8,19 +8,21 @@ unstakes. This document says what the system is made of, which outside
 services it reaches, and how a request and a transaction pass through
 it.
 
-The system is one server, and a client in each web browser that opens
-the app. The server is one process, written in TypeScript, on Node.js,
-the JavaScript runtime. It listens on its computer's loopback address,
-which only programs on the same computer can reach. It merely serves the
-same exact content to each client, however many there are
+The system is one server, and a client in each web browser that opens the
+app. The server is one process, written in TypeScript, on Node.js, the
+JavaScript runtime. It listens on its computer's loopback address, which
+only programs on the same computer can reach. It merely serves the same
+exact content to each client, however many there are
 ([One Server, Any Number of Clients](#one-server-any-number-of-clients)).
+So nobody needs an account with it: the chain knows a person by their
+wallet, and what is theirs alone stays in their browser.
 
 The client connects a browser wallet, which holds the person's keys and
 signs. The server reads the chain and sends each signed transaction. The
-app never takes, holds or stores a private key. What a person sets in
-the app is kept in their own browser. So is a copy of the chain's final
-past, which spares a read at the next visit. On disk the server keeps
-its logs, and a note that it runs.
+app never takes, holds or stores a private key. What a person sets in the
+app is kept in their own browser. So are a copy of the chain's final
+past, which spares a read at the next visit, and one of the coin's logo.
+On disk the server keeps its logs, and a note that it runs.
 
 How the code is built is in [docs/engineering.md](engineering.md). The
 defenses are in [docs/security.md](security.md). What runs where, and
@@ -109,6 +111,8 @@ of the app.
   API.
 - **`cli.ts`** declares the command's options and help.
 - **`settings.ts`** loads every setting that the app needs, in one place.
+- **`one-place.ts`** knows where a copy that runs leaves its note, and by
+  which address it is found ([One Copy at a Time](#one-copy-at-a-time)).
 - **`starting.ts`** answers while the app starts. The page and its files
   are served from the moment the port is taken. The API then answers 503
   with the app's name, and the page says that the app is starting and
@@ -119,8 +123,9 @@ of the app.
   that a person can rank in the Settings menu: how the endpoints stand, and
   how the providers of the chain's past stand and are changed.
 - **`app-files.ts`** is the fixed map of the client's files: where each
-  one is, and the address the browser asks for it by. It puts the
-  client's settings into the HTML as it is served.
+  one is, and the address the browser asks for it by. It reads them all
+  once, as the app starts, and puts the client's settings into the HTML
+  as it is served.
 
 Node.js runs no TypeScript from an installed package by itself. So the
 server is started with tsx loaded first. tsx is an outside party's npm
@@ -140,24 +145,27 @@ Gofurs del Sol", "Your Transaction", "The Staking Pool" and "Stats". Its
 header has three menus: Help, behind a question mark, Settings, behind a
 gear, and the connected wallet's. The color wheel and the app's name in
 the header return the page to its own address and to the top, and load
-nothing again. Under Settings a person sets the
-providers of the chain's past and how often prices are updated, and
-clears what they set. Under Help they find the User Manual, a check for a
-newer version, and what the app is. The page opens behind its
-Disclosure. Until the person acknowledges it, the page reads nothing
-from the server and asks no wallet for anything. In Safari a second
-notice follows, about what the page stores in the browser
-([The Kept Past](#the-kept-past)).
+nothing again. The coin's logo, in the middle, is a link to a page about
+the token's liquidity pool. Under Settings a person sets the order of the
+rpc endpoints, the providers of the chain's past and how often prices are
+updated. There they also delete what the browser stores: what they set,
+and the past. Under Help they find the User Manual, the way to give
+feedback, the address for donations, a check for a newer version, and
+what the app is. The page opens behind its Disclosure. Until the person
+acknowledges it, the page reads nothing from the server and asks no
+wallet for anything. In Safari a second notice follows, about what the
+page stores in the browser ([The Kept Past](#the-kept-past)).
 
 What the page shows of the chain is an answer of the server, and after
-each action it reads the state back from the server. The page keeps two
-things of its own, both in the browser's local storage: what the person
+each action it reads the state back from the server. The page keeps three
+things of its own, all in the browser's local storage: what the person
 set in the Settings menu
-([How the Settings Reach a Client](#how-the-settings-reach-a-client)),
-and a copy of the final part of the chain's past, which it hands back to
-the server at the next visit. The same folder holds two pages that are
-served as written: the User Manual (`user-manual.html`) and the
-Disclosure (`disclosure.html`).
+([How the Settings Reach a Client](#how-the-settings-reach-a-client)); a
+copy of the final part of the chain's past, which it hands back to the
+server at the next visit; and a copy of the coin's logo, for when the
+server has none to give. The same folder holds two pages that are served
+as written: the User Manual (`user-manual.html`) and the Disclosure
+(`disclosure.html`).
 
 ### The Shared Modules
 
@@ -239,14 +247,14 @@ trial or a test does that.
 
 ### The Build
 
-The build is `scripts/build-page/`, run by `npm run build`, by npm when
-it installs the app, just before it makes the icon, and by npm before it
-packs the app. First it
-checks every JSON file under `config/` against its JSON Schema, a
-description of what the file's values must look like. It builds nothing
-when a file breaks its schema. Then it bundles
-`app/staking/ui/main.ts` into `app/staking/dist/main.js` with esbuild,
-an outside party's bundler for JavaScript and TypeScript. It assembles
+The build is `scripts/build-page/`. `npm run build` runs it, npm does
+when it installs the app, just before it makes the icon, and before it
+packs the app, and `npm run build-and-start` does before it starts the
+app. First it checks every JSON file under `config/` against its JSON
+Schema, a description of what the file's values must look like. It builds
+nothing when a file breaks its schema. Then it bundles
+`app/staking/ui/main.ts` into `app/staking/dist/main.js` with esbuild, an
+outside party's bundler for JavaScript and TypeScript. It assembles
 `app/staking/dist/index.html` from `app/staking/ui/index.html`, and puts
 the client's settings into it
 ([How the Settings Reach a Client](#how-the-settings-reach-a-client)).
@@ -256,8 +264,8 @@ Disclosure's text, the manual's help topics, and the manual's accuracy
 notice, "A Best Effort, Not an Audit". Last, it fetches the coin's logo
 and saves it beside the page. A logo that cannot be fetched does not fail
 the build.
-[The Build and the Package](engineering.md#the-build-and-the-package)
-has the options and the detail.
+[The Build and the Package](engineering.md#the-build-and-the-package) has
+the options and the detail.
 
 ### The Staking Program on the Chain
 
@@ -291,8 +299,9 @@ is easy, as long as the host can handle the traffic.
 ### How the Settings Reach a Client
 
 The initial settings are the server's: the JSON files in `config/`, each
-default with its override laid over it. What a person sets in their own
-browser takes precedence.
+default with its override laid over it. The defaults work as they are.
+[docs/configuration.md](configuration.md) describes every setting. What a
+person sets in their own browser takes precedence.
 
 1. **The build** puts the settings that the client uses into its HTML, as
    a block of JSON that the browser reads and never runs
@@ -329,15 +338,15 @@ An answer goes by the request alone, that is by the wallet and the
 settings it names, and by the chain. What one read can tell every client
 is read once:
 
-| What                                          | How it is shared                                                                                                                                                                                                               |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The client's files                            | The same for everyone                                                                                                                                                                                                          |
-| The figures of the Stats section              | One read for everyone, kept for `cacheSeconds` of `stats.json`                                                                                                                                                                 |
-| The prices                                    | One read for everyone, as often as the client that wants them newest asks for them                                                                                                                                             |
-| The pool, with one wallet's balances          | A read for each wallet, kept for `overviewCacheSeconds` of `page.json`. Everyone with no wallet connected shares one. It is the same read whatever order of the rpc endpoints a person set, since each endpoint tells the same |
-| The rpc endpoints' limits                     | One pace for each endpoint, for everyone's requests together, whatever order they are asked in                                                                                                                                 |
-| The chain's past, through the list as shipped | One reading of the pool's past for everyone, and one of each wallet's                                                                                                                                                          |
-| The chain's past, through a person's own list | Apart for each list (`lib/staking/pasts.ts`), so that what a provider of one person's choosing says is shown to no one else. The lists used last are held: `listsKept` of them                                                 |
+| What                                          | How it is shared                                                                                                                                                                                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The client's files                            | The same for everyone                                                                                                                                                                                                                                                    |
+| The figures of the Stats section              | One read for everyone, kept for `cacheSeconds` of `stats.json`                                                                                                                                                                                                           |
+| The prices                                    | One read for everyone, as often as the client that wants them newest asks for them                                                                                                                                                                                       |
+| The pool, with one wallet's balances          | A read for each wallet, kept for `overviewCacheSeconds` of `page.json`. Everyone with no wallet connected shares one. It is the same read whatever order of the rpc endpoints a person set, since each endpoint tells the same. It goes in the order of whoever began it |
+| The rpc endpoints' limits                     | One pace for each endpoint, for everyone's requests together, whatever order they are asked in                                                                                                                                                                           |
+| The chain's past, through the list as shipped | One reading of the pool's past for everyone, and one of each wallet's                                                                                                                                                                                                    |
+| The chain's past, through a person's own list | Apart for each list (`lib/staking/pasts.ts`), so that what a provider of one person's choosing says is no part of what the others are shown. The lists used last are held: `listsKept` of them                                                                           |
 
 What grows with the number of clients is the traffic: the requests, the
 reads of each wallet, and with them the use of the rpc endpoints' limits.
@@ -364,20 +373,27 @@ person's own computer the browser is their own. A public host sets
 `characters` to 0, under `browser` in `history.json`: then no browser
 stores the past, and the server takes none.
 
+A transaction that waits for its signature is found by its wallet's
+address, since the server knows no visitor. So someone else who names
+that wallet sees that it waits, and can cancel it or have another
+prepared in its place. Nothing is sent without the wallet's own
+signature.
+
 ## The Outside Services
 
 The app reaches seven kinds of outside service. Five are asked by the
-project's code. The other two are followed links, and the wallet.
+project's code. The other two are links that a person follows, and the
+wallet.
 
-| Service                              | Who asks it                                                              | When                                  | What for                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------ | ------------------------------------- | -------------------------------------------------------------------------- |
-| The rpc endpoints                    | The server, through an Rpc Decider for each order of them that is in use | While the app runs                    | Every read of the chain but its past, and every send of a transaction      |
-| The providers of the past            | The server, through an Rpc Decider for each list of them that is in use  | While the app runs                    | The chain's past: lists of an account's transactions, and the transactions |
-| npm, or GitHub                       | The server                                                               | When a person opens Check for Updates | The latest version of the app                                              |
-| GeckoTerminal                        | The server, through `crypto-price-fetchers`                              | While the app runs                    | The prices of GOFURS and of SOL in US dollars                              |
-| The logo's host                      | The build                                                                | At build time only                    | The coin's logo, a PNG image                                               |
-| The block explorer, and the buy link | Nobody in the app: the page only links to them                           | When the person follows a link        | Showing an account or a transaction; buying the token                      |
-| The browser wallet                   | The page, through the Wallet Standard                                    | When the person connects, and signs   | The wallet's address, and the signature of each transaction                |
+| Service                                           | Who asks it                                                              | When                                  | What for                                                                               |
+| ------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------- |
+| The rpc endpoints                                 | The server, through an Rpc Decider for each order of them that is in use | While the app runs                    | Every read of the chain but its past, and every send of a transaction                  |
+| The providers of the past                         | The server, through an Rpc Decider for each list of them that is in use  | While the app runs                    | The chain's past: lists of an account's transactions, and the transactions             |
+| npm, or GitHub                                    | The server                                                               | When a person opens Check for Updates | The latest version of the app                                                          |
+| GeckoTerminal                                     | The server, through `crypto-price-fetchers`                              | While the app runs                    | The prices of GOFURS and of SOL in US dollars                                          |
+| The logo's host                                   | The build                                                                | At build time only                    | The coin's logo, a PNG image                                                           |
+| The block explorer, and the links about the token | Nobody in the app: the page only links to them                           | When the person follows a link        | Showing an account or a transaction; buying the token; a page about its liquidity pool |
+| The browser wallet                                | The page, through the Wallet Standard                                    | When the person connects, and signs   | The wallet's address, and the signature of each transaction                            |
 
 - **The rpc endpoints.** An rpc endpoint is a server of an outside
   party that answers questions about Solana and takes transactions for
@@ -405,13 +421,17 @@ project's code. The other two are followed links, and the wallet.
   owner's projects: it holds the price services' clients, and it names
   the Sea Creature sizes, from "Silent Shell" to "Wide Ocean", that the
   page gives a holding by its share of a whole.
-- **The logo's host** is the address in
-  `config/defaults/token-logo.json`. The running app serves the saved
-  file, and never fetches an image.
+- **The logo's host** is DEX Screener, as shipped
+  (`config/defaults/token-logo.json`). The running app serves the saved
+  file, and never fetches an image from anyone. Each browser keeps a copy
+  of it.
 - **The block explorer** is Solscan, as shipped
   (`config/defaults/explorers.json`). **The buy link** leads to Raydium,
   as shipped (`buy` in `config/defaults/staking.json`). The page asks
   before it follows the buy link, and opens it in a new browser tab.
+  **The logo in the top row** leads to the token's liquidity pool on
+  DEXTools, as shipped (`liquidityPool` in the same file), in a new tab
+  too.
 - **The browser wallet** is an extension the person has installed, such
   as Phantom, Solflare or Backpack. The Wallet Standard is the
   convention by which a wallet announces itself to a page. The page
@@ -504,15 +524,17 @@ web-standard object every handler takes:
 The adapter answers each with status 400 and
 `That request could not be read.`, and logs it.
 
-A POST body is JSON of at most 16 KiB (`MAX_JSON_BYTES` in
-`lib/http/body.ts`). One that brings along what the person set may be 40
-KiB longer (`OWN_SETTINGS_BYTES` in `lib/config/own-settings.ts`), and
-the one that hands back the stored past longer again, by as much as the
-page may store ([The Kept Past](#the-kept-past)). The server checks a
-body against its JSON Schema before it acts on it
+A POST body is JSON of at most 56 KiB: 16 KiB for the request itself, and
+40 KiB for what the person set (`WITH_OWN_BYTES` in
+`lib/staking/api-schema.ts`). The one that hands back the stored past may
+be longer, by as much as the page may store
+([The Kept Past](#the-kept-past)). The server checks a body against its
+JSON Schema before it acts on it
 ([JSON Schema](engineering.md#json-schema)). Every answer is JSON. An
 error is `{"error": "…"}` with its status, and the sentence is one the
-page can show.
+page can show. An address that the server does not know gets status 404
+(`lib/http/unknown-address.ts`). The page asks for none such, so it takes
+that for a server of another version, and says so.
 
 ### The Paths
 
@@ -571,18 +593,21 @@ hyphens.
 
 ### The Files the Server Serves
 
-Besides the API, the server answers nine addresses with files: the
-page at `/`, its script `/app.js`, `/styles.css`, `/user-manual.html`,
+Besides the API, the server answers nine addresses with files: the page
+at `/`, its script `/app.js`, `/styles.css`, `/user-manual.html`,
 `/disclosure.html`, `/token-logo.png`, and the page's icon in three
 forms: `/favicon.svg`, `/favicon.ico` and `/apple-touch-icon.png`. The
 map is fixed in `app/staking/server/app-files.ts`, so no path comes from
-a request. [The App](engineering.md#the-app) lists the file behind each
-address.
+a request. The server reads each file once, as it starts. So a running
+app keeps the page it started with, whatever a build writes meanwhile,
+and shows a new one after a restart. [The App](engineering.md#the-app)
+lists the file behind each address.
 
 The three pages carry a Content Security Policy, a header that tells the
-browser what a page may load. This one admits scripts, styles, images
-and requests from the page's own origin only. Every response forbids
-framing, content sniffing and caching.
+browser what a page may load. This one admits scripts, styles, images and
+requests from the page's own origin only, and images that the page itself
+holds, as it does the stored logo. Every response forbids framing,
+content sniffing and caching.
 
 ## Data Flow
 
@@ -607,20 +632,22 @@ seconds as shipped.
 
 ### Server to Chain
 
-The routes call the staking service (`lib/staking/service.ts`) and
-nothing else. The service reads the chain through the chain client
+The routes hand each read of the pool, each read of the past and each
+transaction to be prepared to the staking service
+(`lib/staking/service.ts`). What became of a transaction they ask the
+tracker, and how the endpoints and the providers stand, the lists of
+those. The service reads the chain through the chain client
 (`lib/chain/chain-client.ts`), and the chain client makes every call
-through the Rpc Decider. There is a chain client for each order of the rpc
-endpoints that is in use (`lib/chain/chain-orders.ts`), and a request is
-answered through the one for the order it brought. The chain's past is
+through the Rpc Decider. There is a chain client for each order of the
+rpc endpoints that is in use (`lib/chain/chain-orders.ts`), and a request
+is answered through the one for the order it brought. The chain's past is
 read through a client of its own (`lib/chain/past-chain.ts`), with an Rpc
 Decider for one list of providers. The list as shipped is always open. A
-person's own list comes along with their requests, and is opened when it is
-first used
-(`lib/chain/past-lists.ts`). A list that its person has changed is let go
-at once: a read under way through it ends, and the client asks again with
-the new list. No other module calls the chain, and a lint rule forbids
-building an rpc client anywhere else.
+person's own list comes along with their requests, and is opened when it
+is first used (`lib/chain/past-lists.ts`). A list that its person has
+changed is let go at once: a read under way through it ends, and the
+client asks again with the new list. No other module calls the chain, and
+a lint rule forbids building an rpc client anywhere else.
 
 A read of the pool with one wallet asks for everything in one request:
 the pool, its vaults, the token's supply, the chain's clock, and the
@@ -672,22 +699,26 @@ A claim and an unstake take the same path from step 2 on, with
    signs it, and the page posts the signed bytes to
    `/api/tx/{id}/signed`. When the person says no instead, in the wallet
    or with the card's Cancel button, the page posts to
-   `/api/tx/{id}/declined`, and nothing is sent.
+   `/api/tx/{id}/declined`, and nothing is sent. A transaction that
+   nobody signs is given up after `signatureMinutes`: 60 minutes as
+   shipped.
 9. **The check of the signed bytes.** `lib/chain/signed.ts` checks that
-   the wallet signed the transaction the server built: the same fee
-   payer, and each planned instruction, unchanged and in order. Anything
-   else is refused, and nothing is sent.
+   the wallet signed the transaction the server built: a valid signature,
+   the same fee payer, and each planned instruction, unchanged and in
+   order. Anything else is refused, and nothing is sent.
 10. **The send.** The follower (`lib/chain/follow.ts`) runs the signed
-    transaction once more without sending it. Then it sends it, and
-    sends the same bytes again every `resendSeconds` until the chain
-    settles it: 3 seconds as shipped.
+    transaction once more without sending it. Then it sends it, and sends
+    the same bytes again every `resendSeconds` until the chain settles
+    it: 4 seconds as shipped.
 11. **The end.** The follower reads the transaction's status every
-    `statusSeconds`, 2 seconds as shipped. The transaction ends as
-    `landed`, `failed` or `expired`. A landed one is watched until its
-    block is final, for at most `finalitySeconds`: 45 seconds as
-    shipped. As it settles, the service forgets what it had read of
-    that wallet and of the pool, so the page's next read comes from the
-    chain.
+    `statusSeconds`, 2 seconds as shipped. A call that no endpoint
+    answers within `answerSeconds`, 20 as shipped, is given up and made
+    again, and the page says that the network cannot be reached. The
+    transaction ends as `landed`, `failed` or `expired`. A landed one is
+    watched until its block is final, for at most `finalitySeconds`: 45
+    seconds as shipped. As it settles, the service forgets what it had
+    read of that wallet and of the pool, so the page's next read comes
+    from the chain.
 12. **The news.** The page waits on `/api/tx/{id}`, and each overview
     carries the transaction too. The card "Your Transaction" shows five
     steps: Prepared, Signed, Sent, Confirmed, Final
@@ -744,14 +775,14 @@ one.
 | Balances, stakes, the pool's totals, rewards        | On the chain. The server keeps a read for `overviewCacheSeconds`: 5 seconds as shipped, in `config/defaults/page.json`                                                                                                            |
 | A wallet's past stakes, and what each was paid      | In the chain's past transactions. The server keeps a read for `cacheMinutes`: 10 minutes as shipped, in `config/defaults/history.json`. The final part is also in the browser's local storage, for the wallets seen most recently |
 | The pool's transactions by day, and when it opened  | In the chain's past transactions. The server reads what is new with each read of Stats. The final part is also in the browser's local storage                                                                                     |
-| A transaction the app prepared, until it is settled | In the server's memory: the transaction tracker. It remembers `remembered` of them: 50 as shipped, in `config/defaults/transactions.json`                                                                                         |
+| A transaction the app prepared, until it is settled | In the server's memory: the transaction tracker. Of those that have ended it remembers `remembered`: 50 as shipped, in `config/defaults/transactions.json`                                                                        |
 | Prices                                              | At GeckoTerminal. The server asks again after the minutes the person set in the Settings menu, or after `updateMinutes`: 10 as shipped, in `config/defaults/prices.json`                                                          |
 | What the person set in the Settings menu            | In the browser's local storage: the order of the rpc endpoints, the providers of the past, with the person's keys to them, and how often prices are updated                                                                       |
 | That a copy of the app runs                         | In `running.json`, in the account's data folder, from the start until the app stops ([One Copy at a Time](#one-copy-at-a-time))                                                                                                   |
 | The private key                                     | In the wallet. The app never sees it                                                                                                                                                                                              |
 | Which wallet is connected                           | In the page, for one visit. The person picks a wallet at every visit                                                                                                                                                              |
 | The initial settings                                | In JSON files: `config/defaults/`, and the overrides of whoever runs the app. Those the client uses are in its HTML                                                                                                               |
-| The coin's logo                                     | In `app/staking/dist/token-logo.png`, which the build writes                                                                                                                                                                      |
+| The coin's logo                                     | In `app/staking/dist/token-logo.png`, which the build writes, and a copy in the browser's local storage                                                                                                                           |
 
 The app has no database. What the server knows of the chain is in its
 memory, and is gone when it stops. So is each person's order of the
@@ -790,9 +821,10 @@ says where the files are.
 
 Node.js runs the server's code on one thread, so no two pieces of code
 run at the same moment. But the work overlaps: a request waits for the
-chain while another arrives, and answers come back in any order. Four
-places in the app have rules for that. Each rule set is also written as
-a model, which a model checker tries in every order of events.
+chain while another arrives, and answers come back in any order. Five
+places in the app have rules for that. Each set of rules is also written
+as a model, the kept reads' as two, and a model checker tries each model
+in every order of events.
 
 ### The Page's Latest-Wins Reads
 
@@ -828,6 +860,8 @@ app prepares. Its rules:
   nothing, and get the same answer.
 - **A settled state stays.** Nothing changes `landed`, `failed`,
   `expired`, `declined` or `replaced`.
+- **None waits without end.** One that nobody signs becomes `expired`
+  after `signatureMinutes`.
 
 ### The Kept Reads
 
@@ -920,7 +954,8 @@ six steps, each awaited before the next:
 3. **The reads of the chain's past.** The Rpc Decider of each open list
    does the same.
 4. **The requests for prices and updates.** The round of price reads
-   ends, and a request to GeckoTerminal or GitHub under way is aborted.
+   ends, and a request to GeckoTerminal, npm or GitHub under way is
+   aborted.
 5. **The server.** The app waits until each request in flight is
    answered. Such an answer is the last on its connection, which closes
    with it.
@@ -946,8 +981,10 @@ still in the log's file. A line that is lost for another reason, as when
 the output goes to a file on a full disk, stops nothing: the app warns once
 in its log, and goes on.
 
-A transaction that is on its way when the app stops is not lost. The
-network already has it, and it lands or expires there by itself.
+A transaction that was sent when the app stops is not lost: the network
+has it, and it lands or expires there by itself. One that was signed and
+still being checked is not sent. The log says which of the two holds, for
+each transaction on its way.
 
 A signal that is sent to npm alone, as by `kill`, reaches the app too. The
 script of `npm start` begins with `exec`, so the shell that npm starts
@@ -970,8 +1007,9 @@ installed command passes each signal on by itself
   own browser. A key to a history provider goes to the server in the body
   of a request, never in its address, and is never written down.
 - **A strict page.** The Content Security Policy admits scripts, styles,
-  images and requests from the page's own origin only. Page code writes
-  no HTML strings: it clones templates and fills in text.
+  images and requests from the page's own origin only, and images that
+  the page itself holds. Page code writes no HTML strings: it clones
+  templates and fills in text.
 - **Checked input.** Every request body is limited in size and checked
   against a JSON Schema. Every settings file is checked against one too.
 - **A checked copy in the browser.** What the page keeps in the
@@ -981,8 +1019,8 @@ installed command passes each signal on by itself
 - **The transaction the server built.** The server sends signed bytes
   only when they are the transaction it built and ran without sending.
 - **One way to the chain.** Every rpc call goes through an Rpc Decider.
-  An endpoint's URL can carry an API key, so logs, errors and the page
-  name an endpoint by its name, never by its URL.
+  An endpoint's address can carry an API key, so logs, errors and the
+  page name an endpoint by its name, never by its URL.
 - **Files for the account alone.** A log names wallets. So only the
   account that runs the app may read the files it writes.
 

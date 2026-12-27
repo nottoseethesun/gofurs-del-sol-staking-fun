@@ -512,8 +512,12 @@ Only the app itself is removed by that. What is left is for you to delete:
 
 ## Configure
 
-The app works as installed. Its settings come from two places, and the second
-takes precedence over the first:
+Nothing needs to be configured: the app works as it is installed. This section
+says how its settings work, and shows a few common changes. For every setting,
+and for the rules in full, see [docs/configuration.md](docs/configuration.md).
+
+The settings come from two places, and the second takes precedence over the
+first:
 
 1. **The server holds the initial settings, for every client.** A client is
    the part of the app that runs in a web browser. The settings are JSON
@@ -539,29 +543,8 @@ removes it.
 
 ### The Server's Settings
 
-Every setting is in a JSON file under `config/defaults/`, one file for each
-concern, and each file's `_about` says what its settings mean:
-
-| File                | What it sets                                                                                          |
-| ------------------- | ----------------------------------------------------------------------------------------------------- |
-| `server.json`       | The port the app listens on. The host is always this computer.                                        |
-| `rpc.json`          | The Solana rpc endpoints and the history providers, in the order the app asks them, and their pacing. |
-| `staking.json`      | The staking pool, its tokens, the Buy link, and the burn addresses.                                   |
-| `chains.json`       | The networks, and how a wallet and the price service name them.                                       |
-| `donation.json`     | The address that the Donate dialog shows.                                                             |
-| `explorers.json`    | The block explorer the app links to.                                                                  |
-| `transactions.json` | How a transaction is budgeted, sent and followed.                                                     |
-| `page.json`         | How often the app reads the pool again, the lock-ups it offers, and how long it waits.                |
-| `prices.json`       | How US dollar prices are asked for, and how old a price may be.                                       |
-| `history.json`      | How far back the past is read, and how much of it the app stores in the browser.                      |
-| `stats.json`        | How the Stats section is cut, how many wallets it lists, and how long it is kept.                     |
-| `calendar.json`     | When a calendar reminder is set before a stake unlocks.                                               |
-| `token-logo.json`   | Where the coin's logo is fetched from, and the text used without it.                                  |
-| `logging.json`      | Whether the log is kept in a file, the two logs' names, and how large each may grow.                  |
-| `updates.json`      | Where the app looks for a newer version of itself.                                                    |
-| `spin.json`         | How much memory the concurrency checks may use.                                                       |
-
-Never edit a default. To change a setting, write a file of the same name
+The shipped settings are JSON files under `config/defaults/`, one for each
+concern. Never edit one. To change a setting, write a file of the same name
 that holds only what you change. The app reads it at its next start, and it
 then holds for every client. Where it goes depends on the install:
 
@@ -570,32 +553,24 @@ then holds for every client. Where it goes depends on the install:
   icon names no folder, so start the app from a terminal to use it.
 - **From source:** in `config/overrides/`, which git ignores.
 
-For example, to use an rpc endpoint of your own first, with the public
-ones behind it, write `rpc.json` in that folder:
+**To use another port**, write `server.json` in that folder. For one run
+alone, `--port 5050` does the same without a file:
+
+```json
+{ "port": 5050 }
+```
+
+**To ask an rpc endpoint of your own first**, write `rpc.json` there, with
+yours first in the list and a public one behind it:
 
 ```json
 {
   "solana-mainnet": {
-    "rateLimits": {
-      "shortBurst": { "windowSeconds": 10, "maxRequests": 40 },
-      "heavyMethods": { "windowSeconds": 10, "maxRequests": 8 },
-      "concurrentConnections": 8
-    },
     "endpoints": [
       { "name": "My endpoint", "http": "https://example.invalid/my-api-key" },
       {
         "name": "Solana Foundation public rpc",
         "http": "https://api.mainnet.solana.com"
-      },
-      {
-        "name": "PublicNode",
-        "http": "https://solana-rpc.publicnode.com",
-        "unservedMethods": ["getProgramAccounts", "getTokenLargestAccounts"]
-      },
-      {
-        "name": "Pocket Network",
-        "http": "https://solana.api.pocket.network",
-        "unservedMethods": ["getProgramAccounts", "getTokenLargestAccounts"]
       }
     ]
   }
@@ -605,12 +580,22 @@ ones behind it, write `rpc.json` in that folder:
 The address of an endpoint stays on the server. No client is ever sent it,
 since it can hold your key. If you have set an order of your own in the app,
 under _Settings_, then _Network Connection_, a new endpoint comes last in it:
-drag it to the front there.
+drag it to the front there. The Stats section reads every stake and every
+holder at once, which needs an endpoint that serves `getProgramAccounts`. Many
+free endpoints refuse it.
 
-The Stats section reads every stake and every holder at once, which needs
-an endpoint that serves `getProgramAccounts`. Many free endpoints refuse
-it. [config/README.md](config/README.md) has the rules for merging, and
-every setting.
+**To have the app's links lead to another block explorer**, such as the Solana
+Explorer, write `explorers.json` there:
+
+```json
+{
+  "solana-mainnet": {
+    "name": "Solana Explorer",
+    "address": "https://explorer.solana.com/address/{address}",
+    "transaction": "https://explorer.solana.com/tx/{signature}"
+  }
+}
+```
 
 ## Troubleshooting
 

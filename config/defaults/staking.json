@@ -16,7 +16,7 @@
     "burned, and are taken out of the supply.",
     "`receiptSlots` is how many stake slots are looked up for a wallet.",
     "`holderLabels` names well-known accounts in the holder charts.",
-    "`buy` is the link the page offers for buying the token: its label,",
+    "`buy` is the link the app offers for buying the token: its label,",
     "and an https address holding {address} where the token's mint goes.",
     "`liquidityPool` is the link that the coin's logo in the top row is:",
     "its label, and the https address of a page about the token's pool on",

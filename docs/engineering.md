@@ -1489,7 +1489,7 @@ Each of the sixteen files in `config/defaults/` has a schema in
 them all. A schema is built by a function, such as `serverFileSchema`,
 when a loader or a check asks for it. No module builds one as it is
 loaded, since only an entry point runs anything then.
-[config/README.md](../config/README.md) describes each setting.
+[docs/configuration.md](configuration.md) describes each setting.
 
 | Module                | The files whose schemas it holds                                                 |
 | --------------------- | -------------------------------------------------------------------------------- |

@@ -375,7 +375,7 @@ three amounts of RAM:
 - 50% of this machine's RAM;
 - the cap `memoryCapGb` in `config/defaults/spin.json`, 48 GB as shipped, where
   a GB is 1,024 MB. A file `config/overrides/spin.json` changes it on one
-  machine: [config/README.md](../config/README.md).
+  machine: [docs/configuration.md](../docs/configuration.md).
 
 | Option              | What it does                                                                                             |
 | ------------------- | -------------------------------------------------------------------------------------------------------- |

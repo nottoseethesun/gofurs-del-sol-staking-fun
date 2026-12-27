@@ -15,7 +15,7 @@
  * So a wrong value also stops the app or tool at startup, naming its
  * file.
  *
- * See `config/README.md` for the same rules as the person who sets
+ * See `docs/configuration.md` for the same rules as the person who sets
  * the app up reads them.
  *
  * A caller gets the merged file, frozen, or an error that names the

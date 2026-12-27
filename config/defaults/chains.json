@@ -1,7 +1,7 @@
 {
   "_about": [
     "The networks the app can use, by the name every other config file",
-    "calls them. `label` is what the page calls the network, and",
+    "calls them. `label` is what the app calls the network, and",
     "`blockchain` the blockchain's own name, as a calendar note gives it.",
     "`genesisHash` tells a network apart: an rpc endpoint that answers",
     "with another hash is refused. `walletChain` is what a browser",

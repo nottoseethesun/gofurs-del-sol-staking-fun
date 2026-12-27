@@ -18,7 +18,7 @@
     "expired. `validBlocks` is how long a blockhash lasts when the",
     "wallet replaced the one the app issued.",
     "`finalitySeconds` is how long a landed transaction is watched until",
-    "its block is final. `waitSeconds` is how long the page's wait for",
+    "its block is final. `waitSeconds` is how long the client's wait for",
     "news is held open. `remembered` is how many transactions the app",
     "keeps in memory once they have ended."
   ],

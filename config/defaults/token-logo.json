@@ -1,14 +1,14 @@
 {
   "_about": [
-    "The coin's logo, which the page shows in the middle of its top row,",
+    "The coin's logo, which the app shows in the middle of its top row,",
     "and in front of each amount of the staked token. The build fetches",
     "it: at install, and at every npm run build. It is saved beside the",
-    "built page, and is never part of the code. `url` is where it is",
+    "built client, and is never part of the code. `url` is where it is",
     "fetched from: an https address holding {address} where the token's",
-    "mint goes. It must serve a PNG. The top row shows it at 32 by 32",
-    "pixels, so one of 96 by 96 or more is sharp on every screen. `text`",
-    "is what the page writes in front of an amount when no logo is saved;",
-    "it may not begin with a slash. The top row then shows nothing.",
+    "mint goes. It must serve a PNG. The top row shows it at up to 112 by",
+    "112 pixels, so one of 224 by 224 or more is sharp on most screens.",
+    "`text` is what the app writes in front of an amount when there is no",
+    "logo; it may not begin with a slash. The top row then shows nothing.",
     "`maxKilobytes` is the largest file accepted, `maxPixels` the",
     "largest width or height, and `timeoutSeconds` how long the fetch",
     "may take."

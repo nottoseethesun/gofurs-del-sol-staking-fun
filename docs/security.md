@@ -293,7 +293,7 @@ authority on a stake.
   in strict mode, and each schema is closed: a key it does not name is an
   error. A wrong file, checked with its override merged in, stops the app
   before it opens a port, and stops the build before anything is built
-  ([config/README.md](../config/README.md)).
+  ([docs/configuration.md](configuration.md)).
 - **Request bodies.** A POST body is at most 16 KiB, and at most 56 KiB where it
   brings along what the person set in the app. It is measured before and while
   it is read: a longer one is answered 413, `That upload is too large.`

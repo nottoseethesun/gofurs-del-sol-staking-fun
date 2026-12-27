@@ -9,7 +9,7 @@
 *.local
 
 # Configuration lives under config/, and three things there are tracked:
-#   - config/README.md            the layout, merge rules and inventory
+#   - config/README.md            what the folder holds
 #   - config/defaults/            the shipped defaults, one file per concern
 #   - config/overrides/README.md  how to override a default
 # Everything else is ignored. An override is per-machine, and may carry

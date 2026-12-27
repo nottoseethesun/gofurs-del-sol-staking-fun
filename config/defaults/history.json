@@ -9,7 +9,7 @@
     "long after a read of the pool's past fails it is tried again.",
     "`statsWaitSeconds` is how long the Stats section's figures wait for",
     "that read. Past it they are shown without the activity map, which",
-    "the page adds once the read is over.",
+    "the app adds once the read is over.",
     "A wallet's stakes are numbered from 0, and a number is used",
     "again once its stake is unstaked. The app looks at each number",
     "in turn for past stakes, and stops after `unusedNumbersToStop`",

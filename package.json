@@ -36,6 +36,7 @@
     "config/defaults/",
     "config/overrides/README.md",
     "docs/blockchain-contract-info.md",
+    "docs/configuration.md",
     "lib/",
     "scripts/build-page/",
     "scripts/desktop-icon/",

@@ -120,7 +120,7 @@ another folder for all three, with the two logs in its folder `logs`, and
 
 What a person sets in the app's **Settings** menu is in none of these files.
 Their browser keeps it
-([What a Person Sets in the App](../config/README.md#what-a-person-sets-in-the-app)).
+([What a Person Sets in the App](configuration.md#what-a-person-sets-in-the-app)).
 
 ## The Build Step and npm 12
 
@@ -253,7 +253,7 @@ says nothing of it. So check the folder's name when a setting seems not
 to take. An override that breaks its JSON Schema stops the start, with a
 line that names the file and the key.
 
-[config/README.md](../config/README.md) describes every setting and has
+[docs/configuration.md](configuration.md) describes every setting and has
 the rules for merging.
 [config/overrides/README.md](../config/overrides/README.md) says how to
 override a default.

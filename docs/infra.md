@@ -171,7 +171,7 @@ holds only what it changes.
    list whole. So the file names every endpoint to use under
    `solana-mainnet`, in failover order, the private one first. The
    network's `rateLimits` may be left out, and the shipped limits then
-   stay. [config/README.md](../config/README.md) has such a file in
+   stay. [docs/configuration.md](configuration.md) has such a file in
    full.
 3. **List what it does not serve.** An endpoint that refuses a method
    names it under `unservedMethods`.

@@ -1,6 +1,6 @@
 {
   "_about": [
-    "The calendar files of a wallet's unlock dates, which the page",
+    "The calendar files of a wallet's unlock dates, which the app",
     "offers below the stakes.",
     "`reminderHoursBefore` is how long before a stake unlocks its",
     "reminder is set. `eventMinutes` is how long each calendar entry",

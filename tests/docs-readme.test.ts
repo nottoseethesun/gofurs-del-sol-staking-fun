@@ -2,11 +2,13 @@
  * Tests that the README (`README.md`) holds what a newcomer needs,
  * and that it agrees with the files it speaks of: its banner image and
  * the scene under it, its Install section and the Prerequisites that
- * section leads to, its table of the settings files, and the address
- * it says the app opens at.
+ * section leads to, the document its Configure section leads to, and
+ * the address it says the app opens at.
  *
  * `docs-markdown.test.ts` holds the README's table of contents and
- * its links to the rules every document keeps. Nothing is written.
+ * its links to the rules every document keeps. The examples in its
+ * Configure section are held by `docs-configuration.test.ts`. Nothing
+ * is written.
  *
  * @module
  */
@@ -14,12 +16,11 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { loadServerSettings } from "../lib/config/settings.ts";
 import { shipped } from "./helpers/config.ts";
-import { docsFilesIn, docsPathKind } from "./helpers/docs-files.ts";
+import { docsPathKind } from "./helpers/docs-files.ts";
 import {
   docsCommands,
   docsHeadings,
   docsLinks,
-  docsRows,
   docsSection,
   type DocsHeading,
 } from "./helpers/docs-markdown.ts";
@@ -34,8 +35,8 @@ const SCENE = "Dusk on the Row";
 /** The image the README opens with. */
 const BANNER = "assets/images/banner-image.jpg";
 
-/** The folder of the shipped settings files. */
-const DEFAULTS = "config/defaults";
+/** The document that has every setting. */
+const SETTINGS = "docs/configuration.md";
 
 /** An address on this computer, with its port. */
 const LOCAL_ADDRESS = /http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d+/g;
@@ -214,17 +215,10 @@ describe("the README's Prerequisites", () => {
 });
 
 describe("the README's account of the settings", () => {
-  test("its table has a row for every shipped settings file, and no other", () => {
+  test("leads to the document that has every setting", () => {
     const text = repositoryText(README);
-    const rows = docsRows(docsSection(text, sectionNamed(text, "Configure")));
-    const named = rows
-      .map((cells) => /^`([^`]+\.json)`$/.exec(cells[0] ?? "")?.[1])
-      .filter((name) => name !== undefined);
-    const files = docsFilesIn(DEFAULTS, ".json").map((file) =>
-      file.slice(DEFAULTS.length + 1),
-    );
-    assert.ok(files.length > 0, `${DEFAULTS} holds no settings file`);
-    assert.deepEqual([...named].sort(), files);
+    const section = docsSection(text, sectionNamed(text, "Configure"));
+    assert.ok(docsLinks(section).some((link) => link.target === SETTINGS));
   });
 
   test("the address it says the app opens at is the shipped one", () => {
