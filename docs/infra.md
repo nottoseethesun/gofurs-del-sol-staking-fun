@@ -298,15 +298,17 @@ places:
    logos of the two tokens are in neither, since the project does not
    redistribute them.
 2. **On the person's own computer, at the end of the install.** npm runs
-   the app's install script there. The script builds the client side
-   again, which gives the same files, and fetches the logos from
-   [their hosts](#the-logos-hosts). For an install from npm it also makes
-   the icon.
+   the app's install script there. The script builds the client side, and
+   fetches the logos from [their hosts](#the-logos-hosts). For an install
+   from npm it also makes the icon.
 
-An install from source has the second build alone, since git holds no
-built files. The README's [Install](../README.md#install) has the
-commands, and [docs/installation-notes.md](installation-notes.md) explains
-what they do.
+Only an install from source needs the second build, since git holds no
+built files. The other two ways to install, from npm and from a GitHub
+release, bring GitHub's built files along, and there the second build
+makes the same files again. It runs there too because one install script
+serves all three ways. The README's [Install](../README.md#install) has
+the commands, and [docs/installation-notes.md](installation-notes.md)
+explains what they do.
 
 ### Install Scripts and npm's Warnings
 
