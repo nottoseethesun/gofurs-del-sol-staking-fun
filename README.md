@@ -90,12 +90,18 @@ There are two ways to have it:
   - [From npm (Recommended)](#from-npm-recommended)
   - [From a GitHub Release](#from-a-github-release)
     - [Verify the Download](#verify-the-download)
-  - [From Source](#from-source)
+  - [From Source (e.g. `git clone ...`)](#from-source-eg-git-clone-)
   - [Hosting](#hosting)
 - [Run](#run)
   - [Commandline](#commandline)
 - [Update](#update)
+  - [From npm (Recommended)](#from-npm-recommended-1)
+  - [From a GitHub Release](#from-a-github-release-1)
+  - [From Source (e.g. `git clone ...`)](#from-source-eg-git-clone--1)
 - [Uninstall](#uninstall)
+  - [From npm (Recommended)](#from-npm-recommended-2)
+  - [From a GitHub Release](#from-a-github-release-2)
+  - [From Source (e.g. `git clone ...`)](#from-source-eg-git-clone--2)
 - [Configure](#configure)
   - [The Server's Settings](#the-servers-settings)
 - [Troubleshooting](#troubleshooting)
@@ -351,7 +357,7 @@ You should see the name of the `.tar.gz` file, and then `OK`. Any other
 output, `FAILED` above all, means do not go on: delete both files, and
 download them again.
 
-### From Source
+### From Source (e.g. `git clone ...`)
 
 This way suits anyone who wants to read or change the code. It needs
 Linux or macOS (on Windows, use WSL), and `git`. If `git --version` says
@@ -582,13 +588,23 @@ app never updates itself. To update it:
 
 1. Stop the app: close the terminal window it runs in, or press Ctrl+C there.
    That is the window with lines of text, not the one of your browser.
-2. Install the new version, as below.
+2. Install the new version, in the way you installed the app: see below.
 3. [Start the app](#run) again.
 4. Reload the app in each browser tab or window that was open before the
    update. Until then, it shows the old version.
 
-Installed from npm, install again. It replaces the app, builds it anew, and
-puts its icon back on your desktop:
+An update leaves alone what is yours: your setting overrides, the logs, and
+what the app keeps in your browser. That is what you set in its _Settings_
+menu, a part of the network's public past, stored for faster loading (see
+_Stored History_ in the User Manual), and copies of the two logos. A newer
+version that stores one of them in another form passes over what an older one
+stored. You then set your choices again, and the app reads the past from the
+network once more.
+
+### From npm (Recommended)
+
+Install the app again. This replaces it, builds it anew, and puts its icon
+back on your desktop:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest
@@ -601,30 +617,51 @@ too:
 sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest
 ```
 
-From source, in the project's top-level directory:
+### From a GitHub Release
+
+Download both files of the
+[latest release](https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/releases/latest)
+into a new folder, and verify and install it there, as you did
+[the first time](#from-a-github-release). Your setting overrides and the logs
+stay in the old folder: copy what you need of them from `config/overrides/`
+and `logs/`. If you made an icon, make it again. Then delete the old folder.
+
+### From Source (e.g. `git clone ...`)
+
+From source (e.g., you got the code via `git clone ...`), in the project's
+top-level directory:
 
 ```bash
 git pull
 npm install
 ```
 
-An update leaves alone what is yours: your setting overrides, the logs, and
-what the app keeps in your browser. That is what you set in its _Settings_
-menu, a part of the network's public past, stored for faster loading (see
-_Stored History_ in the User Manual), and copies of the two logos. A newer
-version that stores one of them in another form passes over what an older one
-stored. You then set your choices again, and the app reads the past from the
-network once more.
-
-Installed from a GitHub release, download both files of the new version into a
-new folder, and verify and install it there, as you did
-[the first time](#from-a-github-release). Your setting overrides and the logs
-stay in the old folder: copy what you need of them from `config/overrides/`
-and `logs/`. If you made an icon, make it again. Then delete the old folder.
-
 ## Uninstall
 
-Installed from npm:
+Remove the app in the way you installed it: see below. Some things of it then
+stay on your computer, for you to delete:
+
+- **The icon** on your desktop. On Linux there is a second one, in the
+  applications menu:
+  `~/.local/share/applications/Gofurs del Sol Staking Fun.desktop`.
+- **The app's data folder.** It holds a note that the app runs
+  (`running.json`), while it does. On macOS it also holds the file that the
+  icon starts. It is
+  `~/.local/share/gofurs-del-sol-staking-fun/` on Linux,
+  `~/Library/Application Support/gofurs-del-sol-staking-fun/` on macOS, and
+  `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Data\` on Windows.
+- **The logs** of an app that came from npm:
+  [Where the Logs Are](#where-the-logs-are) gives their folder.
+- **What the app stored in your browser**: the settings you chose, which can
+  include your key to a history provider, the stored history, and copies of
+  the two logos. The browser's own settings remove all of it, under the data
+  of the site `127.0.0.1`. Before you uninstall, you can also remove the first
+  two in the app, under _Settings_, with _Clear Local Settings_ and _Stored
+  History_.
+
+### From npm (Recommended)
+
+In a terminal:
 
 ```bash
 npm uninstall --global gofurs-del-sol-staking-fun
@@ -636,27 +673,15 @@ If you installed it with `sudo`, put it in front here too:
 sudo npm uninstall --global gofurs-del-sol-staking-fun
 ```
 
-Installed from a GitHub release or from source, delete the app's folder.
+### From a GitHub Release
 
-Only the app itself is removed by that. What is left is for you to delete:
+Delete the folder that you downloaded the release into. The app is in it, with
+its logs and your setting overrides.
 
-- **The icon** on your desktop. On Linux there is a second one, in the
-  applications menu:
-  `~/.local/share/applications/Gofurs del Sol Staking Fun.desktop`.
-- **The app's data folder.** It holds a note that the app runs
-  (`running.json`), while it does. On macOS it also holds the file that the
-  icon starts. It is
-  `~/.local/share/gofurs-del-sol-staking-fun/` on Linux,
-  `~/Library/Application Support/gofurs-del-sol-staking-fun/` on macOS, and
-  `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Data\` on Windows.
-- **The logs**: [Where the Logs Are](#where-the-logs-are) gives their
-  folder.
-- **What the app stored in your browser**: the settings you chose, which can
-  include your key to a history provider, the stored history, and copies of
-  the two logos. The browser's own settings remove all of it, under the data
-  of the site `127.0.0.1`. Before you uninstall, you can also remove the first
-  two in the app, under _Settings_, with _Clear Local Settings_ and _Stored
-  History_.
+### From Source (e.g. `git clone ...`)
+
+Delete the project's top-level directory. The logs, your setting overrides and
+any change you made to the code are in it, and go with it.
 
 ## Configure
 

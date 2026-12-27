@@ -4,11 +4,13 @@
  * itself. So it types what a person is told to type, looks where a
  * person is told to look, and keeps neither in a second place.
  *
- * A command is found by the heading it stands under, and by how its
- * block begins. A README without it, or with two like it, stops the test
- * with a sentence that says which. A test of the gate reads the real
- * README the same way. So a change there that the install test cannot
- * follow fails the gate first.
+ * A command is found by the headings it stands under, and by how its
+ * block begins. Install, Update and Uninstall each have a part for every
+ * way to install, under the same headings. So such a part is named with
+ * its section. A README without the command, or with two like it, stops
+ * the test with a sentence that says which. A test of the gate reads the
+ * real README the same way. So a change there that the install test
+ * cannot follow fails the gate first.
  *
  * @module
  */
@@ -65,20 +67,29 @@ export interface ReadmeCommands {
   };
 }
 
-/** The headings the test reads under. */
-const HEADINGS = {
-  debian: "#### Linux: Debian and Ubuntu",
-  redhat: "#### Linux: Fedora and Red Hat",
-  check: "#### Check",
-  fromNpm: "### From npm (Recommended)",
-  fromRelease: "### From a GitHub Release",
-  verify: "#### Verify the Download",
-  fromSource: "### From Source",
-  run: "## Run",
-  update: "## Update",
-  uninstall: "## Uninstall",
-  logs: "### Where the Logs Are",
+/** The headings of the ways to install, the same in each section. */
+const FROM_NPM = "### From npm (Recommended)";
+const FROM_RELEASE = "### From a GitHub Release";
+const FROM_SOURCE = "### From Source (e.g. `git clone ...`)";
+
+/** Where the test reads: each a heading, or a section's and one in it. */
+const PLACES = {
+  debian: ["#### Linux: Debian and Ubuntu"],
+  redhat: ["#### Linux: Fedora and Red Hat"],
+  check: ["#### Check"],
+  installNpm: ["## Install", FROM_NPM],
+  installRelease: ["## Install", FROM_RELEASE],
+  verify: ["#### Verify the Download"],
+  installSource: ["## Install", FROM_SOURCE],
+  run: ["## Run"],
+  updateNpm: ["## Update", FROM_NPM],
+  updateSource: ["## Update", FROM_SOURCE],
+  uninstallNpm: ["## Uninstall", FROM_NPM],
+  logs: ["### Where the Logs Are"],
 } as const;
+
+/** One of those places. */
+type Place = keyof typeof PLACES;
 
 /** The command for git itself, in the sentence before the steps from source. */
 const GET_GIT: Readonly<Record<Family, RegExp>> = {
@@ -106,19 +117,32 @@ const LINUX_LOGS = /^\| Linux +\| `([^`]+)` +\| `([^`]+)` +\|$/;
 const SOURCE_LOG = /`(logs\/[^`]+)`/g;
 
 /**
+ * Names a place as an error does.
+ *
+ * @param place - The place.
+ * @returns Its headings, each in quotes.
+ */
+function named(place: Place): string {
+  return PLACES[place].map((heading) => `"${heading}"`).join(", ");
+}
+
+/**
  * Reads what stands under a heading, and under the smaller headings
  * within it.
  *
- * @param readme - The README's text.
+ * @param lines - The lines to look through.
  * @param heading - The heading's line, whole.
- * @returns The lines.
+ * @returns Those lines of them.
  */
-function linesUnder(readme: string, heading: string): Array<string> {
+function linesUnder(
+  lines: ReadonlyArray<string>,
+  heading: string,
+): ReadonlyArray<string> {
   const level = heading.indexOf(" ");
-  const lines: Array<string> = [];
+  const found: Array<string> = [];
   let fenced = false;
   let under = false;
-  for (const line of readme.split("\n")) {
+  for (const line of lines) {
     if (line.trimStart().startsWith(FENCE)) {
       fenced = !fenced;
     }
@@ -127,26 +151,40 @@ function linesUnder(readme: string, heading: string): Array<string> {
     if (depth !== undefined && depth <= level) {
       under = line === heading;
     } else if (under) {
-      lines.push(line);
+      found.push(line);
     }
+  }
+  return found;
+}
+
+/**
+ * Reads what stands at a place.
+ *
+ * @param readme - The README's text.
+ * @param place - The place.
+ * @returns The lines.
+ */
+function linesAt(readme: string, place: Place): ReadonlyArray<string> {
+  let lines: ReadonlyArray<string> = readme.split("\n");
+  for (const heading of PLACES[place]) {
+    lines = linesUnder(lines, heading);
   }
   return lines;
 }
 
 /**
- * Finds the one block of commands under a heading that begins a certain
- * way.
+ * Finds the one block of commands at a place that begins a certain way.
  *
  * @param readme - The README's text.
- * @param heading - The heading's line, whole.
+ * @param place - The place.
  * @param begins - How the block begins.
  * @returns The block, as typed.
  * @throws {Error} When there is none, or more than one.
  */
-function blockOf(readme: string, heading: string, begins: string): string {
+function blockOf(readme: string, place: Place, begins: string): string {
   const blocks: Array<string> = [];
   let block: Array<string> | null = null;
-  for (const line of linesUnder(readme, heading)) {
+  for (const line of linesAt(readme, place)) {
     if (block === null) {
       block = line === COMMANDS ? [] : null;
     } else if (line === FENCE) {
@@ -161,7 +199,7 @@ function blockOf(readme: string, heading: string, begins: string): string {
   if (only === undefined || found.length !== 1) {
     throw new Error(
       `the README has ${found.length} blocks of commands under ` +
-        `"${heading}" that begin with "${begins}", and the install test ` +
+        `${named(place)} that begin with "${begins}", and the install test ` +
         "types exactly one",
     );
   }
@@ -177,12 +215,12 @@ function blockOf(readme: string, heading: string, begins: string): string {
  * @throws {Error} When the sentence does not name one.
  */
 function gitItself(readme: string, family: Family): string {
-  const text = linesUnder(readme, HEADINGS.fromSource).join(" ");
+  const text = linesAt(readme, "installSource").join(" ");
   const command = GET_GIT[family].exec(text)?.[1];
   if (command === undefined) {
     throw new Error(
-      `the README does not say under "${HEADINGS.fromSource}" how a system ` +
-        `under "${HEADINGS[family]}" gets git`,
+      `the README does not say under ${named("installSource")} how a system ` +
+        `under ${named(family)} gets git`,
     );
   }
   return command;
@@ -194,27 +232,30 @@ function gitItself(readme: string, family: Family): string {
  * its own.
  *
  * @param block - The steps, as typed.
- * @param heading - The heading they stand under.
+ * @param place - Where they stand.
  * @returns The steps before the last, and the folder that they go into.
  * @throws {Error} When the last command is another, or they go into no
  *   folder.
  */
 function intoFolder(
   block: string,
-  heading: string,
+  place: Place,
 ): Pick<FolderCommands, "install" | "folder"> {
   const lines = block.split("\n");
   const last = lines.pop()?.replace(COMMENT, "");
   if (last !== NPM_START || lines.length === 0) {
     throw new Error(
-      `the README's steps under "${heading}" must end with "${NPM_START}": ` +
-        "the install test starts the app in a terminal of its own",
+      `the README's steps under ${named(place)} must end with ` +
+        `"${NPM_START}": the install test starts the app in a terminal of ` +
+        "its own",
     );
   }
   const install = lines.join("\n");
   const folder = /^cd ([\w.*/-]+)$/m.exec(install)?.[1];
   if (folder === undefined) {
-    throw new Error(`the README's steps under "${heading}" go into no folder`);
+    throw new Error(
+      `the README's steps under ${named(place)} go into no folder`,
+    );
   }
   return { install, folder };
 }
@@ -231,7 +272,7 @@ function logPlaces(readme: string): {
   readonly npm: LogPlaces;
   readonly own: LogPlaces;
 } {
-  const lines = linesUnder(readme, HEADINGS.logs);
+  const lines = linesAt(readme, "logs");
   const [, regular, errors] =
     lines.map((line) => LINUX_LOGS.exec(line)).find((row) => row !== null) ??
     [];
@@ -240,13 +281,13 @@ function logPlaces(readme: string): {
   ].map((found) => found[1]);
   if (regular === undefined || errors === undefined) {
     throw new Error(
-      `the README has no row for Linux under "${HEADINGS.logs}" that names ` +
+      `the README has no row for Linux under ${named("logs")} that names ` +
         "both logs",
     );
   }
   if (first === undefined || second === undefined || more.length > 0) {
     throw new Error(
-      `the README must name two logs in logs/ under "${HEADINGS.logs}", for ` +
+      `the README must name two logs in logs/ under ${named("logs")}, for ` +
         "an app in a folder of its own: the regular one, then the error log",
     );
   }
@@ -264,10 +305,10 @@ function logPlaces(readme: string): {
  * @throws {Error} For the first that is not there, or not once.
  */
 export function readmeCommands(readme: string): ReadmeCommands {
-  const block = (heading: keyof typeof HEADINGS, begins: string): string =>
-    blockOf(readme, HEADINGS[heading], begins);
-  const steps = (heading: keyof typeof HEADINGS, begins: string) =>
-    intoFolder(block(heading, begins), HEADINGS[heading]);
+  const block = (place: Place, begins: string): string =>
+    blockOf(readme, place, begins);
+  const steps = (place: Place, begins: string) =>
+    intoFolder(block(place, begins), place);
   const logs = logPlaces(readme);
   /*- What is the same for each app in a folder of its own. */
   const own = { start: block("run", NPM_START), logs: logs.own };
@@ -278,27 +319,27 @@ export function readmeCommands(readme: string): ReadmeCommands {
     },
     check: block("check", "node "),
     npm: {
-      install: block("fromNpm", "sudo npm install "),
+      install: block("installNpm", "sudo npm install "),
       start: block("run", APP_PACKAGE),
-      update: block("update", "sudo npm install "),
-      uninstall: block("uninstall", "sudo npm uninstall "),
+      update: block("updateNpm", "sudo npm install "),
+      uninstall: block("uninstallNpm", "sudo npm uninstall "),
       logs: logs.npm,
     },
     release: {
       ...own,
-      ...steps("fromRelease", "tar "),
+      ...steps("installRelease", "tar "),
       verify: block("verify", "sha256sum "),
-      icon: block("fromSource", "npm run desktop-icon"),
+      icon: block("installSource", "npm run desktop-icon"),
     },
     git: {
       ...own,
-      ...steps("fromSource", "git clone "),
+      ...steps("installSource", "git clone "),
       itself: {
         debian: gitItself(readme, "debian"),
         redhat: gitItself(readme, "redhat"),
       },
-      icon: block("fromSource", "npm run desktop-icon"),
-      update: block("update", "git pull"),
+      icon: block("installSource", "npm run desktop-icon"),
+      update: block("updateSource", "git pull"),
     },
   };
 }
