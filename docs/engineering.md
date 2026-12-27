@@ -96,7 +96,7 @@ the tests.
 | Module                  | What it exports                                                                                                                                                     | Who calls it                                                                                                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `lib/app-name.ts`       | `APP_NAME`, `APP_PACKAGE`: the app's name, and its package's                                                                                                        | The server's entry and `cli.ts`, `lib/storage/app-folders.ts`, `lib/desktop-icon/`, `lib/updates/update-commands.ts`, the page's log, `scripts/build-and-start/`, `scripts/test-install/` |
-| `lib/base64.ts`         | `bytesOfBase64`, `base64Of`: base64 text to bytes, and back                                                                                                         | The page's `tx-flow.ts` and `coin-logo.ts`                                                                                                                                                |
+| `lib/base64.ts`         | `bytesOfBase64`, `base64Of`: base64 text to bytes, and back                                                                                                         | The page's `tx-flow.ts` and `token-logos.ts`                                                                                                                                              |
 | `lib/cached.ts`         | `cached`: a kept read, one at a time however many ask                                                                                                               | `lib/staking/pool-reads.ts`, `wallet-pasts.ts` and `history.ts`, `lib/updates/release-check.ts`                                                                                           |
 | `lib/error-message.ts`  | `messageOf`, `reasonOf`, `traceOf`, `withCauses`, `hasCode`: what was thrown, as text; the same with its causes; its stack; it and its causes, one by one; its code | Most folders of `lib/`, the page, the server's entry, `scripts/`                                                                                                                          |
 | `lib/recent.ts`         | `recentOf`: the few most recently used of many kept things                                                                                                          | `lib/staking/pool-reads.ts` and `wallet-pasts.ts`                                                                                                                                         |
@@ -306,11 +306,11 @@ how the modules work together.
 
 ### The Token Logo Modules
 
-| Module          | What it exports                                                                         | Who calls it                                |
-| --------------- | --------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `fetch-logo.ts` | `fetchLogo`, `LogoError`: one request for the image, with a time limit and a size limit | The build                                   |
-| `png.ts`        | `pngSize`, `logoProblem`: whether bytes are a PNG image within the size allowed         | `fetch-logo.ts`, `saved-logo.ts`, the build |
-| `saved-logo.ts` | `tokenMarkGetter`: the look for the saved logo when the app starts                      | The server's entry                          |
+| Module          | What it exports                                                                        | Who calls it                                |
+| --------------- | -------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `fetch-logo.ts` | `fetchLogo`, `LogoError`: one request for an image, with a time limit and a size limit | The build                                   |
+| `png.ts`        | `pngSize`, `logoProblem`: whether bytes are a PNG image within the size allowed        | `fetch-logo.ts`, `saved-logo.ts`, the build |
+| `saved-logo.ts` | `savedLogoAddress`: the look for a saved logo when the app starts                      | The server's entry                          |
 
 ### The Update Modules
 
@@ -339,19 +339,19 @@ Manual and of the installation notes.
 
 ### The Page Helper Modules
 
-| Module             | What it exports                                                                                                                                                                                                   | Who calls it                                                                     |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `api.ts`           | `getJson`, `postJson`, `getBytes`, `readJson`, `logFailed`, `ApiError`, `isAbort`, `NOT_ANSWERING`, `OTHER_VERSION`                                                                                               | Every page module that asks the server                                           |
-| `page-log.ts`      | `pageLog`, `consoleParts`, `PAGE_COLORS`: the page's one way to the browser's console                                                                                                                             | Every page module that logs                                                      |
-| `uncaught.ts`      | `watchUncaught`: hears each error of the page that nothing caught, logs it, and has the person told                                                                                                               | `main.ts`                                                                        |
-| `browser-store.ts` | `browserStore`, `localStorageOrNull`, `storageNews`, `storageManagerOrNull`, `askToPersist`: the page's one way to the browser's storage                                                                          | `main.ts`; `kept-past.ts`, `local-settings.ts` and `coin-logo.ts`, for the types |
-| `browser.ts`       | `isSafari`, `browserFacts`: whether the page is in Safari; `viewportFor`: how wide a phone or a tablet lays the app out                                                                                           | `main.ts`                                                                        |
-| `dom.ts`           | `byId`, `within`, `setVisible`: typed lookups of elements; `onPress`: a button that is off while the app works on a press, and keeps the focus; `liveLine`: a line that a screen reader reads out when it changes | Most page modules                                                                |
-| `latest.ts`        | `latest`: a read of which only the latest answer is drawn                                                                                                                                                         | `main.ts`, and each page module with a read of its own                           |
-| `next-read.ts`     | `nextRead`: the timer of a page's next read, which waits while the page is out of view                                                                                                                            | `main.ts`, `stats-panel.ts`                                                      |
-| `rank-list.ts`     | `createRankList`: a list whose rows a person drags up and down, or moves with two buttons                                                                                                                         | `rpc-dialog.ts`, `providers-dialog.ts`                                           |
-| `rank-geometry.ts` | `landingPlace`, `landingLine`, `shiftWithin`, `scrollSpeed`: the arithmetic of such a drag                                                                                                                        | `rank-list.ts`                                                                   |
-| `template.ts`      | `cloneTemplate`, `part`                                                                                                                                                                                           | Every page module that makes elements                                            |
+| Module             | What it exports                                                                                                                                                                                                   | Who calls it                                                                          |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `api.ts`           | `getJson`, `postJson`, `getBytes`, `readJson`, `logFailed`, `ApiError`, `isAbort`, `NOT_ANSWERING`, `OTHER_VERSION`                                                                                               | Every page module that asks the server                                                |
+| `page-log.ts`      | `pageLog`, `consoleParts`, `PAGE_COLORS`: the page's one way to the browser's console                                                                                                                             | Every page module that logs                                                           |
+| `uncaught.ts`      | `watchUncaught`: hears each error of the page that nothing caught, logs it, and has the person told                                                                                                               | `main.ts`                                                                             |
+| `browser-store.ts` | `browserStore`, `localStorageOrNull`, `storageNews`, `storageManagerOrNull`, `askToPersist`: the page's one way to the browser's storage                                                                          | `main.ts` and `token-logos.ts`; `kept-past.ts` and `local-settings.ts`, for the types |
+| `browser.ts`       | `isSafari`, `browserFacts`: whether the page is in Safari; `viewportFor`: how wide a phone or a tablet lays the app out                                                                                           | `main.ts`                                                                             |
+| `dom.ts`           | `byId`, `within`, `setVisible`: typed lookups of elements; `onPress`: a button that is off while the app works on a press, and keeps the focus; `liveLine`: a line that a screen reader reads out when it changes | Most page modules                                                                     |
+| `latest.ts`        | `latest`: a read of which only the latest answer is drawn                                                                                                                                                         | `main.ts`, and each page module with a read of its own                                |
+| `next-read.ts`     | `nextRead`: the timer of a page's next read, which waits while the page is out of view                                                                                                                            | `main.ts`, `stats-panel.ts`                                                           |
+| `rank-list.ts`     | `createRankList`: a list whose rows a person drags up and down, or moves with two buttons                                                                                                                         | `rpc-dialog.ts`, `providers-dialog.ts`                                                |
+| `rank-geometry.ts` | `landingPlace`, `landingLine`, `shiftWithin`, `scrollSpeed`: the arithmetic of such a drag                                                                                                                        | `rank-list.ts`                                                                        |
+| `template.ts`      | `cloneTemplate`, `part`                                                                                                                                                                                           | Every page module that makes elements                                                 |
 
 ## The App
 
@@ -384,8 +384,8 @@ the others it needs. In order:
 4. **The client's files.** `appFiles` reads each of them once, and puts
    those settings into the HTML each time it is asked for.
    `requirePageBuilt` stops the start when `app/staking/dist/main.js` is
-   missing. `tokenMarkGetter` looks once for the saved logo. What was read
-   stands until the app stops.
+   missing. `savedLogoAddress` looks once for each saved logo. What was
+   read stands until the app stops.
 5. **The port.** `reserve` listens before anything asks the chain. When
    the port is in use, what has it is asked for the app's name, so a copy
    that left no record is found here. From now on this copy's record is
@@ -444,22 +444,23 @@ request's method and path.
 server reads every file once, as it starts (`lib/http/page-files.ts`), and
 serves it from memory. A build or an update that replaces the files does
 not reach a running app, so its page and its server are always of one
-version. A change of the page, the stylesheet, the logo or a setting shows
+version. A change of the page, the stylesheet, a logo or a setting shows
 once the app is started again, and the tab reloaded. The app's HTML goes
 out with this run's settings for the client in it
 ([Settings, From the Files to a Request](#settings-from-the-files-to-a-request)).
 
-| Address                 | File                                  | Notes                                                 |
-| ----------------------- | ------------------------------------- | ----------------------------------------------------- |
-| `/`                     | `app/staking/dist/index.html`         | The app's page, as the build assembled it             |
-| `/app.js`               | `app/staking/dist/main.js`            | The page's script, as the build bundled it            |
-| `/styles.css`           | `app/staking/ui/styles.css`           | The one stylesheet, served as written                 |
-| `/user-manual.html`     | `app/staking/ui/user-manual.html`     | The User Manual, served as written                    |
-| `/disclosure.html`      | `app/staking/ui/disclosure.html`      | The Disclosure, served as written                     |
-| `/favicon.svg`          | `app/staking/ui/favicon.svg`          | The page's icon                                       |
-| `/favicon.ico`          | `app/staking/ui/favicon.ico`          | The same icon, at 16, 32, 48 and 256 pixels           |
-| `/apple-touch-icon.png` | `app/staking/ui/apple-touch-icon.png` | The same icon, for the home screen of an iPhone       |
-| `/token-logo.png`       | `app/staking/dist/token-logo.png`     | The coin's logo. Status 404 when the build saved none |
+| Address                   | File                                      | Notes                                                 |
+| ------------------------- | ----------------------------------------- | ----------------------------------------------------- |
+| `/`                       | `app/staking/dist/index.html`             | The app's page, as the build assembled it             |
+| `/app.js`                 | `app/staking/dist/main.js`                | The page's script, as the build bundled it            |
+| `/styles.css`             | `app/staking/ui/styles.css`               | The one stylesheet, served as written                 |
+| `/user-manual.html`       | `app/staking/ui/user-manual.html`         | The User Manual, served as written                    |
+| `/disclosure.html`        | `app/staking/ui/disclosure.html`          | The Disclosure, served as written                     |
+| `/favicon.svg`            | `app/staking/ui/favicon.svg`              | The page's icon                                       |
+| `/favicon.ico`            | `app/staking/ui/favicon.ico`              | The same icon, at 16, 32, 48 and 256 pixels           |
+| `/apple-touch-icon.png`   | `app/staking/ui/apple-touch-icon.png`     | The same icon, for the home screen of an iPhone       |
+| `/token-logo.png`         | `app/staking/dist/token-logo.png`         | The coin's logo. Status 404 when the build saved none |
+| `/staking-token-logo.png` | `app/staking/dist/staking-token-logo.png` | The staking token's logo. Status 404 likewise         |
 
 Any other address gets status 404 and `{"error":"Not found."}`
 (`lib/http/unknown-address.ts`). The page asks only for addresses that its
@@ -485,22 +486,22 @@ until they match.
 Disclosure, reads the settings out of the HTML (`client-info.ts`), and
 reads `/api/app` once. Then it sets up what is kept in the browser, behind
 a notice in Safari: what the person set, the final part of the chain's
-past, and a copy of the coin's logo. It wires the modules below to the
+past, and a copy of each token's logo. It wires the modules below to the
 overview read. The modules, grouped by what the person sees:
 
-| What the person sees                  | Modules in `app/staking/ui/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The card "Your Stakes"                | `stakes-panel.ts`, `stake-row.ts`, `wallet-unread.ts`, `calendar-download.ts`, `usd.ts`, `marks.ts`, `format.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| The card "Stake Gofurs del Sol"       | `stake-form.ts`, `stake-input.ts`; `actions.ts` and `confirm.ts`, which put each action to the person to confirm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| The card "Your Transaction"           | `tx-flow.ts`, which prepares, has signed and follows a transaction; `tx-panel.ts`, which draws its five steps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| The timeline of the wallet's stakes   | `history-loader.ts`, `stake-timeline.ts`, `timeline-layout.ts`, `timeline-chart.ts`, `timeline-rewards.ts`, `stake-facts.ts`, `stake-detail.ts`, `stake-worth.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| The card "The Staking Pool"           | `pool-panel.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| The Stats section                     | `stats-panel.ts`, `charts.ts`, `chart-bars.ts`, `chart-scroll.ts` (a chart that is wider than its figure), `chart-figure.ts`, `chart-theme.ts`, `chart-words.ts`, `weight-chart.ts`, `activity-map.ts`, `activity-days.ts`, `pool-timeline.ts`, `heatmaps.ts`, `wallet-search.ts`, `staker-list.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| The header, the dialogs and the menus | `home-link.ts` (the color wheel and the app's name, which return the page to its start), `coin-logo.ts` (the coin's logo, the app's or the copy that the browser stores), `dialogs.ts`, `menus.ts`, `settings-dialogs.ts`, `rpc-dialog.ts` (Network Connection) and `providers-dialog.ts` (History Providers), which share the row of `endpoint-row.ts`, with `provider-changes.ts` (the steps of a change of the providers), `change-turns.ts` and `providers-words.ts`, `price-updates.ts`, `local-settings-dialog.ts` (Clear Local Settings), `help-dialogs.ts` (Donate and About), `updates-dialog.ts` (Check for Updates), `endpoint-words.ts`, `said-line.ts`, `disclosure.ts`, `notices.ts`, `copy.ts`, `links.ts`, `wallets.ts` |
-| What the person set                   | `local-settings.ts`, which keeps it in the browser and hands it to each request that needs it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| What the browser keeps of the past    | `kept-past.ts`, which hands it to the server and keeps it; `kept-dialog.ts`, the dialog Stored History; `storage-notice.ts`, Safari's notice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Help and the User Manual              | `help.ts`, with `user-manual.html`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| The page's log, in the console        | `log-lines.ts`: what the log says of each answer of the server                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| What the person sees                  | Modules in `app/staking/ui/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The card "Your Stakes"                | `stakes-panel.ts`, `stake-row.ts`, `wallet-unread.ts`, `calendar-download.ts`, `usd.ts`, `marks.ts` (an amount, with its token's logo), `size-mark.ts` (a Sea Creature size, with its symbol), `format.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| The card "Stake Gofurs del Sol"       | `stake-form.ts`, `stake-input.ts`; `actions.ts` and `confirm.ts`, which put each action to the person to confirm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| The card "Your Transaction"           | `tx-flow.ts`, which prepares, has signed and follows a transaction; `tx-panel.ts`, which draws its five steps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| The timeline of the wallet's stakes   | `history-loader.ts`, `stake-timeline.ts`, `timeline-layout.ts`, `timeline-chart.ts`, `timeline-rewards.ts`, `stake-facts.ts`, `stake-detail.ts`, `stake-worth.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| The card "The Staking Pool"           | `pool-panel.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| The Stats section                     | `stats-panel.ts`, `charts.ts`, `chart-bars.ts`, `chart-scroll.ts` (a chart that is wider than its figure), `chart-symbols.ts` (the symbols in front of a chart's names), `chart-figure.ts`, `chart-theme.ts`, `chart-words.ts`, `weight-chart.ts`, `activity-map.ts`, `activity-days.ts`, `pool-timeline.ts`, `heatmaps.ts`, `wallet-search.ts`, `staker-list.ts`                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| The header, the dialogs and the menus | `home-link.ts` (the color wheel and the app's name, which return the page to its start), `token-logos.ts` (the logos of the coin and of the staking token, the app's or the copies that the browser stores), `dialogs.ts`, `menus.ts`, `settings-dialogs.ts`, `rpc-dialog.ts` (Network Connection) and `providers-dialog.ts` (History Providers), which share the row of `endpoint-row.ts`, with `provider-changes.ts` (the steps of a change of the providers), `change-turns.ts` and `providers-words.ts`, `price-updates.ts`, `local-settings-dialog.ts` (Clear Local Settings), `help-dialogs.ts` (the Help menu, with Donate and About), `updates-dialog.ts` (Check for Updates), `endpoint-words.ts`, `said-line.ts`, `disclosure.ts`, `notices.ts`, `copy.ts`, `links.ts`, `wallets.ts` |
+| What the person set                   | `local-settings.ts`, which keeps it in the browser and hands it to each request that needs it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| What the browser keeps of the past    | `kept-past.ts`, which hands it to the server and keeps it; `kept-dialog.ts`, the dialog Stored History; `storage-notice.ts`, Safari's notice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Help and the User Manual              | `help.ts`, with `user-manual.html`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| The page's log, in the console        | `log-lines.ts`: what the log says of each answer of the server                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 The Stats section draws tiles, six charts, a map of the pool's activity
 day by day, the timeline of the pool's open stakes, two heat maps and a
@@ -581,15 +582,16 @@ the code keeps each one, and which tool checks it.
   start the app again if it is not. Then try again." ESLint refuses `fetch`,
   `XMLHttpRequest`, `WebSocket` and `EventSource` in any other page code.
 - **One way to the browser's storage.** `lib/ui/browser-store.ts` is the
-  only page module that keeps data in the browser. It keeps three values,
+  only page module that keeps data in the browser. It keeps four values,
   each under a key of its own: what the person set, the final part of the
-  chain's past, and a copy of the coin's logo. The page's entry asks the
-  browser for its local storage and hands it in, so the module touches
-  nothing when it is loaded. A read that fails gives `null`, and a write
-  says whether it was kept, found no room, or was refused. The module also
-  hears, through the window's `storage` event, when another tab removes a
-  value. ESLint refuses `localStorage`, `sessionStorage`, `indexedDB`,
-  `caches` and `cookieStore` in any other page code.
+  chain's past, and a copy of the logo of each of the two tokens. The
+  page's entry asks the browser for its local storage and hands it in, so
+  the module touches nothing when it is loaded. A read that fails gives
+  `null`, and a write says whether it was kept, found no room, or was
+  refused. The module also hears, through the window's `storage` event,
+  when another tab removes a value. ESLint refuses `localStorage`,
+  `sessionStorage`, `indexedDB`, `caches` and `cookieStore` in any other
+  page code.
 - **One way to the console.** Page code logs through `lib/ui/page-log.ts`
   alone. So each line has the same shape as the server's, and starts with
   the package's name, by which it can be told from the lines of the
@@ -1264,7 +1266,7 @@ option.
 
 | Script        | Options                | What it makes                                                                                                        |
 | ------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `build`       | None                   | `app/staking/dist/main.js`, `app/staking/dist/index.html`, and `app/staking/dist/token-logo.png`                     |
+| `build`       | None                   | In `app/staking/dist/`: `main.js`, `index.html`, `token-logo.png` and `staking-token-logo.png`                       |
 | `build:page`  | `--no-logo`            | The script and the page only. It needs no internet                                                                   |
 | `postinstall` | None                   | The same as `build`. npm runs it at the end of an install, and [the icon's maker](#the-icon-on-the-desktop) after it |
 | `prepack`     | `--no-logo --launcher` | The script, the page and `app/staking/dist/launcher.js`. npm runs it before it packs the app                         |
@@ -1293,31 +1295,31 @@ The build works in this order:
    starts with into the HTML
    ([Settings, From the Files to a Request](#settings-from-the-files-to-a-request)).
 3. **The launcher,** with `--launcher` ([The Launcher](#the-launcher)).
-4. **The logo,** unless `--no-logo`. `fetchLogo` asks the address in
-   `config/defaults/token-logo.json` for a PNG image, for at most
-   `timeoutSeconds` (20). The image may be at most `maxKilobytes` (256)
-   in size and `maxPixels` (1024) each way. A logo that cannot be
-   fetched is said in the log, and the build still succeeds. A logo
-   saved earlier is kept.
+4. **The logos,** unless `--no-logo`. `fetchLogo` asks each of the two
+   addresses in `config/defaults/token-logo.json` for a PNG image, for at
+   most `timeoutSeconds` (20). An image may be at most `maxKilobytes`
+   (256) in size and `maxPixels` (1024) each way. A logo that cannot be
+   fetched is said in the log, and the build still succeeds. A logo saved
+   earlier is kept.
 
 Each file is written beside its place and then renamed, so a reader never
 sees half a file (`lib/storage/build-file.ts`). Without a saved logo, a
 browser shows the copy that it stored at an earlier visit. One that has
-none shows nothing in the top row, and the token's text, `$gofurs` as
-shipped, in front of each amount.
+none of the coin's shows nothing in the top row, and the token's text,
+`$gofurs` as shipped, in front of each amount of the coin.
 
 ### What the npm Package Holds
 
 `files` in `package.json` lists what npm packs:
 
 - **The built files:** `index.html`, `main.js` and `launcher.js` in
-  `app/staking/dist/`. The logo is not among them: each install fetches
-  it.
+  `app/staking/dist/`. The logos are not among them: each install fetches
+  them.
 - **The source the app runs from:** `app/staking/server/`,
   `app/staking/ui/`, `app/staking/launcher/`, `lib/` and
   `tsconfig.json`.
-- **The build itself:** `scripts/build-page/`, so an install can build
-  the page again and fetch the logo, and `scripts/desktop-icon/`, so it can
+- **The build itself:** `scripts/build-page/`, so an install can build the
+  page again and fetch the logos, and `scripts/desktop-icon/`, so it can
   make the icon.
 - **The settings and four documents:** `config/defaults/`,
   `config/README.md`, `config/overrides/README.md`,

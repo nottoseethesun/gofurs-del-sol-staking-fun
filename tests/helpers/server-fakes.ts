@@ -140,13 +140,15 @@ export function sampleWallet(): string {
 /**
  * The running app, as the client asks for it once.
  *
- * @returns The app's name, its version, and the coin's mark.
+ * @returns The app's name, its version, and where it has the logo of the
+ *   coin. It has none of the staking token.
  */
 export function sampleInfo(): AppInfo {
   return {
     name: "Gofurs Staking Under Test",
     version: "9.8.7",
-    tokenMark: "/token-logo.png",
+    coinLogo: "/token-logo.png",
+    stakingLogo: null,
   };
 }
 

@@ -5,10 +5,10 @@
  * It checks every JSON file under `config/` against its JSON Schema
  * first (`lib/config/file-schemas.ts`), and builds nothing when one
  * breaks its schema. Then it builds the client: the part of the app
- * that runs in the browser. Last, it fetches the coin's logo and saves
- * it beside the client. The logo is the one step that needs the
- * internet, and the one step that may fail without failing the build:
- * the app then writes the token's symbol as text.
+ * that runs in the browser. Last, it fetches the logos of the coin and
+ * of the staking token, and saves them beside the client. That is the
+ * one step that needs the internet, and the one step that may fail
+ * without failing the build: the app also runs without a logo.
  *
  * With `--overrides`, each step goes by the folder that the app is
  * started with, and not by `config/overrides/`.
@@ -29,7 +29,7 @@ export class ConfigBrokenError extends UserError {
 
 /** What the command's flags say. */
 export interface BuildOptions {
-  /** Whether the coin's logo is fetched. */
+  /** Whether the tokens' logos are fetched. */
   readonly logo: boolean;
   /** Whether the installed command is bundled too. */
   readonly launcher?: boolean;
@@ -49,10 +49,10 @@ export interface BuildSteps {
   /** Bundles the command that npm installs. */
   readonly buildLauncher: () => Promise<void>;
   /**
-   * Fetches the coin's logo and saves it. It reports a failure through
-   * the log, and never throws one.
+   * Fetches the tokens' logos and saves them. It reports a failure
+   * through the log, and never throws one.
    */
-  readonly saveLogo: (overrides: string | null) => Promise<void>;
+  readonly saveLogos: (overrides: string | null) => Promise<void>;
   /** Writes one line. */
   readonly log: (line: string) => void;
 }
@@ -65,7 +65,10 @@ export interface BuildSteps {
  */
 export function buildOptions(): ReadonlyArray<Option> {
   return [
-    new Option("--no-logo", "do not fetch the coin's logo; needs no internet"),
+    new Option(
+      "--no-logo",
+      "do not fetch the tokens' logos; needs no internet",
+    ),
     new Option("--launcher", "also build the command that npm installs"),
     new Option(
       "--overrides <folder>",
@@ -83,7 +86,7 @@ export function buildOptions(): ReadonlyArray<Option> {
 export function buildCommand(steps: BuildSteps): Command {
   const command = new Command("build-page").description(
     "Build the app's client, the part that runs in the web browser, into " +
-      "app/staking/dist/, and save the coin's logo beside it.",
+      "app/staking/dist/, and save the tokens' logos beside it.",
   );
   for (const option of buildOptions()) {
     command.addOption(option);
@@ -93,7 +96,7 @@ export function buildCommand(steps: BuildSteps): Command {
       "after",
       `
 Run it through npm:
-  npm run build             the client, and the coin's logo
+  npm run build             the client, and the tokens' logos
   npm run build:page        the client only; needs no internet
   npm run build-and-start   the build, and then the app
 
@@ -115,16 +118,16 @@ Disclosure and the User Manual's short explanations put in place. The
 HTML also gets the settings the client starts with, as config/ says
 them. The address of an rpc endpoint is never one of them.
 
-The coin's logo is fetched from the address in
-config/defaults/token-logo.json and saved as
-app/staking/dist/token-logo.png. When it cannot be fetched, the build
-says why and still succeeds. A logo saved earlier is kept. Without a
-saved logo, the app writes the token's symbol in front of each amount.
+The logos of the coin and of the staking token are fetched from the
+addresses in config/defaults/token-logo.json, and saved in
+app/staking/dist/ as token-logo.png and staking-token-logo.png. When one
+cannot be fetched, the build says why and still succeeds. A logo saved
+earlier is kept. The app also runs without a saved logo.
 
-The server reads each file from disk on every request, so a running app
-serves the new client at the next reload. It reads config/, and looks
-for the coin's logo, once, when it starts. It gives the client the
-settings it started with, whatever the build put there.
+The server reads config/, the client and the logos once, when it starts.
+So a running app goes on with what it started with: start it again after
+a build. It gives the client the settings it started with, whatever the
+build put there.
 
 Exit codes: 0 built, 1 bad arguments, a file under config/ that breaks
 its JSON Schema, or the client could not be built.`,
@@ -146,7 +149,7 @@ its JSON Schema, or the client could not be built.`,
         await steps.buildLauncher();
       }
       if (options.logo) {
-        await steps.saveLogo(overrides);
+        await steps.saveLogos(overrides);
       }
     });
 }

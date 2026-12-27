@@ -111,7 +111,7 @@ source of truth, and where this table and a file differ, the file wins.
 | rpc endpoints                 | Solana Foundation public rpc, then PublicNode, then Pocket Network                    | `rpc.json`        |
 | Providers of the chain's past | Solana Foundation public rpc, then Helius and Alchemy, each with the person's own key | `rpc.json`        |
 | The app's address             | `http://127.0.0.1:4747`, this computer only                                           | `server.json`     |
-| The coin's logo               | Fetched at build from the address in the file, never kept                             | `token-logo.json` |
+| The logos of the two tokens   | Fetched at build from the addresses in the file, never kept                           | `token-logo.json` |
 
 The app checks the network's genesis hash when it starts, and reads the
 pool's vaults, reward pools and lock-up range from the stake pool's own
@@ -150,7 +150,7 @@ gofurs-del-sol-staking-fun/
 │   ├── launcher/index.ts         # Entry point of the installed command, and of the icon; starts the server
 │   ├── ui/                       # The page: index.html, user-manual.html, disclosure.html,
 │   │                             #   styles.css, the icon's files, main.ts (entry point) and its modules
-│   └── dist/                     # Built: main.js, index.html, launcher.js, token-logo.png (gitignored)
+│   └── dist/                     # Built: main.js, index.html, launcher.js, the two logos (gitignored)
 ├── lib/                          # Everything reusable, one functionality per module
 │   ├── chain/                    # The chain client, the endpoints in each person's order, building, sending and following a transaction, the tracker, the list of an address's past
 │   ├── config/                   # Reading, merging and checking settings; one loader per concern; what a client starts with, and what a person set
@@ -162,13 +162,13 @@ gofurs-del-sol-staking-fun/
 │   ├── rpc/                      # The Rpc Decider: endpoints, pacing, failure rate, failover; the providers of the chain's past
 │   ├── staking/                  # The pool: layouts, math, instructions, plans, views, history, the kept past, stats, calendar, the API's paths and schemas
 │   ├── storage/                  # The app's folders, the note of the copy that runs, the build's files, the repository's files for the gate's checks
-│   ├── token-logo/               # Fetching, checking and finding the coin's logo
+│   ├── token-logo/               # Fetching, checking and finding the tokens' logos
 │   ├── ui/                       # The page's shared parts: api.ts, browser-store.ts, browser.ts, dom.ts, latest.ts, next-read.ts, page-log.ts, rank-geometry.ts, rank-list.ts, template.ts, uncaught.ts
 │   ├── updates/                  # Whether a newer version is out, and the commands that install it
 │   └── *.ts                      # app-name, base64, cached, error-message, format-amount, is-record, recent, settled-within, shutdown, steady-clock, user-error
 ├── scripts/                      # Tools an npm script runs, each with index.ts (entry point) and cli.ts
 │   ├── build-and-start/          # npm run build-and-start: the build, and then the app
-│   ├── build-page/               # npm run build: the page's bundle and HTML, the logo, the installed command
+│   ├── build-page/               # npm run build: the page's bundle and HTML, the logos, the installed command
 │   ├── build-pages-site/         # npm run build:pages: the GitHub Pages site, into _site/
 │   ├── desktop-icon/             # npm run desktop-icon, and the last step of an install: the icon
 │   ├── spec/                     # npm run spec: the Spin models and their mutants
@@ -227,7 +227,7 @@ do, not the internals of third-party tools it runs.
 - **The app never takes, holds or stores a private key or a seed phrase.** Nothing in the page or the server asks for one. Wallets are browser extensions, found through the Wallet Standard
 - A token amount is a `bigint` in the token's smallest unit, from the chain to the page. It is never a `number`. `lib/format-amount.ts` writes it for a person, with no digit lost to rounding
 - Solana addresses are base58 in code and logs
-- All dollar amounts are in USD, and say so. A label that names the unit writes it `$usd`, as it writes the token `$gofurs`: "Staked, in $usd"
+- All dollar amounts are in USD, and say so. A label that names the unit writes it `$usd`, as it writes the token `$gofurs` and SOL `$sol`: "Staked, in $usd". A column of amounts names the unit in its heading, and its cells hold numbers alone: "Tokens ($gofurs)"
 - Never hard-code an endpoint, chain fact or service address. It goes in `config/defaults/*.json`, one file per concern, with its JSON Schema listed in `lib/config/file-schemas.ts`, and code reads it through `lib/config/`. A key that starts with `_` is a comment. A value for one machine only, such as a private rpc URL, goes in a gitignored override
 - **Every rpc call goes through the Rpc Decider** (`lib/rpc/rpc-decider.ts`). Never build a kit rpc anywhere else: `no-restricted-imports` in `eslint.config.ts` fails the lint. The decider is also the one retry for every rpc call: no other code retries one. A caller may poll for the chain to change, and bounds a call with an abort signal, but a call the decider hands back failed is final. An endpoint appears in logs, errors and the page by its name, never its URL. The URL can carry an api key. A key that a person enters in the app is kept in their own browser, and goes to that provider alone. The server writes it down nowhere. The one answer that holds it is the person's own list, changed, for the browser that sent it
 - Final validation of what a person types never happens in the page. The server checks every request again, and the staking program is the only authority. A check in the page is a help to the person, never a control
@@ -251,14 +251,14 @@ do, not the internals of third-party tools it runs.
 
 - **Page code reaches its server through `lib/ui/api.ts` alone.** That module sets the action header every change needs, and reads every answer's error. `no-restricted-globals` in `eslint.config.ts` fails a `fetch` anywhere else in page code
 - **Page code never draws HTML from a string.** A row is a `<template>` cloned through `lib/ui/template.ts`, filled with `textContent`. No `innerHTML`, and no other HTML-string sink
-- **Page code keeps data in the browser through `lib/ui/browser-store.ts` alone.** `no-restricted-globals` in `eslint.config.ts` fails `localStorage`, and every other store of a browser, anywhere else in page code. The page keeps three values there, and no code upgrades one: a stored value of another shape counts as nothing kept
-- **Every setting a person makes in the app is one of those three values** (`app/staking/ui/local-settings.ts`), and takes precedence over what the server sent. _Settings_, _Clear Local Settings_ removes it. It reaches the server only in the body of a request, never in an address, and no log line has a key or an address of it. Never a cookie: a browser sends the cookies of `127.0.0.1` to every program that listens on the computer
+- **Page code keeps data in the browser through `lib/ui/browser-store.ts` alone.** `no-restricted-globals` in `eslint.config.ts` fails `localStorage`, and every other store of a browser, anywhere else in page code. The page keeps four values there, and no code upgrades one: a stored value of another shape counts as nothing kept
+- **Every setting a person makes in the app is one of those four values** (`app/staking/ui/local-settings.ts`), and takes precedence over what the server sent. _Settings_, _Clear Local Settings_ removes it. It reaches the server only in the body of a request, never in an address, and no log line has a key or an address of it. Never a cookie: a browser sends the cookies of `127.0.0.1` to every program that listens on the computer
 - **The second is the final part of the chain's past**, so that the next visit reads only what is new. `app/staking/ui/kept-past.ts` decides what is kept:
   - Only what the network has made final, and only what the app worked out from it: never a transaction itself, and nothing that can be worked out again
   - Never a key, a setting, a price, or anything that is not public on the chain
   - Within the limits in `config/defaults/history.json`: a browser gives one site about five million characters
   - Written only once a read is over
-- **The third is a copy of the coin's logo** (`app/staking/ui/coin-logo.ts`), so that the app has it also when the server has none to give. An image is shown only once the browser has decoded it
+- **The third and the fourth are copies of the two tokens' logos** (`app/staking/ui/token-logos.ts`), so that the app has each also when the server has none to give. An image is shown only once the browser has decoded it
 - **Page code logs through `lib/ui/page-log.ts` alone**, into the browser's console. `no-restricted-globals` in `eslint.config.ts` fails `console` anywhere else in page code. The page sends its log nowhere
 - **The browser's copy of the past spares a read, and is never a source.** The server checks it each time the page hands it back, uses it only to show the past, and builds no transaction from it
 - **In Safari only, a notice opens at each page load before anything is stored**, and the page stores nothing until the person chooses Continue. Safari deletes what a site stored once seven days of use pass without a click, a tap or a key press on the site, and that choice is one. No other browser shows the notice. `isSafari` in `lib/ui/browser.ts` is the page's one question about a browser's name: everything else is found by testing for the feature
@@ -266,12 +266,12 @@ do, not the internals of third-party tools it runs.
 - Every CSS class starts with `gofurs-`. No inline `style`, no `<style>` element, never `!important`. Each color code is written once, in a custom property named for the color
 - **Responsive, from 750 CSS pixels up.** The app is never narrower (`min-width: 750px`), and no rule is written for less. A phone counts fewer pixels than that across its screen, so the app's `viewport` says `width=750`: a phone lays the app out that wide, and scales it to its screen. On a tablet, whose screen is wider, `main.ts` lets the app take the screen's width (`viewportFor` in `lib/ui/browser.ts`). From 1,040 pixels on, what is inside a card stands in two columns
 - **Every title, button and label is in title case**, in the app and in its documents: "Amount to Stake", "Read Again Now". A small word, such as "a", "of", "to" or "up", has a capital only at the start or at the end of a title, so it is "Lock-up" everywhere. A question, a hint and a message are sentences. `tests/docs-titles.test.ts` holds each one to it
-- **The theme is dark, in Gofurs del Sol's treatment of Solana's colors.** Buttons are green. Status messages are an azure blue. Warnings are lighter shades of purple. The background is a purple so dark it is almost black. A USD figure is a Solana green. The app's own name, and every title of a card, a part of one or a dialog, is a tawny brown
+- **The theme is dark, in Gofurs del Sol's treatment of Solana's colors.** Buttons are green. Status messages are an azure blue. Warnings are lighter shades of purple. The background is a purple so dark it is almost black. A USD figure is a Solana green. A scrollbar is a bright purple, and a lighter one while it is in use. The app's own name, and every title of a card, a part of one or a dialog, is a tawny brown
 - **Nothing is left unexplained.** Every control, figure and term of the app and of Gofurs del Sol staking has a circle-i help topic, and a place in the User Manual. A new control arrives with both
 - **Status is complete and current.** The page says what it is doing while it does it, and what happened when it is done
 - A date is shown in UTC and in the person's own time zone. The two lines that say when figures were read, in _Your Stakes_ and in _Stats_, show local time alone. Missing data is `---`
 - The Disclosure opens when the page does, and must be acknowledged before anything else. The Buy button opens its own notice first
-- The coin's logo is fetched on the person's own computer when the app is built, and is never redistributed: never commit it, and never add it to `files` in `package.json`. In the top row it is a link to the page of the token's liquidity pool (`liquidityPool` in `config/defaults/staking.json`). Where there is no logo, the top row has nothing in its place, and an amount shows `$gofurs`
+- The logos of the coin and of the staking token are fetched on the person's own computer when the app is built, and are never redistributed: never commit one, and never add one to `files` in `package.json`. The coin's, in the top row, is a link to the page of the token's liquidity pool (`liquidityPool` in `config/defaults/staking.json`). Where there is no logo of the coin, the top row has nothing in its place, and an amount shows `$gofurs`. An amount of the staking token has its ticker, `sGOFURS`, with its logo or without: the two logos look much alike
 
 ### Documents
 
@@ -281,7 +281,7 @@ do, not the internals of third-party tools it runs.
 - **The app's name is "Gofurs del Sol Staking Fun", always whole**, in the page, the log, the documents and the comments. Without its last word it reads like an official app of Gofurs, which this is not. `tests/docs-app-name.test.ts` holds every file to it
 - **The accuracy notice is written once.** The User Manual's "A Best Effort, Not an Audit" (`#accuracy`) says that the app's account of how staking works, and the figures it shows, are a best effort, have not been audited, and cannot be guaranteed. Every description of the mechanics or the dynamics of staking refers to it by a link, and never repeats it: the manual's Staking Mechanics and Fees and Costs, its Frequently Asked Questions, and each help topic that states a rule of staking. A new such description gets the link in the same change. The circle-i of the page's Stats section shows the notice itself, and still without a second copy: the manual marks the notice as the region `accuracy-notice`, the build copies it into the page, and a help topic marks the place for it with `data-notice`
 - **The fees, said one way everywhere:** the only fees are those of the blockchain and of the on-chain staking program, and this front-end charges none. The Frequently Asked Questions' group on fees opens with that entry
-- An X handle is written in backticks, never as a bare `@name`. The third-party staking site and the staking token's metadata host are never linked
+- An X handle is written in backticks, never as a bare `@name`. The third-party staking site and the staking token's metadata host are never linked. The build alone asks that host for something, the staking token's logo, and does so through wsrv.nl, which sends the picture smaller
 - No real person's wallet address goes into the repository, with one exception by the owner's order: the address for donations. It is in `config/defaults/donation.json`, in the README's "Donations", where GitHub's Sponsor button leads (`.github/FUNDING.yml`), and in the fixture that a test holds both to. A test's real chain data lives in `tests/fixtures/*.json`, and is the pool's own. Test code makes its addresses up (`tests/helpers/addresses.ts`)
 
 ### Git and Releases

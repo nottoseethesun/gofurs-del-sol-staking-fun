@@ -372,7 +372,7 @@ describe("frameOf, of a wallet", () => {
 
   test("the other token's axis is named for what the pins stand for, and reaches the highest pin", () => {
     assert.deepEqual(frameOf(shownFor()).other, {
-      title: "SOL Earned",
+      title: "$sol Earned",
       top: 0.003,
     });
   });
@@ -380,7 +380,7 @@ describe("frameOf, of a wallet", () => {
   test("while no stake's past is read, the other token's axis says the pins are what may be claimed now", () => {
     const shown = shownFor([unread(UNLOCKED), unread(LOCKED)]);
     assert.deepEqual(frameOf(shown).other, {
-      title: "SOL to Claim Now",
+      title: "$sol to Claim Now",
       top: 0.001,
     });
   });

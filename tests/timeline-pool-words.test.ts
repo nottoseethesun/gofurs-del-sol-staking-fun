@@ -220,7 +220,7 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
 });
 
 describe("tableOf, of the pool", () => {
-  test("the table has a column for each figure, with the figures marked as numbers and the values as dollars", () => {
+  test("the table has a column for each figure, with the figures marked as numbers, their token in the heading, and the values as dollars", () => {
     const table = tableFor();
     assert.equal(
       table.caption,
@@ -230,15 +230,15 @@ describe("tableOf, of the pool", () => {
     assert.deepEqual(table.columns, [
       { heading: "Moment", numeric: false },
       { heading: "Stakes", numeric: true },
-      { heading: "Staked", numeric: true },
+      { heading: "Staked ($gofurs)", numeric: true },
       { heading: "Staked, in $usd", numeric: true, usd: true },
       { heading: "$gofurs to Claim Now", numeric: true },
-      { heading: "SOL to Claim Now", numeric: true },
+      { heading: "$sol to Claim Now", numeric: true },
       { heading: "To Claim Now, in $usd", numeric: true, usd: true },
     ]);
   });
 
-  test("the start of each month the chart spans has a row, with the figures of the stakes that count then", () => {
+  test("the start of each month the chart spans has a row, with the figures of the stakes that count then, as numbers alone", () => {
     /*- Of the stakes open today, one was made by November and two by
         December. Two are still locked in January, and one in
         February. */
@@ -246,24 +246,10 @@ describe("tableOf, of the pool", () => {
     assert.deepEqual(
       months.map((row) => row.cells.slice(1)),
       [
-        ["1", staked("2"), "≈ $4.00", staked("0.5"), solOf("0.001"), "≈ $1.10"],
-        [
-          "2",
-          staked("5"),
-          "≈ $10.00",
-          staked("0.75"),
-          solOf("0.003"),
-          "≈ $1.80",
-        ],
-        [
-          "2",
-          staked("8"),
-          "≈ $16.00",
-          staked("0.25"),
-          solOf("0.002"),
-          "≈ $0.70",
-        ],
-        ["1", staked("5"), "≈ $10.00", staked("0"), solOf("0"), "≈ $0.00"],
+        ["1", "2", "≈ $4.00", "0.5", "0.001", "≈ $1.10"],
+        ["2", "5", "≈ $10.00", "0.75", "0.003", "≈ $1.80"],
+        ["2", "8", "≈ $16.00", "0.25", "0.002", "≈ $0.70"],
+        ["1", "5", "≈ $10.00", "0", "0", "≈ $0.00"],
       ],
     );
     const [november, december, january, february] = months;
@@ -292,14 +278,7 @@ describe("tableOf, of the pool", () => {
     /*- All three stakes are staked today: 2 + 3 + 5 tokens, with 0.5 +
         0.25 of the staked token and 0.001 + 0.002 SOL to claim. */
     assert.deepEqual(todayFigures(tableFor().rows), [
-      [
-        "3",
-        staked("10"),
-        "≈ $20.00",
-        staked("0.75"),
-        solOf("0.003"),
-        "≈ $1.80",
-      ],
+      ["3", "10", "≈ $20.00", "0.75", "0.003", "≈ $1.80"],
     ]);
   });
 
@@ -309,7 +288,7 @@ describe("tableOf, of the pool", () => {
         claim. */
     const shown = shownFor([firstSpan(), unlockedSpan()]);
     assert.deepEqual(todayFigures(tableFor(shown).rows), [
-      ["2", staked("3.5"), "≈ $7.00", staked("1"), solOf("0.002"), "≈ $2.20"],
+      ["2", "3.5", "≈ $7.00", "1", "0.002", "≈ $2.20"],
     ]);
   });
 
@@ -325,7 +304,7 @@ describe("tableOf, of the pool", () => {
     };
     const shown = shownFor([firstSpan(), fresh]);
     assert.deepEqual(todayFigures(tableFor(shown).rows), [
-      ["2", staked("4"), "≈ $8.00", staked("0.5"), solOf("0.001"), "≈ $1.10"],
+      ["2", "4", "≈ $8.00", "0.5", "0.001", "≈ $1.10"],
     ]);
   });
 
@@ -351,7 +330,7 @@ describe("tableOf, of the pool", () => {
       [
         "Moment",
         "Stakes",
-        "Staked",
+        "Staked ($gofurs)",
         "Staked, in $usd",
         "$gofurs to Claim Now",
         "To Claim Now, in $usd",
@@ -359,9 +338,9 @@ describe("tableOf, of the pool", () => {
     );
     assert.deepEqual(same.rows[0]?.cells.slice(1), [
       "1",
-      staked("2"),
+      "2",
       "≈ $4.00",
-      staked("0.5"),
+      "0.5",
       "≈ $1.00",
     ]);
     const other = tableFor(shownFor(openSpans(), poolAt([sol()])));
@@ -370,17 +349,17 @@ describe("tableOf, of the pool", () => {
       [
         "Moment",
         "Stakes",
-        "Staked",
+        "Staked ($gofurs)",
         "Staked, in $usd",
-        "SOL to Claim Now",
+        "$sol to Claim Now",
         "To Claim Now, in $usd",
       ],
     );
     assert.deepEqual(other.rows[0]?.cells.slice(1), [
       "1",
-      staked("2"),
+      "2",
       "≈ $4.00",
-      solOf("0.0005"),
+      "0.0005",
       "≈ $0.05",
     ]);
   });
@@ -389,13 +368,9 @@ describe("tableOf, of the pool", () => {
     const table = tableFor(shownFor(openSpans(), poolAt([])));
     assert.deepEqual(
       table.columns.map((column) => column.heading),
-      ["Moment", "Stakes", "Staked", "Staked, in $usd"],
+      ["Moment", "Stakes", "Staked ($gofurs)", "Staked, in $usd"],
     );
-    assert.deepEqual(table.rows[0]?.cells.slice(1), [
-      "1",
-      staked("2"),
-      "≈ $4.00",
-    ]);
+    assert.deepEqual(table.rows[0]?.cells.slice(1), ["1", "2", "≈ $4.00"]);
   });
 
   test("no open stake is a table with its columns and no row", () => {

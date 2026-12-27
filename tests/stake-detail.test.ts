@@ -125,7 +125,7 @@ describe("detailOf, of a stake whose every fact is known", () => {
         earned: { amount: "250000", token: gofurs() },
       },
       {
-        heading: "Rewards in SOL",
+        heading: "Rewards in $sol",
         paid: { amount: "3000000", token: sol() },
         claimable: { amount: "0", token: sol() },
         earned: { amount: "3000000", token: sol() },
@@ -212,7 +212,7 @@ describe("detailOf, of what the page does not have", () => {
         earned: null,
       },
       {
-        heading: "Rewards in SOL",
+        heading: "Rewards in $sol",
         paid: null,
         claimable: { amount: "100000", token: sol() },
         earned: null,
@@ -231,7 +231,7 @@ describe("detailOf, of what the page does not have", () => {
         earned: null,
       },
       {
-        heading: "Rewards in SOL",
+        heading: "Rewards in $sol",
         paid: null,
         claimable: null,
         earned: null,
@@ -331,7 +331,7 @@ describe("detailOf, of other pools and figures", () => {
     assert.deepEqual(
       turned.rewards.map((reward) => [reward.heading, reward.earned?.amount]),
       [
-        ["Rewards in SOL", "3100000"],
+        ["Rewards in $sol", "3100000"],
         ["Rewards in $gofurs", "310000"],
       ],
     );
@@ -345,7 +345,7 @@ describe("detailOf, of other pools and figures", () => {
     const shown = detailOf(facts, drawn, "the staked token");
     assert.deepEqual(
       shown.rewards.map((reward) => reward.heading),
-      ["Rewards in the staked token", "Rewards in SOL"],
+      ["Rewards in the staked token", "Rewards in $sol"],
     );
   });
 

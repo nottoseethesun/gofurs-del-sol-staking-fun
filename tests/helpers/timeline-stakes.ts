@@ -270,7 +270,8 @@ export function appInfo(): ClientInfo {
       address: "https://explorer.example/address/{address}",
       transaction: "https://explorer.example/tx/{signature}",
     },
-    tokenMark: STAKED_TEXT,
+    coinLogo: null,
+    stakingLogo: null,
     tokenText: STAKED_TEXT,
     buy: { label: "Buy", url: "https://buy.example/" },
     liquidityPool: { label: "Pool", url: "https://pool.example/" },
@@ -289,12 +290,12 @@ export function appInfo(): ClientInfo {
  * Builds the page's own writer of amounts of tokens, for a pool. The
  * staked token is marked with {@link STAKED_TEXT}.
  *
- * @param pool - The pool: it names the staked token.
+ * @param pool - The pool: it names the tokens.
  * @returns The writer.
  */
 export function marksOf(pool: PoolView): TokenMarks {
   const marks = tokenMarks(STAKED_TEXT);
-  marks.setToken(pool.token);
+  marks.setPool(pool);
   return marks;
 }
 

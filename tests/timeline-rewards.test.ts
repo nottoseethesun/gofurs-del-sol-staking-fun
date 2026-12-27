@@ -244,11 +244,32 @@ describe("amountWords, of the other reward token", () => {
   });
 });
 
+describe("amountWords, of an amount's number alone", () => {
+  const words = wordsOf(poolOf([gofurs(), sol()]));
+
+  test("it has the digits that the amount has with its token", () => {
+    for (const amount of [0n, 42n, 4_123n, 1_999_999n, 1_234_567_891n]) {
+      const { stakedNumber, staked: whole } = words;
+      assert.equal(whole(amount), staked(stakedNumber(amount)));
+    }
+    for (const amount of [0n, 420n, 1_000n, 27_400_000n, 1_234_567_891n]) {
+      const { otherNumber, other: whole } = words;
+      assert.equal(whole(amount), of(otherNumber(amount), "SOL"));
+    }
+    assert.equal(words.stakedNumber(1_234_567_891n), "1,234.56");
+    assert.equal(words.otherNumber(420n), "0.00000042");
+  });
+
+  test("a pool with no other reward token writes nothing", () => {
+    assert.equal(wordsOf(poolOf([gofurs()])).otherNumber(5n), "");
+  });
+});
+
 describe("amountWords, of the pool it is given", () => {
   test("the other token is the one the places name, not one the pool is searched for", () => {
     const pool = poolOf([gofurs(), sol()]);
     const marks = tokenMarks(STAKED_TEXT);
-    marks.setToken(pool.token);
+    marks.setPool(pool);
     const words = amountWords(marks, pool, {
       same: 0,
       other: 1,

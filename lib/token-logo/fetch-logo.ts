@@ -1,8 +1,8 @@
 /**
- * Fetches the coin's logo, for the build to save
+ * Fetches a token's logo, for the build to save
  * (`scripts/build-page/`).
  *
- * The logo is never part of the code. The build asks the address in
+ * A logo is never part of the code. The build asks its address in
  * `config/defaults/token-logo.json` for it, at install and at every
  * `npm run build`. What comes back is data from the internet. So the
  * fetch has a time limit, stops reading at the size limit, and accepts

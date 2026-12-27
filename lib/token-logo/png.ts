@@ -1,9 +1,9 @@
 /**
  * Tells whether bytes are a PNG image, and how large the image is.
  *
- * The coin's logo is fetched from the internet (`fetch-logo.ts`), so
- * its bytes are checked before they are saved, and again before they
- * are served (`saved-logo.ts`). Only the file's first bytes are read:
+ * A token's logo is fetched from the internet (`fetch-logo.ts`), so its
+ * bytes are checked before they are saved, and again before they are
+ * served (`saved-logo.ts`). Only the file's first bytes are read:
  * the signature every PNG begins with, and the header that follows it.
  *
  * @module

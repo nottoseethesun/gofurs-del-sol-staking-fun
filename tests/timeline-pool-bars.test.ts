@@ -306,7 +306,7 @@ describe("frameOf, of the pool", () => {
 
   test("the other token's axis is named for it, and reaches the highest step of the line", () => {
     assert.deepEqual(frameFor(shownFor()).other, {
-      title: "SOL to Claim Now",
+      title: "$sol to Claim Now",
       top: 0.003,
     });
   });

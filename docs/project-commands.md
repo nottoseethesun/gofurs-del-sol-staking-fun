@@ -45,8 +45,8 @@ work without `run`.
 | --------------------- | ------------- | ------------------------------------------------------------------------------------ |
 | `start`               | Run and build | Starts the app's server                                                              |
 | `build-and-start`     | Run and build | Builds the app, and then starts it. It takes the options of both                     |
-| `build`               | Run and build | Checks the settings, builds the page, and fetches the coin's logo                    |
-| `build:page`          | Run and build | The same without the logo                                                            |
+| `build`               | Run and build | Checks the settings, builds the page, and fetches the tokens' logos                  |
+| `build:page`          | Run and build | The same without the logos                                                           |
 | `desktop-icon`        | Run and build | Puts an icon on your desktop that starts the app from this checkout                  |
 | `build:pages`         | Run and build | Assembles the site that GitHub Pages serves, in `_site/`                             |
 | `check`               | The gate      | The whole gate: `check:ci`, then the models when asked for                           |
@@ -81,7 +81,7 @@ work without `run`.
 | `audit:security`      | Audits        | ESLint's security pass, `eslint-security.config.ts`                                  |
 | `spec`                | The models    | Checks the six concurrency models with Spin                                          |
 | `postinstall`         | Other         | The build, then the icon of an installed app. npm runs it at the end of an install   |
-| `prepack`             | Other         | The build without the logo, with the installed command. npm runs it before it packs  |
+| `prepack`             | Other         | The build without the logos, with the installed command. npm runs it before it packs |
 | `prepare`             | Other         | Points git at the hooks in `.githooks/`. npm runs it at the end of `npm install`     |
 | `web-guidance`        | Other         | Runs the `modern-web-guidance` tool                                                  |
 
@@ -183,11 +183,12 @@ quotes each message.
 `npm run build` runs `scripts/build-page/index.ts`. It checks every JSON
 file under `config/` against its JSON Schema, bundles the page's script
 into `app/staking/dist/main.js`, assembles `app/staking/dist/index.html`,
-and fetches the coin's logo into `app/staking/dist/token-logo.png`.
+and fetches the logos of the coin and of the staking token into the same
+folder, as `token-logo.png` and `staking-token-logo.png`.
 
 | Option                 | What it does                                                                       |
 | ---------------------- | ---------------------------------------------------------------------------------- |
-| `--no-logo`            | Does not fetch the coin's logo; needs no internet                                  |
+| `--no-logo`            | Does not fetch the tokens' logos; needs no internet                                |
 | `--overrides <folder>` | Checks and reads the setting overrides in this folder, and not `config/overrides/` |
 | `--launcher`           | Also builds the command that npm installs                                          |
 | `-h`, `--help`         | Prints the help                                                                    |
@@ -543,15 +544,15 @@ open, until Enter is pressed. So the reason can be read there.
 
 ## What Needs the Internet
 
-| Command                                   | What it reaches                                                                                                                                                                                                                 | Without the internet                                               |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `npm start`, `gofurs-del-sol-staking-fun` | The rpc endpoints; GeckoTerminal for prices; GitHub for `npm start`, and npm for the installed command, when a person opens _Check for Updates_                                                                                 | The app does not start                                             |
-| `npm run build-and-start`                 | What `npm run build` reaches, and then what `npm start` does                                                                                                                                                                    | The build succeeds, without a new logo, and the app does not start |
-| `npm run test-install`                    | The images and the packages of the three Linux systems, NodeSource, npm and the rpc endpoints, and with `--published` GitHub too. The app it installs also asks the logo's host and the price service, and works without either | The test cannot be made                                            |
-| `npm run build`, `postinstall`            | The host of the coin's logo                                                                                                                                                                                                     | The build succeeds, without a new logo                             |
-| `npm run audit:npm`                       | The advisory database                                                                                                                                                                                                           | The audit cannot be made                                           |
-| `npm run audit`, `check:ci`, `check`      | The same, through `audit:npm`                                                                                                                                                                                                   | The gate cannot pass its audit step                                |
-| `npm install`                             | npm, for the packages, and then the build's logo                                                                                                                                                                                | No install                                                         |
+| Command                                   | What it reaches                                                                                                                                                                                                                | Without the internet                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `npm start`, `gofurs-del-sol-staking-fun` | The rpc endpoints; GeckoTerminal for prices; GitHub for `npm start`, and npm for the installed command, when a person opens _Check for Updates_                                                                                | The app does not start                                            |
+| `npm run build-and-start`                 | What `npm run build` reaches, and then what `npm start` does                                                                                                                                                                   | The build succeeds, without new logos, and the app does not start |
+| `npm run test-install`                    | The images and the packages of the three Linux systems, NodeSource, npm and the rpc endpoints, and with `--published` GitHub too. The app it installs also asks the logos' hosts and the price service, and works without them | The test cannot be made                                           |
+| `npm run build`, `postinstall`            | The hosts of the tokens' logos                                                                                                                                                                                                 | The build succeeds, without new logos                             |
+| `npm run audit:npm`                       | The advisory database                                                                                                                                                                                                          | The audit cannot be made                                          |
+| `npm run audit`, `check:ci`, `check`      | The same, through `audit:npm`                                                                                                                                                                                                  | The gate cannot pass its audit step                               |
+| `npm install`                             | npm, for the packages, and then the build's logos                                                                                                                                                                              | No install                                                        |
 
 The other steps of the gate work without the internet, and so do
 `build:page`, `build:pages` and `spec`. zizmor runs with `--offline`.
@@ -562,7 +563,7 @@ the computer: fakes stand in for the chain, the rpc endpoints, the price service
 
 | Command                                               | What it writes                                                                                                                                                                     |
 | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`, `postinstall`                                | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`                                                                                       |
+| `build`, `postinstall`                                | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`, `app/staking/dist/staking-token-logo.png`                                            |
 | `build:page`                                          | `app/staking/dist/main.js`, `app/staking/dist/index.html`                                                                                                                          |
 | `prepack`                                             | The same two, and `app/staking/dist/launcher.js`                                                                                                                                   |
 | `lint:html`, `lint:apps`, `lint`, `check:ci`, `check` | The same two as `build:page`, which `lint:html` runs first                                                                                                                         |

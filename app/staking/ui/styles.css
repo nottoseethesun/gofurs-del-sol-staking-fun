@@ -30,6 +30,8 @@
   --gofurs-old-gold: #b89827;
   --gofurs-solana-green: #14f195;
   --gofurs-tawny-brown: #f57b61;
+  --gofurs-light-solana-purple: #7400ff;
+  --gofurs-lightest-solana-purple: #ad78ff;
 
   /* Roles. */
   --gofurs-page: var(--gofurs-night-purple);
@@ -65,6 +67,8 @@
   --gofurs-link: var(--gofurs-teal);
   --gofurs-highlight: var(--gofurs-sun-gold);
   --gofurs-usd: var(--gofurs-solana-green);
+  --gofurs-scrollbar: var(--gofurs-light-solana-purple);
+  --gofurs-scrollbar-active: var(--gofurs-lightest-solana-purple);
 
   /* What the charts draw with: read by the page code, by name. */
   --gofurs-chart-bar: var(--gofurs-teal);
@@ -177,10 +181,12 @@
   /* What the page leaves free at its left and at its right. */
   --gofurs-side: 20px;
 
-  /* The coin's logo, as the page's script hands it over; none until then.
-     In the top row it is this wide, and as tall. It makes the header tall,
-     and the header is always in view, so in a low window it is smaller. */
+  /* The logos of the coin and of the staking token, as the page's script
+     hands them over; none until then. In the top row the coin's is this
+     wide, and as tall. It makes the header tall, and the header is always
+     in view, so in a low window it is smaller. */
   --gofurs-coin-logo: none;
+  --gofurs-staking-logo: none;
   --gofurs-header-coin: clamp(48px, 16svh, 112px);
 
   /* What the app's sticky header needs above whatever a link jumps to,
@@ -200,7 +206,6 @@
 
 html {
   background: var(--gofurs-page);
-  scrollbar-color: var(--gofurs-line) var(--gofurs-page);
 }
 
 body {
@@ -308,6 +313,70 @@ a:hover {
   transform: none;
 }
 
+/* ─── Scrollbars ─────────────────────────────────────────────────── */
+
+/* Each scrollbar is a bright purple, and a lighter one while it is in
+   use: under the pointer, or held. A browser that lets the page draw it
+   shows it at all times, and not only while something scrolls. */
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+  background: var(--gofurs-page);
+}
+
+::-webkit-scrollbar-corner {
+  background: var(--gofurs-page);
+}
+
+::-webkit-scrollbar-thumb {
+  min-width: var(--gofurs-target);
+  min-height: var(--gofurs-target);
+  border: 3px solid var(--gofurs-page);
+  border-radius: 7px;
+  background: var(--gofurs-scrollbar);
+}
+
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background: var(--gofurs-scrollbar-active);
+}
+
+/* Firefox takes one color for a scrollbar. It lightens that color by
+   itself under the pointer, and more while the scrollbar is held. So in
+   each of the two it is given a darker shade of the active color, which
+   comes out as the active color again. Firefox lightens a color away from
+   a point a little below black, so the shade is a mix with that point.
+
+   Of all that is under the pointer, the two rules name the innermost
+   element alone. Where that one scrolls, the pointer is on its scrollbar. */
+@supports not selector(::-webkit-scrollbar) {
+  :root {
+    --gofurs-below-black: color(srgb-linear -0.05 -0.05 -0.05);
+  }
+
+  * {
+    scrollbar-color: var(--gofurs-scrollbar) var(--gofurs-page);
+  }
+
+  :hover:not(:has(:hover)) {
+    scrollbar-color: color-mix(
+        in srgb-linear,
+        var(--gofurs-scrollbar-active) 66%,
+        var(--gofurs-below-black)
+      )
+      var(--gofurs-page);
+  }
+
+  :active:not(:has(:active)) {
+    scrollbar-color: color-mix(
+        in srgb-linear,
+        var(--gofurs-scrollbar-active) 31%,
+        var(--gofurs-below-black)
+      )
+      var(--gofurs-page);
+  }
+}
+
 /* ─── Header ─────────────────────────────────────────────────────── */
 
 /* The name, the logo and the buttons. The two sides are of one width, so
@@ -392,14 +461,20 @@ a:hover {
   outline-offset: -3px;
 }
 
-/* The coin's logo, in the top row and in front of an amount. The page's
-   script hands the picture over once it has one that the browser can show
-   (`coin-logo.ts`). Until then nothing stands in its place in the top row,
-   and an amount has the token's text in front. */
+/* The coin's logo, in the top row and in front of an amount, and the
+   staking token's, in front of an amount. The page's script hands each
+   picture over once it has one that the browser can show
+   (`token-logos.ts`). Until then nothing stands in its place in the top
+   row, and an amount has the token's text in front. */
 .gofurs-header-coin,
-.gofurs-coin {
+.gofurs-coin,
+.gofurs-staking-coin {
   border-radius: 50%;
   background: var(--gofurs-coin-logo) center / cover no-repeat;
+}
+
+.gofurs-staking-coin {
+  background-image: var(--gofurs-staking-logo);
 }
 
 /* In the top row it is a button that leads to the token's pool on an
@@ -701,25 +776,33 @@ a:hover {
   justify-content: end;
 }
 
-/* ─── An amount of the staked token, with the coin in front ───────── */
+/* ─── An amount with its coin, and a size with its symbol ─────────── */
 
-/* An amount stands on the baseline of the words around it. The coin
-   has no baseline of its own, and is centered on the line instead. */
-.gofurs-amount {
+/* Both stand on the baseline of the words around them. The coin and the
+   symbol are taller than a line. Each is centered on it, and takes no more
+   height than the words do, so that it moves no line. */
+.gofurs-amount,
+.gofurs-size {
   display: inline-flex;
   gap: 0.3em;
   align-items: baseline;
+}
+
+.gofurs-amount {
   white-space: nowrap;
 }
 
-.gofurs-coin {
+.gofurs-coin,
+.gofurs-staking-coin {
   display: none;
   align-self: center;
-  inline-size: 1.15em;
-  block-size: 1.15em;
+  inline-size: 1.725em;
+  block-size: 1.725em;
+  margin-block: -0.4em;
 }
 
-.gofurs-with-coin-logo .gofurs-coin {
+.gofurs-with-coin-logo .gofurs-coin,
+.gofurs-with-staking-logo .gofurs-staking-coin {
   display: block;
 }
 
@@ -730,6 +813,14 @@ a:hover {
 
 .gofurs-with-coin-logo .gofurs-coin-text {
   display: none;
+}
+
+/* Half as large again as the size's name. A chart draws its symbols as
+   large (`chart-symbols.ts`). */
+.gofurs-size-symbol {
+  align-self: center;
+  font-size: 1.5em;
+  line-height: 0;
 }
 
 /* ─── The page ───────────────────────────────────────────────────── */
@@ -943,7 +1034,7 @@ a:hover {
 .gofurs-tile {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2px;
+  gap: 4px;
   align-content: start;
   min-width: 0;
   padding: 12px;
@@ -990,6 +1081,13 @@ a:hover {
   line-height: 1.25;
 }
 
+/* The tile's own figure has room for a coin or a symbol. With one or
+   without, the figures of one row stand at one height. */
+.gofurs-tile dt + dd {
+  min-height: 1.75em;
+  align-content: center;
+}
+
 /* The connected wallet's own totals and sizes. */
 .gofurs-tiles-large dd {
   font-size: 1.35rem;
@@ -1000,6 +1098,12 @@ a:hover {
   color: var(--gofurs-muted);
   font-size: 0.85rem;
   font-weight: 400;
+  line-height: 1.5;
+}
+
+/* Where amounts are in a note, each of its lines has room for a coin. */
+.gofurs-tile .gofurs-tile-note:has(.gofurs-coin) {
+  line-height: 1.75;
 }
 
 .gofurs-facts {
@@ -1059,6 +1163,7 @@ a:hover {
    number, so that it never runs out of the tile. */
 .gofurs-tile .gofurs-amount {
   flex-wrap: wrap;
+  row-gap: 0.4em;
   white-space: normal;
 }
 
@@ -1442,9 +1547,11 @@ a:hover {
   background: var(--gofurs-heat-surface);
 }
 
-/* A figure in a tile that takes a line for each of its parts. */
+/* A figure in a tile that takes a line for each of its parts, with room in
+   each for a coin. */
 .gofurs-tile .gofurs-lines {
   font-size: 1rem;
+  line-height: 1.75;
   white-space: pre-line;
 }
 

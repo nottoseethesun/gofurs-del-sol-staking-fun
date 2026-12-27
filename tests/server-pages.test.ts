@@ -94,25 +94,32 @@ describe("the page's files, as the app serves them", () => {
     });
   });
 
-  test("the coin's logo is served as a PNG, byte for byte, when the build saved one", async () => {
-    const logo = pngBytes(64, 64, 40);
-    const use = async ({ origin }: TestApp): Promise<void> => {
-      const response = await fetch(`${origin}/token-logo.png`);
-      assert.equal(response.status, 200);
-      assert.equal(response.headers.get("content-type"), "image/png");
-      assert.equal(response.headers.get("x-content-type-options"), "nosniff");
-      assert.deepEqual(new Uint8Array(await response.arrayBuffer()), logo);
+  test("each logo is served as a PNG, byte for byte, when the build saved it", async () => {
+    const logos = {
+      "token-logo.png": pngBytes(64, 64, 40),
+      "staking-token-logo.png": pngBytes(32, 32, 20),
     };
-    await withApp({}, use, logo);
+    const use = async ({ origin }: TestApp): Promise<void> => {
+      for (const [file, logo] of Object.entries(logos)) {
+        const response = await fetch(`${origin}/${file}`);
+        assert.equal(response.status, 200, file);
+        assert.equal(response.headers.get("content-type"), "image/png");
+        assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+        assert.deepEqual(new Uint8Array(await response.arrayBuffer()), logo);
+      }
+    };
+    await withApp({}, use, logos);
   });
 
-  test("the logo's address is a 404 while no logo is saved, and no fault", async () => {
+  test("a logo's address is a 404 while that logo is not saved, and no fault", async () => {
     await withApp({}, async ({ origin, lines }) => {
-      const response = await fetch(`${origin}/token-logo.png`);
-      assert.equal(response.status, 404);
-      assert.deepEqual(await response.json(), {
-        error: "The app does not have that file.",
-      });
+      for (const file of ["token-logo.png", "staking-token-logo.png"]) {
+        const response = await fetch(`${origin}/${file}`);
+        assert.equal(response.status, 404, file);
+        assert.deepEqual(await response.json(), {
+          error: "The app does not have that file.",
+        });
+      }
       assert.deepEqual(lines, []);
     });
   });

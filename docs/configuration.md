@@ -22,8 +22,8 @@ before it:
 
 Three programs read the files. The app reads them once, when it starts, so a
 change takes effect at the next start. The build (`npm run build`) checks every
-file before it builds the client, and fetches the coin's logo as
-[token-logo.json](#token-logojson) says. So a new address for the logo takes a
+file before it builds the client, and fetches the tokens' logos as
+[token-logo.json](#token-logojson) says. So a new address for a logo takes a
 build to have an effect. Nothing else does. `npm run spec`, the check of the
 concurrency models ([spec/README.md](../spec/README.md)), reads `spin.json`
 alone.
@@ -268,7 +268,7 @@ file unless its row says optional.
 | [spin.json](#spinjson)                 | How much memory the concurrency checks may use                                        |
 | [staking.json](#stakingjson)           | The staking pool, its tokens, and the links to buy the token and to its pool          |
 | [stats.json](#statsjson)               | How the Stats section is cut, how much it lists, and how long it is kept              |
-| [token-logo.json](#token-logojson)     | Where the coin's logo is fetched from, and the text used without it                   |
+| [token-logo.json](#token-logojson)     | Where the tokens' logos are fetched from, and the text used without the coin's        |
 | [transactions.json](#transactionsjson) | How a transaction is budgeted, sent and followed                                      |
 | [updates.json](#updatesjson)           | Where the app looks for a newer version of itself                                     |
 
@@ -499,18 +499,21 @@ The Stats section: how long its figures are kept, and how its charts are cut.
 
 ### token-logo.json
 
-The coin's logo, which the app shows in the middle of its top row, and in front
-of each amount of the staked token. The build fetches it, at install and at
-every `npm run build`, and saves it beside the built client. Each browser keeps
-a copy of its own. So the logo still shows when the server has none.
+The logos of the coin and of the staking token. The app shows the coin's in the
+middle of its top row, and in front of each amount of the staked token, which is
+the coin. It shows the staking token's in front of each amount of that token.
+The build fetches both, at install and at every `npm run build`, and saves them
+beside the built client. Each browser keeps copies of its own. So a logo still
+shows when the server has none.
 
-| Setting          | Meaning                                                                                             | Shipped                                                                      | Allowed                                                   |
-| ---------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `url`            | Where the logo is fetched from. The token's mint goes where `{address}` stands. It must serve a PNG | `https://cdn.dexscreener.com/tokens/solana/{address}.png?size=lg&format=png` | An https URL holding `{address}` exactly once             |
-| `text`           | What the app writes in front of an amount when there is no logo. The top row then shows nothing     | `$gofurs`                                                                    | 1 to 16 characters, no spaces, not beginning with a slash |
-| `maxKilobytes`   | The largest file accepted, in kilobytes                                                             | `256`                                                                        | 1 to 4,096                                                |
-| `maxPixels`      | The largest width or height accepted, in pixels                                                     | `1024`                                                                       | 16 to 4,096                                               |
-| `timeoutSeconds` | How long the fetch may take, in seconds                                                             | `20`                                                                         | 1 to 120                                                  |
+| Setting           | Meaning                                                                                                                                                                                                                           | Shipped                                                                                           | Allowed                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `url`             | Where the coin's logo is fetched from. The token's mint goes where `{address}` stands. It must serve a PNG                                                                                                                        | `https://cdn.dexscreener.com/tokens/solana/{address}.png?size=lg&format=png`                      | An https URL holding `{address}` exactly once |
+| `text`            | What the app writes in front of an amount when there is no logo of the coin. The top row then shows nothing                                                                                                                       | `$gofurs`                                                                                         | 1 to 16 characters, no spaces                 |
+| `stakingTokenUrl` | Where the staking token's logo is fetched from. It must serve a PNG. That logo's own file has over a megabyte, so the shipped address is one of [wsrv.nl](https://wsrv.nl/), a public service that sends an image in another size | `https://wsrv.nl/?url=https://stakegofurs.anvil.app/_/api/gofurs/logo.png&w=128&h=128&output=png` | An https URL                                  |
+| `maxKilobytes`    | The largest file accepted, in kilobytes                                                                                                                                                                                           | `256`                                                                                             | 1 to 4,096                                    |
+| `maxPixels`       | The largest width or height accepted, in pixels                                                                                                                                                                                   | `1024`                                                                                            | 16 to 4,096                                   |
+| `timeoutSeconds`  | How long the fetch of one logo may take, in seconds                                                                                                                                                                               | `20`                                                                                              | 1 to 120                                      |
 
 ### transactions.json
 

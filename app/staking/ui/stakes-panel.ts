@@ -28,6 +28,7 @@ import { shareText, sizeText, solText, tokenText } from "./format.ts";
 import { showAddress } from "./links.ts";
 import type { TokenMarks } from "./marks.ts";
 import { noteOf } from "./notices.ts";
+import { sizeMark } from "./size-mark.ts";
 import {
   claimablePieces,
   createStakeRow,
@@ -162,12 +163,12 @@ export function createStakesPanel(deps: StakesPanelDeps): StakesPanel {
       prices,
     );
     at("prices-text").textContent = pricesText(pricedTokens(pool), prices);
-    at("size-pool").textContent = sizeText(wallet.ofPool);
+    at("size-pool").replaceChildren(sizeMark(sizeText(wallet.ofPool)));
     at("size-pool-note").textContent = shareText(
       wallet.ofPool,
       "of the staking pool's shares",
     );
-    at("size-supply").textContent = sizeText(wallet.ofSupply);
+    at("size-supply").replaceChildren(sizeMark(sizeText(wallet.ofSupply)));
     at("size-supply-note").textContent = shareText(
       wallet.ofSupply,
       "of the circulating supply",
@@ -176,10 +177,10 @@ export function createStakesPanel(deps: StakesPanelDeps): StakesPanel {
       at("wallet-claimable"),
       ...claimablePieces(wallet.claimable, pool),
     );
-    at("wallet-stake-tokens").textContent = tokenText(
-      wallet.stakeTokens.amount,
-      pool.stakeToken,
-    );
+    marks.put(at("wallet-stake-tokens"), {
+      amount: wallet.stakeTokens.amount,
+      token: pool.stakeToken,
+    });
     at("wallet-sol").textContent = solText(wallet.lamports);
   };
 

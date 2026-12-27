@@ -48,6 +48,7 @@ import {
 } from "./chart-bars.ts";
 import { createFigure } from "./chart-figure.ts";
 import { createChartScroll, type ChartScroll } from "./chart-scroll.ts";
+import { nameSymbols } from "./chart-symbols.ts";
 import {
   motion,
   numberTick,
@@ -140,6 +141,9 @@ function configOf(
   scroll: ChartScroll | null,
 ): ChartConfiguration<"bar", Array<number>, Label> {
   const ticks = tickLook(theme);
+  const symbols = spec.sideways
+    ? nameSymbols(theme, (at) => barAt(at)?.symbol ?? "")
+    : null;
   const names = {
     type: "category" as const,
     grid: { display: false },
@@ -157,6 +161,7 @@ function configOf(
       autoSkipPadding: 8,
     },
     ...(scroll === null ? {} : { afterBuildTicks: scroll.nameBars }),
+    ...(symbols === null ? {} : { afterFit: symbols.makeRoom }),
   };
   const values = {
     type: "linear" as const,
@@ -173,7 +178,9 @@ function configOf(
   return {
     type: "bar",
     data: { labels: [], datasets: [dataset] },
-    plugins: scroll === null ? [] : [scroll.plugin],
+    plugins: [scroll, symbols].flatMap((part) =>
+      part === null ? [] : [part.plugin],
+    ),
     options: {
       indexAxis: spec.sideways ? "y" : "x",
       responsive: true,
@@ -262,7 +269,7 @@ function barChart(deps: ChartsDeps, spec: BarSpec): BarChart {
       figure.setEmpty(view.empty);
       figure.setTable({
         caption: spec.title,
-        columns: spec.columns,
+        columns: spec.columns(deps.info.tokenText),
         rows: bars.map((bar) => ({ cells: bar.cells, marked: false })),
       });
     },

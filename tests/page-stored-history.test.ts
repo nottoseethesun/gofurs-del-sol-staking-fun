@@ -18,9 +18,9 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { LOGO_KEY } from "../app/staking/ui/coin-logo.ts";
 import { KEPT_KEY } from "../app/staking/ui/kept-past.ts";
 import { SETTINGS_KEY } from "../app/staking/ui/local-settings.ts";
+import { COIN_LOGO, STAKING_LOGO } from "../app/staking/ui/token-logos.ts";
 import { loadHistorySettings } from "../lib/config/feature-settings.ts";
 import { regionOf } from "../scripts/build-page/assemble.ts";
 import { shipped } from "./helpers/config.ts";
@@ -255,8 +255,8 @@ describe("the notice Safari shows before anything is stored", () => {
 
   test("says what will be stored, and what to do when that is not wanted", () => {
     assert.deepEqual(inside(theElement(appPage(), NOTICE), "p").map(textOf), [
-      "For faster loading, this web app will store historical blockchain data and the coin's logo in this browser's local storage. It will also store there what you set in its Settings menu.",
-      "This web app will store the coin's logo, and what you set in its Settings menu, in this browser's local storage.",
+      "For faster loading, this web app will store historical blockchain data and the tokens' logos in this browser's local storage. It will also store there what you set in its Settings menu.",
+      "This web app will store the tokens' logos, and what you set in its Settings menu, in this browser's local storage.",
       "If that is not desired, click the “Close” button on this web browser tab or window now.",
       "Nothing is stored until you choose Continue. What is stored never holds a wallet's private key or a seed phrase.",
     ]);
@@ -532,7 +532,12 @@ describe("the security reference on the browser's storage", () => {
     const named = [...section().matchAll(/under the key `([^`]+)`/g)].map(
       ([, key]) => key,
     );
-    assert.deepEqual(named, [SETTINGS_KEY, KEPT_KEY, LOGO_KEY]);
+    assert.deepEqual(named, [
+      SETTINGS_KEY,
+      KEPT_KEY,
+      COIN_LOGO.key,
+      STAKING_LOGO.key,
+    ]);
   });
 
   test("states the shipped limits as history.json has them", () => {

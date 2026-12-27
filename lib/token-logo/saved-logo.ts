@@ -1,31 +1,26 @@
 /**
- * The token's mark: what the page puts in front of an amount of the
- * staked token.
+ * The logo of a token, as the build saved it, if it did.
  *
- * The mark is the coin's logo when the build saved one, and the
- * token's symbol as text, such as `$gofurs`, when it did not. No code
- * holds the image. {@link tokenMarkGetter} looks for the saved logo
- * once, when the app starts, and builds a getter that answers with a
- * string either way: the address the page asks for the image by, or
- * the text. An address always begins with a slash, and the text never
- * does (`lib/config/logo-settings.ts` refuses one that would), so the
- * page can tell the two apart (`isLogoAddress` in
- * `app/staking/ui/coin-logo.ts`). A browser stores a copy of the logo,
- * and goes on to show that where the app has none.
+ * No code holds the image. The app looks for each token's saved logo once,
+ * when it starts. It then tells the page the address it serves the logo
+ * at, or that it has none. A browser stores a copy of a logo, and goes on
+ * to show that where the app has none (`app/staking/ui/token-logos.ts`).
  *
  * @module
  */
 import type { Log } from "../log/log.ts";
 import { logoProblem, type LogoLimits } from "./png.ts";
 
-/** What the getter is built from. */
-export interface TokenMarkDeps {
+/** What the look for a saved logo needs. */
+export interface SavedLogoDeps {
+  /** What the log calls the logo, such as `the coin's logo`. */
+  readonly name: string;
   /** Reads the saved logo's bytes; `null` when no logo is saved. */
   readonly read: () => Promise<Uint8Array | null>;
   /** The address the page asks for the saved logo by. */
   readonly address: string;
-  /** What stands in front of an amount when no logo is saved. */
-  readonly text: string;
+  /** What the page shows without the logo, as the log says it. */
+  readonly instead: string;
   /** What a logo must keep within. */
   readonly limits: LogoLimits;
   /** The log. */
@@ -33,41 +28,35 @@ export interface TokenMarkDeps {
 }
 
 /**
- * Looks for the saved coin logo, once, and builds the getter of the
- * token's mark. The app calls this when it starts.
+ * Looks for a token's saved logo. The app calls this once for each logo,
+ * when it starts.
  *
- * @param deps - Where the saved logo is, the address it is served at,
- *   and the text that stands in for it.
- * @returns The getter. It answers with the saved logo's address when a
- *   usable logo was found, and with the text otherwise.
+ * @param deps - Where the saved logo is, and the address it is served at.
+ * @returns The address; `null` when no usable logo is saved, which the log
+ *   then says.
  */
-export async function tokenMarkGetter(
-  deps: TokenMarkDeps,
-): Promise<() => string> {
-  const text = (): string => deps.text;
-  const shown = `a browser that stores no copy of it shows ${deps.text}`;
+export async function savedLogoAddress(
+  deps: SavedLogoDeps,
+): Promise<string | null> {
+  const { name, log } = deps;
+  const shown = `a browser that stores no copy of it shows ${deps.instead}`;
   let bytes: Uint8Array | null;
   try {
     bytes = await deps.read();
   } catch (error) {
-    deps.log.warn(
-      `[staking] the saved coin logo cannot be read (${String(error)}): ` +
-        shown,
-    );
-    return text;
+    log.warn(`[staking] ${name} cannot be read (${String(error)}): ${shown}`);
+    return null;
   }
   if (bytes === null) {
-    deps.log.warn(
-      `[staking] no coin logo is saved: ${shown}. npm run build fetches it.`,
+    log.warn(
+      `[staking] ${name} is not saved: ${shown}. npm run build fetches it.`,
     );
-    return text;
+    return null;
   }
   const problem = logoProblem(bytes, deps.limits);
   if (problem !== null) {
-    deps.log.warn(
-      `[staking] the saved coin logo is not used, as ${problem}: ${shown}`,
-    );
-    return text;
+    log.warn(`[staking] ${name} is not used, as ${problem}: ${shown}`);
+    return null;
   }
-  return () => deps.address;
+  return deps.address;
 }

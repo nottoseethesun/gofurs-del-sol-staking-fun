@@ -152,6 +152,17 @@ export function tokenText(
 }
 
 /**
+ * Names a token as a label does. The staked token has a text of its own
+ * for that, in the settings (`text` in `token-logo.json`).
+ *
+ * @param token - The token.
+ * @returns Such as `$sol`.
+ */
+export function unitText(token: Pick<TokenText, "symbol">): string {
+  return `$${token.symbol.toLowerCase()}`;
+}
+
+/**
  * Writes an amount of SOL.
  *
  * @param lamports - The amount, in lamports.

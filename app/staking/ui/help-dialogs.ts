@@ -1,11 +1,12 @@
 /**
  * What the Help menu opens besides the User Manual: Donate, Check for
- * Updates, and About. Its Feedback is a link in the HTML, to the
- * project's list of issues.
+ * Updates, the Disclosure again, and About. Its Feedback is a link in
+ * the HTML, to the project's list of issues.
  *
  * - **Donate** shows the address that a person can send a gift to, from
  *   the app's settings, and copies it. The app sends nothing there.
- * - **Check for Updates** has a module of its own (`updates-dialog.ts`).
+ * - **Check for Updates** has a module of its own (`updates-dialog.ts`),
+ *   and so has the **Disclosure** (`disclosure.ts`).
  * - **About** names the app, its version, its copyright and its
  *   license, links to the project, and leads to Check for Updates.
  *
@@ -15,6 +16,7 @@ import { byId } from "../../../lib/ui/dom.ts";
 import type { ClientInfo } from "./client-info.ts";
 import type { Copier } from "./copy.ts";
 import { openDialog } from "./dialogs.ts";
+import type { Disclosure } from "./disclosure.ts";
 import { setUpUpdatesDialog } from "./updates-dialog.ts";
 
 /**
@@ -42,14 +44,17 @@ function setUpDonate(address: string, copy: Copier): void {
 }
 
 /**
- * Sets up the three dialogs, and makes the Help menu's items open them.
+ * Sets up Donate, Check for Updates and About, and makes the Help menu's
+ * items open them and the Disclosure.
  *
  * @param info - What the client knows from the start.
  * @param copy - Copies a text to the clipboard.
+ * @param disclosure - The Disclosure.
  */
 export function setUpHelpDialogs(
   info: Pick<ClientInfo, "version" | "network" | "donationAddress">,
   copy: Copier,
+  disclosure: Disclosure,
 ): void {
   setUpDonate(info.donationAddress, copy);
   const openUpdates = setUpUpdatesDialog(copy);
@@ -66,6 +71,10 @@ export function setUpHelpDialogs(
       about.close();
       openUpdates();
     },
+  );
+  byId("gofurs-open-disclosure", HTMLButtonElement).addEventListener(
+    "click",
+    disclosure.show,
   );
   byId("gofurs-open-about", HTMLButtonElement).addEventListener("click", () => {
     openDialog(about);

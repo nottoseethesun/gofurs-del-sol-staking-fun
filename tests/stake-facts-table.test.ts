@@ -27,8 +27,6 @@ import {
   poolOf,
   pricesToday,
   sol,
-  solOf,
-  staked,
   textAt,
   wordsOf,
 } from "./helpers/timeline-stakes.ts";
@@ -77,16 +75,16 @@ function tableFor(
 }
 
 describe("tableOf", () => {
-  test("the table has a column for each fact, with the amounts marked as numbers and the values as dollars", () => {
+  test("the table has a column for each fact, with the amounts marked as numbers, their token in the heading, and the values as dollars", () => {
     const table = tableFor([PAST, UNLOCKED, LOCKED]);
     assert.equal(table.caption, CAPTION);
     assert.deepEqual(table.columns, [
       { heading: "Stake", numeric: false },
       { heading: "State", numeric: false },
-      { heading: "Staked", numeric: true },
+      { heading: "Staked ($gofurs)", numeric: true },
       { heading: "Staked, in $usd", numeric: true, usd: true },
       { heading: "$gofurs Earned", numeric: true },
-      { heading: "SOL Earned", numeric: true },
+      { heading: "$sol Earned", numeric: true },
       { heading: "Earned, in $usd", numeric: true, usd: true },
       { heading: "Staked On", numeric: false },
       { heading: "Lock-up Ends On", numeric: false },
@@ -95,7 +93,7 @@ describe("tableOf", () => {
     ]);
   });
 
-  test("each stake is a row, in the stakes' order, and none is marked", () => {
+  test("each stake is a row, in the stakes' order, with numbers alone for its amounts, and none is marked", () => {
     const table = tableFor([PAST, UNLOCKED, LOCKED]);
     assert.deepEqual(
       table.rows.map((row) => row.cells.slice(0, 7)),
@@ -103,28 +101,28 @@ describe("tableOf", () => {
         [
           "Stake 1, Staked 2024-11-25",
           "Unstaked",
-          staked("2"),
+          "2",
           "≈ $4.00",
-          staked("0.25"),
-          solOf("0.003"),
+          "0.25",
+          "0.003",
           "≈ $0.80",
         ],
         [
           "Stake 2, Staked 2026-06-01",
           "Open, Unlocked",
-          staked("3.5"),
+          "3.5",
           "≈ $7.00",
-          staked("0.16"),
-          solOf("0.0001"),
+          "0.16",
+          "0.0001",
           "≈ $0.33",
         ],
         [
           "Stake 3, Staked 2026-12-10",
           "Open, Locked",
-          staked("2"),
+          "2",
           "≈ $4.00",
-          staked("0.0041"),
-          solOf("0.00000042"),
+          "0.0041",
+          "0.00000042",
           "≈ <$0.01",
         ],
       ],
@@ -149,7 +147,7 @@ describe("tableOf", () => {
     assert.equal(textAt(open, 9), "Not Unstaked");
     assert.equal(textAt(missing, 9), "---");
     assert.deepEqual(missing?.cells.slice(2, 7), [
-      staked("2"),
+      "2",
       "≈ $4.00",
       "---",
       "---",
@@ -181,11 +179,11 @@ describe("tableOf", () => {
     );
     assert.deepEqual(
       table.columns.slice(4, 7).map((column) => column.heading),
-      ["$gofurs to Claim Now", "SOL to Claim Now", "To Claim Now, in $usd"],
+      ["$gofurs to Claim Now", "$sol to Claim Now", "To Claim Now, in $usd"],
     );
     assert.deepEqual(table.rows[0]?.cells.slice(4, 7), [
-      staked("0.06"),
-      solOf("0.0001"),
+      "0.06",
+      "0.0001",
       "≈ $0.13",
     ]);
   });
@@ -199,17 +197,13 @@ describe("tableOf", () => {
     );
     assert.deepEqual(
       table.columns.slice(4, 7).map((column) => column.heading),
-      ["$gofurs Earned", "SOL Earned", "Earned, in $usd"],
+      ["$gofurs Earned", "$sol Earned", "Earned, in $usd"],
     );
     assert.deepEqual(
       table.rows.map((row) => row.cells.slice(4, 7)),
       [
-        [staked("0.25"), solOf("0.003"), "≈ $0.80"],
-        [
-          `${staked("0.06")}, to claim now`,
-          `${solOf("0.0001")}, to claim now`,
-          "≈ $0.13, to claim now",
-        ],
+        ["0.25", "0.003", "≈ $0.80"],
+        ["0.06, to claim now", "0.0001, to claim now", "≈ $0.13, to claim now"],
       ],
     );
   });
@@ -221,7 +215,7 @@ describe("tableOf", () => {
       [
         "Stake",
         "State",
-        "Staked",
+        "Staked ($gofurs)",
         "Staked, in $usd",
         "Staked On",
         "Lock-up Ends On",
@@ -243,17 +237,17 @@ describe("tableOf", () => {
     const other = tableFor([LOCKED], poolOf([sol()]));
     assert.deepEqual(
       other.columns.slice(4, 7).map((column) => column.heading),
-      ["SOL Earned", "Earned, in $usd", "Staked On"],
+      ["$sol Earned", "Earned, in $usd", "Staked On"],
     );
   });
 
   test("with no price read, every value is missing and every amount is still given", () => {
     const [past] = tableFor([PAST], POOL, {}).rows;
     assert.deepEqual(past?.cells.slice(2, 7), [
-      staked("2"),
+      "2",
       "---",
-      staked("0.25"),
-      solOf("0.003"),
+      "0.25",
+      "0.003",
       "---",
     ]);
   });

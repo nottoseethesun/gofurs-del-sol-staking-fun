@@ -1,6 +1,6 @@
 /**
- * A file the build writes: the page's bundle, its assembled HTML, the
- * coin's logo, and the command that npm installs.
+ * A file the build writes: the page's bundle, its assembled HTML, a
+ * token's logo, and the command that npm installs.
  *
  * A write goes to a temporary file beside the file's place first, and
  * is then renamed into it. So an app that is serving the page while a

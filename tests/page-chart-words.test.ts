@@ -26,12 +26,9 @@ import {
   holderName,
   shorten,
   stakesText,
-  wordsFor,
-  type Words,
 } from "../app/staking/ui/chart-words.ts";
-import { tokenMarks } from "../app/staking/ui/marks.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
-import { pageInfo, pageToken } from "./helpers/page-views.ts";
+import { pageWords } from "./helpers/page-views.ts";
 
 /** The space between a number and its token, which never breaks. */
 const TIED = "\u00a0";
@@ -65,38 +62,35 @@ const THEME: ChartTheme = {
   font: "Test Sans",
 };
 
-/**
- * Builds the charts' words for the staked token of the tests.
- *
- * @returns The words, with the token's mark as text.
- */
-function words(): Words {
-  const token = pageToken("GOFURS", 6, 1);
-  const marks = tokenMarks("$gofurs");
-  marks.setToken(token);
-  return wordsFor(pageInfo(), marks, token);
-}
-
 describe("wordsFor", () => {
   test("writes an amount with the token's mark, to two decimal places, none rounded up", () => {
-    assert.equal(words().amount("1234567890"), `$gofurs${TIED}1,234.56`);
-    assert.equal(words().amount("1999999"), `$gofurs${TIED}1.99`);
-    assert.equal(words().amount("1500000"), `$gofurs${TIED}1.5`);
-    assert.equal(words().amount("0"), `$gofurs${TIED}0`);
+    assert.equal(pageWords().amount("1234567890"), `$gofurs${TIED}1,234.56`);
+    assert.equal(pageWords().amount("1999999"), `$gofurs${TIED}1.99`);
+    assert.equal(pageWords().amount("1500000"), `$gofurs${TIED}1.5`);
+    assert.equal(pageWords().amount("0"), `$gofurs${TIED}0`);
+  });
+
+  test("writes an amount's number alone, with the same digits, for a column that names the token", () => {
+    assert.equal(pageWords().number("1234567890"), "1,234.56");
+    assert.equal(pageWords().number("1999999"), "1.99");
+    assert.equal(pageWords().number("0"), "0");
   });
 
   test("turns an amount into whole tokens, for the length of a bar", () => {
-    assert.equal(words().size("1500250000"), 1_500.25);
-    assert.equal(words().size("500000"), 0.5);
-    assert.equal(words().size("0"), 0);
+    assert.equal(pageWords().size("1500250000"), 1_500.25);
+    assert.equal(pageWords().size("500000"), 0.5);
+    assert.equal(pageWords().size("0"), 0);
   });
 
   test("finds a wallet's page on the block explorer", () => {
-    assert.equal(words().page(OWNER), `https://explorer.test/account/${OWNER}`);
+    assert.equal(
+      pageWords().page(OWNER),
+      `https://explorer.test/account/${OWNER}`,
+    );
   });
 
   test("links a table's cell to the wallet: the shortened address, and the whole one to point at", () => {
-    assert.deepEqual(words().link(OWNER, null), {
+    assert.deepEqual(pageWords().link(OWNER, null), {
       lead: "",
       text: "1111…111h",
       href: `https://explorer.test/account/${OWNER}`,
@@ -105,7 +99,7 @@ describe("wordsFor", () => {
   });
 
   test("puts a well-known account's name before its link", () => {
-    assert.deepEqual(words().link(OWNER, "Treasury"), {
+    assert.deepEqual(pageWords().link(OWNER, "Treasury"), {
       lead: "Treasury",
       text: "1111…111h",
       href: `https://explorer.test/account/${OWNER}`,

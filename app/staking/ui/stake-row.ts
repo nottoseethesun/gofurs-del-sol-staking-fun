@@ -203,10 +203,10 @@ export function createStakeRow(
     marks.put(at("projected"), ...claimablePieces(stake.claimable, pool));
     at("weight").textContent = weightText(stake.weight);
     at("share").textContent = formatShare(stake.poolShare);
-    at("stake-tokens").textContent = tokenText(
-      stake.stakeTokens,
-      pool.stakeToken,
-    );
+    marks.put(at("stake-tokens"), {
+      amount: stake.stakeTokens,
+      token: pool.stakeToken,
+    });
   };
 
   return {

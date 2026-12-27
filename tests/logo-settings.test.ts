@@ -1,8 +1,8 @@
 /**
- * Tests for the coin logo's settings (`lib/config/logo-settings.ts`),
- * from `token-logo.json`: where the build fetches the logo, what the
- * file must keep within, and the text the page writes in front of an
- * amount when no logo is saved.
+ * Tests for the settings of the tokens' logos
+ * (`lib/config/logo-settings.ts`), from `token-logo.json`: where the
+ * build fetches each logo, what a logo must keep within, and the text the
+ * page writes in front of an amount of the coin when it has no logo.
  *
  * The loader reads the shipped defaults, then a file of the test's
  * own, then one override at a time on top of the shipped defaults. A
@@ -31,6 +31,7 @@ import { overriding, shipped } from "./helpers/config.ts";
 const LOGO_FILE = {
   url: "https://img.example/{address}/logo.png",
   text: "$test",
+  stakingTokenUrl: "https://img.example/staking.png?width=64",
   maxKilobytes: 1,
   maxPixels: 16,
   timeoutSeconds: 120,
@@ -65,12 +66,15 @@ function refusal(override: unknown): string {
 }
 
 describe("loadLogoSettings", () => {
-  test("ships the address of the token's own logo, and what its file must keep within", () => {
+  test("ships the addresses of the two logos, and what a logo must keep within", () => {
     assert.deepEqual(load(shipped), {
       url:
         `https://cdn.dexscreener.com/tokens/solana/${dummyAddress(11)}.png` +
         "?size=lg&format=png",
       text: "$gofurs",
+      stakingTokenUrl:
+        "https://wsrv.nl/?url=https://stakegofurs.anvil.app/_/api/gofurs/" +
+        "logo.png&w=128&h=128&output=png",
       maxBytes: 262_144,
       maxPixels: 1_024,
       timeoutMs: 20_000,
@@ -82,6 +86,7 @@ describe("loadLogoSettings", () => {
     assert.deepEqual(loadLogoSettings(dummyAddress(12), read), {
       url: `https://img.example/${dummyAddress(12)}/logo.png`,
       text: "$test",
+      stakingTokenUrl: "https://img.example/staking.png?width=64",
       maxBytes: 1_024,
       maxPixels: 16,
       timeoutMs: 120_000,
@@ -112,19 +117,32 @@ describe("loadLogoSettings", () => {
     }
   });
 
+  test("refuses an address of the staking token's logo that is not https", () => {
+    for (const stakingTokenUrl of [
+      "http://img.example/staking.png",
+      "/staking.png",
+      "",
+    ]) {
+      assert.match(
+        refusal({ stakingTokenUrl }),
+        /^config token-logo\.json: "stakingTokenUrl" must be an https URL/,
+        stakingTokenUrl,
+      );
+    }
+  });
+
   test("takes text of 1 to 16 characters, with a sign or a letter from any script", () => {
-    for (const text of ["$", "GOFURS", "x".repeat(16), "$g/f", "\u00a2oin"]) {
+    for (const text of ["$", "GOFURS", "x".repeat(16), "/g/f", "\u00a2oin"]) {
       const read = overriding("token-logo.json", { text });
       assert.equal(load(read).text, text);
     }
   });
 
-  test("refuses text with a space in it, or a slash at its start, saying what it must be", () => {
-    for (const text of ["/gofurs", "two words", " gofurs", "gofurs ", "a\tb"]) {
+  test("refuses text with a space in it, saying what it must be", () => {
+    for (const text of ["two words", " gofurs", "gofurs ", "a\tb"]) {
       assert.equal(
         refusal({ text }),
-        'config token-logo.json: "text" must be text without spaces that ' +
-          `does not begin with a slash: ${text}`,
+        `config token-logo.json: "text" must be text without spaces: ${text}`,
       );
     }
   });

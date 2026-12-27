@@ -10,7 +10,9 @@
  *
  * @module
  */
+import { wordsFor, type Words } from "../../app/staking/ui/chart-words.ts";
 import type { ClientInfo } from "../../app/staking/ui/client-info.ts";
+import { tokenMarks } from "../../app/staking/ui/marks.ts";
 import type { TxView } from "../../lib/chain/tx-tracker.ts";
 import type { TxSummary } from "../../lib/staking/plan.ts";
 import type {
@@ -66,7 +68,8 @@ export function pageInfo(changes: Partial<ClientInfo> = {}): ClientInfo {
       address: "https://explorer.test/account/{address}",
       transaction: "https://explorer.test/tx/{signature}",
     },
-    tokenMark: "$gofurs",
+    coinLogo: null,
+    stakingLogo: null,
     tokenText: "$gofurs",
     buy: { label: "Buy", url: "https://market.test/buy" },
     liquidityPool: { label: "The Pool", url: "https://market.test/pool" },
@@ -127,6 +130,19 @@ export function pagePool(changes: Partial<PoolView> = {}): PoolView {
     })),
     ...changes,
   };
+}
+
+/**
+ * Builds the words of the charts and the tables, for the staked token of
+ * {@link pagePool}.
+ *
+ * @returns The words, with the token's mark as text.
+ */
+export function pageWords(): Words {
+  const pool = pagePool();
+  const marks = tokenMarks("$gofurs");
+  marks.setPool(pool);
+  return wordsFor(pageInfo(), marks, pool.token);
 }
 
 /**

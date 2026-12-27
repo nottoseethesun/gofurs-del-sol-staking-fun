@@ -24,6 +24,7 @@ import {
   type Words,
 } from "./chart-words.ts";
 import { countText } from "./format.ts";
+import { sizeParts } from "./size-mark.ts";
 
 /** A name along an axis: one line, or one line under another. */
 export type Label = string | Array<string>;
@@ -34,6 +35,8 @@ export interface Bar {
   readonly name: string;
   /** The name along the axis: shortened, or in two lines. */
   readonly tick: Label;
+  /** What stands in front of that name, larger than it; often nothing. */
+  readonly symbol?: string;
   /** How long the bar is. */
   readonly value: number;
   /** The value in words: the line a tooltip leads with. */
@@ -79,8 +82,14 @@ export interface BarSpec {
    * its bars.
    */
   readonly inView: { readonly bars: number; readonly note: string } | null;
-  /** The table's columns. */
-  readonly columns: ReadonlyArray<Column>;
+  /**
+   * Lists the table's columns. The heading of a column of amounts names
+   * their token, and its cells hold numbers alone.
+   *
+   * @param unit - How a label names the staked token.
+   * @returns The columns.
+   */
+  readonly columns: (unit: string) => ReadonlyArray<Column>;
   /**
    * Turns the figures of a read into the chart's bars.
    *
@@ -118,12 +127,19 @@ export function noteOf(spec: BarSpec, count: number): string {
     : spec.note;
 }
 
-/** The columns of a chart by month. */
-const MONTH_COLUMNS: ReadonlyArray<Column> = [
-  { heading: "Month", numeric: false },
-  { heading: "Tokens", numeric: true },
-  { heading: "Stakes", numeric: true },
-];
+/**
+ * Lists the columns of a chart by month.
+ *
+ * @param unit - How a label names the staked token.
+ * @returns The columns.
+ */
+function monthColumns(unit: string): ReadonlyArray<Column> {
+  return [
+    { heading: "Month", numeric: false },
+    { heading: `Tokens (${unit})`, numeric: true },
+    { heading: "Stakes", numeric: true },
+  ];
+}
 
 /**
  * Finds the bar with the largest value.
@@ -181,7 +197,13 @@ function lockupBars(stats: StatsView, words: Words): BarView {
         `${ofPool} of the pool's shares`,
         stakesText(group.stakes),
       ],
-      cells: [name, tokens, ofTokens, ofPool, countText(group.stakes)],
+      cells: [
+        name,
+        words.number(group.tokens),
+        ofTokens,
+        ofPool,
+        countText(group.stakes),
+      ],
     };
   });
   const most = largest(bars);
@@ -212,14 +234,13 @@ function monthBars(
   return groups.map((group): Bar => {
     const name =
       group.month === null ? "Unlocked Already" : monthName(group.month);
-    const tokens = words.amount(group.tokens);
     return {
       name,
       tick: name.split(" "),
       value: words.size(group.tokens),
-      lead: tokens,
+      lead: words.amount(group.tokens),
       more: [stakesText(group.stakes)],
-      cells: [name, tokens, countText(group.stakes)],
+      cells: [name, words.number(group.tokens), countText(group.stakes)],
     };
   });
 }
@@ -310,13 +331,15 @@ function sizeBars(stats: StatsView): BarView {
   const bars = stats.sizes.map((size): Bar => {
     const count = countText(size.stakers);
     const share = formatShare(all === 0 ? 0 : size.stakers / all);
+    const { symbol, name } = sizeParts(size.seaCreature);
     return {
       name: size.seaCreature,
-      tick: shorten(size.seaCreature, SIZE_NAME),
+      tick: shorten(name, SIZE_NAME),
+      symbol,
       value: size.stakers,
       lead: size.stakers === 1 ? "1 staker" : `${count} stakers`,
       more: [`${share} of all stakers`],
-      cells: [size.seaCreature, count, share],
+      cells: [{ size: size.seaCreature }, count, share],
     };
   });
   const most = largest(bars);
@@ -341,17 +364,16 @@ function sizeBars(stats: StatsView): BarView {
 function stakerBars(stats: StatsView, words: Words): BarView {
   const bars = stats.topStakers.map((staker): Bar => {
     const name = holderName(staker.owner, staker.label);
-    const tokens = words.amount(staker.tokens);
     const ofPool = formatShare(staker.poolShare);
     return {
       name,
       tick: shorten(name, STAKER_NAME),
       value: words.size(staker.tokens),
-      lead: tokens,
+      lead: words.amount(staker.tokens),
       more: [stakesText(staker.stakes), `${ofPool} of the pool's shares`],
       cells: [
         words.link(staker.owner, staker.label),
-        tokens,
+        words.number(staker.tokens),
         countText(staker.stakes),
         ofPool,
       ],
@@ -387,9 +409,9 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     counts: false,
     axis: "Lock-up, in Days",
     inView: null,
-    columns: [
+    columns: (unit) => [
       { heading: "Lock-up", numeric: false },
-      { heading: "Tokens", numeric: true },
+      { heading: `Tokens (${unit})`, numeric: true },
       { heading: "Share of Staked Tokens", numeric: true },
       { heading: "Share of the Pool's Shares", numeric: true },
       { heading: "Stakes", numeric: true },
@@ -407,7 +429,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     counts: false,
     axis: null,
     inView: null,
-    columns: MONTH_COLUMNS,
+    columns: monthColumns,
     view: unlockBars,
   },
   {
@@ -424,7 +446,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
       bars: 24,
       note: "Two years show at a time: scroll sideways for more.",
     },
-    columns: MONTH_COLUMNS,
+    columns: monthColumns,
     view: depositBars,
   },
   {
@@ -438,7 +460,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     counts: true,
     axis: null,
     inView: null,
-    columns: [
+    columns: () => [
       { heading: "Size", numeric: false },
       { heading: "Stakers", numeric: true },
       { heading: "Share of All Stakers", numeric: true },
@@ -456,9 +478,9 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     counts: false,
     axis: null,
     inView: null,
-    columns: [
+    columns: (unit) => [
       { heading: "Staker", numeric: false },
-      { heading: "Tokens Staked", numeric: true },
+      { heading: `Tokens Staked (${unit})`, numeric: true },
       { heading: "Stakes", numeric: true },
       { heading: "Share of the Pool's Shares", numeric: true },
     ],

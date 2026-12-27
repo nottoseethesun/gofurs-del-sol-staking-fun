@@ -33,7 +33,7 @@ import type {
 import type { TableView } from "./chart-figure.ts";
 import { stakesText } from "./chart-words.ts";
 import type { ClientInfo } from "./client-info.ts";
-import { MISSING, bothTimes, elide, utcAndLocal } from "./format.ts";
+import { MISSING, bothTimes, elide, unitText, utcAndLocal } from "./format.ts";
 import { addressPage } from "./links.ts";
 import {
   WORTH_CAPTION,
@@ -419,7 +419,8 @@ const EARNED_IN_USD: Readonly<Record<PaidKnown, string>> = {
 };
 
 /**
- * Lists the stakes as a table: a row for each stake.
+ * Lists the stakes as a table: a row for each stake. The headings name
+ * the tokens, and the cells hold numbers alone.
  *
  * @param drawn - The stakes of a draw.
  * @param words - Writes the amounts.
@@ -434,7 +435,6 @@ export function tableOf(
   title: string,
 ): TableView {
   const { places, prices } = drawn;
-  const otherSymbol = places.otherToken?.symbol ?? "";
   const paysNone = places.same === null && places.other === null;
   const known = paidKnown(drawn);
   const word = earnedWord(drawn);
@@ -449,14 +449,19 @@ export function tableOf(
     columns: [
       { heading: "Stake", numeric: false },
       { heading: "State", numeric: false },
-      { heading: "Staked", numeric: true },
+      { heading: `Staked (${info.tokenText})`, numeric: true },
       { heading: "Staked, in $usd", numeric: true, usd: true },
       ...(places.same === null
         ? []
         : [{ heading: `${info.tokenText} ${word}`, numeric: true }]),
-      ...(places.other === null
+      ...(places.otherToken === null
         ? []
-        : [{ heading: `${otherSymbol} ${word}`, numeric: true }]),
+        : [
+            {
+              heading: `${unitText(places.otherToken)} ${word}`,
+              numeric: true,
+            },
+          ]),
       ...(paysNone
         ? []
         : [{ heading: EARNED_IN_USD[known], numeric: true, usd: true }]),
@@ -472,14 +477,14 @@ export function tableOf(
         cells: [
           facts.name,
           STATE_WORDS[facts.state],
-          words.staked(BigInt(stake.amount)),
+          words.stakedNumber(BigInt(stake.amount)),
           worthText([valued.staked], prices),
           ...(places.same === null
             ? []
-            : [earned(facts, earnedText(facts.earned, words.staked))]),
+            : [earned(facts, earnedText(facts.earned, words.stakedNumber))]),
           ...(places.other === null
             ? []
-            : [earned(facts, earnedText(facts.other, words.other))]),
+            : [earned(facts, earnedText(facts.other, words.otherNumber))]),
           ...(paysNone ? [] : [earned(facts, earnedWorth(valued, prices))]),
           bothTimes(stake.depositedAt),
           bothTimes(stake.unlocksAt),

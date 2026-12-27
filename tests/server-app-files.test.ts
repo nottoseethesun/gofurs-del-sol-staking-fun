@@ -19,11 +19,11 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   SERVED,
+  STAKING_LOGO_ADDRESS,
   TOKEN_LOGO_ADDRESS,
   appFiles,
   readSavedLogo,
 } from "../app/staking/server/app-files.ts";
-import { isLogoAddress } from "../app/staking/ui/coin-logo.ts";
 import { loadClientSettings } from "../lib/config/client-settings.ts";
 import { isMissing } from "../lib/storage/build-file.ts";
 import { overriding, shipped } from "./helpers/config.ts";
@@ -37,6 +37,7 @@ const EXPECTED: ReadonlyArray<readonly [string, string, string]> = [
   ["/disclosure.html", "disclosure.html", "text/html; charset=utf-8"],
   ["/favicon.ico", "favicon.ico", "image/x-icon"],
   ["/favicon.svg", "favicon.svg", "image/svg+xml"],
+  ["/staking-token-logo.png", "staking-token-logo.png", "image/png"],
   ["/styles.css", "styles.css", "text/css; charset=utf-8"],
   ["/token-logo.png", "token-logo.png", "image/png"],
   ["/user-manual.html", "user-manual.html", "text/html; charset=utf-8"],
@@ -76,10 +77,15 @@ describe("the addresses the app serves", () => {
     ]);
   });
 
-  test("the coin logo's address is listed, serves a PNG, and begins with the slash that tells it from text", () => {
-    assert.equal(TOKEN_LOGO_ADDRESS, "/token-logo.png");
-    assert.equal(SERVED.get(TOKEN_LOGO_ADDRESS)?.type, "image/png");
-    assert.equal(isLogoAddress(TOKEN_LOGO_ADDRESS), true);
+  test("each logo's address is listed, and serves a PNG of its own", () => {
+    assert.deepEqual(SERVED.get(TOKEN_LOGO_ADDRESS), {
+      file: "token-logo.png",
+      type: "image/png",
+    });
+    assert.deepEqual(SERVED.get(STAKING_LOGO_ADDRESS), {
+      file: "staking-token-logo.png",
+      type: "image/png",
+    });
   });
 });
 
@@ -132,15 +138,15 @@ describe("the page's files", () => {
     );
   });
 
-  test("the saved logo reads as the file's bytes, or as none when the build saved none", async () => {
-    const saved = await readSavedLogo();
+  test("a saved logo reads as the file's bytes, or as none when the build saved none", async () => {
     const files = appFiles(loadClientSettings(shipped));
-    if (saved === null) {
-      await assert.rejects(files.read("token-logo.png"), (error) =>
-        isMissing(error),
-      );
-    } else {
-      assert.deepEqual(await files.read("token-logo.png"), saved);
+    for (const file of ["token-logo.png", "staking-token-logo.png"] as const) {
+      const saved = await readSavedLogo(file);
+      if (saved === null) {
+        await assert.rejects(files.read(file), (error) => isMissing(error));
+      } else {
+        assert.deepEqual(await files.read(file), saved);
+      }
     }
   });
 });

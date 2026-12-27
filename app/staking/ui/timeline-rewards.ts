@@ -12,6 +12,7 @@
  *
  * @module
  */
+import { formatAmount } from "../../../lib/format-amount.ts";
 import type { PoolView, TokenView } from "../../../lib/staking/view-types.ts";
 import type { TokenMarks } from "./marks.ts";
 
@@ -47,6 +48,13 @@ export interface AmountWords {
    * It writes nothing when the pool has no such token.
    */
   readonly other: (amount: bigint) => string;
+  /**
+   * Writes the number alone of an amount of the staked token, for a
+   * column whose heading names the token.
+   */
+  readonly stakedNumber: (amount: bigint) => string;
+  /** Writes the number alone of an amount of the other reward token. */
+  readonly otherNumber: (amount: bigint) => string;
 }
 
 /** The most decimal places a chart writes of the staked token. */
@@ -119,21 +127,29 @@ export function amountWords(
   pool: PoolView,
   places: RewardPlaces,
 ): AmountWords {
+  const { token } = pool;
   const { otherToken } = places;
+  const stakedPlaces = (amount: bigint): number =>
+    placesOf(amount, token.decimals, STAKED_PLACES);
+  const ofOther = (
+    amount: bigint,
+    write: (token: TokenView, places: number) => string,
+  ): string =>
+    otherToken === null
+      ? ""
+      : write(otherToken, placesOf(amount, otherToken.decimals, OTHER_PLACES));
   return {
     staked: (amount) =>
-      marks.text({
-        amount,
-        token: pool.token,
-        places: placesOf(amount, pool.token.decimals, STAKED_PLACES),
-      }),
+      marks.text({ amount, token, places: stakedPlaces(amount) }),
     other: (amount) =>
-      otherToken === null
-        ? ""
-        : marks.text({
-            amount,
-            token: otherToken,
-            places: placesOf(amount, otherToken.decimals, OTHER_PLACES),
-          }),
+      ofOther(amount, (paid, digits) =>
+        marks.text({ amount, token: paid, places: digits }),
+      ),
+    stakedNumber: (amount) =>
+      formatAmount(amount, token.decimals, stakedPlaces(amount)),
+    otherNumber: (amount) =>
+      ofOther(amount, (paid, digits) =>
+        formatAmount(amount, paid.decimals, digits),
+      ),
   };
 }

@@ -101,8 +101,11 @@ interface MapSpec {
   readonly of: string;
   /** The share that colors a square. */
   readonly share: (cell: HeatCell) => number;
-  /** The table's columns, after the wallet and its rank. */
-  readonly columns: ReadonlyArray<Column>;
+  /**
+   * The table's columns, after the wallet and its rank, given how a label
+   * names the token.
+   */
+  readonly columns: (unit: string) => ReadonlyArray<Column>;
   /** A wallet's cells for those columns. */
   readonly cells: (cell: HeatCell, words: Words) => ReadonlyArray<string>;
   /** What a tooltip says after the map's own share. */
@@ -169,12 +172,12 @@ const HOLDINGS: MapSpec = {
   none: "No Tokens",
   of: "of the circulating supply",
   share: (cell) => cell.supplyShare,
-  columns: [
-    { heading: "All Its Tokens", numeric: true },
+  columns: (unit) => [
+    { heading: `All Its Tokens (${unit})`, numeric: true },
     { heading: "Share of the Circulating Supply", numeric: true },
   ],
   cells: (cell, words) => [
-    words.amount(cell.total),
+    words.number(cell.total),
     formatShare(cell.supplyShare),
   ],
   more: (cell, words) => [
@@ -196,12 +199,12 @@ const POOL: MapSpec = {
   none: "No Stake",
   of: "of the staking pool",
   share: (cell) => cell.poolShare,
-  columns: [
-    { heading: "Tokens Staked", numeric: true },
+  columns: (unit) => [
+    { heading: `Tokens Staked (${unit})`, numeric: true },
     { heading: "Share of the Staking Pool", numeric: true },
   ],
   cells: (cell, words) => [
-    words.amount(cell.staked),
+    words.number(cell.staked),
     formatShare(cell.poolShare),
   ],
   more: (cell, words) => [
@@ -481,7 +484,7 @@ function heatMap(deps: HeatmapsDeps, spec: MapSpec): HeatMap {
       figure.setSummary(summaryOf(next, spec, scale));
       figure.setEmpty(next.cells.length === 0 ? NO_HOLDERS : null);
       figure.setLegend(legendOf(next, spec, scale));
-      figure.setTable(tableOf(next, spec, title));
+      figure.setTable(tableOf(next, spec, title, deps.info.tokenText));
     },
     say: (message) => {
       figure.setEmpty(message);
@@ -575,15 +578,21 @@ function legendOf(
  * @param shown - What the map shows.
  * @param spec - What is this map's own.
  * @param title - The map's title.
+ * @param unit - How a label names the token.
  * @returns The table: a row for each wallet, in rank order.
  */
-function tableOf(shown: Shown, spec: MapSpec, title: string): TableView {
+function tableOf(
+  shown: Shown,
+  spec: MapSpec,
+  title: string,
+  unit: string,
+): TableView {
   return {
     caption: title,
     columns: [
       { heading: "Wallet", numeric: false },
       { heading: "Rank", numeric: true },
-      ...spec.columns,
+      ...spec.columns(unit),
     ],
     rows: shown.cells.map((cell) => ({
       cells: [

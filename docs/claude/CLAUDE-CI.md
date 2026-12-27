@@ -169,11 +169,11 @@ workflow_, or by `gh workflow run install-test.yml --ref <branch>`. No
 merge waits for it. Only the install test on Ubuntu is required there.
 
 Every workflow installs with `npm ci --ignore-scripts`. So no
-dependency's install script runs on a runner, and no runner fetches the
-coin's logo. The install test is the one exception, and keeps to its own
+dependency's install script runs on a runner, and no runner fetches a
+token's logo. The install test is the one exception, and keeps to its own
 containers: there it installs the app as a person would, with its install
-scripts. Each action a step uses is named by the exact commit of one
-of its releases, the release in a comment beside it, since a tag can be
+scripts. Each action a step uses is named by the exact commit of one of
+its releases, the release in a comment beside it, since a tag can be
 moved. Each workflow gives no permission at its top, and each job is
 given only the ones it uses.
 
