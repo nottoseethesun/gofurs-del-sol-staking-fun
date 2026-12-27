@@ -177,8 +177,8 @@ starts, so start it again after that.
 npm puts a global package into one folder. Whose folder that is follows
 from where Node.js came from:
 
-- **The system's**, when it came from `apt` or `dnf`, as in the README's
-  steps for Linux. The install command then needs `sudo` in front.
+- **The system's**, when it came from `apt` or `dnf`. The install command
+  then needs `sudo` in front.
 - **The person's own**, when it came from Homebrew or nvm. The command
   then needs no `sudo`. On Linux it fails with it:
   `sudo: npm: command not found`. There the administrator's commands are

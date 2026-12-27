@@ -80,8 +80,8 @@ const COVERED: ReadonlyArray<{
     command: /^sudo (?:dnf|yum) install\b/,
   },
   {
-    computer: "macOS, with Homebrew",
-    heading: /macOS/,
+    computer: "macOS and Linux, with Homebrew",
+    heading: /macOS and Linux/,
     command: /^brew install\b/,
   },
   {

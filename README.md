@@ -168,7 +168,19 @@ maker's account on X for any notice of a hack. If there is one, wait.
 The app needs **Node.js 26 or newer**. npm comes with it. Follow the steps
 for your computer, then [check](#check) the result.
 
+#### macOS and Linux: Homebrew (Recommended)
+
+1. **Homebrew.** Go to [https://brew.sh/](https://brew.sh/), and follow the
+   install instructions there.
+2. **Node.js**, through Homebrew:
+
+   ```bash
+   brew install node
+   ```
+
 #### Linux: Debian and Ubuntu
+
+This way is not preferred, since it requires `sudo` for some operations.
 
 The `nodejs` that Debian and Ubuntu list themselves is older than the app
 needs. NodeSource keeps current ones for `apt`. In a terminal:
@@ -182,6 +194,8 @@ sudo apt install -y nodejs
 
 #### Linux: Fedora and Red Hat
 
+This way is not preferred either, for the same reason.
+
 NodeSource keeps current ones for `dnf` too. It serves Fedora, Red Hat
 Enterprise Linux, CentOS Stream, Rocky Linux and AlmaLinux. In a terminal:
 
@@ -191,44 +205,15 @@ curl -fsSL https://rpm.nodesource.com/setup_26.x | sudo bash -
 sudo dnf install -y nodejs
 ```
 
-#### macOS
-
-1. **Homebrew**, the package manager that installs Node.js. If
-   `brew --version` prints a version, you have it: go to step 2.
-   Otherwise, in Terminal:
-
-   ```bash
-   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-   ```
-
-   On a Mac with Apple silicon, then put it on `PATH`, as its installer
-   says:
-
-   ```bash
-   echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile
-   eval "$(/opt/homebrew/bin/brew shellenv)"
-   ```
-
-2. **Node.js**, through Homebrew:
-
-   ```bash
-   brew install node
-   ```
-
 #### Windows
 
 1. **Chocolatey**, the package manager that installs Node.js. Open
    Terminal (Admin): right-click the Start button, choose Terminal (Admin),
    then Yes. If `choco --version` prints a version, you have it: go to
-   step 2. Otherwise, paste this, the installer from
-   [chocolatey.org/install](https://chocolatey.org/install):
-
-   ```powershell
-   Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-   ```
-
-   Close that window, and open Terminal (Admin) again, so that it knows
-   `choco`.
+   step 2. Otherwise, go to
+   [https://chocolatey.org/install](https://chocolatey.org/install), and
+   follow the install instructions there. Then close that window, and open
+   Terminal (Admin) again, so that it knows `choco`.
 
 2. **Node.js**, through Chocolatey, in Terminal (Admin):
 
@@ -289,7 +274,8 @@ the Internet, see [Hosting](#hosting).
 
 ### From npm (Recommended)
 
-On Mac and Linux, in a terminal:
+On Mac and Linux (with the recommended install of Node.js from `brew`), in a
+terminal:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
