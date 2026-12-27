@@ -418,10 +418,10 @@ no page, check these:
   computer cannot reach it.
 - **The moment.** The page opens while the app is still starting. It then
   says: "The app is still starting. It goes on by itself once it is ready."
-- **A stopped app.** A page that was open when the app stopped says:
-  "The app's server is not answering. If you run it on this computer,
-  check that the window it runs in is still open, and start the app again
-  if it is not. Then try again." Reload the page once the app runs.
+- **A stopped app.** A page that was open when the app stopped says: "The
+  app's server is not answering. If you run it on this computer, check
+  that the terminal window it runs in is still open, and start the app
+  again if it is not. Then try again." Reload the page once the app runs.
 - **The wallet.** The page opens without a wallet. To connect one, the
   browser needs a wallet extension that follows the Wallet Standard.
 

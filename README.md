@@ -509,8 +509,8 @@ first. The security reference says
    to pin it from the search (the Lens) instead: search for `gofurs` there,
    and right-click on the icon that it finds.
 
-A window opens in which the app's server runs, and the app opens in your
-default browser.
+A terminal window opens, in which the app's server runs, and the app opens in
+your default browser.
 
 The icon opens the app in your browser whether or not its server runs
 already. One copy of the server runs at a time: if it runs already, the
@@ -520,10 +520,11 @@ If your wallet is in another browser, open the same address there:
 <http://127.0.0.1:4747>, unless you [configure](#configure) another port.
 Read the Disclosure, acknowledge it, and connect your wallet.
 
-**To stop the app**, close its window. A transaction that was sent still lands
-or expires on the network by itself; your wallet's history shows which. One
-that you signed a moment before may not have been sent: then nothing was paid,
-and [the log](#where-the-logs-are) says so.
+**To stop the app**, close the terminal window it runs in, or press Ctrl+C
+there. Closing your browser does not stop it. A transaction that was sent
+still lands or expires on the network by itself; your wallet's history shows
+which. One that you signed a moment before may not have been sent: then
+nothing was paid, and [the log](#where-the-logs-are) says so.
 
 Some Linux desktops open a new icon only once you have allowed it to
 start a program: right-click the icon, then choose _Allow Launching_.
@@ -574,8 +575,15 @@ a folder of its own, and `--port` a port of its own.
 ## Update
 
 In the app, _Help_, then _Check for Updates_, says whether a newer version is
-out. If one is, it shows the steps below for the way you installed the app.
-The app never updates itself: stop it, take the steps, and start it again.
+out. If one is, it shows these steps for the way you installed the app. The
+app never updates itself. To update it:
+
+1. Stop the app: close the terminal window it runs in, or press Ctrl+C there.
+   That is the window with lines of text, not the one of your browser.
+2. Install the new version, as below.
+3. [Start the app](#run) again.
+4. Reload the app in each browser tab or window that was open before the
+   update. Until then, it shows the old version.
 
 Installed from npm, install again. It replaces the app, builds it anew, and
 puts its icon back on your desktop:
@@ -738,8 +746,8 @@ Explorer, write `explorers.json` there:
 
 ## Troubleshooting
 
-The app says what is wrong in a sentence, in your browser or in the window
-its server runs in. The User Manual's
+The app says what is wrong in a sentence, in your browser or in the terminal
+window its server runs in. The User Manual's
 [Troubleshooting](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#troubleshooting)
 covers each such sentence, and what to do about it.
 
@@ -758,9 +766,9 @@ two files for both:
 Installed from a GitHub release or from source, the app keeps them in its own
 folder: `logs/gofurs-del-sol-staking-fun.log` and `logs/error.log`.
 
-- **The regular log** has every line that the app writes in its window,
-  each with its time. Every start adds to it. At 5 MB it is renamed, with
-  `.old` in its name, and a new one is begun.
+- **The regular log** has every line that the app writes in its terminal
+  window, each with its time. Every start adds to it. At 5 MB it is renamed,
+  with `.old` in its name, and a new one is begun.
 - **The error log** has the errors alone: why a start failed, and what went
   wrong in a way the app was not made for, with the place in the code. A
   start that succeeds takes out the errors of the earlier runs. While

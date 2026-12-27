@@ -284,7 +284,7 @@ describe("getJson", () => {
       const error = await apiErrorOf(getJson("/api/pool"));
       assert.equal(
         error.message,
-        "The app's server is not answering. If you run it on this computer, check that the window it runs in is still open, and start the app again if it is not. Then try again.",
+        "The app's server is not answering. If you run it on this computer, check that the terminal window it runs in is still open, and start the app again if it is not. Then try again.",
       );
       assert.equal(error.message, NOT_ANSWERING);
       assert.equal(error.status, 0);

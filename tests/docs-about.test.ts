@@ -187,6 +187,26 @@ describe("the Check for Updates dialog", () => {
     );
   });
 
+  test("names the terminal's window as the one to close, and the reload as the last step, as the manual does", () => {
+    const manual = readMarkup(
+      repositoryText("app/staking/ui/user-manual.html"),
+    );
+    const [heading] = withId(manual, "update");
+    const list = manual.elements.find(
+      ({ name, line }) => name === "ol" && line > (heading?.line ?? Infinity),
+    );
+    assert.ok(list, 'the manual has steps under "update"');
+    for (const place of [theElement(PAGE, "gofurs-updates-steps"), list]) {
+      const steps = descendantsOf(place)
+        .filter(({ name }) => name === "li")
+        .map(textOf);
+      assert.equal(steps.length, 4);
+      assert.match(steps[0] ?? "", /^Stop the app: close the terminal window/);
+      assert.match(steps[2] ?? "", /^Start the /);
+      assert.match(steps[3] ?? "", /^Reload .* browser tab or window/);
+    }
+  });
+
   test("asks npm for this package's latest version", () => {
     const { latestPackage } = JSON.parse(
       repositoryText("config/defaults/updates.json"),

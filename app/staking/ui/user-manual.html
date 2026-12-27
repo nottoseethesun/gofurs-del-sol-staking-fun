@@ -920,7 +920,9 @@
       </p>
       <ol>
         <li>
-          Stop the app: close the window it runs in, or press Ctrl+C there.
+          Stop the app: close the terminal window it runs in, or press Ctrl+C
+          there. That is the window with lines of text, not the one of your
+          browser.
         </li>
         <li>
           Installed from npm, install it again, with <code>@latest</code> after
@@ -941,8 +943,10 @@
           <code>config/overrides/</code> in the old folder. If you made an icon,
           make it again. Then delete the old folder.
         </li>
+        <li><a href="#start">Start the app</a> again.</li>
         <li>
-          <a href="#start">Start the app</a>, and reload it in the browser.
+          Reload the app in each browser tab or window that was open before the
+          update. Until then, it shows the old version.
         </li>
       </ol>
       <p>
@@ -959,8 +963,8 @@
         <strong>Open the app by its launcher icon.</strong> Search for the app
         as you search for any app on your computer: type <code>gofurs</code>,
         and open "Gofurs del Sol Staking Fun". If the search does not find it,
-        open the icon of that name on your desktop. A window opens in which the
-        app runs, and the app opens in your default browser.
+        open the icon of that name on your desktop. A terminal window opens, in
+        which the app runs, and the app opens in your default browser.
       </p>
       <p>
         Optionally, right-click on the launcher icon on your desktop, and pin it
@@ -983,11 +987,12 @@
         <em>Allow Launching</em>.
       </p>
       <p>
-        <strong>To stop the app</strong>, close the window it runs in, or press
-        Ctrl+C there. So leave that window open while you use the app. A
-        transaction that was sent still lands or expires on the network by
-        itself; your wallet's history shows which. One that you signed a moment
-        before may not have been sent: then nothing was paid, and
+        <strong>To stop the app</strong>, close the terminal window it runs in,
+        or press Ctrl+C there. So leave that window open while you use the app.
+        Closing your browser does not stop the app. A transaction that was sent
+        still lands or expires on the network by itself; your wallet's history
+        shows which. One that you signed a moment before may not have been sent:
+        then nothing was paid, and
         <a href="#trouble-logs">the app's log</a> says so.
       </p>
       <p>
@@ -5443,11 +5448,11 @@
           <dd>
             A newer version is out. Below the line are the steps to install it,
             for the way this copy was installed: you stop the app, run the
-            command or commands shown there in a terminal, and start the app
-            again. <em>Copy</em> copies them. A copy that came from a release's
-            download has no command to run: you download the new version the
-            same way. <em>What Is New in</em>, with the version's number, opens
-            the release's own page on GitHub.
+            command or commands shown there in a terminal, start the app again,
+            and reload it in your browser. <em>Copy</em> copies them. A copy
+            that came from a release's download has no command to run: you
+            download the new version the same way. <em>What Is New in</em>, with
+            the version's number, opens the release's own page on GitHub.
           </dd>
           <dt>Someone hosts this copy</dt>
           <dd>
@@ -6587,15 +6592,15 @@
       <h2 id="troubleshooting">Troubleshooting</h2>
       <p>
         The app says what is wrong in a sentence: in your browser, or in its
-        window when it cannot start. Its logs say more.
+        terminal window when it cannot start. Its logs say more.
       </p>
 
       <h3 id="trouble-logs">Where the App's Logs Are</h3>
       <p>
-        The app's server says what it does, line by line, in the window it runs
-        in. Each line begins with the time and a tag, such as
+        The app's server says what it does, line by line, in the terminal window
+        it runs in. Each line begins with the time and a tag, such as
         <code>[staking]</code>. The same lines are kept in a file, so they are
-        there after the window is closed. Where this manual speaks of the app's
+        there after that window is closed. Where this manual speaks of the app's
         log, it means these lines.
       </p>
       <table>
@@ -6713,8 +6718,8 @@
 
       <h3 id="trouble-no-page">The Icon Does Not Open the App</h3>
       <p>
-        Look at the window that the icon opened. It stays open when the app
-        could not do what the icon asks, until you press Enter, and its last
+        Look at the terminal window that the icon opened. It stays open when the
+        app could not do what the icon asks, until you press Enter, and its last
         lines say why.
       </p>
       <ul>
@@ -6739,9 +6744,9 @@
         One copy of the app runs at a time. Two would ask the network for the
         same things, and one serves every tab. So a start that finds a copy
         running says "Gofurs del Sol Staking Fun runs already", with that copy's
-        address, in its window and in the app's log. Then it ends, and leaves
-        that copy as it is. Nothing is wrong: open the address, or open the
-        icon, which opens the app by itself.
+        address, in its terminal window and in the app's log. Then it ends, and
+        leaves that copy as it is. Nothing is wrong: open the address, or open
+        the icon, which opens the app by itself.
       </p>
       <p>
         If you start the app right after you stopped it, the line may say that
@@ -6912,11 +6917,11 @@
       <h3 id="trouble-not-answering">The App's Server Is Not Answering</h3>
       <p>
         The app says: "The app's server is not answering. If you run it on this
-        computer, check that the window it runs in is still open, and start the
-        app again if it is not. Then try again." If the window was closed or the
-        server was stopped, <a href="#start">start the app</a> again, and reload
-        it in the browser. On a copy that someone else hosts, wait a while, then
-        reload it.
+        computer, check that the terminal window it runs in is still open, and
+        start the app again if it is not. Then try again." If that window was
+        closed or the server was stopped,
+        <a href="#start">start the app</a> again, and reload it in the browser.
+        On a copy that someone else hosts, wait a while, then reload it.
       </p>
       <p>
         Or it says: "This tab and the app's server are of different versions. If
