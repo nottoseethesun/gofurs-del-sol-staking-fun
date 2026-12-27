@@ -96,6 +96,8 @@ There are two ways to have it:
   - [From Source (e.g. `git clone ...`)](#from-source-eg-git-clone-)
   - [Hosting](#hosting)
 - [Run](#run)
+  - [Open the App by Its Launcher Icon](#open-the-app-by-its-launcher-icon)
+  - [Pin the App Icon to Your Desktop](#pin-the-app-icon-to-your-desktop)
   - [Commandline](#commandline)
 - [Update](#update)
   - [From npm (Recommended)](#from-npm-recommended-1)
@@ -287,17 +289,6 @@ On Windows, with `npm.cmd` in place of `npm`
 ```powershell
 npm.cmd install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
 ```
-
-To pin the app to Start on Windows, once it is installed:
-
-1. Open the Start menu, and type `gofurs`.
-2. Next to "Gofurs del Sol Staking Fun", click _Options_, then choose _Open
-   file location_.
-3. In the folder that opens, right-click the app's icon, and choose _Pin to
-   Start_.
-
-Right-clicking the icon on your desktop and choosing _Pin to Start_ does the
-same.
 
 On Linux, put `sudo` in front if Node.js came from `apt` or `dnf`, as in the
 steps [above](#nodejs-and-npm). The folder for global packages then belongs to
@@ -531,17 +522,11 @@ first. The security reference says
 
 ## Run
 
-**Open the app by its launcher icon**, which the install made:
+### Open the App by Its Launcher Icon
 
-1. Search for the app as you search for any app on your computer: type
-   `gofurs`, and open "Gofurs del Sol Staking Fun". If the search does not
-   find it, open the icon of that name on your desktop.
-2. Optionally, right-click on the launcher icon on your desktop, and pin it to
-   your favorites there. On some systems, such as stock Ubuntu, you may have
-   to pin it from the search (the Lens) instead: search for `gofurs` there,
-   and right-click on the icon that it finds. On Windows, right-click the
-   icon on your desktop, and choose _Pin to Start_, or follow the steps under
-   [Install](#from-npm-recommended).
+The install made the icon. Search for the app as you search for any app on
+your computer: type `gofurs`, and open "Gofurs del Sol Staking Fun". If the
+search does not find it, open the icon of that name on your desktop.
 
 A terminal window opens, in which the app's server runs, and the app opens in
 your default browser.
@@ -562,6 +547,34 @@ nothing was paid, and [the log](#where-the-logs-are) says so.
 
 Some Linux desktops open a new icon only once you have allowed it to
 start a program: right-click the icon, then choose _Allow Launching_.
+
+### Pin the App Icon to Your Desktop
+
+#### Linux
+
+Right-click on the launcher icon on your desktop, and pin it to your favorites
+there. On some systems, such as stock Ubuntu, you may have to pin it from the
+search (the Lens) instead: search for `gofurs` there, and right-click on the
+icon that it finds.
+
+#### Mac
+
+Drag the icon from your desktop to the right side of the Dock, where files go.
+[Apple's page on the Dock](https://support.apple.com/guide/mac-help/open-apps-from-the-dock-mh35859/mac)
+shows how.
+
+#### Windows
+
+To pin the app to Start:
+
+1. Open the Start menu, and type `gofurs`.
+2. Next to "Gofurs del Sol Staking Fun", click _Options_, then choose _Open
+   file location_.
+3. In the folder that opens, right-click the app's icon, and choose _Pin to
+   Start_.
+
+Right-clicking the icon on your desktop and choosing _Pin to Start_ does the
+same.
 
 ### Commandline
 
