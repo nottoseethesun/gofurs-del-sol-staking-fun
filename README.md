@@ -543,7 +543,8 @@ first. The security reference says
 
 The install made the icon. Search for the app as you search for any app on
 your computer: type `gofurs`, and open "Gofurs del Sol Staking Fun". If the
-search does not find it, open the icon of that name on your desktop.
+search does not find it, open the icon of that name on your desktop. On a Mac,
+always open it there: the icon does not show up in the Mac's search.
 
 A terminal window opens, in which the app's server runs, and the app opens in
 your default browser.
@@ -576,9 +577,8 @@ icon that it finds.
 
 #### Mac
 
-Drag the icon from your desktop to the right side of the Dock, where files go.
-[Apple's page on the Dock](https://support.apple.com/guide/mac-help/open-apps-from-the-dock-mh35859/mac)
-shows how.
+On a Mac the icon cannot be pinned to the Dock. If you like, drag it from your
+desktop to your Applications folder instead.
 
 #### Windows
 
