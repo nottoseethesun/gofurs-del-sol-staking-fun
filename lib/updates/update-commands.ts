@@ -20,6 +20,14 @@ import { isInstalled } from "../storage/app-folders.ts";
 export type InstallWay = "npm" | "git" | "release";
 
 /**
+ * The packages whose install script the command lets npm run. The app's
+ * own builds it and makes its icon. The one of esbuild, which the build
+ * uses, only sets up esbuild's own program. npm warns of each script
+ * that it did not run, so the command names this one too.
+ */
+export const SCRIPTS_ALLOWED: ReadonlyArray<string> = [APP_PACKAGE, "esbuild"];
+
+/**
  * Tells how a copy of the app was installed. A clone has git's own
  * folder, and an unpacked download has none.
  *
@@ -85,7 +93,7 @@ export function updateCommands(
     return ["git pull", "npm install"];
   }
   const install =
-    `npm install --global --allow-scripts=${APP_PACKAGE} ` +
+    `npm install --global --allow-scripts=${SCRIPTS_ALLOWED.join(",")} ` +
     `${APP_PACKAGE}@latest`;
   return [sudo ? `sudo ${install}` : install];
 }

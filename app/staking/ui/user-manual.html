@@ -823,7 +823,8 @@
       <p>In a terminal:</p>
       <p>
         <code
-          >npm install --global --allow-scripts=gofurs-del-sol-staking-fun
+          >npm install --global
+          --allow-scripts=gofurs-del-sol-staking-fun,esbuild
           gofurs-del-sol-staking-fun</code
         >
       </p>
@@ -845,12 +846,14 @@
       </p>
       <p>
         <code>--allow-scripts</code> is what lets that build run. npm 12 and
-        newer run no package's build step unless told that they may, and the
-        option names this app alone. Without it the app still installs and runs,
-        since the package holds it built, but no logo is fetched and no icon is
-        made. npm may also warn that <code>esbuild</code>, a package the app
-        uses, has an install script of its own. The app does not need that
-        script, so there is nothing to do.
+        newer run no package's build step unless told that they may. The option
+        names two: this app, and <code>esbuild</code>, the tool that builds it.
+        The step of <code>esbuild</code> only sets up its own program, and npm
+        would warn of it if it were not named. Without the option the app still
+        installs and runs, since the package holds it built, but no logo is
+        fetched and no icon is made. On macOS npm may still warn of one package,
+        <code>fsevents</code>. The app does not need its step, so there is
+        nothing to do.
       </p>
       <p>
         npm installs the exact version of every package that the app was tested
@@ -928,7 +931,8 @@
           Installed from npm, install it again, with <code>@latest</code> after
           the name:
           <code
-            >npm install --global --allow-scripts=gofurs-del-sol-staking-fun
+            >npm install --global
+            --allow-scripts=gofurs-del-sol-staking-fun,esbuild
             gofurs-del-sol-staking-fun@latest</code
           >. Put <code>sudo</code> in front if you installed it so. This puts
           the icon back on your desktop too.
