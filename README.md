@@ -298,6 +298,14 @@ On Windows, with `npm.cmd` in place of `npm`
 npm.cmd install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
 ```
 
+To pin the app to Start on Windows, once it is installed:
+
+1. Open the Start menu, and type `gofurs`.
+2. Next to "Gofurs del Sol Staking Fun", click _Options_, then choose _Show
+   File Location_.
+3. In the folder that opens, right-click the app's icon, and choose _Pin to
+   Start_.
+
 On Linux, put `sudo` in front if Node.js came from `apt` or `dnf`, as in the
 steps [above](#nodejs-and-npm). The folder for global packages then belongs to
 the system:
