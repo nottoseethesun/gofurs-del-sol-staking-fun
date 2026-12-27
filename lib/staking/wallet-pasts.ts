@@ -56,12 +56,13 @@ export interface PastRead {
   readonly readAt: number;
 }
 
+/** Tells the pool with a wallet's open stakes, as last read. */
+export type SnapshotOf = (wallet: Address) => Promise<PoolSnapshot>;
+
 /** What the keeper of the wallets' pasts uses. */
 export interface WalletPastsDeps {
   /** The reads of the chain's past. */
   readonly chain: PastReads;
-  /** The pool with a wallet's open stakes, as last read. */
-  readonly snapshotOf: (wallet: Address) => Promise<PoolSnapshot>;
   /** How many stake numbers a wallet has. */
   readonly slots: number;
   /** How many wallets' pasts are kept at once. */
@@ -91,8 +92,13 @@ export interface WalletPasts {
    *
    * @param wallet - The wallet.
    * @param fresh - `true` for a read made after this ask.
+   * @param snapshotOf - Tells the pool with the wallet's open stakes.
    */
-  readonly read: (wallet: Address, fresh: boolean) => Promise<PastRead>;
+  readonly read: (
+    wallet: Address,
+    fresh: boolean,
+    snapshotOf: SnapshotOf,
+  ) => Promise<PastRead>;
   /** How far the read of a wallet's past under way has got. */
   readonly progress: (wallet: Address) => HistoryProgressView;
   /** Forgets a wallet's kept read. What is held of its past stays. */
@@ -115,7 +121,8 @@ export interface WalletPasts {
  * @param kept - What is held.
  * @returns The stakes its final transactions tell, oldest first. The
  *   stake numbers counted are those the held past tells of. The read
- *   that made it looked at more: the unused numbers it stopped at.
+ *   that made it looked at more: the unused numbers it stopped at. It is
+ *   always told as complete: the read that follows says whether it is.
  */
 export function pastOfKept(kept: WalletKept): WalletPast {
   return {
@@ -153,7 +160,7 @@ function joined(one: WalletKept, other: WalletKept, now: number): WalletKept {
  * @returns The keeper, holding nothing.
  */
 export function createWalletPasts(deps: WalletPastsDeps): WalletPasts {
-  const reads = new Map<string, Cached<PastRead>>();
+  const reads = new Map<string, Cached<PastRead, [SnapshotOf]>>();
   /*- What is held of each wallet's past, the most recently read last. */
   const held = new Map<string, WalletKept>();
   /*- How far each read under way has got. A wallet is here only while
@@ -207,9 +214,12 @@ export function createWalletPasts(deps: WalletPastsDeps): WalletPasts {
     }
   };
 
-  const load = async (wallet: Address): Promise<PastRead> => {
+  const load = async (
+    wallet: Address,
+    snapshotOf: SnapshotOf,
+  ): Promise<PastRead> => {
     const began = deps.now();
-    const snapshot = await deps.snapshotOf(wallet);
+    const snapshot = await snapshotOf(wallet);
     const rewardVaults = snapshot.shape.rewards.map(({ vault }) => vault);
     progress.set(wallet, { numbers: 0, transactions: 0 });
     try {
@@ -259,16 +269,23 @@ export function createWalletPasts(deps: WalletPastsDeps): WalletPasts {
     }
   };
 
-  const readsOf = (wallet: Address): Cached<PastRead> =>
+  const readsOf = (wallet: Address): Cached<PastRead, [SnapshotOf]> =>
     recentOf(
       reads,
       wallet,
-      () => cached(async () => load(wallet), deps.history.cacheMs, deps.now),
+      () =>
+        cached(
+          async (snapshotOf: SnapshotOf) => load(wallet, snapshotOf),
+          deps.history.cacheMs,
+          deps.now,
+        ),
       deps.walletsKept,
+      (read) => read.isReading(),
     );
 
   return {
-    read: async (wallet, fresh) => readsOf(wallet).get(fresh),
+    read: async (wallet, fresh, snapshotOf) =>
+      readsOf(wallet).get(fresh, snapshotOf),
     progress: (wallet) => {
       const reached = progress.get(wallet);
       return {

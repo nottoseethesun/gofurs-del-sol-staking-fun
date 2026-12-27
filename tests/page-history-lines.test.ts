@@ -85,9 +85,9 @@ describe("keptLine", () => {
   test("names the moment in UTC first, then in the person's own zone", () => {
     assert.match(
       keptLine(READ_AT),
-      /^These are this wallet's past stakes as they were read 2026-12-25 15:42 UTC · \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\. Reading what is new from the network\.$/,
+      /^These are this wallet's past stakes as they were read 2026-12-25 15:42 UTC\u00a0· \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\. Reading what is new from the network\.$/,
     );
-    assert.ok(keptLine(LATER).includes(" read 2027-01-03 00:05 UTC · "));
+    assert.ok(keptLine(LATER).includes(" read 2027-01-03 00:05 UTC\u00a0· "));
   });
 });
 
@@ -102,9 +102,9 @@ describe("staleLine", () => {
   test("names the moment in UTC first, then in the person's own zone", () => {
     assert.match(
       staleLine(READ_AT),
-      /^What is new in this wallet's past stakes could not be read just now\. The chart shows them as they were read 2026-12-25 15:42 UTC · \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\.$/,
+      /^What is new in this wallet's past stakes could not be read just now\. The chart shows them as they were read 2026-12-25 15:42 UTC\u00a0· \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\.$/,
     );
-    assert.ok(staleLine(LATER).includes(" read 2027-01-03 00:05 UTC · "));
+    assert.ok(staleLine(LATER).includes(" read 2027-01-03 00:05 UTC\u00a0· "));
   });
 });
 

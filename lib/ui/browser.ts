@@ -1,6 +1,6 @@
 /**
- * Which browser the page is in: asked for one thing only, that no
- * test for a feature can find.
+ * Which browser the page is in, and on which screen: each is asked for
+ * one thing only, that no test for a feature can find.
  *
  * Page code finds out what a browser can do by testing for the
  * feature, and never by the browser's name. One thing is no feature.
@@ -19,6 +19,12 @@
  * engine and gives no mark is taken for Safari, and sees the notice
  * too.
  *
+ * The screen is asked for its size alone. A phone and a tablet lay a page
+ * out as wide as its `viewport` says, and scale it to their screen. A
+ * phone's screen is narrower than the app, so there the app is laid out
+ * at its own least width. A tablet's is not, and there it takes the
+ * screen's width, as a window does on a computer.
+ *
  * @module
  */
 
@@ -30,6 +36,14 @@ export interface BrowserFacts {
   readonly hints: boolean;
   /** Whether the browser says it is Brave. */
   readonly brave: boolean;
+}
+
+/** The two sides of a screen, in CSS pixels. */
+export interface ScreenSides {
+  /** Its width, as it is held now or when it stands upright. */
+  readonly width: number;
+  /** Its height. */
+  readonly height: number;
 }
 
 /**
@@ -81,4 +95,19 @@ export function isSafari(facts: BrowserFacts): boolean {
     SAFARI_NAMES.every((name) => facts.userAgent.includes(name)) &&
     !OTHER_NAMES.some((name) => facts.userAgent.includes(name))
   );
+}
+
+/**
+ * Writes how wide a phone or a tablet is to lay the page out. The
+ * screen's shorter side decides, so turning the screen changes nothing.
+ * A browser on a computer passes over it.
+ *
+ * @param screen - The screen's sides.
+ * @param least - The least width of the page, in CSS pixels.
+ * @returns What the page's `viewport` is to say.
+ */
+export function viewportFor(screen: ScreenSides, least: number): string {
+  return Math.min(screen.width, screen.height) < least
+    ? `width=${least}`
+    : "width=device-width";
 }

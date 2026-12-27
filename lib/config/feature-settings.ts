@@ -1,17 +1,19 @@
 /**
- * The settings of four of the app's features:
+ * The settings of five of the app's features:
  * `config/defaults/prices.json` for prices in US dollars,
  * `config/defaults/calendar.json` for the calendar files of unlock
  * dates, `config/defaults/history.json` for the reads of the chain's
- * past, and `config/defaults/updates.json` for the check for a newer
- * version. Each has this machine's override merged, and is checked and
- * typed.
+ * past, `config/defaults/updates.json` for the check for a newer
+ * version, and `config/defaults/donation.json` for the Donate dialog.
+ * Each has this machine's override merged, and is checked and typed.
  *
  * @module
  */
 import type { SchemaObject } from "ajv/dist/2020.js";
 import type { ReadConfigText } from "./load.ts";
+import { MOST_MINUTES } from "./own-settings.ts";
 import {
+  ADDRESS,
   HTTPS_URL,
   invalidValue,
   loadChecked,
@@ -22,11 +24,11 @@ import {
 /** How prices in US dollars are asked for and kept. */
 export interface PriceSettings {
   /**
-   * The minutes from one asking for the prices to the next, until the
+   * The minutes from one asking for the prices to the next, unless a
    * person picks others in the app.
    */
   readonly updateMinutes: number;
-  /** The minutes the person can pick from. */
+  /** The minutes a person can pick from. */
   readonly updateChoices: ReadonlyArray<number>;
   /** How many of the pools listed first are looked at. */
   readonly poolsConsidered: number;
@@ -64,11 +66,16 @@ export interface HistorySettings {
   readonly cacheMs: number;
   /** How many past transactions are kept in memory. */
   readonly transactionsKept: number;
-  /** What the page's browser keeps of the past, in its local storage. */
+  /**
+   * How many lists of providers that people set for themselves are read
+   * through at once, besides the one of `rpc.json`.
+   */
+  readonly listsKept: number;
+  /** What a browser keeps of the past, in its local storage. */
   readonly browser: BrowserKeeping;
 }
 
-/** How much of the chain's past the page's browser keeps. */
+/** How much of the chain's past a browser keeps. */
 export interface BrowserKeeping {
   /** How many wallets' pasts it keeps, the most recently seen. */
   readonly wallets: number;
@@ -80,6 +87,8 @@ export interface BrowserKeeping {
 export interface UpdateSettings {
   /** The address that answers with the project's latest release. */
   readonly latestRelease: string;
+  /** The address that answers with the app's latest version at npm. */
+  readonly latestPackage: string;
   /** The project's page of its latest release. */
   readonly releasePage: string;
   /** How long an answer is kept before it is asked for again, in ms. */
@@ -95,10 +104,10 @@ export interface UpdateSettings {
  */
 export function pricesFileSchema(): SchemaObject {
   return strictObject({
-    updateMinutes: whole(1, 1_440),
+    updateMinutes: whole(1, MOST_MINUTES),
     updateChoices: {
       type: "array",
-      items: whole(1, 1_440),
+      items: whole(1, MOST_MINUTES),
       minItems: 1,
       maxItems: 6,
       uniqueItems: true,
@@ -137,6 +146,7 @@ export function historyFileSchema(): SchemaObject {
     unusedNumbersToStop: whole(1, 64),
     cacheMinutes: whole(1, 1_440),
     transactionsKept: whole(100, 100_000),
+    listsKept: whole(1, 100),
     browser: strictObject({
       wallets: whole(1, 1_000),
       characters: whole(0, 4_000_000),
@@ -152,10 +162,20 @@ export function historyFileSchema(): SchemaObject {
 export function updatesFileSchema(): SchemaObject {
   return strictObject({
     latestRelease: HTTPS_URL,
+    latestPackage: HTTPS_URL,
     releasePage: HTTPS_URL,
     cacheMinutes: whole(1, 1_440),
     timeoutSeconds: whole(1, 120),
   });
+}
+
+/**
+ * `donation.json`'s schema.
+ *
+ * @returns The schema.
+ */
+export function donationFileSchema(): SchemaObject {
+  return strictObject({ address: ADDRESS });
 }
 
 /**
@@ -229,6 +249,7 @@ export function loadHistorySettings(read: ReadConfigText): HistorySettings {
     readonly unusedNumbersToStop: number;
     readonly cacheMinutes: number;
     readonly transactionsKept: number;
+    readonly listsKept: number;
     readonly browser: BrowserKeeping;
   }>("history.json", historyFileSchema(), read);
   return {
@@ -238,6 +259,7 @@ export function loadHistorySettings(read: ReadConfigText): HistorySettings {
     emptyRun: file.unusedNumbersToStop,
     cacheMs: file.cacheMinutes * 60_000,
     transactionsKept: file.transactionsKept,
+    listsKept: file.listsKept,
     browser: file.browser,
   };
 }
@@ -252,14 +274,31 @@ export function loadHistorySettings(read: ReadConfigText): HistorySettings {
 export function loadUpdateSettings(read: ReadConfigText): UpdateSettings {
   const file = loadChecked<{
     readonly latestRelease: string;
+    readonly latestPackage: string;
     readonly releasePage: string;
     readonly cacheMinutes: number;
     readonly timeoutSeconds: number;
   }>("updates.json", updatesFileSchema(), read);
   return {
     latestRelease: file.latestRelease,
+    latestPackage: file.latestPackage,
     releasePage: file.releasePage,
     cacheMs: file.cacheMinutes * 60_000,
     timeoutMs: file.timeoutSeconds * 1_000,
   };
+}
+
+/**
+ * Loads the address that a person can send a gift to.
+ *
+ * @param read - Reads a config file's text.
+ * @returns The address.
+ * @throws {ConfigError} When `donation.json` breaks its schema.
+ */
+export function loadDonationAddress(read: ReadConfigText): string {
+  return loadChecked<{ readonly address: string }>(
+    "donation.json",
+    donationFileSchema(),
+    read,
+  ).address;
 }

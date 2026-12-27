@@ -15,10 +15,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { loadRpcSettings } from "../lib/config/rpc-settings.ts";
 import { onlyFile, refusalOf } from "./helpers/base-config-refusal.ts";
-import { overriding, shipped } from "./helpers/config.ts";
-
-/** The network the shipped file describes. */
-const MAINNET = "solana-mainnet";
+import { MAINNET, rpcSettingsWith, shipped } from "./helpers/config.ts";
 
 /** The limits the shipped network's endpoints publish. */
 const SHIPPED_LIMITS = {
@@ -31,6 +28,7 @@ const SHIPPED_LIMITS = {
 /** The shared keys of an `rpc.json` of the tests' own. */
 const SHARED = {
   heavyMethods: ["getProgramAccounts"],
+  urgentMethods: ["getEpochInfo"],
   failover: {
     ratePercentage: 25,
     rateDurationMinutes: 2,
@@ -39,6 +37,7 @@ const SHARED = {
   },
   requests: {
     timeoutMs: 5_000,
+    maxAnswerBytes: 1_000_000,
     retryDelayMs: 0,
     pacingMarginPercent: 0,
     retryAfterFallbackSeconds: 2,
@@ -74,16 +73,6 @@ const TEST_NETWORK = {
     { name: "open", http: "https://open.example" },
   ],
 };
-
-/**
- * Loads the shipped network's settings with one override of `rpc.json`.
- *
- * @param override - The override.
- * @returns The settings.
- */
-function withOverride(override: unknown): ReturnType<typeof loadRpcSettings> {
-  return loadRpcSettings(MAINNET, overriding("rpc.json", override));
-}
 
 describe("loadRpcSettings, on the shipped file", () => {
   test("ships three public endpoints, in failover order, under the network's limits", () => {
@@ -138,7 +127,7 @@ describe("loadRpcSettings, on the shipped file", () => {
     }
   });
 
-  test("ships what every network shares: the heavy methods, the failover, the pacing", () => {
+  test("ships what every network shares: the heavy methods, those that go ahead, the failover, the pacing", () => {
     const settings = loadRpcSettings(MAINNET, shipped);
     assert.deepEqual(
       [...settings.heavyMethods],
@@ -150,6 +139,17 @@ describe("loadRpcSettings, on the shipped file", () => {
         "getTransaction",
       ],
     );
+    assert.deepEqual(
+      [...settings.urgentMethods],
+      [
+        "getLatestBlockhash",
+        "getRecentPrioritizationFees",
+        "simulateTransaction",
+        "sendTransaction",
+        "getSignatureStatuses",
+        "getEpochInfo",
+      ],
+    );
     assert.deepEqual(settings.failover, {
       ratePercentage: 50,
       rateDurationMinutes: 5,
@@ -158,6 +158,7 @@ describe("loadRpcSettings, on the shipped file", () => {
     });
     assert.deepEqual(settings.requests, {
       timeoutMs: 20_000,
+      maxAnswerBytes: 32_000_000,
       retryDelayMs: 500,
       pacingMarginPercent: 10,
       retryAfterFallbackSeconds: 5,
@@ -227,6 +228,7 @@ describe("loadRpcSettings, on a file of the tests' own", () => {
         concurrentConnections: null,
       },
       heavyMethods: new Set(["getProgramAccounts"]),
+      urgentMethods: new Set(["getEpochInfo"]),
       failover: SHARED.failover,
       requests: SHARED.requests,
       health: SHARED.health,
@@ -288,7 +290,7 @@ describe("loadRpcSettings, on a file of the tests' own", () => {
 
 describe("loadRpcSettings, with an override", () => {
   test("takes the README's example: an endpoint of one's own first, a public one behind it", () => {
-    const { endpoints } = withOverride({
+    const { endpoints } = rpcSettingsWith({
       [MAINNET]: {
         rateLimits: {
           shortBurst: { windowSeconds: 10, maxRequests: 40 },
@@ -314,7 +316,7 @@ describe("loadRpcSettings, with an override", () => {
   });
 
   test("an override's providers of the past replace the shipped ones whole, and leave the endpoints as shipped", () => {
-    const settings = withOverride({
+    const settings = rpcSettingsWith({
       [MAINNET]: {
         historyEndpoints: [{ name: "mine", http: "https://mine.example" }],
       },
@@ -334,7 +336,7 @@ describe("loadRpcSettings, with an override", () => {
   });
 
   test("an override's endpoints replace the shipped list whole, under the shipped limits", () => {
-    const { endpoints } = withOverride({
+    const { endpoints } = rpcSettingsWith({
       [MAINNET]: {
         endpoints: [{ name: "mine", http: "https://mine.example" }],
       },
@@ -350,7 +352,7 @@ describe("loadRpcSettings, with an override", () => {
   });
 
   test("an override changes one shared value, and leaves the rest as shipped", () => {
-    const settings = withOverride({ failover: { stickyMinutes: 15 } });
+    const settings = rpcSettingsWith({ failover: { stickyMinutes: 15 } });
     assert.deepEqual(settings, {
       ...loadRpcSettings(MAINNET, shipped),
       failover: {
@@ -363,16 +365,16 @@ describe("loadRpcSettings, with an override", () => {
   });
 
   test("an override's heavy methods replace the shipped ones whole", () => {
-    const settings = withOverride({ heavyMethods: ["getBalance"] });
+    const settings = rpcSettingsWith({ heavyMethods: ["getBalance"] });
     assert.deepEqual(settings.heavyMethods, new Set(["getBalance"]));
     assert.deepEqual(
-      withOverride({ heavyMethods: [] }).heavyMethods,
+      rpcSettingsWith({ heavyMethods: [] }).heavyMethods,
       new Set(),
     );
   });
 
   test("an override adds a long-window cap, and clears a published one with null", () => {
-    const { endpoints } = withOverride({
+    const { endpoints } = rpcSettingsWith({
       [MAINNET]: {
         rateLimits: {
           sustained: { windowSeconds: 3_600, maxRequests: 5_000 },
@@ -392,7 +394,7 @@ describe("loadRpcSettings, with an override", () => {
   });
 
   test("passes over keys that start with _, at every depth", () => {
-    const settings = withOverride({
+    const settings = rpcSettingsWith({
       _note: "my own node goes first",
       failover: { _stickyMinutes: 0, stickyMinutes: 15 },
       [MAINNET]: { _endpoints: [], rateLimits: { _sustained: 5 } },

@@ -1,36 +1,40 @@
 /**
- * Settings → USD price updates: how often the app asks for the prices
+ * Settings → USD Price Updates: how often the app asks for the prices
  * in US dollars.
  *
- * The app offers a few choices (`config/defaults/prices.json`) and
- * keeps the one that is picked (`lib/prices/price-frequency.ts`). This
- * module makes a menu item of each, of which one is marked. The mark
- * moves once the app has saved the pick, so it always shows what
- * stands. What stands is read when the page starts, and again each
- * time the menu opens, since another tab may have changed it.
+ * The app's settings offer a few choices, and say which one holds unless
+ * a person picks another (`config/defaults/prices.json`). This module
+ * makes a menu item of each, of which one is marked. A pick is kept in
+ * this browser (`local-settings.ts`), and the app goes by it from the
+ * next read on. The mark is drawn again each time the menu opens, since
+ * another tab may have changed the pick, or cleared it.
  *
  * @module
  */
-import type { PriceFrequencyView } from "../../../lib/prices/price-frequency.ts";
 import {
-  API_PATHS,
-  type PriceFrequencyBody,
-} from "../../../lib/staking/api-paths.ts";
-import { ApiError, getJson, postJson } from "../../../lib/ui/api.ts";
+  priceMinutesOf,
+  type PriceChoices,
+} from "../../../lib/config/own-settings.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
-import { latest } from "../../../lib/ui/latest.ts";
-import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate } from "../../../lib/ui/template.ts";
+import { NOT_STORED, type LocalSettings } from "./local-settings.ts";
 import type { Notices } from "./notices.ts";
+
+/** What the choices use from the rest of the client. */
+export interface PriceUpdatesDeps {
+  /** What the app's settings offer. */
+  readonly prices: PriceChoices;
+  /** What the person set in this browser. */
+  readonly settings: Pick<LocalSettings, "current" | "set">;
+  /** The client's notices. */
+  readonly notices: Pick<Notices, "announce" | "clear" | "show">;
+}
 
 /** The minutes an hour has. */
 const HOUR = 60;
 
-/** The notice that says a pick was not saved. */
+/** The notice that says a pick was not stored. */
 const NOTICE = "price-updates";
-
-/** What is said when a pick failed with no words of its own. */
-const NOT_SAVED = "The choice could not be saved, and nothing was changed.";
 
 /**
  * Names a choice, as the menu shows it.
@@ -63,94 +67,48 @@ export function everyText(minutes: number): string {
 /**
  * Sets up the choices in the Settings menu.
  *
- * @param notices - The page's notices.
+ * @param deps - What the app offers, and what the person set.
  */
-export function setUpPriceUpdates(
-  notices: Pick<Notices, "show" | "clear" | "announce">,
-): void {
+export function setUpPriceUpdates(deps: PriceUpdatesDeps): void {
+  const { prices, settings, notices } = deps;
   const group = byId("gofurs-price-updates", HTMLDivElement);
-  /*- The menu item of each choice, by its minutes. */
-  const items = new Map<number, HTMLButtonElement>();
-  /*- Whether a pick is being saved. */
-  let saving = false;
-
-  const draw = (view: PriceFrequencyView): void => {
-    for (const minutes of view.choices) {
-      if (!items.has(minutes)) {
-        const item = cloneTemplate("gofurs-choice-template", HTMLButtonElement);
-        item.textContent = choiceLabel(minutes);
-        item.addEventListener("click", () => {
-          pick(minutes);
-        });
-        items.set(minutes, item);
-        group.append(item);
-      }
-    }
-    for (const [minutes, item] of items) {
-      item.setAttribute("aria-checked", String(minutes === view.minutes));
-    }
-    setVisible(group, true);
-  };
-
-  const reader = latest<number | null, PriceFrequencyView>({
-    tag: "prices",
-    what: "how often the prices are updated",
-    load: (picked, signal) =>
-      picked === null
-        ? getJson<PriceFrequencyView>(API_PATHS.priceFrequency, signal)
-        : postJson<PriceFrequencyView>(
-            API_PATHS.priceFrequency,
-            { minutes: picked } satisfies PriceFrequencyBody,
-            signal,
-          ),
-    draw: (view, picked) => {
-      draw(view);
-      const often = `updated ${everyText(view.minutes)}`;
-      if (picked === null) {
-        pageLog.verbose(`[prices] the USD prices are ${often}`);
-      } else {
-        pageLog.info(`[prices] the USD prices are now ${often}`);
-        saving = false;
-        notices.clear(NOTICE);
-        notices.announce(
-          `The USD prices are now updated ${everyText(view.minutes)}.`,
-        );
-      }
-    },
-    fail: (error, picked) => {
-      /*- Without an answer the mark stays where it is, and where there
-          is none yet, the choices stay out of the menu. */
-      if (picked !== null) {
-        saving = false;
-        notices.show(
-          "error",
-          error instanceof ApiError ? error.message : NOT_SAVED,
-          NOTICE,
-        );
-      }
-    },
+  const items = prices.updateChoices.map((minutes) => {
+    const item = cloneTemplate("gofurs-choice-template", HTMLButtonElement);
+    item.textContent = choiceLabel(minutes);
+    item.addEventListener("click", () => {
+      pick(minutes);
+    });
+    return { minutes, item };
   });
 
+  const mark = (): void => {
+    const now = priceMinutesOf(settings.current(), prices);
+    for (const { minutes, item } of items) {
+      item.setAttribute("aria-checked", String(minutes === now));
+    }
+  };
+
   const pick = (minutes: number): void => {
-    if (!saving) {
-      saving = true;
-      void reader.ask(minutes);
+    const outcome = settings.set({ usdPriceMinutes: minutes });
+    mark();
+    const said = `The USD prices are now updated ${everyText(minutes)}.`;
+    if (outcome === "kept") {
+      notices.clear(NOTICE);
+      notices.announce(said);
+    } else {
+      notices.show("status", `${said} ${NOT_STORED}`, NOTICE);
     }
   };
 
-  const read = (): void => {
-    if (!saving) {
-      void reader.ask(null);
-    }
-  };
-
+  group.append(...items.map(({ item }) => item));
+  mark();
+  setVisible(group, true);
   byId("gofurs-settings-menu", HTMLDivElement).addEventListener(
     "toggle",
     (event) => {
       if (event.newState === "open") {
-        read();
+        mark();
       }
     },
   );
-  read();
 }

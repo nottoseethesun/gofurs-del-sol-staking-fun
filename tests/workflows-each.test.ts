@@ -3,10 +3,11 @@
  * read as text against what the CI rules promise of it
  * (docs/claude/CLAUDE-CI.md, "What Runs on the Remote"): when it runs,
  * and what it runs. `ci.yml` runs the gate, and beside it the install
- * test. `security-audit.yml` runs the gate's audits, each as a job of
- * its own. `pages.yml` builds and deploys the site. `publish.yml` stages
- * a release on npm, and no workflow publishes one: the owner approves
- * it.
+ * test on Ubuntu. `install-test.yml` runs that test on the other
+ * systems, when started by hand. `security-audit.yml` runs the gate's
+ * audits, each as a job of its own. `pages.yml` builds and deploys the
+ * site. `publish.yml` stages a release on npm, and no workflow publishes
+ * one: the owner approves it.
  *
  * No workflow is run and nothing is fetched. The rules every workflow
  * keeps are tested in `workflows.test.ts`.
@@ -17,6 +18,10 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { posix } from "node:path";
 import { SITE_FILES } from "../scripts/build-pages-site/site.ts";
+import {
+  SYSTEM_NAMES,
+  type SystemName,
+} from "../scripts/test-install/systems.ts";
 import { npmScripts, repositoryList } from "./helpers/scripts-repository.ts";
 import {
   commandsIn,
@@ -35,6 +40,9 @@ const WORKFLOWS = ".github/workflows/";
 /** The workflow that runs the gate. */
 const CI = `${WORKFLOWS}ci.yml`;
 
+/** The workflow that tries the install on the systems `ci.yml` leaves out. */
+const INSTALL_ELSEWHERE = `${WORKFLOWS}install-test.yml`;
+
 /** The workflow that runs each audit as a job of its own. */
 const SECURITY_AUDIT = `${WORKFLOWS}security-audit.yml`;
 
@@ -50,8 +58,14 @@ const INSTALL = "npm ci --ignore-scripts";
 /** The command that runs the gate without the Spin models. */
 const GATE = "npm run check:ci";
 
-/** The command that installs the app on a new computer. */
-const INSTALL_TEST = "npm run test-install";
+/** The system that the install is tried on for each pull request. */
+const REQUIRED: SystemName = "ubuntu";
+
+/** The command that installs the app on new computers of that system. */
+const INSTALL_TEST = `npm run test-install -- --system ${REQUIRED}`;
+
+/** The same command, on the system that a job is for. */
+const INSTALL_TEST_ELSEWHERE = 'npm run test-install -- --system "$SYSTEM"';
 
 /**
  * Reads what starts a workflow.
@@ -84,18 +98,21 @@ describe("ci.yml and security-audit.yml", () => {
   });
 
   test("call an npm script in every step that runs a command, never a tool by its own name", () => {
-    const run = commandsIn([CI, SECURITY_AUDIT].map(workflowOf));
+    const run = commandsIn(
+      [CI, SECURITY_AUDIT, INSTALL_ELSEWHERE].map(workflowOf),
+    );
     assert.ok(run.length > 0);
+    const known = [INSTALL, INSTALL_TEST, INSTALL_TEST_ELSEWHERE];
     assert.deepEqual(
       run.filter(
         ({ command }) =>
-          command !== INSTALL && !/^npm run [\w:-]+$/.test(command),
+          !known.includes(command) && !/^npm run [\w:-]+$/.test(command),
       ),
       [],
     );
   });
 
-  test("run the gate in ci.yml, without the Spin models, and the install test beside it", () => {
+  test("run the gate in ci.yml, without the Spin models, and beside it the install test on Ubuntu alone", () => {
     assert.deepEqual(
       workflowOf(CI).jobs.map(({ id, steps }) => [
         id,
@@ -138,6 +155,39 @@ describe("ci.yml and security-audit.yml", () => {
       .filter((word) => word.startsWith("audit:"));
     assert.equal(audits.length, 4);
     assert.deepEqual(audits.sort(), inGate.sort());
+  });
+});
+
+describe("install-test.yml", () => {
+  test("runs when started by hand, and on nothing else, so no pull request waits for it", () => {
+    assert.deepEqual(startsOf(INSTALL_ELSEWHERE), { workflow_dispatch: [] });
+  });
+
+  test("tries each system that ci.yml leaves out, in a job of its own, and none ends another", () => {
+    const lines = textsUnder(workflowOf(INSTALL_ELSEWHERE).top);
+    const others = SYSTEM_NAMES.filter((name) => name !== REQUIRED);
+    for (const line of [
+      `system: [${others.join(", ")}]`,
+      "SYSTEM: ${{ matrix.system }}",
+      "fail-fast: false",
+    ]) {
+      assert.ok(lines.includes(line), `install-test.yml has: ${line}`);
+    }
+  });
+
+  test("goes the same steps as the install test of ci.yml, but for the system", () => {
+    const [job, ...more] = workflowOf(INSTALL_ELSEWHERE).jobs;
+    const inCi = workflowOf(CI).jobs.find(({ id }) => id === job?.id);
+    assert.ok(job !== undefined && inCi !== undefined && more.length === 0);
+    assert.deepEqual(
+      job.steps.map((step) => ({
+        ...step,
+        commands: step.commands.map((command) =>
+          command === INSTALL_TEST_ELSEWHERE ? INSTALL_TEST : command,
+        ),
+      })),
+      inCi.steps,
+    );
   });
 });
 

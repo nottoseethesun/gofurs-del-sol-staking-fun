@@ -25,7 +25,7 @@ import { formatAmount } from "../../../lib/format-amount.ts";
 import type { PoolView } from "../../../lib/staking/view-types.ts";
 import { setVisible } from "../../../lib/ui/dom.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import {
   MISSING,
   bothTimes,
@@ -80,7 +80,7 @@ export interface StakeWorth {
 
 /** One stake in full, as text. */
 export interface StakeDetail {
-  /** The stake's name, such as `Stake 3, staked 2026-11-20`. */
+  /** The stake's name, such as `Stake 3, Staked 2026-11-20`. */
   readonly title: string;
   /** Where it stands. */
   readonly state: StakeState;
@@ -121,7 +121,7 @@ export interface StakeDetail {
 /** What the panel uses from the rest of the page. */
 export interface StakeDetailDeps {
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
 }
@@ -226,7 +226,7 @@ export function detailOf(
         ? MISSING
         : `${formatAmount(BigInt(stake.shares), pool.token.decimals)} shares`,
     deposited: bothTimes(stake.depositedAt),
-    unlocksLabel: facts.state === "locked" ? "Unlocks on" : "Unlocked on",
+    unlocksLabel: facts.state === "locked" ? "Unlocks On" : "Unlocked On",
     unlocks: bothTimes(stake.unlocksAt),
     ended: unstakedText(stake),
     claims: stake.claims === null ? MISSING : countText(stake.claims),
@@ -276,7 +276,7 @@ export function createStakeDetail(
     name: string,
     value: string | null,
     none: string,
-    show: (anchor: HTMLAnchorElement, info: AppInfo, value: string) => void,
+    show: (anchor: HTMLAnchorElement, info: ClientInfo, value: string) => void,
   ): void => {
     if (value === null) {
       at(name).textContent = none;

@@ -7,8 +7,7 @@
  * renamed in the folder. It moves even for an entry that came and went.
  * A file written and put back is caught by its modification time.
  *
- * A symbolic link is read as itself, never followed. An entry can be
- * left out of the comparison by name.
+ * A symbolic link is read as itself, never followed.
  *
  * @module
  */
@@ -24,15 +23,10 @@ export type Snapshot = Readonly<Record<string, string>>;
  * Reads what a path holds.
  *
  * @param path - A file or a folder, from the repository's root.
- * @param skip - Entries left out, by their paths within `path`.
  * @param reader - Reads the disk.
  * @returns The snapshot; empty when nothing is there.
  */
-export function snapshot(
-  path: string,
-  skip: ReadonlyArray<string>,
-  reader: FolderReader,
-): Snapshot {
+export function snapshot(path: string, reader: FolderReader): Snapshot {
   const held: Record<string, string> = {};
   const walk = (at: string, within: string): void => {
     const state = reader.state(at);
@@ -45,10 +39,7 @@ export function snapshot(
     }
     held[within] = `folder, ${state.mtimeMs}`;
     for (const name of [...reader.names(at)].sort()) {
-      const inner = within === "." ? name : `${within}/${name}`;
-      if (!skip.includes(inner)) {
-        walk(`${at}/${name}`, inner);
-      }
+      walk(`${at}/${name}`, within === "." ? name : `${within}/${name}`);
     }
   };
   walk(path, ".");

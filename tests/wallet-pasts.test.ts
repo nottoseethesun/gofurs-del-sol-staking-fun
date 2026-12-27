@@ -56,10 +56,10 @@ const IDLE: HistoryProgressView = {
 
 describe("createWalletPasts: a read", () => {
   test("a read asks for the newest final slot before it lists anything, and holds what it found final", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, pasts, read } = keeper();
     const zero = await staked(bench);
     assert.equal(pasts.kept(AT.wallet), null);
-    const read = await pasts.read(AT.wallet, false);
+    const found = await read(AT.wallet, false);
     assert.deepEqual(bench.tips, ["finalized"]);
     /*- The tip first. Then number 0's list and its one transaction,
         and the list of number 1, which was never used. */
@@ -73,7 +73,7 @@ describe("createWalletPasts: a read", () => {
     const numbers = [
       { edge: { slot: 100n, signatures: ["made"] }, stakes: [made] },
     ];
-    assert.deepEqual(read, {
+    assert.deepEqual(found, {
       past: { stakes: [made], complete: true, numbersRead: 2, kept: numbers },
       readAt: CLOCK_START,
     });
@@ -85,14 +85,14 @@ describe("createWalletPasts: a read", () => {
   });
 
   test("a read waits until the provider of the past has got as far as the pool was read, and asks it nothing before", async () => {
-    const { bench, pasts, pool } = keeper();
+    const { bench, pool, read } = keeper();
     await staked(bench);
     let caughtUp: () => void = () => undefined;
     bench.watch.reach = () =>
       new Promise((resolve) => {
         caughtUp = resolve;
       });
-    const reading = pasts.read(AT.wallet, false);
+    const reading = read(AT.wallet, false);
     await settleAll();
     assert.deepEqual(bench.waits, [pool.snapshot.slot]);
     assert.deepEqual(bench.chain.asked, []);
@@ -103,26 +103,26 @@ describe("createWalletPasts: a read", () => {
         own. */
     bench.watch.reach = null;
     pool.snapshot = { ...pool.snapshot, slot: pool.snapshot.slot + 40n };
-    await pasts.read(AT.wallet, true);
+    await read(AT.wallet, true);
     assert.deepEqual(bench.waits.at(-1), pool.snapshot.slot);
   });
 
   test("a read asked for again while it is young enough asks the chain nothing", async () => {
-    const { bench, clock, pasts } = keeper();
+    const { bench, clock, read } = keeper();
     await staked(bench);
-    const first = await pasts.read(AT.wallet, false);
+    const first = await read(AT.wallet, false);
     const asked = bench.chain.asked.length;
     await clock.advance(CACHE_MS - 1);
-    assert.equal(await pasts.read(AT.wallet, false), first);
+    assert.equal(await read(AT.wallet, false), first);
     assert.equal(bench.chain.asked.length, asked);
   });
 
   test("reads of one wallet asked for together share one read of the chain", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, read } = keeper();
     await staked(bench);
     const [one, other] = await Promise.all([
-      pasts.read(AT.wallet, false),
-      pasts.read(AT.wallet, false),
+      read(AT.wallet, false),
+      read(AT.wallet, false),
     ]);
     assert.equal(one, other);
     assert.deepEqual(bench.tips, ["finalized"]);
@@ -130,9 +130,9 @@ describe("createWalletPasts: a read", () => {
   });
 
   test("once a read is too old, the next lists only what is newer than what is held, and reads only that", async () => {
-    const { bench, clock, pasts } = keeper();
+    const { bench, clock, pasts, read } = keeper();
     const zero = await staked(bench);
-    await pasts.read(AT.wallet, false);
+    await read(AT.wallet, false);
     await bench.tell(0, (about) => [
       ...oneStake("made")(about),
       claimIn(600n, "claimed", about, sol(5n)),
@@ -140,7 +140,7 @@ describe("createWalletPasts: a read", () => {
     bench.makeFinal(900n);
     bench.clearNotes();
     await clock.advance(CACHE_MS);
-    const read = await pasts.read(AT.wallet, false);
+    const found = await read(AT.wallet, false);
     assert.deepEqual(bench.tips, ["finalized"]);
     assert.deepEqual(bench.lists, [
       { address: zero.receipt, before: null, until: "made" },
@@ -155,7 +155,7 @@ describe("createWalletPasts: a read", () => {
     const numbers = [
       { edge: { slot: 600n, signatures: ["claimed"] }, stakes: [paid] },
     ];
-    assert.deepEqual(read, {
+    assert.deepEqual(found, {
       past: { stakes: [paid], complete: true, numbersRead: 2, kept: numbers },
       readAt: CLOCK_START + CACHE_MS,
     });
@@ -167,15 +167,15 @@ describe("createWalletPasts: a read", () => {
   });
 
   test("a fresh read is made at once, on from what is held", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, read } = keeper();
     await staked(bench);
-    const first = await pasts.read(AT.wallet, false);
+    const first = await read(AT.wallet, false);
     await bench.tell(0, (about) => [
       ...oneStake("made")(about),
       claimIn(600n, "claimed", about, sol(5n)),
     ]);
     bench.clearNotes();
-    const second = await pasts.read(AT.wallet, true);
+    const second = await read(AT.wallet, true);
     assert.deepEqual(bench.tips, ["finalized"]);
     assert.equal(bench.lists[0]?.until, "made");
     assert.deepEqual(bench.read, ["claimed"]);
@@ -184,13 +184,13 @@ describe("createWalletPasts: a read", () => {
   });
 
   test("forgetting a wallet's read makes the next read ask the chain again, on from what is held", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, pasts, read } = keeper();
     await staked(bench);
-    await pasts.read(AT.wallet, false);
+    await read(AT.wallet, false);
     bench.clearNotes();
     pasts.forget(AT.wallet);
     assert.notEqual(pasts.kept(AT.wallet), null);
-    await pasts.read(AT.wallet, false);
+    await read(AT.wallet, false);
     assert.deepEqual(bench.tips, ["finalized"]);
     assert.equal(bench.lists[0]?.until, "made");
     assert.deepEqual(bench.read, []);
@@ -199,20 +199,20 @@ describe("createWalletPasts: a read", () => {
   });
 
   test("the numbers of the wallet's open stakes are looked at, however far beyond the run of never-used numbers", async () => {
-    const { bench, pasts, pool } = keeper();
+    const { bench, pool, read } = keeper();
     const three = await bench.tell(3, (about) => [
       stakeIn(100n, "made", about, 3),
     ]);
     bench.makeFinal(500n);
     pool.snapshot = walletSnapshot({ stakes: [modelStake(3)] });
-    const read = await pasts.read(AT.wallet, false);
-    assert.deepEqual(read.past.stakes, [stakeMadeIn(100n, "made", three, 3)]);
+    const found = await read(AT.wallet, false);
+    assert.deepEqual(found.past.stakes, [stakeMadeIn(100n, "made", three, 3)]);
     /*- Numbers 0 to 3, then 4, which was never used. */
-    assert.equal(read.past.numbersRead, 5);
+    assert.equal(found.past.numbersRead, 5);
   });
 
   test("how far a read under way has got is told, and nothing once it is over", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, pasts, read } = keeper();
     await bench.tell(0, (about) => [
       stakeIn(100n, "made", about, 0),
       claimIn(200n, "claimed", about, sol(7n)),
@@ -227,7 +227,7 @@ describe("createWalletPasts: a read", () => {
         pasts.progress(dummyAddress(71)),
       ]);
     };
-    await pasts.read(AT.wallet, false);
+    await read(AT.wallet, false);
     /*- As each transaction is asked for: the numbers looked at and the
         transactions read before it. Another wallet has no read. */
     assert.deepEqual(seen, [
@@ -238,26 +238,47 @@ describe("createWalletPasts: a read", () => {
     assert.deepEqual(pasts.progress(AT.wallet), IDLE);
   });
 
+  test("a read under way is not let go, however many wallets are asked about meanwhile: the wallet's next request shares it", async () => {
+    const { bench, read } = keeper();
+    await staked(bench);
+    let caughtUp: () => void = () => undefined;
+    bench.watch.reach = () =>
+      new Promise((resolve) => {
+        caughtUp = resolve;
+      });
+    const slow = read(AT.wallet, false);
+    await settleAll();
+    bench.watch.reach = null;
+    /*- Two wallets' reads are kept here, and four are asked for. */
+    for (const n of [71, 72, 73]) {
+      await read(dummyAddress(n), false);
+    }
+    const again = read(AT.wallet, false);
+    caughtUp();
+    assert.equal(await again, await slow);
+    assert.deepEqual(bench.read, ["made"]);
+  });
+
   test("a read that fails holds nothing, is no longer under way, and the next one asks again", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, pasts, read } = keeper();
     await staked(bench);
     bench.chain.state.failure = (method) =>
       method === "signatures" ? new Error("the endpoint is down") : null;
-    await assert.rejects(pasts.read(AT.wallet, false), {
+    await assert.rejects(read(AT.wallet, false), {
       message: "the endpoint is down",
     });
     assert.equal(pasts.kept(AT.wallet), null);
     assert.deepEqual(pasts.progress(AT.wallet), IDLE);
     bench.chain.state.failure = null;
-    const read = await pasts.read(AT.wallet, false);
-    assert.equal(read.past.complete, true);
-    assert.equal(read.past.stakes.length, 1);
+    const found = await read(AT.wallet, false);
+    assert.equal(found.past.complete, true);
+    assert.equal(found.past.stakes.length, 1);
   });
 });
 
 describe("createWalletPasts: what is held", () => {
   test("when the pool names other reward vaults, what is held of a wallet is dropped, and its past is read from its start", async () => {
-    const { bench, pasts, pool } = keeper();
+    const { bench, pasts, pool, read } = keeper();
     const other = dummyAddress(70);
     const zero = await bench.tell(0, (about) => [
       stakeIn(100n, "made", about, 0),
@@ -267,7 +288,7 @@ describe("createWalletPasts: what is held", () => {
       ]),
     ]);
     bench.makeFinal(500n);
-    const first = await pasts.read(AT.wallet, false);
+    const first = await read(AT.wallet, false);
     assert.deepEqual(first.past.stakes[0]?.paid, [0n, 7n]);
     /*- The pool pays its second reward from another vault now. */
     pool.snapshot = modelSnapshot({
@@ -279,7 +300,7 @@ describe("createWalletPasts: what is held", () => {
       }),
     });
     bench.clearNotes();
-    const second = await pasts.read(AT.wallet, true);
+    const second = await read(AT.wallet, true);
     assert.deepEqual(bench.lists[0], {
       address: zero.receipt,
       before: null,
@@ -303,7 +324,7 @@ describe("createWalletPasts: what is held", () => {
   });
 
   test("what was kept elsewhere is taken for a wallet of which nothing is held, and the next read goes on from it", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, pasts, read } = keeper();
     const zero = await bench.tell(0, (about) => [
       stakeIn(100n, "made", about, 0),
       claimIn(200n, "claimed", about, sol(7n)),
@@ -325,7 +346,7 @@ describe("createWalletPasts: what is held", () => {
     assert.equal(pasts.seed(AT.wallet, kept), true);
     assert.deepEqual(pasts.kept(AT.wallet), kept);
     assert.deepEqual(bench.chain.asked, []);
-    const read = await pasts.read(AT.wallet, false);
+    const found = await read(AT.wallet, false);
     assert.deepEqual(bench.lists[0], {
       address: zero.receipt,
       before: null,
@@ -339,7 +360,7 @@ describe("createWalletPasts: what is held", () => {
       withdrawSignature: "unstaked",
       paid: [0n, 9n],
     };
-    assert.deepEqual(read.past.stakes, [ended]);
+    assert.deepEqual(found.past.stakes, [ended]);
     assert.deepEqual(pasts.kept(AT.wallet), {
       rewardVaults: VAULTS,
       numbers: [
@@ -350,26 +371,26 @@ describe("createWalletPasts: what is held", () => {
   });
 
   test("no more wallets' pasts are held than the configured number: the one read longest ago is let go", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, pasts, read } = keeper();
     const second = dummyAddress(71);
     const third = dummyAddress(72);
     const zero = await staked(bench);
     await staked(bench, "made by the second", second);
     await staked(bench, "made by the third", third);
-    await pasts.read(AT.wallet, false);
-    await pasts.read(second, false);
+    await read(AT.wallet, false);
+    await read(second, false);
     assert.notEqual(pasts.kept(AT.wallet), null);
-    await pasts.read(third, false);
+    await read(third, false);
     assert.equal(pasts.kept(AT.wallet), null);
     assert.notEqual(pasts.kept(second), null);
     assert.notEqual(pasts.kept(third), null);
     /*- The third wallet's read is kept still. */
     bench.clearNotes();
-    await pasts.read(third, false);
+    await read(third, false);
     assert.deepEqual(bench.tips, []);
     /*- The first wallet's is not, and nothing is held of its past: it
         is read again from its start. */
-    await pasts.read(AT.wallet, false);
+    await read(AT.wallet, false);
     assert.deepEqual(bench.tips, ["finalized"]);
     assert.deepEqual(bench.lists[0], {
       address: zero.receipt,

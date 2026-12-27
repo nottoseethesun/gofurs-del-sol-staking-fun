@@ -17,7 +17,11 @@
  */
 import type { SeaCreatures } from "../prices/sea-creature.ts";
 import { poolFlags } from "./flags.ts";
-import { usedRewardPools } from "./layouts.ts";
+import {
+  usedRewardPools,
+  type StakePool,
+  type StakeReceipt,
+} from "./layouts.ts";
 import {
   SCALE,
   claimableOf,
@@ -74,6 +78,29 @@ export function rewardsNow(snapshot: PoolSnapshot): ReadonlyArray<bigint> {
       place,
       snapshot.rewardAmounts[at] ?? 0n,
       snapshot.pool.totalWeightedStake,
+    ),
+  );
+}
+
+/**
+ * What a stake may claim now from each reward vault.
+ *
+ * @param receipt - The stake.
+ * @param pool - The pool it is in.
+ * @param now - Each vault's rewards per effective stake
+ *   ({@link rewardsNow}).
+ * @returns The amounts, in the pool's order.
+ */
+export function claimablesOf(
+  receipt: Pick<StakeReceipt, "claimedAmounts" | "effectiveStake">,
+  pool: Pick<StakePool, "rewardPools">,
+  now: ReadonlyArray<bigint>,
+): ReadonlyArray<bigint> {
+  return usedRewardPools(pool).map(({ index }, at) =>
+    claimableOf(
+      now[at] ?? 0n,
+      receipt.claimedAmounts[index] ?? 0n,
+      receipt.effectiveStake,
     ),
   );
 }
@@ -165,7 +192,6 @@ function stakeView(
   const { receipt } = entry;
   const { pool } = snapshot;
   const unlocksAt = receipt.depositTimestamp + receipt.lockupDuration;
-  const used = usedRewardPools(pool);
   const flags = poolFlags(pool.flags);
   return {
     nonce: entry.nonce,
@@ -183,13 +209,7 @@ function stakeView(
       : stakeTokensOf(receipt.effectiveStake, pool.maxWeight)
     ).toString(),
     poolShare: fractionOf(receipt.effectiveStake, pool.totalWeightedStake),
-    claimable: used.map(({ index }, at) =>
-      claimableOf(
-        now[at] ?? 0n,
-        receipt.claimedAmounts[index] ?? 0n,
-        receipt.effectiveStake,
-      ).toString(),
-    ),
+    claimable: claimablesOf(receipt, pool, now).map(String),
   };
 }
 

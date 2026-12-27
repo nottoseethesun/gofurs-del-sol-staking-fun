@@ -5,7 +5,7 @@
  *
  * The note is read from the iCalendar file, as RFC 5545 says
  * (`helpers/staking-calendar.ts`). What it must give is what the User
- * Manual lists under "Calendar files of your unlock dates": the
+ * Manual lists under "Calendar Files of Your Unlock Dates": the
  * blockchain and the network, the token and its contract address, the
  * amount staked and the lock-up in days, when the stake was made and
  * when it unlocks, each in UTC and in the page's zone, the weight and
@@ -85,17 +85,17 @@ describe("an entry's note", () => {
         "",
         "Blockchain: Burrow (Burrow Testnet)",
         "Token: Gopher Gold (GOPHER)",
-        `Token contract address: ${AT.token.mint}`,
-        "Amount staked: 12.5 GOPHER",
+        `Token Contract Address: ${AT.token.mint}`,
+        "Amount Staked: 12.5 GOPHER",
         "Lock-up: 365 days",
         "Staked: 2026-01-05 14:03 UTC / 2026-01-05 08:03 America/Chicago",
         "Unlocks: 2027-01-05 14:03 UTC / 2027-01-05 08:03 America/Chicago",
         "Weight: 1.2947",
         "Shares: 16.183574",
-        "Staking tokens to return: 16.18357 sGOPHER",
-        "Stake number: 1",
-        `Stake receipt: ${dummyAddress(100)}`,
-        `Staking transaction: ${madeUpSignature(1)}`,
+        "Staking Tokens to Return: 16.18357 sGOPHER",
+        "Stake Number: 1",
+        `Stake Receipt: ${dummyAddress(100)}`,
+        `Staking Transaction: ${madeUpSignature(1)}`,
         `Wallet: ${AT.wallet}`,
         "",
         "Written by Gopher Staking on 2026-06-15 09:30 UTC / 2026-06-15 " +
@@ -113,18 +113,18 @@ describe("an entry's note", () => {
       [
         ["Blockchain", "Burrow (Burrow Testnet)"],
         ["Token", "Gopher Gold (GOPHER)"],
-        ["Token contract address", AT.token.mint],
-        ["Amount staked", "250 GOPHER"],
+        ["Token Contract Address", AT.token.mint],
+        ["Amount Staked", "250 GOPHER"],
         ["Lock-up", "60 days"],
         /*- 03:30 UTC is 22:30 the day before in Chicago's summer. */
         ["Staked", "2026-05-11 03:30 UTC / 2026-05-10 22:30 America/Chicago"],
         ["Unlocks", "2026-07-10 03:30 UTC / 2026-07-09 22:30 America/Chicago"],
         ["Weight", "1.0000"],
         ["Shares", "250"],
-        ["Staking tokens to return", "250 sGOPHER"],
-        ["Stake number", "5"],
-        ["Stake receipt", dummyAddress(104)],
-        ["Staking transaction", madeUpSignature(5)],
+        ["Staking Tokens to Return", "250 sGOPHER"],
+        ["Stake Number", "5"],
+        ["Stake Receipt", dummyAddress(104)],
+        ["Staking Transaction", madeUpSignature(5)],
         ["Wallet", AT.wallet],
       ],
     );
@@ -180,9 +180,9 @@ describe("an entry's note", () => {
     const stakes = [calendarStake(0, {}, null), summerStake()];
     const [first, second] = notesOf({ stakes });
     assert.ok(first !== undefined && second !== undefined);
-    assert.equal(noteFacts(first).get("Staking transaction"), "---");
+    assert.equal(noteFacts(first).get("Staking Transaction"), "---");
     assert.equal(
-      noteFacts(second).get("Staking transaction"),
+      noteFacts(second).get("Staking Transaction"),
       madeUpSignature(5),
     );
   });
@@ -207,15 +207,15 @@ describe("an entry's note", () => {
       stakeTokens: "161835863839",
     });
     const facts = noteFacts(firstNote({ stakes: [stake] }));
-    assert.equal(facts.get("Amount staked"), "1,250,000.500001 GOPHER");
+    assert.equal(facts.get("Amount Staked"), "1,250,000.500001 GOPHER");
     assert.equal(facts.get("Shares"), "1,618,358.638393");
     assert.equal(
-      facts.get("Staking tokens to return"),
+      facts.get("Staking Tokens to Return"),
       "1,618,358.63839 sGOPHER",
     );
     const least = calendarStake(0, { amount: "1" });
     assert.equal(
-      noteFacts(firstNote({ stakes: [least] })).get("Amount staked"),
+      noteFacts(firstNote({ stakes: [least] })).get("Amount Staked"),
       "0.000001 GOPHER",
     );
   });
@@ -228,9 +228,9 @@ describe("an entry's note", () => {
       }),
     );
     assert.equal(facts.get("Token"), "Acorns (ACORN)");
-    assert.equal(facts.get("Amount staked"), "125,000 ACORN");
+    assert.equal(facts.get("Amount Staked"), "125,000 ACORN");
     assert.equal(facts.get("Shares"), "161,835.74");
-    assert.equal(facts.get("Staking tokens to return"), "1,618,357 sACORN");
+    assert.equal(facts.get("Staking Tokens to Return"), "1,618,357 sACORN");
   });
 
   test("the weight is given to four decimal places", () => {
@@ -278,10 +278,7 @@ describe("a calendar file that cannot be written", () => {
     for (const format of CALENDAR_FORMATS) {
       assert.throws(
         () => calendarFile(format, calendarInput({ zone: "Mars/Olympus" })),
-        refusal(
-          "The calendar file needs a time zone this computer knows.",
-          400,
-        ),
+        refusal("The calendar file needs a time zone the app knows.", 400),
       );
     }
   });
@@ -316,10 +313,7 @@ describe("a time zone's name", () => {
         () => {
           assertZone(zone);
         },
-        refusal(
-          "The calendar file needs a time zone this computer knows.",
-          400,
-        ),
+        refusal("The calendar file needs a time zone the app knows.", 400),
         JSON.stringify(zone),
       );
     }

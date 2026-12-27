@@ -4,8 +4,8 @@
  * this machine.
  *
  * The parts are the app's own: its map of the page's addresses
- * (`SERVED`), its API routes, the rpc route, the routes of its Settings
- * menu, the page handler and the Node adapter. What they reach is a
+ * (`SERVED`), its API routes, the routes of its Settings menu, the page
+ * handler and the Node adapter. What they reach is a
  * test's own: a fake staking service and a fake tracker
  * (`server-fakes.ts`), fake settings (`server-settings.ts`), and a small
  * built page in a temp folder in place of the app's `dist/` and `ui/`.
@@ -19,12 +19,10 @@ import { apiRoutes } from "../../app/staking/server/routes.ts";
 import { settingsRoutes } from "../../app/staking/server/settings-routes.ts";
 import { pageFiles } from "../../lib/http/page-files.ts";
 import { createPageHandler } from "../../lib/http/page-handler.ts";
-import { rpcRoutes } from "../../lib/http/rpc-routes.ts";
 import { withServer, type Listening } from "./http-listening.ts";
 import { withTempFolder, type TempFolder } from "./http-temp-folder.ts";
 import {
   apiWorld,
-  sampleRpcStatus,
   type ApiWorld,
   type ApiWorldOptions,
 } from "./server-fakes.ts";
@@ -49,10 +47,7 @@ export interface TestApp extends Listening {
   readonly world: ApiWorld;
   /** The fakes behind the routes of the Settings menu, with their notes. */
   readonly settings: SettingsWorld;
-  /**
-   * The folder the page's files are read from. It holds the small
-   * page, and no coin logo until a test saves one as `token-logo.png`.
-   */
+  /** The folder that the page's files were read from at the start. */
   readonly folder: TempFolder;
 }
 
@@ -63,15 +58,20 @@ export interface TestApp extends Listening {
  * @param options - What the test sets of the fakes behind the API.
  * @param use - The test's work. Every request it sends must be
  *   answered before it returns.
+ * @param logo - The coin's logo that the build saved; none when left out.
  * @returns What the work returned.
  */
 export async function withApp<T>(
   options: ApiWorldOptions,
   use: (app: TestApp) => Promise<T>,
+  logo?: Uint8Array,
 ): Promise<T> {
   return withTempFolder("server-app", async (folder) => {
     for (const [name, text] of Object.entries(SMALL_PAGE)) {
       await folder.write(name, text);
+    }
+    if (logo !== undefined) {
+      await folder.write("token-logo.png", logo);
     }
     const places: Record<string, URL> = {};
     for (const served of SERVED.values()) {
@@ -86,11 +86,7 @@ export async function withApp<T>(
           listen,
           files: SERVED,
           read: async (file) => files.read(file),
-          routes: [
-            ...apiRoutes(world.deps),
-            ...rpcRoutes({ status: sampleRpcStatus }),
-            ...settingsRoutes(settings.deps),
-          ],
+          routes: [...apiRoutes(world.deps), ...settingsRoutes(settings.deps)],
           log,
         }),
       (at) => use({ ...at, world, settings, folder }),

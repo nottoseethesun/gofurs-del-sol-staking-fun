@@ -17,6 +17,7 @@ import {
   ADDRESS,
   ADDRESS_SLOT,
   ADDRESS_URL_TEMPLATE,
+  HTTPS_URL,
   NAME,
   SIGNATURE,
   invalidValue,
@@ -61,6 +62,8 @@ export interface StakingSettings {
   readonly firstTransactions: readonly [string, string];
   /** Where the token can be bought, with the mint filled in. */
   readonly buy: PageLink;
+  /** A page about the token's pool on a decentralized exchange. */
+  readonly liquidityPool: PageLink;
   /** How each mint is shown, by its address. */
   readonly tokens: ReadonlyMap<string, TokenLabel>;
   /** Owners whose holdings of the token count as burned. */
@@ -95,7 +98,19 @@ export interface StatsSettings {
 /** The most stake slots one read can cover, beside the pool's accounts. */
 export const MAX_RECEIPT_SLOTS = 80;
 
-/** A map from an address to a value. */
+/** What a link says. */
+const LINK_LABEL: SchemaObject = {
+  type: "string",
+  minLength: 1,
+  maxLength: 40,
+};
+
+/**
+ * Builds the schema of a map from an address to a value.
+ *
+ * @param value - The schema of each value.
+ * @returns The map's schema.
+ */
 function byAddress(value: SchemaObject): SchemaObject {
   return {
     type: "object",
@@ -123,10 +138,8 @@ export function stakingFileSchema(): SchemaObject {
       maxItems: 2,
       uniqueItems: true,
     },
-    buy: strictObject({
-      label: { type: "string", minLength: 1, maxLength: 40 },
-      url: ADDRESS_URL_TEMPLATE,
-    }),
+    buy: strictObject({ label: LINK_LABEL, url: ADDRESS_URL_TEMPLATE }),
+    liquidityPool: strictObject({ label: LINK_LABEL, url: HTTPS_URL }),
     tokens: byAddress(
       strictObject({
         symbol: { type: "string", minLength: 1, maxLength: 12 },
@@ -177,6 +190,7 @@ interface StakingFile {
   readonly wrappedSolMint: string;
   readonly firstTransactions: readonly [string, string];
   readonly buy: PageLink;
+  readonly liquidityPool: PageLink;
   readonly tokens: Readonly<Record<string, TokenLabel>>;
   readonly burnAddresses: ReadonlyArray<string>;
   readonly receiptSlots: number;
@@ -216,6 +230,7 @@ export function loadStakingSettings(read: ReadConfigText): StakingSettings {
       label: file.buy.label,
       url: file.buy.url.replace(ADDRESS_SLOT, file.mint),
     },
+    liquidityPool: file.liquidityPool,
     tokens: new Map(Object.entries(file.tokens)),
     burnAddresses: file.burnAddresses,
     receiptSlots: file.receiptSlots,

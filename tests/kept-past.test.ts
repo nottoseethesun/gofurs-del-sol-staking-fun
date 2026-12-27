@@ -34,9 +34,9 @@ import {
 } from "../lib/staking/kept-past.ts";
 import { keptChecker } from "../lib/staking/kept-schema.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { dummySignature } from "./helpers/chain-signing.ts";
 import {
   SAMPLE_READ_AT,
-  dummySignature,
   sampleOf,
   samplePoolPast,
   sampleWalletKept,

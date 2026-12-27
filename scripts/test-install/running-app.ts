@@ -3,8 +3,8 @@
  *
  * It is started in a terminal, and asked what a person's browser would
  * ask it, by `curl` on the same computer: the app answers no other. So
- * the page is asked for, with each file it names, the User Manual and
- * the Disclosure, and the pool's figures, which come from the chain.
+ * the app's HTML is asked for, with each file it names, the User Manual
+ * and the Disclosure, and the pool's figures, which come from the chain.
  * Then Ctrl+C stops it, as a person would. It must end in order, answer
  * no more, and leave its log where the README says.
  *
@@ -18,6 +18,7 @@
  *
  * @module
  */
+import { ACTION_HEADER } from "../../lib/http/guard.ts";
 import { API_PATHS } from "../../lib/staking/api-paths.ts";
 import { InstallFault, type Terminal } from "./computer.ts";
 import type { HowRun } from "./person.ts";
@@ -84,17 +85,37 @@ const RUNS_ALREADY = /\[staking\] .* runs already, at .* ends here\./;
 const OWN_FILE = /(?:href|src)="(\/[^"#?]+)/g;
 
 /**
+ * What `curl` is told, to ask as the app's own page does for what goes by
+ * the settings in a person's browser: with a POST that brings them along.
+ * Nothing is set in this one.
+ *
+ * @param trial - The test's parts.
+ * @returns The options, with a space at their end.
+ */
+function asThePage({ expected }: Trial): string {
+  return (
+    `--header 'origin: ${expected.address}' --header '${ACTION_HEADER}: 1' ` +
+    `--header 'content-type: application/json' --data '{}' `
+  );
+}
+
+/**
  * Asks the app for an address, as a browser on the same computer does.
  *
  * @param trial - The test's parts.
  * @param path - The address's path.
+ * @param options - What `curl` is told besides.
  * @returns The answer; `null` when nothing answers there.
  */
-async function get(trial: Trial, path: string): Promise<Answer | null> {
+async function ask(
+  trial: Trial,
+  path: string,
+  options = "",
+): Promise<Answer | null> {
   const { status, stdout } = await trial.computer.ask(
     `curl --silent --max-time ${ANSWER_SECONDS} ` +
       `--write-out '\\n%{http_code} %{size_download}' ` +
-      `'${trial.expected.address}${path}'`,
+      `${options}'${trial.expected.address}${path}'`,
   );
   if (status !== 0) {
     return null;
@@ -113,11 +134,16 @@ async function get(trial: Trial, path: string): Promise<Answer | null> {
  *
  * @param trial - The test's parts.
  * @param path - The address's path.
+ * @param options - What `curl` is told besides.
  * @returns What came, as text.
  * @throws {InstallFault} When it does not.
  */
-async function mustGet(trial: Trial, path: string): Promise<string> {
-  const answer = await get(trial, path);
+async function mustAnswer(
+  trial: Trial,
+  path: string,
+  options = "",
+): Promise<string> {
+  const answer = await ask(trial, path, options);
   if (answer?.status !== 200 || answer.bytes === 0) {
     const what =
       answer === null
@@ -156,7 +182,7 @@ function watched(terminal: Terminal): Running {
 async function ready(trial: Trial, app: Running): Promise<string> {
   const until = trial.now() + READY_MS;
   for (;;) {
-    const answer = await get(trial, API_PATHS.app);
+    const answer = await ask(trial, API_PATHS.app);
     if (answer?.status === 200) {
       return answer.text;
     }
@@ -208,7 +234,7 @@ function checkIdentity(trial: Trial, said: string): string {
  */
 async function checkPages(trial: Trial, mark: string): Promise<void> {
   const { name } = trial.expected;
-  const page = await mustGet(trial, "/");
+  const page = await mustAnswer(trial, "/");
   if (!page.includes(`<title>${name}</title>`)) {
     throw new InstallFault(`the page's title is not "${name}"`);
   }
@@ -216,18 +242,18 @@ async function checkPages(trial: Trial, mark: string): Promise<void> {
     [...page.matchAll(OWN_FILE)].map(([, file = "/"]) => file),
   );
   for (const file of files) {
-    await mustGet(trial, file);
+    await mustAnswer(trial, file);
   }
   trial.found(
     `the page is served, and so is each of the ${files.size} files it names`,
   );
   if (mark.startsWith("/")) {
-    await mustGet(trial, mark);
+    await mustAnswer(trial, mark);
     trial.found("the coin's logo was fetched, and is served");
   } else {
     trial.found(`the coin's logo was not fetched: amounts show ${mark}`);
   }
-  await mustGet(trial, API_PATHS.overview);
+  await mustAnswer(trial, API_PATHS.overview, asThePage(trial));
   trial.found("the pool's figures came from the chain");
 }
 
@@ -273,7 +299,7 @@ async function stop(trial: Trial, app: Running): Promise<void> {
   terminal.press(CTRL_C);
   const until = trial.now() + STOP_MS;
   /*- The icon's window can end a moment before the app in it does. */
-  while (exit() === undefined || (await get(trial, "/")) !== null) {
+  while (exit() === undefined || (await ask(trial, "/")) !== null) {
     if (trial.now() > until) {
       throw new InstallFault(
         `Ctrl+C did not stop the app within ${STOP_MS / 1000} seconds`,

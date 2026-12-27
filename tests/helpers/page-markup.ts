@@ -15,6 +15,7 @@
  *
  * @module
  */
+import assert from "node:assert/strict";
 
 /** A node of a document: an element, or a run of text. */
 export type MarkupNode = MarkupElement | string;
@@ -334,6 +335,16 @@ export function classesOf(element: MarkupElement): Array<string> {
 }
 
 /**
+ * Lists the elements an element holds itself.
+ *
+ * @param element - The element.
+ * @returns Its children that are elements, in order.
+ */
+export function elementsIn(element: MarkupElement): Array<MarkupElement> {
+  return element.children.filter((child) => typeof child !== "string");
+}
+
+/**
  * Finds the elements that carry an id.
  *
  * @param markup - The document.
@@ -345,6 +356,21 @@ export function withId(markup: Markup, id: string): Array<MarkupElement> {
   return markup.elements.filter(
     (element) => element.attributes.get("id") === id,
   );
+}
+
+/**
+ * Finds the one element with an id.
+ *
+ * @param markup - The document.
+ * @param id - The id.
+ * @returns The element. A test fails here when there is none, or more
+ *   than one.
+ */
+export function theElement(markup: Markup, id: string): MarkupElement {
+  const [found, ...more] = withId(markup, id);
+  assert.ok(found, `no element has the id "${id}"`);
+  assert.equal(more.length, 0, `more than one element has the id "${id}"`);
+  return found;
 }
 
 /**

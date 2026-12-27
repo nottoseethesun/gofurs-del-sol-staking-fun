@@ -24,6 +24,7 @@ import { isMissing } from "../storage/build-file.ts";
 import { checkSender } from "./guard.ts";
 import type { Handler } from "./node-adapter.ts";
 import { PAGE_CSP, failure, json, secured } from "./respond.ts";
+import { UNKNOWN_ADDRESS } from "./unknown-address.ts";
 
 /** One API route: a method, a path, and what answers it. */
 export interface Route {
@@ -89,7 +90,7 @@ async function answerTo(
       if (!isMissing(error)) {
         throw error;
       }
-      return json(404, { error: "Not found." });
+      return json(404, { error: "The app does not have that file." });
     }
   }
   for (const route of deps.routes) {
@@ -98,7 +99,7 @@ async function answerTo(
       return route.handle(request, match, url);
     }
   }
-  return json(404, { error: "Not found." });
+  return json(404, { error: UNKNOWN_ADDRESS });
 }
 
 /**

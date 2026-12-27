@@ -22,5 +22,4 @@ app installed from npm keeps its overrides in such a folder, because an update
 replaces the installed package whole. Its icon on the desktop names no folder,
 so start it by its command to have them read.
 
-The merge rules, what the app does when a file is wrong, and every setting with
-the values it takes are in [config/README.md](../README.md).
+The merge rules, what the app does when a file is wrong, and every setting with the values it takes are in [docs/configuration.md](../../docs/configuration.md).

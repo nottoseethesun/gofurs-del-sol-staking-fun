@@ -273,18 +273,18 @@ describe("boundsOf, stepOf and stepText", () => {
 
   test("say which counts each step stands for", () => {
     const words = [1, 2, 3, 4].map((step) => stepText(step, BOUNDS));
-    assert.deepEqual(words, ["1 to 3", "4 to 11", "12 to 37", "38 or more"]);
+    assert.deepEqual(words, ["1 to 3", "4 to 11", "12 to 37", "38 or More"]);
   });
 
   test("name a step of one count by that count alone", () => {
     const words = [1, 2, 3, 4].map((step) => stepText(step, [1, 2, 3, 4]));
-    assert.deepEqual(words, ["1", "2", "3", "4 or more"]);
+    assert.deepEqual(words, ["1", "2", "3", "4 or More"]);
   });
 
   test("group a large count's digits in threes", () => {
     const bounds = [1, 10, 100, 1_000];
     assert.equal(stepText(3, bounds), "100 to 999");
-    assert.equal(stepText(4, bounds), "1,000 or more");
+    assert.equal(stepText(4, bounds), "1,000 or More");
   });
 
   test("say nothing for a step there is not", () => {

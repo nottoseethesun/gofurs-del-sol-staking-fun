@@ -2,10 +2,11 @@
 
 This document says how the code of Gofurs del Sol Staking Fun is built
 and how its parts fit together, the most general first. The app is one
-Node.js server and one page, for the GOFURS staking pool on Solana's
-main network. [docs/architecture.md](architecture.md) gives the parts
-and the path of a request. This document gives each module and each
-rule.
+Node.js server, and a client in each web browser that opens it, for the
+GOFURS staking pool on Solana's main network. The server merely serves
+the same exact content to each client, however many there are.
+[docs/architecture.md](architecture.md) gives the parts and the path of a
+request. This document gives each module and each rule.
 
 Every path here is relative to the top of the project. A figure that a
 setting can change is given "as shipped", with its settings file. The
@@ -29,18 +30,20 @@ rules the code is written under are in [CLAUDE.md](../CLAUDE.md) and in
   - [The Staking Modules](#the-staking-modules)
   - [The Storage Modules](#the-storage-modules)
   - [The Token Logo Modules](#the-token-logo-modules)
-  - [The Update Module](#the-update-module)
+  - [The Update Modules](#the-update-modules)
   - [The Page Helper Modules](#the-page-helper-modules)
 - [The App](#the-app)
   - [The Server's Wiring](#the-servers-wiring)
   - [The Routes](#the-routes)
   - [The Files It Serves](#the-files-it-serves)
   - [The Page's Modules](#the-pages-modules)
+  - [Settings, From the Files to a Request](#settings-from-the-files-to-a-request)
 - [The Page's Rules in Practice](#the-pages-rules-in-practice)
 - [The Rpc Decider](#the-rpc-decider)
   - [One Request's Path](#one-requests-path)
   - [How an Outcome Is Classified](#how-an-outcome-is-classified)
   - [Failover, Return and the Hold](#failover-return-and-the-hold)
+  - [The Endpoints in Each Person's Order](#the-endpoints-in-each-persons-order)
   - [The Providers of the Past](#the-providers-of-the-past)
   - [Health Checks and the Slot Floor](#health-checks-and-the-slot-floor)
 - [Transactions](#transactions)
@@ -90,69 +93,76 @@ the tests.
 
 ### The Top-Level Modules
 
-| Module                  | What it exports                                                                                                                                                     | Who calls it                                                                                                                |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `lib/app-name.ts`       | `APP_NAME`, `APP_PACKAGE`: the app's name, and its package's                                                                                                        | The server's entry and `cli.ts`, `lib/storage/app-folders.ts`, `lib/desktop-icon/`, the page's log, `scripts/test-install/` |
-| `lib/base64.ts`         | `bytesOfBase64`, `base64Of`: base64 text to bytes, and back                                                                                                         | The page's `tx-flow.ts`                                                                                                     |
-| `lib/cached.ts`         | `cached`: a kept read, with `get` and `forget`                                                                                                                      | `lib/staking/service.ts` and `wallet-pasts.ts`, `lib/updates/release-check.ts`                                              |
-| `lib/error-message.ts`  | `messageOf`, `reasonOf`, `traceOf`, `withCauses`, `hasCode`: what was thrown, as text; the same with its causes; its stack; it and its causes, one by one; its code | Most folders of `lib/`, the page, the server's entry, `scripts/`                                                            |
-| `lib/recent.ts`         | `recentOf`: the few most recently used of many kept things                                                                                                          | `lib/staking/service.ts` and `wallet-pasts.ts`                                                                              |
-| `lib/format-amount.ts`  | `formatAmount`, `typedDigits`, `formatShare`: token amounts as text, in whole numbers                                                                               | The page; `lib/staking/calendar.ts`, `log-lines.ts` and `plan.ts`                                                           |
-| `lib/one-at-a-time.ts`  | `oneAtATime`: a queue that runs async work one piece at a time                                                                                                      | `lib/config/saved-settings.ts`, `lib/rpc/history-providers.ts`                                                              |
-| `lib/settled-within.ts` | `settledWithin`: a wait for work, but only so long                                                                                                                  | `lib/staking/service.ts`, `lib/launcher/one-copy.ts`                                                                        |
-| `lib/shutdown.ts`       | `watchForShutdown`, `shutDownInOrder`, `finishFirst`, `exitCodeFor`, `STOP_SIGNALS`                                                                                 | The server's entry, `lib/launcher/launch.ts`, `scripts/spec/index.ts`, `scripts/test-install/index.ts`                      |
-| `lib/user-error.ts`     | `UserError`: an error whose message is written for the person, with an HTTP status, 400 when none is given                                                          | Every layer that refuses something                                                                                          |
+| Module                  | What it exports                                                                                                                                                     | Who calls it                                                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/app-name.ts`       | `APP_NAME`, `APP_PACKAGE`: the app's name, and its package's                                                                                                        | The server's entry and `cli.ts`, `lib/storage/app-folders.ts`, `lib/desktop-icon/`, `lib/updates/update-commands.ts`, the page's log, `scripts/build-and-start/`, `scripts/test-install/` |
+| `lib/base64.ts`         | `bytesOfBase64`, `base64Of`: base64 text to bytes, and back                                                                                                         | The page's `tx-flow.ts` and `coin-logo.ts`                                                                                                                                                |
+| `lib/cached.ts`         | `cached`: a kept read, one at a time however many ask                                                                                                               | `lib/staking/pool-reads.ts`, `wallet-pasts.ts` and `history.ts`, `lib/updates/release-check.ts`                                                                                           |
+| `lib/error-message.ts`  | `messageOf`, `reasonOf`, `traceOf`, `withCauses`, `hasCode`: what was thrown, as text; the same with its causes; its stack; it and its causes, one by one; its code | Most folders of `lib/`, the page, the server's entry, `scripts/`                                                                                                                          |
+| `lib/recent.ts`         | `recentOf`: the few most recently used of many kept things                                                                                                          | `lib/staking/pool-reads.ts` and `wallet-pasts.ts`                                                                                                                                         |
+| `lib/format-amount.ts`  | `formatAmount`, `typedDigits`, `formatShare`: token amounts as text, in whole numbers                                                                               | The page; `lib/staking/calendar.ts`, `log-lines.ts` and `plan.ts`                                                                                                                         |
+| `lib/is-record.ts`      | `isRecord`: whether a value from outside is an object with keys                                                                                                     | `lib/config/load.ts` and `own-settings.ts`, `lib/http/body.ts`, the page's `kept-past.ts`, `scripts/unused-modules/`                                                                      |
+| `lib/settled-within.ts` | `settledWithin`: a wait for work, but only so long                                                                                                                  | `lib/staking/pasts.ts`, `lib/launcher/one-copy.ts`, `lib/chain/chain-orders.ts`                                                                                                           |
+| `lib/shutdown.ts`       | `watchForShutdown`, `shutDownInOrder`, `exitCodeFor`, `STOP_SIGNALS`                                                                                                | The server's entry, `lib/launcher/launch.ts`, `scripts/spec/index.ts`, `scripts/test-install/index.ts`                                                                                    |
+| `lib/steady-clock.ts`   | `steadyClock`: a clock that goes on when the computer's own is set back, for measuring how long something lasts                                                     | `lib/rpc/lanes.ts`                                                                                                                                                                        |
+| `lib/user-error.ts`     | `UserError`: an error whose message is written for the person, with an HTTP status, 400 when none is given                                                          | Every layer that refuses something                                                                                                                                                        |
 
 ### The Chain Modules
 
-| Module                | What it exports                                                                                                                                                         | Who calls it                                                                                |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `chain-client.ts`     | `connectChain`, `chainClientFromRpc`, the `ChainClient` type, `MAX_ACCOUNTS_PER_READ` (100), `SIGNATURES_PER_READ` (1000), `FEWEST_PER_READ` (500)                      | The server's entry; `build.ts`, `follow.ts`, `tx-tracker.ts`; the readers in `lib/staking/` |
-| `build.ts`            | `buildTransaction`, `unitLimitFor`, `percentileOf`, `MAX_UNITS` (1,400,000)                                                                                             | `lib/staking/service.ts`; `tx-tracker.ts`, for a type                                       |
-| `signed.ts`           | `readSigned`, `MAX_TRANSACTION_BYTES` (1232)                                                                                                                            | `tx-tracker.ts`; `follow.ts`, for a type                                                    |
-| `follow.ts`           | `follow`, `NOT_CHECKED`                                                                                                                                                 | `tx-tracker.ts`                                                                             |
-| `tx-tracker.ts`       | `createTxTracker`, `IN_FLIGHT`, the `TxView` and `TxState` types                                                                                                        | The server's entry and routes; `lib/staking/service.ts`; the page's types                   |
-| `past-transaction.ts` | `pastTransaction`: a past transaction, as the app reads one                                                                                                             | `chain-client.ts`; `lib/staking/past-calls.ts` and `wallet-history.ts`                      |
-| `edge.ts`             | `edgeAfter`, `isTaken`, `isBelow`, `nextPage`, the `Edge` type: how far an address's list of transactions has been taken, for good, and where a list's next page begins | `past-list.ts`; `lib/staking/history.ts`, `wallet-history.ts` and `kept-past.ts`            |
-| `past-list.ts`        | `listNewer`: an address's list of transactions, read page by page back to where an earlier reading stopped. It alone decides where a list ends                          | `lib/staking/history.ts` and `wallet-history.ts`                                            |
-| `past-chain.ts`       | `createPastChain`, the `PastReads` and `PastChain` types: the reads of the chain's past, from the providers a person can change while the app runs                      | The server's entry; `lib/staking/service.ts` and `wallet-pasts.ts`, for a type              |
+| Module                | What it exports                                                                                                                                                         | Who calls it                                                                                              |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `chain-client.ts`     | `connectChain`, `chainClientFromRpc`, the `ChainClient` type, `MAX_ACCOUNTS_PER_READ` (100), `SIGNATURES_PER_READ` (1000), `FEWEST_PER_READ` (500)                      | `chain-orders.ts`, `past-chain.ts`; `build.ts` and `follow.ts`, for a type; the readers in `lib/staking/` |
+| `chain-orders.ts`     | `createChainOrders`, `ORDERS_KEPT` (8), and the `ChainOrders` and `OwnOrder` types: the chain, with its rpc endpoints in the order that each person set                 | The server's entry and `settings-routes.ts`; `tx-tracker.ts` and `lib/staking/service.ts`, for the types  |
+| `build.ts`            | `buildTransaction`, `unitLimitFor`, `percentileOf`, `MAX_UNITS` (1,400,000)                                                                                             | `lib/staking/service.ts`; `tx-tracker.ts`, for a type                                                     |
+| `signed.ts`           | `readSigned`, `MAX_TRANSACTION_BYTES` (1232)                                                                                                                            | `tx-tracker.ts`; `follow.ts`, for a type                                                                  |
+| `follow.ts`           | `follow`, `NOT_CHECKED`                                                                                                                                                 | `tx-tracker.ts`                                                                                           |
+| `tx-tracker.ts`       | `createTxTracker`, `IN_FLIGHT`, the `TxView` and `TxState` types                                                                                                        | The server's entry and routes; `lib/staking/service.ts`; the page's types                                 |
+| `past-transaction.ts` | `pastTransaction`: a past transaction, as the app reads one                                                                                                             | `chain-client.ts`; `lib/staking/past-calls.ts` and `wallet-history.ts`                                    |
+| `edge.ts`             | `edgeAfter`, `isTaken`, `isBelow`, `nextPage`, the `Edge` type: how far an address's list of transactions has been taken, for good, and where a list's next page begins | `past-list.ts`; `lib/staking/history.ts`, `wallet-history.ts` and `kept-past.ts`                          |
+| `past-list.ts`        | `listNewer`: an address's list of transactions, read page by page back to where an earlier reading stopped. It alone decides where a list ends                          | `lib/staking/history.ts` and `wallet-history.ts`                                                          |
+| `past-chain.ts`       | `createPastChain`, `whyUnusable`, `HISTORY_TAG`, and the `PastReads`, `EndingReads` and `PastChain` types: the reads of the chain's past through one list of providers  | `past-lists.ts`; `lib/staking/service.ts`, `pasts.ts` and `wallet-pasts.ts`, for a type                   |
+| `past-lists.ts`       | `createPastLists`: the lists of providers that are open now, the shipped one and people's own, and the check of one provider                                            | The server's entry; `lib/staking/pasts.ts` and `service.ts`, for a type                                   |
 
 ### The Config Modules
 
 `lib/config/` reads the settings files. [JSON Schema](#json-schema) says
 how a file is checked.
 
-| Module                | What it exports                                                                                                                             | Who calls it                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `load.ts`             | `loadConfigFile`, `deepMerge`, `stripDocKeys`, `parseConfigObject`, `ConfigError`                                                           | The settings modules below; the server's entry                                          |
-| `json-mistake.ts`     | `jsonMistake`: the line and the column at which a text stops being JSON                                                                     | `load.ts`, `saved-settings.ts`                                                          |
-| `read-config.ts`      | `configReader`, `readConfigText`, `listConfigTree`: where the files are read from                                                           | The server's entry, the build, `scripts/spec/index.ts`, `scripts/test-install/index.ts` |
-| `schema.ts`           | `loadChecked`, `checked`, and the pieces every schema shares, such as `ADDRESS`, `HTTPS_URL`, `PORT`, `BIND_HOSTS`, `whole`, `strictObject` | The settings modules below; `lib/rpc/provider-list.ts`, `lib/storage/run-record.ts`     |
-| `settings.ts`         | `loadServerSettings`, `loadNetwork`, `loadExplorer`, `loadTxSettings`, `loadPageSettings`                                                   | The server's `settings.ts`; `lib/http/` and `lib/launcher/`, for the types              |
-| `staking-settings.ts` | `loadStakingSettings`, `loadStatsSettings`, `MAX_RECEIPT_SLOTS` (80)                                                                        | The server's `settings.ts` and routes; the build                                        |
-| `rpc-settings.ts`     | `loadRpcSettings`, `MAX_ENDPOINTS` (10)                                                                                                     | The server's `settings.ts`; `lib/rpc/`, for the types                                   |
-| `feature-settings.ts` | `loadPriceSettings`, `loadCalendarSettings`, `loadHistorySettings`, `loadUpdateSettings`                                                    | The server's `settings.ts`                                                              |
-| `logo-settings.ts`    | `loadLogoSettings`                                                                                                                          | The server's `settings.ts`; the build                                                   |
-| `log-settings.ts`     | `loadLogSettings`                                                                                                                           | The server's entry                                                                      |
-| `saved-settings.ts`   | `openSavedSettings`, `SAVED_SETTINGS_FILE`: what a person sets in the app, read as it starts and saved as they change it                    | The server's entry and `settings.ts`; `lib/rpc/`, for a type                            |
-| `spin-settings.ts`    | `loadSpinSettings`                                                                                                                          | `scripts/spec/index.ts`                                                                 |
-| `file-schemas.ts`     | `LAYERED_FILE_SCHEMAS`, `checkConfigFiles`, `checkConfigTree`: every settings file with its schema                                          | The build                                                                               |
+| Module                | What it exports                                                                                                                                                                                               | Who calls it                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `load.ts`             | `loadConfigFile`, `deepMerge`, `stripDocKeys`, `ConfigError`                                                                                                                                                  | The settings modules below; the server's entry                                                                      |
+| `json-mistake.ts`     | `jsonMistake`: the line and the column at which a text stops being JSON                                                                                                                                       | `load.ts`                                                                                                           |
+| `read-config.ts`      | `configReader`, `readConfigText`, `listConfigTree`: where the files are read from                                                                                                                             | The server's entry, the build, `scripts/spec/index.ts`, `scripts/test-install/index.ts`                             |
+| `schema.ts`           | `loadChecked`, `checked`, and the pieces every schema shares, such as `ADDRESS`, `HTTPS_URL`, `PORT`, `BIND_HOSTS`, `whole`, `strictObject`                                                                   | The settings modules below; `lib/rpc/provider-list.ts`, `lib/storage/run-record.ts`                                 |
+| `settings.ts`         | `loadServerSettings`, `loadNetwork`, `loadExplorer`, `loadTxSettings`, `loadPageSettings`                                                                                                                     | The server's `settings.ts`; `lib/http/` and `lib/launcher/`, for the types                                          |
+| `staking-settings.ts` | `loadStakingSettings`, `loadStatsSettings`, `MAX_RECEIPT_SLOTS` (80)                                                                                                                                          | The server's `settings.ts` and routes; the build                                                                    |
+| `rpc-settings.ts`     | `loadRpcSettings`, and the types of the endpoints and their limits                                                                                                                                            | The server's `settings.ts`; `lib/rpc/` and `lib/chain/`, for the types                                              |
+| `provider-shape.ts`   | `isEndpointUrl`, `isHttpsUrl`, `isProviderKey`, `MAX_ENDPOINTS` (10), `LONGEST_ADDRESS`, `LONGEST_NAME`: what an address and a key to an rpc service look like. It imports nothing, so the client uses it too | `own-settings.ts`, `rpc-settings.ts`, `schema.ts`; `lib/rpc/provider-list.ts`, `lib/staking/api-schema.ts`          |
+| `client-settings.ts`  | `loadClientSettings`, the `ClientSettings` type: the settings the client starts with, each picked by name                                                                                                     | The server's `settings.ts`; the build; `app-files.ts` and the client's `client-info.ts`, for the type               |
+| `settings-block.ts`   | `withSettings`, `SETTINGS_BLOCK`: puts those settings into the client's HTML, as a block of JSON                                                                                                              | The build; `app-files.ts`; the client's `client-info.ts`                                                            |
+| `own-settings.ts`     | `ownSettingsOf`, `priceMinutesOf`, `OWN_SETTINGS_BYTES`, `MOST_MINUTES`, and the `OwnSettings` and `OwnProvider` types: what a person sets in the app, as their browser keeps it                              | The client's `local-settings.ts`, `price-updates.ts` and dialogs; `lib/staking/`, `lib/rpc/`, `feature-settings.ts` |
+| `feature-settings.ts` | `loadPriceSettings`, `loadCalendarSettings`, `loadHistorySettings`, `loadUpdateSettings`, `loadDonationAddress`                                                                                               | The server's `settings.ts`; `client-settings.ts`; `lib/updates/release-check.ts`, for a type                        |
+| `logo-settings.ts`    | `loadLogoSettings`                                                                                                                                                                                            | The server's `settings.ts`; the build                                                                               |
+| `log-settings.ts`     | `loadLogSettings`                                                                                                                                                                                             | The server's entry                                                                                                  |
+| `spin-settings.ts`    | `loadSpinSettings`                                                                                                                                                                                            | `scripts/spec/index.ts`                                                                                             |
+| `file-schemas.ts`     | `LAYERED_FILE_SCHEMAS`, `checkConfigFiles`, `checkConfigTree`: every settings file with its schema                                                                                                            | The build                                                                                                           |
 
 ### The HTTP Modules
 
-| Module            | What it exports                                                                                      | Who calls it                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `node-adapter.ts` | `reserve`, `serve`, `startClosing`, `closeServer`, `toRequest`, `writeResponse`, `AddressInUseError` | The server's entry; `lib/launcher/one-copy.ts`; `page-handler.ts`, for a type |
-| `page-handler.ts` | `createPageHandler`, and the `Route` and `PageFile` types                                            | The server's entry, routes and file map                                       |
-| `guard.ts`        | `checkSender`, `ACTION_HEADER`, `ALLOWED_METHODS`                                                    | `page-handler.ts`, the server's `starting.ts`                                 |
-| `authority.ts`    | `authorityOf`: the server's host and port as a URL writes them, such as `[::1]:4747`                 | `guard.ts`, `node-adapter.ts`, `lib/launcher/one-copy.ts`, the server's entry |
-| `respond.ts`      | `json`, `failure`, `secured`, `HttpError`, `PAGE_CSP`, `UNEXPECTED`                                  | The routes; every module here but `page-files.ts`                             |
-| `body.ts`         | `readJsonObject`, `readJson`, `readBody`, `MAX_JSON_BYTES` (16 KiB)                                  | The routes                                                                    |
-| `schema-body.ts`  | `validBody`, `describeSchemaError`                                                                   | `lib/staking/api-schema.ts`                                                   |
-| `deadline.ts`     | `withDeadline`: work bounded by a time limit, answered with status 503 past it                       | The routes                                                                    |
-| `id-path.ts`      | `idPath`, which makes a route's path pattern, and `idOf`, which reads the id a path carries          | The routes                                                                    |
-| `page-files.ts`   | `pageFiles`, `requirePageBuilt`                                                                      | `app/staking/server/app-files.ts`, the server's entry                         |
-| `rpc-routes.ts`   | `rpcRoutes`: the route `GET /api/rpc-endpoints`                                                      | The server's entry                                                            |
+| Module               | What it exports                                                                             | Who calls it                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `node-adapter.ts`    | `reserve`, `startClosing`, `closeServer`, `toRequest`, `writeResponse`, `AddressInUseError` | The server's entry; `lib/launcher/one-copy.ts`; `page-handler.ts`, for a type                   |
+| `page-handler.ts`    | `createPageHandler`, and the `Route` and `PageFile` types                                   | The server's entry, routes and file map                                                         |
+| `guard.ts`           | `checkSender`, `ACTION_HEADER`, `ALLOWED_METHODS`                                           | `page-handler.ts`, the server's `starting.ts`; the install test                                 |
+| `authority.ts`       | `authorityOf`: the server's host and port as a URL writes them, such as `[::1]:4747`        | `guard.ts`, `node-adapter.ts`, `lib/launcher/one-copy.ts`, the server's entry; the install test |
+| `respond.ts`         | `json`, `failure`, `secured`, `HttpError`, `PAGE_CSP`, `UNEXPECTED`                         | The routes and the server's `starting.ts`; each module here that refuses a request              |
+| `body.ts`            | `readJsonObject`, `readBody`: a request's body, up to the limit that the caller names       | The routes                                                                                      |
+| `read-capped.ts`     | `readCapped`: what comes over the network, read up to a limit                               | `body.ts`, `lib/rpc/endpoint-transport.ts`, `lib/token-logo/fetch-logo.ts`                      |
+| `schema-body.ts`     | `validBody`, `describeSchemaError`                                                          | `lib/staking/api-schema.ts`                                                                     |
+| `deadline.ts`        | `withDeadline`: work bounded by a time limit, answered with status 503 past it              | The routes                                                                                      |
+| `id-path.ts`         | `idPath`, which makes a route's path pattern, and `idOf`, which reads the id a path carries | The routes                                                                                      |
+| `page-files.ts`      | `pageFiles`: the page's files, read once as the app starts; `requirePageBuilt`              | `app/staking/server/app-files.ts`, the server's entry                                           |
+| `unknown-address.ts` | `UNKNOWN_ADDRESS`: what the server says of an address it does not know                      | `page-handler.ts`; the page's `lib/ui/api.ts`                                                   |
 
 ### The Desktop Icon Modules
 
@@ -168,12 +178,14 @@ together.
 
 ### The Launcher Modules
 
-| Module           | What it exports                                                                                                           | Who calls it                              |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `launch.ts`      | `launch`, `nodeArguments`, `passesOn`, `exitCodeOf`, `holdsWindow`, `NOT_STARTED`: the decisions of the installed command | `app/staking/launcher/index.ts`           |
-| `open-option.ts` | `OPEN_OPTION`: `--open`, the option that opens the page                                                                   | `launch.ts`, `lib/desktop-icon/starts.ts` |
-| `one-copy.ts`    | `oneCopy`, `deferTo`: finds the copy of the app that runs, takes the one place there is, and ends a start that found one  | The server's entry                        |
-| `open-page.ts`   | `openPage`: opens the app's page in the default browser, and says so when it did not open                                 | The server's entry, `one-copy.ts`         |
+| Module            | What it exports                                                                                                                                                         | Who calls it                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `launch.ts`       | `launch`, `nodeArguments`, `exitCodeOf`, `holdsWindow`, `NOT_STARTED`: the decisions of the installed command; `runToEnd`: a program run to its end before the next one | `app/staking/launcher/index.ts`, `scripts/build-and-start/`             |
+| `process-host.ts` | `processHost`: the process a launcher runs in, which starts Node beside itself and hears the signals                                                                    | `app/staking/launcher/index.ts`, `scripts/build-and-start/index.ts`     |
+| `enter-key.ts`    | `waitForEnter`: a wait for Enter that passes over what was typed before it                                                                                              | `process-host.ts`                                                       |
+| `open-option.ts`  | `OPEN_OPTION`: `--open`, the option that opens the page                                                                                                                 | `launch.ts`, `lib/desktop-icon/starts.ts`                               |
+| `one-copy.ts`     | `oneCopy`, `runsAlready`, `deferTo`: finds the copy of the app that runs, takes the one place there is, and ends a start that found one                                 | The server's entry and `one-place.ts`; `scripts/build-and-start/cli.ts` |
+| `open-page.ts`    | `openPage`: opens the app's page in the default browser, and says so when it did not open                                                                               | The server's entry, `one-copy.ts`                                       |
 
 [The Launcher](#the-launcher) says what the first decides, and
 [One Copy at a Time](architecture.md#one-copy-at-a-time) how a running
@@ -188,7 +200,7 @@ copy is found.
 | `colors.ts`      | The logs' named colors                                                                               | `log-line.ts`, the page's log                                                          |
 | `ansi.ts`        | `styleOf`, `RESET`: 24-bit colors for a terminal                                                     | `log-line.ts`; `colors.ts` and the page's log, for a type                              |
 | `places.ts`      | `terminal`, `everyLineIn`, `errorsIn`, `terminalLog`: the places a log is kept                       | `app-logs.ts`, the server's and the launcher's entries, two tools in `scripts/`        |
-| `log-file.ts`    | `logFile`: a log kept in a file, within a size                                                       | `app-logs.ts`                                                                          |
+| `log-file.ts`    | `logFile`: a log kept in a file, within a size                                                       | `app-logs.ts`; `places.ts`, for a type                                                 |
 | `app-logs.ts`    | `planLogs`, `openLogs`: the app's window and its two files, as the settings and the options say      | The server's entry                                                                     |
 | `crash-watch.ts` | `watchForCrash`: writes an uncaught error to the log, and then ends the program                      | The server's entry                                                                     |
 
@@ -216,75 +228,81 @@ its own.
 
 ### The Price Modules
 
-| Module               | What it exports                                                                          | Who calls it                                                                           |
-| -------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `usd-prices.ts`      | `createUsdPrices`, `poolSource`, `geckoTerminalClient`                                   | The server's entry                                                                     |
-| `price-frequency.ts` | `createPriceFrequency`: how often the prices are asked for, as the person chose it       | The server's entry and `settings-routes.ts`; the page's `price-updates.ts`, for a type |
-| `sea-creature.ts`    | `openSeaCreatures`, `seaCreaturesFrom`, `seaCreatureScript`, and the `SeaCreatures` type | The server's entry; `lib/staking/`, for the type                                       |
+| Module            | What it exports                                                                          | Who calls it                                     |
+| ----------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `usd-prices.ts`   | `createUsdPrices`, `poolSource`, `geckoTerminalClient`                                   | The server's entry                               |
+| `sea-creature.ts` | `openSeaCreatures`, `seaCreaturesFrom`, `seaCreatureScript`, and the `SeaCreatures` type | The server's entry; `lib/staking/`, for the type |
 
 ### The Rpc Modules
 
 `lib/rpc/` is the Rpc Decider. [The Rpc Decider](#the-rpc-decider) says
 how the modules work together.
 
-| Module                  | What it exports                                                                                                                                                                                    | Who calls it                                                                                                                                |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rpc-decider.ts`        | `createRpcDecider`, and the `RpcDecider` and `RpcStatus` types                                                                                                                                     | The server's entry, `lib/chain/chain-client.ts` and `past-chain.ts`, `lib/http/rpc-routes.ts`; the page's `settings-dialogs.ts`, for a type |
-| `history-providers.ts`  | `createHistoryProviders`: the providers of the chain's past as a person changes them, one change at a time                                                                                         | The server's entry and `settings-routes.ts`; the page's `providers-dialog.ts`, for a type                                                   |
-| `provider-list.ts`      | `composeProviders`, `endpointsOf`, `readAddress`, `readKey`, `withFirst`, `withKey`, `requireRoom`, `newProvider`, `without`: that list, worked out from the settings and from what the person set | `history-providers.ts`, the server's entry                                                                                                  |
-| `selection.ts`          | `createSelection`: which endpoint is in use                                                                                                                                                        | `rpc-decider.ts`                                                                                                                            |
-| `request-queue.ts`      | `createRequestQueue`, `pacingFor`, `SYSTEM_CLOCK`                                                                                                                                                  | `rpc-decider.ts`, `selection.ts`, `endpoint.ts`                                                                                             |
-| `classify.ts`           | `classifyResponse`, `classifyThrown`, `rpcErrorOf`, `thrownText`, `retryAfterMs`                                                                                                                   | `rpc-decider.ts`                                                                                                                            |
-| `health.ts`             | `checkHealth`, `describeHealth`, `RpcAnswerError`                                                                                                                                                  | `rpc-decider.ts`, `selection.ts`                                                                                                            |
-| `outcome-window.ts`     | `createOutcomeWindow`: an endpoint's failure rate                                                                                                                                                  | `rpc-decider.ts`, `selection.ts`                                                                                                            |
-| `endpoint.ts`           | `endpointFrom`, `HTTP_ATTEMPTS`                                                                                                                                                                    | `rpc-decider.ts`, `selection.ts`                                                                                                            |
-| `endpoint-transport.ts` | `createEndpointTransport`, `redact`                                                                                                                                                                | `endpoint.ts`                                                                                                                               |
-| `rpc-errors.ts`         | `RpcUnavailableError`, `RpcStoppedError`, `RpcMethodUnservedError`, and `NOT_RPC`, the words for an answer that is no rpc service's                                                                | The other modules of `lib/rpc/`; `lib/chain/past-chain.ts`, `lib/staking/history.ts`                                                        |
+| Module                  | What it exports                                                                                                                                                                                    | Who calls it                                                                                                                |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `rpc-decider.ts`        | `createRpcDecider`, and the `RpcDecider` and `RpcStatus` types                                                                                                                                     | The server's entry; `lib/chain/`, for the types; the page's `rpc-dialog.ts`, for a type                                     |
+| `answer-slot.ts`        | `confirmedSlotOf`: how far an answer shows its endpoint to have got; `slotOf`: the slot an answer is                                                                                               | `rpc-decider.ts`, `health.ts`                                                                                               |
+| `endpoint-records.ts`   | `createEndpointRecords`, `newStanding`: what is known of the endpoints, whichever order they are asked in, with the turns at each and its rests                                                    | `rpc-decider.ts`, `selection.ts`, `lib/chain/chain-orders.ts` and `past-lists.ts`                                           |
+| `rests.ts`              | `createRests`: how long each endpoint is asked nothing after a rate limit, and whether that is too long to be waited out                                                                           | `endpoint-records.ts`                                                                                                       |
+| `ranked.ts`             | `ranked`: a list in a person's order. It imports nothing, so the client uses it too                                                                                                                | `history-providers.ts`, `lib/chain/chain-orders.ts`; the page's `rpc-dialog.ts` and `provider-changes.ts`                   |
+| `history-providers.ts`  | `createHistoryProviders`: a person's list of the providers of the chain's past, as they see it, and each change of it. It holds no list itself                                                     | The server's entry and `settings-routes.ts`; the page's History Providers dialog, for the types                             |
+| `provider-list.ts`      | `composeProviders`, `endpointsOf`, `readAddress`, `readKey`, `withFirst`, `withKey`, `requireRoom`, `newProvider`, `without`: that list, worked out from the settings and from what the person set | `history-providers.ts`, `lib/chain/past-lists.ts`                                                                           |
+| `selection.ts`          | `createSelection`: which endpoint is in use; and the `EndpointStatus` type                                                                                                                         | `rpc-decider.ts`; `history-providers.ts` and `lib/chain/past-chain.ts`, for the type                                        |
+| `request-queue.ts`      | `createRequestQueue`: the requests of one list of endpoints, each waiting its turn, and the hold                                                                                                   | `rpc-decider.ts`; `selection.ts`, for a type                                                                                |
+| `lanes.ts`              | `createLanes`, `pacingFor`, `systemClock`: a lane for each endpoint, which sends its requests no faster than its limits allow                                                                      | `request-queue.ts`, `endpoint-records.ts`, `endpoint.ts`, `rpc-decider.ts`, `lib/chain/chain-orders.ts` and `past-lists.ts` |
+| `classify.ts`           | `classifyResponse`, `classifyThrown`, `rpcErrorOf`, `thrownText`, `retryAfterMs`                                                                                                                   | `rpc-decider.ts`                                                                                                            |
+| `health.ts`             | `checkHealth`, `describeHealth`, `RpcAnswerError`                                                                                                                                                  | `rpc-decider.ts`, `selection.ts`; `endpoint-records.ts`, for a type                                                         |
+| `outcome-window.ts`     | `createOutcomeWindow`: an endpoint's failure rate                                                                                                                                                  | `rpc-decider.ts`, `selection.ts`                                                                                            |
+| `endpoint.ts`           | `endpointFrom`, `endpointId` (a hash of its URL, so that no record holds a key), `HTTP_ATTEMPTS`                                                                                                   | `rpc-decider.ts`, `selection.ts`, `lib/chain/past-lists.ts`                                                                 |
+| `endpoint-transport.ts` | `createEndpointTransport`, `redact`                                                                                                                                                                | `endpoint.ts`                                                                                                               |
+| `rpc-errors.ts`         | `RpcUnavailableError`, `RpcStoppedError`, `PastListEndedError`, `RpcMethodUnservedError`, and `NOT_RPC`, the words for an answer that is no rpc service's                                          | The other modules of `lib/rpc/`; `lib/chain/past-chain.ts` and `past-lists.ts`, `lib/staking/history.ts`                    |
 
 ### The Staking Modules
 
-| Module              | What it exports                                                                                                                              | Who calls it                                                                             |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `service.ts`        | `createStakingService`, `walletAddress`                                                                                                      | The server's entry and routes; the page's `main.ts`, for a type                          |
-| `api-paths.ts`      | `API_PATHS`, `CALENDAR_FORMATS`, `txPath`, and the types of the request bodies                                                               | The routes, the page, `api-schema.ts`, `calendar.ts`, `service.ts`                       |
-| `api-schema.ts`     | `apiBodies`: the checker of each request body                                                                                                | The server's entry and routes                                                            |
-| `layouts.ts`        | `decodeStakePool`, `decodeReceipt`, `usedRewardPools`, `STAKE_POOL_SIZE` (1120), `RECEIPT_SIZE` (304), `AccountShapeError`                   | `pool-reader.ts`, `stats.ts`, `views.ts`, `pool-timeline.ts`                             |
-| `math.ts`           | `stakeWeight`, `effectiveStakeOf`, `stakeTokensOf`, `claimableOf`, `rewardsPerStakeNow`, `lockupRecorded`, `fractionOf`                      | `plan.ts`, `views.ts`, `stats.ts`, `holders.ts`, `pool-timeline.ts`, `history-view.ts`   |
-| `addresses.ts`      | `receiptAddress`, `receiptAddresses`, `tokenAccountAddress`                                                                                  | `plan.ts`, `pool-reader.ts`, `wallet-history.ts`                                         |
-| `instructions.ts`   | `depositInstruction`, `claimAllInstruction`, `withdrawInstruction`, and the eight bytes that name each                                       | `plan.ts`, `past-calls.ts`                                                               |
-| `pool-reader.ts`    | `readShape`, `readSnapshot`, `ShapeChangedError`                                                                                             | `service.ts`, `stats.ts`; other modules, for the types                                   |
-| `plan.ts`           | `planStake`, `planClaim`, `planUnstake`, and the `TxKind` and `TxSummary` types                                                              | `service.ts`; the tracker and the page, for the types                                    |
-| `views.ts`          | `poolViewOf`, `walletViewOf`, `stakeViewsOf`, `previewOf`, `rewardsNow`, `circulatingOf`                                                     | `service.ts`, `stats.ts`, `plan.ts`, `pool-timeline.ts`                                  |
-| `view-types.ts`     | Types only: the shape of each answer the server gives the page                                                                               | The page; `service.ts`, `views.ts`, `calendar.ts`, `history-view.ts`                     |
-| `flags.ts`          | `poolFlags`: the pool's switches                                                                                                             | `plan.ts`, `views.ts`, `view-types.ts`, the page's `pool-panel.ts`                       |
-| `named-accounts.ts` | `namedAccounts`: every account the app reads or names, with a label                                                                          | `service.ts`; the page's `settings-dialogs.ts`, for a type                               |
-| `program-errors.ts` | `explainFailure`, `failureOf`, `raisedBy`: a failure on the chain, in the person's terms, and the program that raised it, from the run's log | `lib/chain/build.ts`, `follow.ts`, `tx-tracker.ts`; `explain.ts`                         |
-| `explain.ts`        | `failureExplainer`                                                                                                                           | The server's entry; `service.ts`, for a type                                             |
-| `stats.ts`          | `readStats`, `statsViewOf`, `stakersOf`, `sizeCounts`, `monthsBetween`                                                                       | `service.ts`; the page, for the types                                                    |
-| `holders.ts`        | `rankHolders`, `searchHolder`, `heatmapWindow`, `heatCell`                                                                                   | `stats.ts`, the page's `heatmaps.ts`                                                     |
-| `pool-timeline.ts`  | `poolTimelineOf`                                                                                                                             | `stats.ts`; the page's `pool-timeline.ts`, for the types                                 |
-| `history.ts`        | `createPoolHistory`, `dayOf`, the `PoolPast` type                                                                                            | The server's entry; `service.ts`, `stats.ts`, `kept-past.ts`; the page's activity map    |
-| `wallet-history.ts` | `readWalletPast`, `createTransactionKeeper`, `followStakeNumber`, `oldestFirst`                                                              | `wallet-pasts.ts`, `history-view.ts`, `kept-past.ts`                                     |
-| `wallet-pasts.ts`   | `createWalletPasts`, `pastOfKept`: each wallet's past, read once and then brought up to date                                                 | `service.ts`, `kept-exchange.ts`                                                         |
-| `kept-past.ts`      | The stored shapes of the past, and `keptPoolOf`, `poolPastOf`, `keptWalletOf`, `walletKeptOf`                                                | `kept-exchange.ts`, `kept-schema.ts`, `wallet-pasts.ts`, `view-types.ts`                 |
-| `kept-join.ts`      | `further`, `laterOf`, `LAST_MOMENT`: how two readings of one past are joined                                                                 | `history.ts`, `wallet-pasts.ts`, `kept-schema.ts`; the page's `kept-past.ts`             |
-| `kept-schema.ts`    | `keptChecker`: the check of a kept past against its stored shape                                                                             | The server's entry; `kept-exchange.ts` and `service.ts`, for a type                      |
-| `kept-exchange.ts`  | `createKeptExchange`: takes a kept past from a browser, and gives one to it                                                                  | `service.ts`                                                                             |
-| `past-calls.ts`     | `pastStakeCall`: a past transaction, read as a deposit, a claim or a withdrawal                                                              | `wallet-history.ts`                                                                      |
-| `history-view.ts`   | `historyViewOf`: a wallet's open stakes and its past, as one list                                                                            | `service.ts`                                                                             |
-| `calendar.ts`       | `calendarFile`, `assertZone`                                                                                                                 | `service.ts`                                                                             |
-| `log-lines.ts`      | `txText`, `txDescriber`, `walletLine`, `statsLine`: what the log says of a transaction, a wallet and the Stats figures                       | The server's entry, `service.ts`; `tx-tracker.ts`, for a type; the page's `log-lines.ts` |
+| Module               | What it exports                                                                                                                              | Who calls it                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `service.ts`         | `createStakingService`, `walletAddress`                                                                                                      | The server's entry and routes; the page's `main.ts`, for a type                                         |
+| `pool-reads.ts`      | `createPoolReads`: the kept reads of the pool with a wallet, and of the Stats figures, which everyone shares                                 | `service.ts`                                                                                            |
+| `pasts.ts`           | `createPasts`: what the app holds of the chain's past, apart for each list of providers it was read through                                  | `service.ts`                                                                                            |
+| `api-paths.ts`       | `API_PATHS`, `CALENDAR_FORMATS`, `txPath`, and the types of the request bodies, with `OwnBody` for one that brings a person's settings along | The routes, the page, `api-schema.ts`, `calendar.ts`, `service.ts`                                      |
+| `api-schema.ts`      | `apiBodies`: the checker of each request body; `WITH_OWN_BYTES`, the largest body that brings a person's settings along                      | The server's entry and routes                                                                           |
+| `layouts.ts`         | `decodeStakePool`, `decodeReceipt`, `usedRewardPools`, `STAKE_POOL_SIZE` (1120), `RECEIPT_SIZE` (304), `AccountShapeError`                   | `pool-reader.ts`, `stats.ts`, `views.ts`, `pool-timeline.ts`                                            |
+| `math.ts`            | `stakeWeight`, `effectiveStakeOf`, `stakeTokensOf`, `claimableOf`, `rewardsPerStakeNow`, `lockupRecorded`, `fractionOf`                      | `plan.ts`, `views.ts`, `stats.ts`, `holders.ts`, `history-view.ts`                                      |
+| `addresses.ts`       | `receiptAddress`, `receiptAddresses`, `tokenAccountAddress`                                                                                  | `plan.ts`, `pool-reader.ts`, `wallet-history.ts`, `kept-past.ts`                                        |
+| `instructions.ts`    | `depositInstruction`, `claimAllInstruction`, `withdrawInstruction`, and the eight bytes that name each                                       | `plan.ts`, `past-calls.ts`                                                                              |
+| `pool-reader.ts`     | `readShape`, `readSnapshot`, `ShapeChangedError`                                                                                             | `pool-reads.ts`, `stats.ts`; other modules, for the types                                               |
+| `plan.ts`            | `planStake`, `planClaim`, `planUnstake`, and the `TxKind` and `TxSummary` types                                                              | `service.ts`; the tracker and the page, for the types                                                   |
+| `views.ts`           | `poolViewOf`, `walletViewOf`, `stakeViewsOf`, `previewOf`, `rewardsNow`, `claimablesOf`, `circulatingOf`                                     | `service.ts`, `stats.ts`, `plan.ts`, `pool-timeline.ts`, `wallet-calendar.ts`                           |
+| `view-types.ts`      | Types only: the shape of each answer the server gives the page                                                                               | The page; `service.ts`, `views.ts`, `calendar.ts`, `history-view.ts`                                    |
+| `flags.ts`           | `poolFlags`: the pool's switches                                                                                                             | `plan.ts`, `views.ts`, `view-types.ts`, the page's `pool-panel.ts`                                      |
+| `named-accounts.ts`  | `namedAccounts`: every account the app reads or names, with a label                                                                          | `service.ts`; the page's `settings-dialogs.ts`, for a type                                              |
+| `program-errors.ts`  | `explainFailure`, `failureOf`, `raisedBy`: a failure on the chain, in the person's terms, and the program that raised it, from the run's log | `lib/chain/build.ts`, `follow.ts`, `tx-tracker.ts`; `explain.ts`                                        |
+| `explain.ts`         | `failureExplainer`                                                                                                                           | The server's entry; `service.ts`, for a type                                                            |
+| `stats.ts`           | `readStats`, `statsViewOf`, `stakersOf`, `sizeCounts`, `monthsBetween`                                                                       | `pool-reads.ts`, `service.ts`; the page, for the types                                                  |
+| `holders.ts`         | `rankHolders`, `searchHolder`, `heatmapWindow`, `heatCell`                                                                                   | `stats.ts`, the page's `heatmaps.ts`                                                                    |
+| `pool-timeline.ts`   | `poolTimelineOf`                                                                                                                             | `stats.ts`; the page's `pool-timeline.ts`, for the types                                                |
+| `history.ts`         | `createPoolHistory`, `dayOf`, the `PoolPast` type                                                                                            | The server's entry; `pasts.ts`, `stats.ts`, `kept-past.ts`, `kept-exchange.ts`; the page's activity map |
+| `wallet-history.ts`  | `readWalletPast`, `createTransactionKeeper`, `followStakeNumber`, `oldestFirst`                                                              | `wallet-pasts.ts`, `history-view.ts`, `kept-past.ts`; `kept-exchange.ts` and `service.ts`, for a type   |
+| `wallet-pasts.ts`    | `createWalletPasts`, `pastOfKept`: each wallet's past, read once and then brought up to date                                                 | `service.ts`, `kept-exchange.ts`; `pasts.ts`, for a type                                                |
+| `kept-past.ts`       | The stored shapes of the past, and `keptPoolOf`, `poolPastOf`, `keptWalletOf`, `walletKeptOf`                                                | `kept-exchange.ts`, `kept-schema.ts`, `wallet-pasts.ts`, `view-types.ts`                                |
+| `kept-join.ts`       | `further`, `laterOf`, `LAST_MOMENT`: how two readings of one past are joined                                                                 | `history.ts`, `wallet-pasts.ts`, `kept-schema.ts`; the page's `kept-past.ts`                            |
+| `kept-schema.ts`     | `keptChecker`: the check of a kept past against its stored shape                                                                             | The server's entry; `kept-exchange.ts` and `service.ts`, for a type                                     |
+| `kept-exchange.ts`   | `createKeptExchange`: takes a kept past from a browser, where the settings let it, and gives one to it                                       | `service.ts`; `pasts.ts`, for a type                                                                    |
+| `past-calls.ts`      | `pastStakeCall`: a past transaction, read as a deposit, a claim or a withdrawal                                                              | `wallet-history.ts`                                                                                     |
+| `history-view.ts`    | `historyViewOf`: a wallet's open stakes and its past, as one list                                                                            | `service.ts`                                                                                            |
+| `calendar.ts`        | `calendarFile`, `assertZone`                                                                                                                 | `wallet-calendar.ts`, `service.ts`                                                                      |
+| `wallet-calendar.ts` | `walletCalendar`: a wallet's calendar file, with the transactions that made its stakes                                                       | `service.ts`                                                                                            |
+| `log-lines.ts`       | `txText`, `txDescriber`, `walletLine`, `statsLine`: what the log says of a transaction, a wallet and the Stats figures                       | The server's entry, `service.ts`; `tx-tracker.ts`, for a type; the page's `log-lines.ts`                |
 
 ### The Storage Modules
 
-| Module                | What it exports                                                                                              | Who calls it                                                                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app-folders.ts`      | `appFolders`, `isInstalled`: the folders of the app's data and logs, for an installed app and for a checkout | The server's entry, `scripts/desktop-icon/index.ts`                                                                                                             |
-| `owner-only.ts`       | `OWNER_FILE`, `OWNER_FOLDER`: the modes that let only the account itself read what the app writes            | `data-file.ts`, `run-record.ts`, `lib/log/log-file.ts`                                                                                                          |
-| `data-file.ts`        | `dataFile`, `dataFolder`: a file the app keeps, written whole or not at all                                  | The server's entry and `settings.ts`; `lib/config/saved-settings.ts`, for a type                                                                                |
-| `run-record.ts`       | `runRecordFile`, `recordOf`, `RUN_RECORD_FILE`: the note that a copy of the app runs                         | The server's entry; `lib/launcher/one-copy.ts`, for the types                                                                                                   |
-| `build-file.ts`       | `writeBuilt`, `readIfPresent`, `isMissing`                                                                   | The build, `scripts/build-pages-site/`, `scripts/desktop-icon/`, `lib/config/read-config.ts`, `lib/http/page-handler.ts`, `data-file.ts`, the server's file map |
-| `repository-files.ts` | `repositoryFiles`, `folderReader`: the files git tracks or would track                                       | `lint:unused-modules`, `audit:keys`, `test:folders-kept`                                                                                                        |
+| Module                | What it exports                                                                                                                                   | Who calls it                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app-folders.ts`      | `appFolders`, `isInstalled`: the folders of the app's logs, and of what every copy of the account shares, for an installed app and for a checkout | The server's entry, `scripts/desktop-icon/index.ts`                                                                                             |
+| `owner-only.ts`       | `OWNER_FILE`, `OWNER_FOLDER`: the modes that let only the account itself read what the app writes                                                 | `run-record.ts`, `lib/log/log-file.ts`                                                                                                          |
+| `run-record.ts`       | `runRecordFile`, `recordOf`, `RUN_RECORD_FILE`: the note that a copy of the app runs                                                              | The server's entry; `lib/launcher/one-copy.ts`, for the types                                                                                   |
+| `build-file.ts`       | `writeBuilt`, `readIfPresent`, `isMissing`                                                                                                        | The build, `scripts/build-pages-site/`, `scripts/desktop-icon/`, `lib/config/read-config.ts`, `lib/http/page-handler.ts`, the server's file map |
+| `repository-files.ts` | `repositoryFiles`, `folderReader`: the files git tracks or would track                                                                            | `lint:unused-modules`, `audit:keys`, `test:folders-kept`                                                                                        |
 
 ### The Token Logo Modules
 
@@ -292,31 +310,48 @@ how the modules work together.
 | --------------- | --------------------------------------------------------------------------------------- | ------------------------------------------- |
 | `fetch-logo.ts` | `fetchLogo`, `LogoError`: one request for the image, with a time limit and a size limit | The build                                   |
 | `png.ts`        | `pngSize`, `logoProblem`: whether bytes are a PNG image within the size allowed         | `fetch-logo.ts`, `saved-logo.ts`, the build |
-| `saved-logo.ts` | `tokenMarkGetter`, `isLogoAddress`: the look for the saved logo when the app starts     | The server's entry                          |
+| `saved-logo.ts` | `tokenMarkGetter`: the look for the saved logo when the app starts                      | The server's entry                          |
 
-### The Update Module
+### The Update Modules
 
-`lib/updates/release-check.ts` exports `createReleaseCheck`, which the
-server's entry calls, and the `UpdateView` type. It asks GitHub for the
-project's latest release when the page's dialog _Check for Updates_ opens,
-and never by itself. It compares the release's version with the one that
-runs, as npm does, through the package `semver`. A release's tag is always
-the version in `package.json`, since the workflow that publishes a release
-refuses any other. An answer is kept for `cacheMinutes`: 5 as shipped, in
-`config/defaults/updates.json`.
+| Module               | What it exports                                                                                    | Who calls it                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `release-check.ts`   | `createReleaseCheck`: whether a newer version is out; and the `UpdateView` type                    | The server's entry; its routes and the page's `updates-dialog.ts`, for the types |
+| `update-commands.ts` | `updateCommands`: what a person types to update the app; and the `InstallWay` type, `npm` or `git` | `release-check.ts`                                                               |
+
+The app asks when the page's dialog _Check for Updates_ opens, and never by
+itself. Whom it asks follows from how the copy was installed, which
+`isInstalled` of `lib/storage/app-folders.ts` tells:
+
+- **From npm:** npm's registry, for the package's latest version. A release
+  reaches npm some time after GitHub, once the owner has approved it there. So
+  the app offers no version that npm could not install yet.
+- **From source:** GitHub, for the project's latest release. A release's tag is
+  always the version in `package.json`, since the workflow that publishes a
+  release refuses any other.
+
+The app compares that version with the one that runs, as npm does, through the
+package `semver`. An answer is kept for `cacheMinutes`: 5 as shipped, in
+`config/defaults/updates.json`. The commands are constants of the code. No
+answer from outside, and no path of the computer, goes into them.
+`tests/update-commands.test.ts` holds them to those of the README, of the User
+Manual and of the installation notes.
 
 ### The Page Helper Modules
 
-| Module             | What it exports                                                                                                                          | Who calls it                                           |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `api.ts`           | `getJson`, `postJson`, `readJson`, `logFailed`, `ApiError`, `isAbort`, `NOT_ANSWERING`                                                   | Every page module that asks the server                 |
-| `page-log.ts`      | `pageLog`, `consoleParts`, `PAGE_COLORS`: the page's one way to the browser's console                                                    | Every page module that logs                            |
-| `uncaught.ts`      | `watchUncaught`: hears each error of the page that nothing caught, logs it, and has the person told                                      | `main.ts`                                              |
-| `browser-store.ts` | `browserStore`, `localStorageOrNull`, `storageNews`, `storageManagerOrNull`, `askToPersist`: the page's one way to the browser's storage | `main.ts`; `kept-past.ts`, for the types               |
-| `browser.ts`       | `isSafari`, `browserFacts`: whether the page is in Safari                                                                                | `main.ts`                                              |
-| `dom.ts`           | `byId`, `within`, `setVisible`, `fillSelect`: typed lookups of elements                                                                  | Most page modules                                      |
-| `latest.ts`        | `latest`: a read of which only the latest answer is drawn                                                                                | `main.ts`, and each page module with a read of its own |
-| `template.ts`      | `cloneTemplate`, `part`                                                                                                                  | Every page module that makes elements                  |
+| Module             | What it exports                                                                                                                                                                                                   | Who calls it                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `api.ts`           | `getJson`, `postJson`, `getBytes`, `readJson`, `logFailed`, `ApiError`, `isAbort`, `NOT_ANSWERING`, `OTHER_VERSION`                                                                                               | Every page module that asks the server                                           |
+| `page-log.ts`      | `pageLog`, `consoleParts`, `PAGE_COLORS`: the page's one way to the browser's console                                                                                                                             | Every page module that logs                                                      |
+| `uncaught.ts`      | `watchUncaught`: hears each error of the page that nothing caught, logs it, and has the person told                                                                                                               | `main.ts`                                                                        |
+| `browser-store.ts` | `browserStore`, `localStorageOrNull`, `storageNews`, `storageManagerOrNull`, `askToPersist`: the page's one way to the browser's storage                                                                          | `main.ts`; `kept-past.ts`, `local-settings.ts` and `coin-logo.ts`, for the types |
+| `browser.ts`       | `isSafari`, `browserFacts`: whether the page is in Safari; `viewportFor`: how wide a phone or a tablet lays the app out                                                                                           | `main.ts`                                                                        |
+| `dom.ts`           | `byId`, `within`, `setVisible`: typed lookups of elements; `onPress`: a button that is off while the app works on a press, and keeps the focus; `liveLine`: a line that a screen reader reads out when it changes | Most page modules                                                                |
+| `latest.ts`        | `latest`: a read of which only the latest answer is drawn                                                                                                                                                         | `main.ts`, and each page module with a read of its own                           |
+| `next-read.ts`     | `nextRead`: the timer of a page's next read, which waits while the page is out of view                                                                                                                            | `main.ts`, `stats-panel.ts`                                                      |
+| `rank-list.ts`     | `createRankList`: a list whose rows a person drags up and down, or moves with two buttons                                                                                                                         | `rpc-dialog.ts`, `providers-dialog.ts`                                           |
+| `rank-geometry.ts` | `landingPlace`, `landingLine`, `shiftWithin`, `scrollSpeed`: the arithmetic of such a drag                                                                                                                        | `rank-list.ts`                                                                   |
+| `template.ts`      | `cloneTemplate`, `part`                                                                                                                                                                                           | Every page module that makes elements                                            |
 
 ## The App
 
@@ -335,39 +370,46 @@ the others it needs. In order:
    `watchForCrash` writes an uncaught error there too. Then
    `watchForShutdown` waits for Ctrl+C, SIGTERM or a closed window
    ([Shutdown](architecture.md#shutdown)).
-2. **The copy that runs.** `oneCopy` looks for one, by its record. When
-   there is one, `deferTo` says so in the log, opens its page if `--open`
-   was given, and the start ends
+2. **The copy that runs.** `onePlace` in `one-place.ts` names the one
+   place there is for a running copy. A copy is looked for there, by its
+   record. When there is one, `deferTo` says so in the log, opens its page
+   if `--open` was given, and the start ends
    ([One Copy at a Time](architecture.md#one-copy-at-a-time)).
 3. **The settings.** `loadSettings` in `settings.ts` loads the other
-   thirteen files of `config/defaults/` that the app uses: all but
-   `spin.json`. `--port` replaces the `port` of `server.json`. A file
-   that breaks its schema gives one line in the log, and ends the start
-   with exit code 1. `openSavedSettings` reads what the person set in the app.
-4. **The page's files.** `requirePageBuilt` stops the start when
-   `app/staking/dist/main.js` is missing. `tokenMarkGetter` looks once
-   for the saved logo, and its answer stands until the app stops.
+   fourteen files of `config/defaults/` that the app uses: all but
+   `spin.json`. `--port` replaces the `port` of `server.json`. A file that
+   breaks its schema gives one line in the log, and ends the start with
+   exit code 1. The settings the client starts with are picked from the
+   same files (`loadClientSettings`).
+4. **The client's files.** `appFiles` reads each of them once, and puts
+   those settings into the HTML each time it is asked for.
+   `requirePageBuilt` stops the start when `app/staking/dist/main.js` is
+   missing. `tokenMarkGetter` looks once for the saved logo. What was read
+   stands until the app stops.
 5. **The port.** `reserve` listens before anything asks the chain. When
    the port is in use, what has it is asked for the app's name, so a copy
    that left no record is found here. From now on this copy's record is
    there, and `--open` opens the page.
    Until step 8, `startingHandler` in `starting.ts` serves the page and
    its files, and answers each request of the API with status 503 and
-   `The app is still starting. The page goes on by itself once it is ready.`
-6. **The chain and the parts.** `createRpcDecider` checks every rpc
-   endpoint and picks one, and `connectChain` wraps it as the chain
-   client. `createPastChain` has the providers of the past checked in the
-   background. Then come the failure explainer, the Sea Creature sizes,
-   the transaction tracker, the prices, the pool's history, and the
-   staking service, which is handed all of them.
+   `The app is still starting. It goes on by itself once it is ready.`
+6. **The chain and the parts.** `createChainOrders` opens the endpoints in
+   the order of `rpc.json`: it checks every one and picks one. The orders
+   that people set are opened as their requests come. `createPastLists`
+   opens the shipped list of the providers of the past, and has them checked
+   in the background. Then come the failure
+   explainer, the Sea Creature sizes, the transaction tracker, the prices,
+   and the staking service, which is handed all of them. It is handed a
+   way to make the pool's history too, since it makes one for each list of
+   providers in use.
 7. **One read of the pool.** `service.overview` reads the stake pool
    before the API answers. A pool the chain does not hold stops the
    start, with a line that names the settings to check.
 8. **The handler.** `port.serve` takes `createPageHandler` with the file
-   map and three route lists: `apiRoutes`, `rpcRoutes` and
-   `settingsRoutes`. The app runs now, so `begin` takes the errors of the
-   earlier runs out of the error log. A start that failed before this step
-   has left them there, beside its own.
+   map and two route lists: `apiRoutes` and `settingsRoutes`. The app runs
+   now, so `begin` takes the errors of the earlier runs out of the error
+   log. A start that failed before this step has left them there, beside its
+   own.
 
 An error during the start closes the server and the Sea Creature
 worker. An error written for the person is one `[staking] ERROR` line,
@@ -376,21 +418,22 @@ and in the error log too.
 
 ### The Routes
 
-`app/staking/server/routes.ts` holds sixteen routes,
-`settings-routes.ts` beside it the seven of what a person sets in the
-Settings menu, and `lib/http/rpc-routes.ts` the last.
-[The API Layer](architecture.md#the-api-layer) lists each path. A route
-is a method, a path pattern and a handler (`Route` in
+`app/staking/server/routes.ts` holds sixteen routes, and
+`settings-routes.ts` beside it the six of the rpc endpoints and of the
+providers of the chain's past.
+[The API Layer](architecture.md#the-api-layer) lists each path. A route is
+a method, a path pattern and a handler (`Route` in
 `lib/http/page-handler.ts`). A handler reads its body with
 `readJsonObject` and passes it through its schema's checker before it
-calls the service. The body of `POST /api/kept` is the one longer body:
-it is read with `readJson`, up to what the page may keep and 16 KiB
-more. `withDeadline` bounds the service's work, and answers
-with status 503 past the deadline. Work that prepares a transaction is
-told to give up then, so none is registered after the page was told
-that none was. A handler that cannot answer throws, and `failure` in
-`lib/http/respond.ts` turns the error into the answer: a `UserError`
-with its message and status, and anything else as status 500 and
+calls the service. A body may be 56 KiB long (`WITH_OWN_BYTES`): 16 KiB
+for the request itself, and 40 KiB for the person's settings. The body of
+`POST /api/kept/hand` may be longer by what the page may keep besides.
+`withDeadline` bounds the service's work, and answers with status 503 past
+the deadline. Work that prepares a transaction is told to give up then, so
+none is registered after the page was told that none was. A handler that
+cannot answer throws, and `failure` in `lib/http/respond.ts` turns the
+error into the answer: a `UserError` with its message and status, and
+anything else as status 500 and
 `Something went wrong in the app. Its error log says what: the User Manual, under Troubleshooting, says where that is.`
 The error itself goes to the log with its stack, in a line that names the
 request's method and path.
@@ -398,8 +441,13 @@ request's method and path.
 ### The Files It Serves
 
 `app/staking/server/app-files.ts` maps each address to one file. The
-server reads the file from disk at every request, so a running app
-serves a rebuilt page at the next reload.
+server reads every file once, as it starts (`lib/http/page-files.ts`), and
+serves it from memory. A build or an update that replaces the files does
+not reach a running app, so its page and its server are always of one
+version. A change of the page, the stylesheet, the logo or a setting shows
+once the app is started again, and the tab reloaded. The app's HTML goes
+out with this run's settings for the client in it
+([Settings, From the Files to a Request](#settings-from-the-files-to-a-request)).
 
 | Address                 | File                                  | Notes                                                 |
 | ----------------------- | ------------------------------------- | ----------------------------------------------------- |
@@ -413,7 +461,10 @@ serves a rebuilt page at the next reload.
 | `/apple-touch-icon.png` | `app/staking/ui/apple-touch-icon.png` | The same icon, for the home screen of an iPhone       |
 | `/token-logo.png`       | `app/staking/dist/token-logo.png`     | The coin's logo. Status 404 when the build saved none |
 
-Any other address gets status 404 and `{"error":"Not found."}`.
+Any other address gets status 404 and `{"error":"Not found."}`
+(`lib/http/unknown-address.ts`). The page asks only for addresses that its
+own server knows. So it takes that answer for a server of another version,
+and says so (`OTHER_VERSION` in `lib/ui/api.ts`).
 
 The icon is the color wheel of the pages' header, `.gofurs-brand-mark`
 in `styles.css`. CSS draws the wheel there with a gradient that runs
@@ -430,23 +481,26 @@ until they match.
 
 ### The Page's Modules
 
-`app/staking/ui/main.ts` is the page's entry. It opens the page behind
-the Disclosure, and reads `/api/app` once. Then it sets up the keeping
-of the past in the browser, behind a notice in Safari, and wires the
-modules below to the overview read. The modules, grouped by what the person sees:
+`app/staking/ui/main.ts` is the page's entry. It opens the page behind the
+Disclosure, reads the settings out of the HTML (`client-info.ts`), and
+reads `/api/app` once. Then it sets up what is kept in the browser, behind
+a notice in Safari: what the person set, the final part of the chain's
+past, and a copy of the coin's logo. It wires the modules below to the
+overview read. The modules, grouped by what the person sees:
 
-| What the person sees                | Modules in `app/staking/ui/`                                                                                                                                                                                                                              |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The card "Your stakes"              | `stakes-panel.ts`, `stake-row.ts`, `wallet-unread.ts`, `calendar-download.ts`, `usd.ts`, `marks.ts`, `format.ts`                                                                                                                                          |
-| The stake form, "Stake GOFURS"      | `stake-form.ts`, `stake-input.ts`; `actions.ts` and `confirm.ts`, which put each action to the person to confirm                                                                                                                                          |
-| The card "Your transaction"         | `tx-flow.ts`, which prepares, has signed and follows a transaction; `tx-panel.ts`, which draws its five steps                                                                                                                                             |
-| The timeline of the wallet's stakes | `history-loader.ts`, `stake-timeline.ts`, `timeline-layout.ts`, `timeline-chart.ts`, `timeline-rewards.ts`, `stake-facts.ts`, `stake-detail.ts`, `stake-worth.ts`                                                                                         |
-| The card "The staking pool"         | `pool-panel.ts`                                                                                                                                                                                                                                           |
-| The Stats section                   | `stats-panel.ts`, `charts.ts`, `chart-bars.ts`, `chart-figure.ts`, `chart-theme.ts`, `chart-words.ts`, `weight-chart.ts`, `activity-map.ts`, `activity-days.ts`, `pool-timeline.ts`, `heatmaps.ts`, `wallet-search.ts`, `staker-list.ts`                  |
-| The dialogs and menus               | `dialogs.ts`, `menus.ts`, `settings-dialogs.ts`, `providers-dialog.ts` (History Providers), `price-updates.ts`, `help-dialogs.ts` (Check for Updates, and About), `endpoint-words.ts`, `disclosure.ts`, `notices.ts`, `copy.ts`, `links.ts`, `wallets.ts` |
-| What the browser keeps of the past  | `kept-past.ts`, which hands it to the server and keeps it; `kept-dialog.ts`, the dialog Stored History; `storage-notice.ts`, Safari's notice                                                                                                              |
-| Help and the User Manual            | `help.ts`, with `user-manual.html`                                                                                                                                                                                                                        |
-| The page's log, in the console      | `log-lines.ts`: what the log says of each answer of the server                                                                                                                                                                                            |
+| What the person sees                  | Modules in `app/staking/ui/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The card "Your Stakes"                | `stakes-panel.ts`, `stake-row.ts`, `wallet-unread.ts`, `calendar-download.ts`, `usd.ts`, `marks.ts`, `format.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| The card "Stake Gofurs del Sol"       | `stake-form.ts`, `stake-input.ts`; `actions.ts` and `confirm.ts`, which put each action to the person to confirm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| The card "Your Transaction"           | `tx-flow.ts`, which prepares, has signed and follows a transaction; `tx-panel.ts`, which draws its five steps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| The timeline of the wallet's stakes   | `history-loader.ts`, `stake-timeline.ts`, `timeline-layout.ts`, `timeline-chart.ts`, `timeline-rewards.ts`, `stake-facts.ts`, `stake-detail.ts`, `stake-worth.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| The card "The Staking Pool"           | `pool-panel.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| The Stats section                     | `stats-panel.ts`, `charts.ts`, `chart-bars.ts`, `chart-scroll.ts` (a chart that is wider than its figure), `chart-figure.ts`, `chart-theme.ts`, `chart-words.ts`, `weight-chart.ts`, `activity-map.ts`, `activity-days.ts`, `pool-timeline.ts`, `heatmaps.ts`, `wallet-search.ts`, `staker-list.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| The header, the dialogs and the menus | `home-link.ts` (the color wheel and the app's name, which return the page to its start), `coin-logo.ts` (the coin's logo, the app's or the copy that the browser stores), `dialogs.ts`, `menus.ts`, `settings-dialogs.ts`, `rpc-dialog.ts` (Network Connection) and `providers-dialog.ts` (History Providers), which share the row of `endpoint-row.ts`, with `provider-changes.ts` (the steps of a change of the providers), `change-turns.ts` and `providers-words.ts`, `price-updates.ts`, `local-settings-dialog.ts` (Clear Local Settings), `help-dialogs.ts` (Donate and About), `updates-dialog.ts` (Check for Updates), `endpoint-words.ts`, `said-line.ts`, `disclosure.ts`, `notices.ts`, `copy.ts`, `links.ts`, `wallets.ts` |
+| What the person set                   | `local-settings.ts`, which keeps it in the browser and hands it to each request that needs it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| What the browser keeps of the past    | `kept-past.ts`, which hands it to the server and keeps it; `kept-dialog.ts`, the dialog Stored History; `storage-notice.ts`, Safari's notice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Help and the User Manual              | `help.ts`, with `user-manual.html`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| The page's log, in the console        | `log-lines.ts`: what the log says of each answer of the server                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 The Stats section draws tiles, six charts, a map of the pool's activity
 day by day, the timeline of the pool's open stakes, two heat maps and a
@@ -455,34 +509,87 @@ columns, Sunday is the top row, and days are UTC days. The dialogs are
 native `<dialog>` elements, and the menus are popovers. `wallets.ts` is
 the only module that imports the Wallet Standard packages.
 
+### Settings, From the Files to a Request
+
+The server's settings files give each client its initial settings, and
+what a person sets in their own browser takes precedence.
+[How the Settings Reach a Client](architecture.md#how-the-settings-reach-a-client)
+gives the steps. In the code:
+
+- **What the client starts with** is `ClientSettings` in
+  `lib/config/client-settings.ts`. `loadClientSettings` picks each value by
+  name from the checked files, so a new setting of a file does not get into
+  the client by itself. No address of `rpc.json` is among them, since one
+  in an override can hold the host's own key.
+- **The block.** `withSettings` in `lib/config/settings-block.ts` puts them
+  into the element with the id `gofurs-settings` (`SETTINGS_BLOCK`): a
+  `<script type="application/json">`, which a browser never runs. In
+  `app/staking/ui/index.html` it holds `{}`. The build fills it, and the
+  server fills it anew each time it serves the HTML. Each `<` is written as
+  `\u003c`, so no value can end the block early.
+- **What a person sets** is `OwnSettings` in `lib/config/own-settings.ts`:
+  how often prices are updated, the order of the rpc endpoints
+  (`rpcOrder`, a list of their names), and their list of history
+  providers. What was never set is missing. `createLocalSettings` in
+  `app/staking/ui/local-settings.ts` keeps it in the browser's
+  `localStorage`, under a key of its own, and reads it there at each use. So
+  a change holds in every tab at once, and in none of them longer than it
+  is stored. What the browser refuses to store holds until the tab is
+  closed, and the person is told so. A stored value of another shape counts
+  as nothing set.
+- **The two together.** `priceMinutesOf`, `ranked` and `composeProviders`
+  lay what is set over what the files say. The client and the server both
+  call the first two, so the two never differ.
+- **The request.** `along` adds it to a body as `own`, only where something
+  is set. A request that reads or changes the network as it is now needs
+  only the order of the endpoints. `orderAlong` adds that alone, so such a
+  request holds no key. The server checks what it is sent against a schema
+  of the same shape (`OWN` in `lib/staking/api-schema.ts`), since a
+  browser's storage can be changed by its owner.
+- **A change of the order of the endpoints** needs no server: the client
+  stores it at once, and asks right after how the endpoints stand in it.
+- **A change of the providers** needs the server, which checks a provider
+  before it is used. The client sends its list and the change, and gets the
+  new list back, for the browser to keep. When another tab changed the list
+  meanwhile, or the settings were cleared, nothing is stored, and the person
+  is told (`replaceList`). `change-turns.ts` says whose turn it is among the
+  changes a person asks for: a newer move of a row takes the place of the one
+  under way, and any other change waits for its end.
+- **A clearing** holds in every tab. A browser tells its other tabs of it a
+  moment late. As a tab hears of it, it removes its own last write, if that
+  crossed the clearing. `spec/settings.pml` checks all of this in every order
+  of events, up to the server and back.
+
 ## The Page's Rules in Practice
 
 The page's rules are in [CLAUDE.md](../CLAUDE.md). This section says how
 the code keeps each one, and which tool checks it.
 
-- **Templates, never markup strings.** Every repeated piece of the page
-  is a `<template>` element in `index.html`. `cloneTemplate(id, type)`
-  clones one, and `part(root, name, type)` finds an element in the clone
-  by its `data-part` name. Page code sets text and attributes on the
-  clone. ESLint, the linter for the TypeScript code, refuses
-  `innerHTML`, `outerHTML`, `insertAdjacentHTML` and `document.write`.
+- **Templates, never markup strings.** Every repeated piece of the page is
+  a `<template>` element in `index.html`. `cloneTemplate(id, type)` clones
+  one, and `part(root, name, type)` finds an element in the clone by its
+  `data-part` name. Page code sets text and attributes on the clone.
+  ESLint, the linter for the TypeScript code, refuses `innerHTML`,
+  `insertAdjacentHTML`, `document.write`, and every other way to hand a
+  page a string to read as HTML (`NO_HTML_SINKS` in `eslint.config.ts`).
 - **One way to the server.** `lib/ui/api.ts` is the only page module
   that sends a request. `postJson` adds the `X-Gofurs` header that every
-  change needs. `getJson` and `postJson` turn every failure into an
+  POST needs. `getJson` and `postJson` turn every failure into an
   `ApiError` whose message the page can show. When the server does not
-  answer, the message is: "The app on this computer is not answering.
-  Check that the window it runs in is still open, and start the app
-  again if it is not. Then try again." ESLint refuses `fetch`,
+  answer, the message is: "The app's server is not answering. If you run
+  it on this computer, check that the window it runs in is still open, and
+  start the app again if it is not. Then try again." ESLint refuses `fetch`,
   `XMLHttpRequest`, `WebSocket` and `EventSource` in any other page code.
 - **One way to the browser's storage.** `lib/ui/browser-store.ts` is the
-  only page module that keeps data in the browser. The page's entry
-  asks the browser for its local storage and hands it in, so the module
-  touches nothing when it is loaded. A read that fails gives `null`, and
-  a write says whether it was kept, found no room, or was refused. The
-  module also hears, through the window's `storage` event, when another
-  tab removes the value.
-  ESLint refuses `localStorage`, `sessionStorage`, `indexedDB`, `caches`
-  and `cookieStore` in any other page code.
+  only page module that keeps data in the browser. It keeps three values,
+  each under a key of its own: what the person set, the final part of the
+  chain's past, and a copy of the coin's logo. The page's entry asks the
+  browser for its local storage and hands it in, so the module touches
+  nothing when it is loaded. A read that fails gives `null`, and a write
+  says whether it was kept, found no room, or was refused. The module also
+  hears, through the window's `storage` event, when another tab removes a
+  value. ESLint refuses `localStorage`, `sessionStorage`, `indexedDB`,
+  `caches` and `cookieStore` in any other page code.
 - **One way to the console.** Page code logs through `lib/ui/page-log.ts`
   alone. So each line has the same shape as the server's, and starts with
   the package's name, by which it can be told from the lines of the
@@ -520,7 +627,10 @@ the code keeps each one, and which tool checks it.
   `!important`.
 - **Dates in UTC and in local time.** `bothTimes` and `utcAndLocal` in
   `format.ts` write every time twice, each with its zone's code, such as
-  `2026-12-25 15:42 UTC · 2026-12-25 10:42 EST`.
+  `2026-12-25 15:42 UTC · 2026-12-25 10:42 EST`. Where the two need two
+  lines, the first ends behind the dot (`DOT`). The two lines that say
+  when figures were read, in the cards _Your Stakes_ and _Stats_, are the
+  exception: `localTime` writes theirs, in local time alone.
 - **`---` for missing data.** `MISSING` in `format.ts` is the text the
   page writes for a value it does not have.
 - **Help lives in the User Manual.** Each explanation is written once,
@@ -529,8 +639,8 @@ the code keeps each one, and which tool checks it.
   inside the template `gofurs-help-topics`. A circled "i" is a button
   that carries the same key, and `help.ts` opens the one help dialog
   with that topic and a link to it in the manual.
-- **The accuracy notice is written once.** The notice, "A best effort,
-  not an audit", is in the manual at `#accuracy`. The build copies it
+- **The accuracy notice is written once.** The notice, "A Best Effort,
+  Not an Audit", is in the manual at `#accuracy`. The build copies it
   into the app's page, inside the template `gofurs-accuracy-notice`. A
   help topic marks the place for the notice with `data-notice`, on the
   paragraph that links to it, and `showNotice` in `help.ts` puts a copy
@@ -547,9 +657,11 @@ the code keeps each one, and which tool checks it.
 The Rpc Decider (`lib/rpc/`) is the one way the project reaches the
 chain. `createRpcDecider` builds one rpc client of `@solana/kit` over a
 transport of its own, and every call of the chain client passes through
-that transport. The app runs two of them: one for the endpoints of
-`endpoints` in `rpc.json`, which answer everything but the chain's past,
-and one for the providers of the past
+that transport. `endpoints` in `rpc.json` lists the endpoints that answer
+everything but the chain's past. The app runs a decider for each order of
+them that is in use ([The Endpoints in Each Person's
+Order](#the-endpoints-in-each-persons-order)), and one for each list of the
+providers of the past
 ([The Providers of the Past](#the-providers-of-the-past)). ESLint refuses
 kit's rpc factories, and the packages that open a connection to an
 endpoint, in every file but `lib/rpc/rpc-decider.ts`. The settings are in
@@ -560,7 +672,9 @@ limits as shipped.
 ### One Request's Path
 
 1. **The queue.** The request waits its turn in the lane of the endpoint
-   in use (`request-queue.ts`), first in first out. The lane paces
+   in use (`request-queue.ts`, `lanes.ts`), first in first out. The
+   methods in `urgentMethods` go ahead of the others: they are those of a
+   transaction, which can land for about a minute only. The lane paces
    requests by the endpoint's published limits, less
    `pacingMarginPercent`: 10 as shipped. The methods in `heavyMethods`
    have a slower pace of their own.
@@ -570,10 +684,11 @@ limits as shipped.
    serves it, for this request alone. When none does, the request fails
    at once with `RpcMethodUnservedError`.
 3. **One attempt.** `endpoint-transport.ts` sends one HTTP request,
-   bounded by `timeoutMs`: 20,000 milliseconds as shipped. It follows no
-   redirect, since the other address could be anyone's and need not be
-   https. `classify.ts` names the outcome, and `outcome-window.ts`
-   counts it toward the endpoint's failure rate.
+   bounded by `timeoutMs`: 20,000 milliseconds as shipped. It reads at
+   most `maxAnswerBytes` of the answer: 32,000,000 as shipped. It follows
+   no redirect, since the other address could be anyone's and need not be
+   https. `classify.ts` names the outcome, and `outcome-window.ts` counts
+   it toward the endpoint's failure rate.
 4. **The retry.** On the endpoint's fault, the decider reports the
    failure to selection and asks again, `retryDelayMs` later: 500
    milliseconds as shipped. When selection moved, it asks the new
@@ -585,55 +700,95 @@ deadline does.
 
 ### How an Outcome Is Classified
 
-| Verdict        | What counts as it                                                                                                                                                                                               | What the decider does                                                                  |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ok`           | A result                                                                                                                                                                                                        | Hands it back, and notes the success                                                   |
-| `answer`       | The request's own error, such as HTTP 400 or 413, or JSON-RPC -32002                                                                                                                                            | Hands it back: asking again would change nothing                                       |
-| `fault`        | No connection, a timeout, a redirect, HTTP 5xx, 401, 402, 403, 404, 405, 408, 410 or 421, a body that is not JSON or holds neither a result nor an error with a code, JSON-RPC -32005, -32016, -32019 or -32603 | Counts a failure, and asks again                                                       |
-| `rate-limited` | HTTP 429, JSON-RPC -32429, or a message that speaks of a rate limit                                                                                                                                             | Counts a failure, and makes every caller wait out the penalty                          |
-| `capability`   | JSON-RPC -32601, -32010 or -32011: the endpoint cannot serve this method, or this request of it                                                                                                                 | Asks another endpoint, for this request alone. Nothing is counted against the endpoint |
-| `aborted`      | The caller gave up                                                                                                                                                                                              | Hands the abort back                                                                   |
+| Verdict        | What counts as it                                                                                                                                                                                                                                       | What the decider does                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ok`           | A result                                                                                                                                                                                                                                                | Hands it back, and notes the success                                                   |
+| `answer`       | The request's own error, such as HTTP 400 or 413, or JSON-RPC -32002                                                                                                                                                                                    | Hands it back: asking again would change nothing                                       |
+| `fault`        | No connection, a timeout, a redirect, HTTP 5xx, 401, 402, 403, 404, 405, 408, 410 or 421, an answer larger than `maxAnswerBytes`, a body that is not JSON or holds neither a result nor an error with a code, JSON-RPC -32005, -32016, -32019 or -32603 | Counts a failure, and asks again                                                       |
+| `rate-limited` | HTTP 429, JSON-RPC -32429, or a message that speaks of a rate limit                                                                                                                                                                                     | Counts a failure, and the endpoint rests                                               |
+| `capability`   | JSON-RPC -32601, -32010 or -32011: the endpoint cannot serve this method, or this request of it                                                                                                                                                         | Asks another endpoint, for this request alone. Nothing is counted against the endpoint |
+| `aborted`      | The caller gave up                                                                                                                                                                                                                                      | Hands the abort back                                                                   |
 
-A rate limit's penalty starts from the `Retry-After` header, or from
-`retryAfterFallbackSeconds` when there is none: 5 seconds as shipped. It
-doubles with each rate limit in a row, up to `maxRateLimitPenaltyMs`:
-60,000 milliseconds as shipped. A `Retry-After` longer than that is
-waited out in full. Requests sent together can be refused together, and
-that counts as one: the next in a row is one that comes after the wait.
-Every caller waits, one whose request stands in the queue already too.
-Only an answer to a request sent after the wait ends the row.
+After a rate limit the endpoint rests (`rests.ts`): nobody asks it
+anything, also one whose request stands in the queue already. The rest is
+as long as the `Retry-After` header says, or `retryAfterFallbackSeconds`
+when there is none: 5 seconds as shipped. It doubles with each rate limit
+in a row, up to `maxRateLimitPenaltyMs`: 60,000 milliseconds as shipped.
+Requests sent together can be refused together, and that counts as one:
+the next in a row is one that comes after the rest. Only an answer to a
+request sent after the rest ends the row.
+
+An endpoint can ask for a longer rest than that. It is not waited out
+while another endpoint can answer: the endpoint is out of service until
+the rest is over, and the next one is asked. No rest is longer than an
+hour, since a `Retry-After` can be a mistake.
 
 ### Failover, Return and the Hold
 
-`selection.ts` decides which endpoint is in use. The list in `rpc.json`
-is in failover order, and its first endpoint is the one preferred.
+`selection.ts` decides which endpoint is in use. A decider's list is in
+failover order, and its first endpoint is the one preferred.
 
 - **At start,** every endpoint is checked. One that serves another
   network is set aside for the run. The first healthy one is used. When
-  none is healthy, the app does not start.
+  none is healthy, the app does not start. An order that a person set
+  starts with its first request: its endpoints are checked in turn until
+  one is healthy.
 - **A move** happens only when the endpoint in use is out of service: at
   least `ratePercentage` of its requests failed within
-  `rateDurationMinutes`, 50 percent within 5 minutes as shipped. The
-  endpoints after it are checked in turn, then those before it. The
-  first healthy one takes over for `stickyMinutes`: 60 as shipped. A
-  list of one endpoint never moves.
+  `rateDurationMinutes`, 50 percent within 5 minutes as shipped, or it
+  asked for a long rest. The endpoints after it are checked in turn, then
+  those before it. The first healthy one takes over for `stickyMinutes`:
+  60 as shipped. A list of one endpoint never moves.
 - **The hold.** When no other endpoint is healthy, the failing one is
   checked last. If it passes, it stays in use. If not, every request
   waits in the queue for `allEndpointsDownPauseMinutes`: 1 as shipped.
   After the hold, the list starts over from its first endpoint. A
   request that was under way when the hold began can still fail, and
-  starts no move.
+  starts no move: it would put another endpoint in the first one's
+  place.
 - **The return.** Once the sticky time is over, the next request starts
   a check of the first endpoint in the background. Selection returns to
   it only if it passes. Otherwise it stays for another `stickyMinutes`.
   Nothing runs on a timer: each check starts from a request.
 - **One decision at a time.** A move is one shared promise, so ten
   failures at once move selection once. A move and a return never
-  overlap: `spec/rpc-failover.pml` checks that rule.
+  overlap, and no move starts during the hold: `spec/rpc-failover.pml`
+  checks both rules.
 - **What the page shows.** `status` gives each endpoint's state, and
   what was found wrong when it was last asked: for one that is down, and
   for the one in use while it fails. The last matters most for a list of
   one, which never moves. A good answer takes it back.
+
+### The Endpoints in Each Person's Order
+
+A person ranks the endpoints of `rpc.json` in the app, under _Settings_,
+_Network Connection_. Their browser keeps the order, as a list of names, and
+each request brings it along. `lib/chain/chain-orders.ts` uses it for that
+request.
+
+- **A chain client for each order**, with a decider of its own: which
+  endpoint is in use, and when to move on, depend on the order. `ranked` puts
+  the endpoints in it. One that the order does not name comes after the rest,
+  and a name that stands for none is passed over.
+- **The open orders.** That of `rpc.json` is always open, for everyone who
+  set none. Of the others, the eight used last stay open (`ORDERS_KEPT`), and
+  one that is in use is never let go: a transaction may be followed through
+  it.
+- **What the orders share** is what is known of the endpoints themselves
+  (`endpoint-records.ts`): the lane in which each one's requests wait, so
+  that all orders together stay under its limits; its rest after a rate
+  limit; what its last check said; and the newest slot seen at any of
+  them.
+- **The answers are everyone's.** The endpoints are the same in every order,
+  and so is what they tell. So the kept reads of the pool
+  (`lib/staking/pool-reads.ts`) are one copy for everyone. A read is made in
+  the order of the person whose request began it.
+- **One slot floor where it matters.** Each order's reads are held to the
+  newest slot that its own endpoints have shown. As a transaction is signed,
+  and as one settles, `raiseFloor` holds every order to the newest slot seen
+  in any. A signed transaction is then checked by no endpoint that lacks the
+  block it was prepared from, and no read after a landing shows the chain
+  from before it.
 
 ### The Providers of the Past
 
@@ -641,7 +796,8 @@ Few endpoints keep the chain's whole past. One that keeps only its last
 days answers a question about older transactions with nothing, and with no
 error. So the reads of the past have a list of their own,
 `historyEndpoints` in `rpc.json`, and a decider of their own with the
-rules above.
+rules above. A person can set another list in the app, which their browser
+keeps and sends along with each request that reads the past.
 
 - **The list.** `provider-list.ts` composes it from the settings and from
   what the person set under _Settings_, _History Providers_: providers
@@ -650,19 +806,39 @@ rules above.
   person gives one. The list ends at ten providers. One of the settings'
   that finds no room is left out until the person removes another.
 - **A change.** `history-providers.ts` checks a new provider, or a new
-  key, before it takes it. It saves the list in `settings.json` and then
-  puts it in force. One change runs at a time.
-- **A new list takes over at once.** `lib/chain/past-chain.ts` gives it a
-  new decider, and ends the reads under way at the old one. Each is asked
-  again of the new list, and whoever asked never learns of the change. The
-  newest final slot the old list told of is kept. So a provider of the new
-  one that is behind it is not believed until it has got there.
+  key, before it takes it. It answers with the new list, for the person's
+  browser to keep, and holds none itself.
+- **The open lists.** `lib/chain/past-lists.ts` holds a decider for the
+  shipped list, always, and one for each list of a person's own, from its
+  first use. Of those, the `listsKept` used last stay open: 8 as shipped,
+  in `config/defaults/history.json`. One more lets go of the one used
+  longest ago, and of one that is being read through only when all are.
+  All of them share one pace for each provider, and its rest after a rate
+  limit, since a provider's limits count the requests of this computer,
+  whichever list they are made for.
+- **Lists never mix.** What was worked out from the reads of a list is
+  held for that list alone (`lib/staking/pasts.ts`): the pool's past, the
+  wallets' pasts, and their exchange with the browser. So what a provider
+  of one person's choosing says is no part of what the others are shown,
+  and one person's key is never used for another. Whoever set no list
+  shares what the shipped one told. One case joins the two: when a person
+  gives up a list of their own, their browser hands the past that it
+  stored to the shipped list. A server that takes nothing from a browser
+  closes that, too (`characters` under `browser` in `history.json`, set to
+  0).
+- **A list that was changed is let go at once**, and what was held of it
+  too. A read under way through it ends with status 503 and a sentence that
+  asks to try again. The page asks again by itself, with the new list, and
+  hands over what its browser kept. So a provider that was taken out is asked
+  nothing more, but for a request that was on its way as the list changed: it
+  opens the list before once more, for that one read.
 - **The check.** Beside what every endpoint is asked, a provider must list
   the pool's first transaction (`firstTransactions` in
   `config/defaults/staking.json`) with its time, and hold it with what it
   did. And a page of the pool's list must give 500 transactions or more of
   the 1,000 asked for. So a provider that lacks the start of the past, or
-  hides a part of it, is never used.
+  hides a part of it, is never used. At most eight such checks run at
+  once, whoever asks for them.
 
 ### Health Checks and the Slot Floor
 
@@ -677,15 +853,22 @@ failure rate.
   method passes this part.
 - **`getSlot`** must be within `maxSlotLag` slots of the highest slot the
   app has seen: 150 as shipped. A provider of the past is held to the slot
-  that the endpoints of the live figures have reached, too.
+  that the endpoints of the live figures have reached, too. And the slot
+  must go on: an endpoint that has shown no newer one for a minute is
+  stuck, and fails the check.
 
-The decider keeps the highest slot seen in a confirmed answer: the slot
-floor. The chain client passes it with every read as `minContextSlot`.
-So an endpoint that is behind answers "not yet" where it would otherwise
-answer with older data.
+The decider keeps the highest slot that an answer showed to be confirmed:
+the slot floor. `answer-slot.ts` reads it from a read at `confirmed` or
+`finalized`, and from the status of a transaction whose block is confirmed.
+The chain client passes the floor with every read as `minContextSlot`. So an
+endpoint that is behind answers "not yet" where it would otherwise answer with
+older data.
 
 An endpoint's URL can carry an API key. So the log, every error and the
-page name an endpoint by its `name` only.
+page name an endpoint by its `name` only. What an endpoint says of an
+error is cleaned of every part of its URL, and cut at 300 characters
+(`endpoint.ts`). What it answers in place of an `ok`, a hash or a slot is
+not repeated at all.
 
 ## Transactions
 
@@ -696,7 +879,7 @@ The settings are in `config/defaults/transactions.json`.
 The plan states rules of staking as the code reads them from the staking
 program. How far to rely on that account is said once, in the User
 Manual's notice,
-[A best effort, not an audit](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#accuracy).
+[A Best Effort, Not an Audit](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html#accuracy).
 
 ### Plan
 
@@ -749,65 +932,77 @@ signed bytes back.
 
 `readSigned` in `lib/chain/signed.ts` then checks that the signed bytes
 are the transaction the server built. The fee payer must be the wallet,
-and its signature must be present. Each planned instruction must be
-there, in order and unchanged: the same program, the same accounts in
-the same order, and the same data. A wallet may add instructions of its
-own: some guard the wallet's balances, and some set their own fee. So
-the signed bytes are what the app sends. A transaction of version 1, or
-one that names accounts through a lookup table, is refused, and so is
-one above 1,232 bytes. Each refusal has status 422 and ends with
-"Nothing was sent."
+and the signature must be the wallet's own, which is checked against its
+address. Each planned instruction must be there, in order and unchanged:
+the same program, the same accounts in the same order, and the same data.
+A wallet may add instructions of its own: some guard the wallet's
+balances, and some set their own fee. So the signed bytes are what the app
+sends. A transaction of version 1, or one that names accounts through a
+lookup table, is refused, and so is one above 1,232 bytes. Each refusal
+has status 422 and ends with "Nothing was sent."
 
 ### Send and Follow
 
 `follow` in `lib/chain/follow.ts` takes the transaction from signed to
 settled. It never throws: every outcome is reported.
 
-1. **The check before sending.** It runs the signed transaction once
-   more without sending it, with its signature verified. A failure here
-   ends the transaction as `failed`, unsent. An unknown blockhash ends
-   it as `expired`, unsent. When the network cannot be reached for this
-   check, the transaction also ends as `failed`, unsent.
-2. **The send.** It sends the bytes, and sends the same bytes again
-   every `resendSeconds` (3) until the transaction settles.
+1. **The check before sending.** It runs the signed transaction once more
+   without sending it, with its signature verified. A failure here ends
+   the transaction as `failed`, unsent. One answer is no failure: that the
+   network has the transaction already. Then the wallet has sent it too,
+   and the follower goes on. An unknown blockhash ends it as `expired`,
+   unsent. But one that the wallet put in itself can be newer than what
+   the endpoint knows. So for such a one the check is made up to
+   `settleChecks` (5) times. When the check goes unanswered three times,
+   the transaction ends as `failed`, unsent, and the page says that the
+   network could not be reached.
+2. **The send.** It sends the bytes, and sends the same bytes again every
+   `resendSeconds` (4) until the transaction settles.
 3. **The status.** Every `statusSeconds` (2) it reads the transaction's
-   status. A status with an error ends the transaction as `failed`. A
-   confirmed status ends it as `landed`.
-4. **The expiry.** A transaction is valid up to a last block height,
-   which comes with the blockhash the server chose. When the wallet put
-   in a blockhash of its own, the follower takes the current block
-   height plus `validBlocks` (150). With no status, the follower
-   compares the chain's finalized block height with the last valid one.
-   Once it is past that for `settleChecks` (5) checks in a row, the
-   transaction is `expired`.
+   status. Once its block is confirmed, the transaction ends: as `failed`
+   when the status holds an error, and as `landed` when it holds none. A
+   block that is only processed settles nothing, since the network can
+   still drop it.
+4. **The expiry.** A transaction is valid up to a last block height, which
+   comes with the blockhash the server chose. When the wallet put in a
+   blockhash of its own, the follower takes the current block height plus
+   `validBlocks` (150). With no status, the follower compares the chain's
+   finalized block height with the last valid one. Once that is past,
+   `settleChecks` (5) reads made at or after that block must find no trace
+   of the transaction. Then it is `expired`.
 5. **The finality.** A landed transaction is watched for up to
    `finalitySeconds` (45), until its block is final. When the block is
    not final by then, the watch ends, and the transaction's status says
    so.
 
-While the network cannot be reached, the follower settles nothing. The
-card says so, and the transaction's state stays.
+The follower gives up each call that goes unanswered for `answerSeconds`
+(20), and makes it anew, since the Rpc Decider itself never gives one up.
+Once the bytes may have been sent, only the chain settles the transaction.
+While the network cannot be reached, the card says so, and the
+transaction's state stays.
 
 ### The Tracker's States
 
 `lib/chain/tx-tracker.ts` keeps each transaction in one of seven
 states. Only the first two can change.
 
-| State                | What it means                                                                                                      | What can follow                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
-| `awaiting-signature` | Prepared, and waiting for the wallet                                                                               | `sending`, `declined`, `replaced` |
-| `sending`            | Signed, checked, and being sent and followed                                                                       | `landed`, `failed`, `expired`     |
-| `landed`             | On the chain. `finalized` says whether its block is final                                                          | Nothing                           |
-| `failed`             | The program refused it, or the check before sending found that it would be refused, or could not reach the network | Nothing                           |
-| `expired`            | Its blockhash ran out before the chain took it, sent or not                                                        | Nothing                           |
-| `declined`           | The person refused it in the wallet or canceled it on the page, or another wallet was connected meanwhile          | Nothing                           |
-| `replaced`           | A newer transaction was prepared for the same wallet while this one waited                                         | Nothing                           |
+| State                | What it means                                                                                                                     | What can follow                              |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `awaiting-signature` | Prepared, and waiting for the wallet                                                                                              | `sending`, `declined`, `replaced`, `expired` |
+| `sending`            | Signed, checked, and being sent and followed                                                                                      | `landed`, `failed`, `expired`                |
+| `landed`             | On the chain. `finalized` says whether its block is final                                                                         | Nothing                                      |
+| `failed`             | The program refused it, or the check before sending found that it would be refused, or could not reach the network                | Nothing                                      |
+| `expired`            | Its blockhash ran out before the chain took it, sent or not; or it waited for its signature for `signatureMinutes`, 60 as shipped | Nothing                                      |
+| `declined`           | The person refused it in the wallet or canceled it on the page, or another wallet was connected meanwhile                         | Nothing                                      |
+| `replaced`           | A newer transaction was prepared for the same wallet while this one waited                                                        | Nothing                                      |
 
-Every change raises the transaction's `version` by one. The page's wait
-on `/api/tx/{id}` compares its `?after=` with that version and starts
-waiting in one step, so no change falls between the two. The tracker
-remembers `remembered` transactions (50 as shipped) and forgets the
-oldest finished ones first. An id it has forgotten gets status 404.
+Every change raises the transaction's `version` by one. The page's wait on
+`/api/tx/{id}` compares its `?after=` with that version and starts waiting
+in one step, so no change falls between the two. A transaction that can
+still change is never forgotten. Of those that have ended, the tracker
+remembers the latest `remembered` (50 as shipped). An id it has forgotten
+gets status 404, and so does one from before the app was started again:
+the page then says what to look at before anything is signed anew.
 
 ## Reading the Past
 
@@ -859,18 +1054,21 @@ reader goes through the numbers from 0:
    `receiptSlots` numbers.
 
 `history-view.ts` merges that past with the wallet's open stakes, which
-come from the receipts. The answer says `complete: false` when a list
-was longer than the pages allowed, when there were more transactions
-than one read takes (`transactionsKept`, 5000 as shipped), when the
-endpoint had no record of a listed transaction, or did not say what it
-did, or when a claim or a withdrawal had no deposit before it.
+come from the receipts. The answer says `complete: false` when a list was
+longer than the pages allowed, when there were more transactions than one
+read takes (`transactionsKept`, 5000 as shipped), when the endpoint had no
+record of a listed transaction, or did not say what it did, or when a
+claim or a withdrawal had no deposit before it. It says so, too, when an
+open stake is not in the past that was read, and when a past stake has
+neither an unstake nor a receipt.
 
 `createWalletPasts` in `lib/staking/wallet-pasts.ts` keeps each wallet's
 answer for `cacheMinutes`: 10 as shipped. It also holds the kept part of
-each wallet's past, for as long as the app runs, and gives it to the
-next read. The page asks for a wallet's past when the wallet connects,
-after one of its transactions settles, and when the person asks. It
-does not ask at every refresh.
+each wallet's past, for as long as its list of providers is open, and
+gives it to the next read. The page asks for a wallet's past when the
+wallet connects, after one of its transactions settles, when the person
+changes the list of history providers, and when the person asks. It does
+not ask at every refresh.
 
 ### The Pool's Activity
 
@@ -894,16 +1092,17 @@ endpoint tells its time. In the same way a wallet's past reads a
 transaction again when it came without its time.
 
 The first reading starts with the first read of the Stats figures, and
-never before: a page hands over what its browser kept before it asks
-for those figures, and that spares the reading. From then on the read
-runs with each read of Stats. The figures wait for it for
-`statsWaitSeconds` at most: 10 as shipped. After that they are shown
-without the map, or with the map as an earlier reading left it, and the
-answer says so (`activityBehind`). The page then asks again after
-`refreshSeconds`, 30 as shipped, until the map is as new as the figures. No
-other request waits for the reading. A reading that failed or stopped short is tried again
-when the page next reads the pool, no sooner than `retrySeconds` after
-the failure: 60 as shipped.
+never before: a page hands over what its browser kept before it asks for
+those figures, and that spares the reading. From then on the read runs
+with each read of Stats. A reading that is under way then may have made
+its list before what the new figures show, so one more follows it. The
+figures wait for it for `statsWaitSeconds` at most: 10 as shipped. After
+that they are shown without the map, or with the map as an earlier reading
+left it, and the answer says so (`activityBehind`). The page then asks
+again after `refreshSeconds`, 30 as shipped, until the map is as new as
+the figures. No other request waits for the reading. A reading that failed
+or stopped short is tried again when the page next reads the pool, no
+sooner than `retrySeconds` after the failure: 60 as shipped.
 
 ### What Is Kept, and Where
 
@@ -934,22 +1133,25 @@ its transactions tell is read once, and kept.
   list read whole, each listed transaction read, and the final ones
   followed with nothing missing.
 - **In the server's memory.** The pool's history and the wallets' pasts
-  hold their kept parts while the app runs.
+  hold their kept parts, apart for each list of providers, for as long as
+  the list is open.
 - **In the browser.** `lib/staking/kept-past.ts` gives the stored
   shapes, `KeptPool` and `KeptWallet`: plain JSON, with amounts as
   digits and a fact left out where the chain did not say it. The page
-  fetches them from `GET /api/kept` once a read is over, and stores
+  fetches them from `POST /api/kept/take` once a read is over, and stores
   them in the browser's local storage under one key
   (`app/staking/ui/kept-past.ts`). It keeps the wallets seen most
   recently, `browser.wallets` of them, within `browser.characters`
   characters in all.
 - **Handed back.** Before each read the page sends what it stored to
-  `POST /api/kept`. `lib/staking/kept-exchange.ts` checks it against
+  `POST /api/kept/hand`. `lib/staking/kept-exchange.ts` checks it against
   the stored shape (`kept-schema.ts`), and against the network's
   genesis hash, the stake pool, the wallet and the pool's reward
   vaults. What fits is joined with what the server holds. What does
   not fit is passed over with one line in the log, and that past is
-  read from the network.
+  read from the network. Where `browser.characters` is 0, nothing is taken
+  at all: a server that is open to the public should take none, since a
+  made-up past that fits cannot be told from a true one.
 - **Joined by one rule.** Two readings of one past can differ: a provider
   can lack the record of a transaction, and a tab can hold an older copy.
   So they are joined part by part, a part being the pool's past or one
@@ -1010,9 +1212,11 @@ same interval while it is in view.
 dollars: the staked token and wrapped SOL. No request of the page waits
 for a price. `known` answers at once with what is kept, and starts a
 round of asking in the background when that is older than the minutes the
-person chose under _Settings_, _USD price updates_. Until they choose, it
-is `updateMinutes`: 10 as shipped, in `config/defaults/prices.json`. The
-choices are `updateChoices`: 5, 10 and 60 minutes.
+request names: those the person set under _Settings_, _USD Price Updates_.
+Where none are set, it is `updateMinutes`: 10 as shipped, in
+`config/defaults/prices.json`. The choices are `updateChoices`: 5, 10 and
+60 minutes. The prices are one for all clients. So the round starts as
+soon as the one that wants them newest asks.
 
 The one source is GeckoTerminal, asked without an API key through the
 `crypto-price-fetchers` package. `poolSource` chooses a price this way:
@@ -1067,11 +1271,13 @@ option.
 
 The build works in this order:
 
-1. **The settings check.** `checkConfigTree` checks every JSON file
-   under `config/` against its schema, each default with this
-   computer's override merged. A file that breaks its schema, a file
-   with no schema, and an override of a file that does not exist are
-   each named, and nothing is built.
+1. **The settings check.** `checkConfigTree` checks every JSON file under
+   `config/` against its schema, each default with its override merged:
+   the one in `config/overrides/`, or in the folder that `--overrides`
+   names. A file that breaks its schema, a file with no schema, and an
+   override of a file that does not exist are each named, and nothing is
+   built. The build uses the same settings, so it cannot go on without
+   them.
 2. **The script and the page.** esbuild, an outside party's bundler,
    bundles `app/staking/ui/main.ts` and all it imports into one ES
    module, `app/staking/dist/main.js`. `assemble.ts` copies
@@ -1083,7 +1289,9 @@ The build works in this order:
    `disclosure.html#disclosure`, the text of the dialog that opens with
    the app; `user-manual.html#help-topics`, the explanations behind
    each circled "i"; and `user-manual.html#accuracy-notice`, the
-   accuracy notice.
+   accuracy notice. Last, `withSettings` puts the settings the client
+   starts with into the HTML
+   ([Settings, From the Files to a Request](#settings-from-the-files-to-a-request)).
 3. **The launcher,** with `--launcher` ([The Launcher](#the-launcher)).
 4. **The logo,** unless `--no-logo`. `fetchLogo` asks the address in
    `config/defaults/token-logo.json` for a PNG image, for at most
@@ -1092,10 +1300,11 @@ The build works in this order:
    fetched is said in the log, and the build still succeeds. A logo
    saved earlier is kept.
 
-Each file is written beside its place and then renamed, so a reader
-never sees half a file (`lib/storage/build-file.ts`). Without a saved
-logo, the page writes the token's text, `$gofurs` as shipped, in front
-of each amount.
+Each file is written beside its place and then renamed, so a reader never
+sees half a file (`lib/storage/build-file.ts`). Without a saved logo, a
+browser shows the copy that it stored at an earlier visit. One that has
+none shows nothing in the top row, and the token's text, `$gofurs` as
+shipped, in front of each amount.
 
 ### What the npm Package Holds
 
@@ -1110,10 +1319,10 @@ of each amount.
 - **The build itself:** `scripts/build-page/`, so an install can build
   the page again and fetch the logo, and `scripts/desktop-icon/`, so it can
   make the icon.
-- **The settings and three documents:** `config/defaults/`,
-  `config/README.md`, `config/overrides/README.md` and
-  `docs/blockchain-contract-info.md`. npm adds the project's README and
-  license by itself.
+- **The settings and four documents:** `config/defaults/`,
+  `config/README.md`, `config/overrides/README.md`,
+  `docs/configuration.md` and `docs/blockchain-contract-info.md`. npm adds
+  the project's README and license by itself.
 
 `bin` names one command, `gofurs-del-sol-staking-fun`, which is
 `app/staking/dist/launcher.js`.
@@ -1147,9 +1356,10 @@ package by itself. `lib/launcher/launch.ts` decides four things:
   still ran arrives only now. It is passed over, since it answers nothing
   that was on the screen (`waitForEnter` in `lib/launcher/enter-key.ts`).
 
-The server itself decides where the app's data and logs go, and opens the
-page. So both are the same for the icon, for the command, and for
-`npm start`.
+The server itself decides where the app's logs go, and opens the page. So
+both are the same for the icon, for the command, and for `npm start`.
+`npm run build-and-start` starts the server by the same module, once the
+build has gone well (`scripts/build-and-start/`).
 
 ### The Icon on the Desktop
 
@@ -1198,9 +1408,10 @@ the project has three kinds of check on its behavior:
 - **The models** check the rules of concurrent work in every order of
   events ([The Concurrency Models](#the-concurrency-models)).
 - **The install test** installs the app as the README says, in new
-  containers of stock Ubuntu, and checks that it works there
+  containers of three stock Linux systems, and checks that it works there
   ([The Install Test](test-details.md#the-install-test)). It is no part of
-  the gate. GitHub runs it for each pull request.
+  the gate. GitHub runs it on Ubuntu for each pull request, and on the
+  other two when someone starts it.
 
 The project's rule is that a test asks no service outside the computer.
 Each kind of outside thing has a fake in `tests/helpers/`:
@@ -1225,9 +1436,9 @@ through that script.
 
 ## The Concurrency Models
 
-Five models in `spec/` state the rules of the app's concurrent work:
-`transaction.pml`, `cache.pml`, `pages.pml`, `stored-history.pml` and
-`rpc-failover.pml`. Spin is an outside party's model checker, and
+Six models in `spec/` state the rules of the app's concurrent work:
+`transaction.pml`, `cache.pml`, `pages.pml`, `stored-history.pml`,
+`settings.pml` and `rpc-failover.pml`. Spin is an outside party's model checker, and
 `npm run spec` runs it over each model, in every order of events.
 [Concurrency](architecture.md#concurrency) says what each model proves,
 and [spec/README.md](../spec/README.md) explains each model.
@@ -1268,19 +1479,19 @@ These are what an installed app carries.
 | `@wallet-standard/app`             | `^1.1.0`  | `app/staking/ui/wallets.ts`                                                                          |
 | `@wallet-standard/base`            | `^1.1.0`  | `app/staking/ui/wallets.ts`                                                                          |
 | `@wallet-standard/features`        | `^1.1.0`  | `app/staking/ui/wallets.ts`                                                                          |
-| `ajv`                              | `^8.20.0` | `lib/config/`, `lib/http/schema-body.ts`, `lib/staking/api-schema.ts`                                |
+| `ajv`                              | `^8.20.0` | `lib/config/`, `lib/http/schema-body.ts`, `lib/staking/api-schema.ts` and `kept-schema.ts`           |
 | `chart.js`                         | `^4.5.1`  | The charts and timelines in `app/staking/ui/`                                                        |
-| `chartjs-chart-matrix`             | `^3.1.1`  | `app/staking/ui/charts.ts`, the heat maps and the timelines                                          |
+| `chartjs-chart-matrix`             | `^3.1.1`  | `app/staking/ui/`: the heat maps and the timelines                                                   |
 | `chartjs-plugin-annotation`        | `^3.1.0`  | `app/staking/ui/charts.ts`: the line of today                                                        |
 | `commander`                        | `^15.0.0` | `app/staking/server/cli.ts`, each `cli.ts` in `scripts/`                                             |
-| `create-desktop-shortcuts`         | `^1.12.0` | `scripts/desktop-icon/index.ts`: the icon on the desktop                                             |
+| `create-desktop-shortcuts`         | `^1.12.0` | `lib/desktop-icon/`, `scripts/desktop-icon/index.ts`: the icon on the desktop                        |
 | `crypto-price-fetchers`            | `^2.6.2`  | `lib/prices/`; its steps for LXD, in `scripts/test-install/index.ts`                                 |
 | `csv-stringify`                    | `^6.9.0`  | `lib/staking/calendar.ts`                                                                            |
 | `env-paths`                        | `^4.0.0`  | `lib/storage/app-folders.ts`: the folders each system gives an account for a program's data and logs |
 | `esbuild`                          | `^0.28.2` | `scripts/build-page/index.ts`                                                                        |
 | `ical-generator`                   | `^11.1.5` | `lib/staking/calendar.ts`                                                                            |
 | `open`                             | `^11.0.4` | The server's entry: the page, in the default browser                                                 |
-| `semver`                           | `^7.8.6`  | `lib/updates/release-check.ts`: which of two versions is newer                                       |
+| `semver`                           | `^7.8.6`  | `lib/updates/release-check.ts`: which of two versions is newer; `scripts/test-install/ways.ts`       |
 | `tsx`                              | `^4.19.0` | `npm start`, the installed command, every script                                                     |
 
 esbuild and tsx are runtime dependencies because the build and the
@@ -1332,19 +1543,19 @@ Both uses compile their schemas for draft 2020-12, in Ajv's strict mode.
 
 ### The Config Files' Schemas
 
-Each of the fifteen files in `config/defaults/` has a schema in
+Each of the sixteen files in `config/defaults/` has a schema in
 `lib/config/`, and `LAYERED_FILE_SCHEMAS` in `file-schemas.ts` lists
 them all. A schema is built by a function, such as `serverFileSchema`,
 when a loader or a check asks for it. No module builds one as it is
 loaded, since only an entry point runs anything then.
-[config/README.md](../config/README.md) describes each setting.
+[docs/configuration.md](configuration.md) describes each setting.
 
 | Module                | The files whose schemas it holds                                                 |
 | --------------------- | -------------------------------------------------------------------------------- |
 | `settings.ts`         | `server.json`, `chains.json`, `explorers.json`, `transactions.json`, `page.json` |
 | `staking-settings.ts` | `staking.json`, `stats.json`                                                     |
 | `rpc-settings.ts`     | `rpc.json`                                                                       |
-| `feature-settings.ts` | `prices.json`, `calendar.json`, `history.json`, `updates.json`                   |
+| `feature-settings.ts` | `prices.json`, `calendar.json`, `history.json`, `updates.json`, `donation.json`  |
 | `logo-settings.ts`    | `token-logo.json`                                                                |
 | `log-settings.ts`     | `logging.json`                                                                   |
 | `spin-settings.ts`    | `spin.json`                                                                      |
@@ -1375,15 +1586,14 @@ An error names the file and the key, in one line, such as
 The app logs it and does not start. The build makes the same checks on
 every file. Besides ranges and types, the schemas hold formats of their
 own, in `schema.ts`, such as `solana-address`, `https-url` and
-`provider-key`. A message never repeats an endpoint's address, which can
+`endpoint-url`. A message never repeats an endpoint's address, which can
 hold a key. `server.json` accepts three hosts only: `127.0.0.1`, `::1` and
 `localhost`.
 
-What a person sets in the app is checked the same way. The app reads
-`settings.json` as it starts, against the schema in `saved-settings.ts`. A
-file that does not fit stops the start with a line that names it. So a
-list of providers is never dropped without a word. A change is checked
-in the same way before it is written.
+What a person sets in the app is in no file. Their browser keeps it, and
+the client checks it by hand as it reads it (`ownSettingsOf`), since Ajv is
+too large to send to a browser for that. The server then checks it against
+a schema in every request that brings it along.
 
 ### The Request Bodies' Schemas
 
@@ -1391,19 +1601,34 @@ in the same way before it is written.
 body the page sends. The types of the bodies are in
 `lib/staking/api-paths.ts`.
 
-| Checker          | Routes                                                          | Fields                                                                                                                      |
-| ---------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `preview`        | `/api/preview`                                                  | `amount`, 1 to 20 digits; `lockupSeconds`, a whole number from 1 to 10,000,000,000; `wallet`, optional, 32 to 44 characters |
-| `stake`          | `/api/stake`                                                    | `wallet`, `amount` and `lockupSeconds` as above; `nonce`, a whole number from 0 to 10,000                                   |
-| `action`         | `/api/claim`, `/api/unstake`                                    | `wallet`, `nonce`, and `unwrap`, true or false                                                                              |
-| `signed`         | `/api/tx/{id}/signed`                                           | `transaction`, 4 to 1,700 characters of base64                                                                              |
-| `kept`           | `POST /api/kept`                                                | `pool` and `walletPast`, each optional, an object; `wallet`, optional, 32 to 44 characters                                  |
-| `addProvider`    | `/api/history-providers/add`                                    | `address`, at most 4,096 characters                                                                                         |
-| `providerKey`    | `/api/history-providers/key`                                    | `name`, 1 to 300 characters; `key`, at most 4,096 characters                                                                |
-| `provider`       | `/api/history-providers/first`, `/api/history-providers/remove` | `name`, as above                                                                                                            |
-| `priceFrequency` | `POST /api/price-frequency`                                     | `minutes`, a whole number from 1 to 1,440                                                                                   |
+| Checker         | Routes                                         | Fields                                                                                                              |
+| --------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `overview`      | `/api/overview`                                | `wallet`, optional, 32 to 44 characters; `fresh`, optional, true or false; `own`                                    |
+| `stats`         | `/api/stats`                                   | `wallet`, optional, at most 4,096 characters, as a person typed it; `fresh` and `own`, as above                     |
+| `history`       | `/api/history`                                 | `wallet`, 32 to 44 characters; `fresh` and `own`, as above                                                          |
+| `progress`      | `/api/history/progress`                        | `wallet` and `own`, as above                                                                                        |
+| `calendar`      | `/api/calendar`                                | `wallet` and `own`, as above; `format`, one of `ics`, `google-csv` and `outlook-csv`; `zone`, at most 64 characters |
+| `preview`       | `/api/preview`                                 | `amount`, 1 to 20 digits; `lockupSeconds`, a whole number from 1 to 10,000,000,000; `wallet`, optional; `own`       |
+| `stake`         | `/api/stake`                                   | `wallet`, `amount` and `lockupSeconds` as above; `nonce`, a whole number from 0 to 10,000; `own`                    |
+| `action`        | `/api/claim`, `/api/unstake`                   | `wallet`, `nonce`, and `unwrap`, true or false; `own`                                                               |
+| `signed`        | `/api/tx/{id}/signed`                          | `transaction`, 4 to 1,700 characters of base64; `own`                                                               |
+| `handKept`      | `/api/kept/hand`                               | `pool` and `walletPast`, each optional, an object; `wallet`, optional; `own`                                        |
+| `takeKept`      | `/api/kept/take`                               | `wallet`, optional; `own`                                                                                           |
+| `endpoints`     | `/api/rpc-endpoints`, `/api/history-providers` | `own`                                                                                                               |
+| `addProvider`   | `/api/history-providers/add`                   | `address`, at most 4,096 characters; `own`                                                                          |
+| `providerKey`   | `/api/history-providers/key`                   | `name`, 1 to 300 characters; `key`, at most 4,096 characters; `own`                                                 |
+| `providerOrder` | `/api/history-providers/order`                 | `names`, at most ten, none twice; `own`                                                                             |
+| `provider`      | `/api/history-providers/remove`                | `name`, as above; `own`                                                                                             |
 
-The `kept` checker looks at the outside of its body only. Each kept
+`own` is what the person set in the app, and is always optional:
+`usdPriceMinutes`, a whole number from 1 to 1,440; `rpcOrder`, at most ten
+names, none twice; and `historyProviders`, at most ten entries, each with
+a `name` and at most one of a `url`, an https address of at most 2,048
+characters, and a `key`, 8 to 64 characters. The form of the two is
+checked by formats of this module's own, `endpoint-url` and
+`provider-key`.
+
+The `handKept` checker looks at the outside of its body only. Each kept
 past inside it has a closed schema of its own in
 `lib/staking/kept-schema.ts`, which holds every address, signature and
 amount to its form, and limits the length of every list. A kept past

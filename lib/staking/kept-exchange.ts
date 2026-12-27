@@ -20,11 +20,15 @@
  * nothing kept. It is not checked against the chain again. So it is
  * used only to show the past, and never to build a transaction.
  *
+ * An app whose settings have browsers keep nothing (`history.json`)
+ * takes nothing from them either. So where several people use one copy
+ * of the app, no one's browser can tell the others a false past.
+ *
  * @module
  */
 import type { Address } from "@solana/kit";
 import type { Log } from "../log/log.ts";
-import type { KeptBody } from "./api-paths.ts";
+import type { HandKeptBody } from "./api-paths.ts";
 import type { PoolHistory } from "./history.ts";
 import {
   keptPoolOf,
@@ -37,12 +41,18 @@ import type { KeptChecker } from "./kept-schema.ts";
 import type { PoolSnapshot } from "./pool-reader.ts";
 import type { HistoryView, KeptTakenView, KeptView } from "./view-types.ts";
 import type { WalletPast } from "./wallet-history.ts";
-import { pastOfKept, type WalletPasts } from "./wallet-pasts.ts";
+import {
+  pastOfKept,
+  type SnapshotOf,
+  type WalletPasts,
+} from "./wallet-pasts.ts";
 
 /** What the exchange uses. */
 export interface KeptExchangeDeps {
   /** Checks what a browser hands over against the stored shape. */
   readonly checker: KeptChecker;
+  /** Whether anything a browser hands over is taken. */
+  readonly takes: boolean;
   /** Which pool, on which network, a kept past must be of. */
   readonly of: KeptOf;
   /** The stake pool. */
@@ -51,8 +61,6 @@ export interface KeptExchangeDeps {
   readonly history: Pick<PoolHistory, "seed" | "kept">;
   /** The wallets' pasts, as the app holds them. */
   readonly walletPasts: Pick<WalletPasts, "seed" | "kept">;
-  /** Reads the pool and a wallet's stakes, as they are now. */
-  readonly snapshotOf: (wallet: Address) => Promise<PoolSnapshot>;
   /** Tells a wallet's stakes over time from its past. */
   readonly spansOf: (
     snapshot: PoolSnapshot,
@@ -73,10 +81,14 @@ export interface KeptExchange {
    *
    * @param handed - The pool's past, a wallet, and the wallet's past:
    *   each may be left out.
+   * @param snapshotOf - Tells the pool with the wallet's open stakes.
    * @returns The wallet's stakes over time as the app holds them now,
    *   with no read of the wallet's past; `null` when it holds none.
    */
-  readonly take: (handed: KeptBody) => Promise<KeptTakenView>;
+  readonly take: (
+    handed: HandKeptBody,
+    snapshotOf: SnapshotOf,
+  ) => Promise<KeptTakenView>;
   /**
    * Gives what is worth keeping.
    *
@@ -129,8 +141,9 @@ export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
   const takeWallet = async (
     wallet: Address,
     handed: unknown,
+    snapshotOf: SnapshotOf,
   ): Promise<HistoryView | null> => {
-    const snapshot = await deps.snapshotOf(wallet);
+    const snapshot = await snapshotOf(wallet);
     const kept = handed === null ? null : checker.wallet(handed);
     const taken =
       kept === null
@@ -156,11 +169,12 @@ export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
   };
 
   return {
-    take: async (handed) => {
+    take: async (handed, snapshotOf) => {
       /*- The check of a body lets `null` stand for a part left out. */
       const wallet = handed.wallet ?? null;
-      if ((handed.pool ?? null) !== null) {
-        takePool(handed.pool);
+      const { pool = null, walletPast = null } = deps.takes ? handed : {};
+      if (pool !== null) {
+        takePool(pool);
       }
       return {
         history:
@@ -168,7 +182,8 @@ export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
             ? null
             : await takeWallet(
                 deps.walletAddress(wallet),
-                handed.walletPast ?? null,
+                walletPast,
+                snapshotOf,
               ),
       };
     },

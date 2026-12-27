@@ -395,52 +395,6 @@ describe("latest: cancel", () => {
     made.read.cancel();
     assert.deepEqual(made.drawn, [["one", "first"]]);
     assert.deepEqual(made.failed, []);
-    assert.equal(made.read.waiting(), false);
-  });
-});
-
-describe("latest: waiting", () => {
-  test("is false before anything is asked", () => {
-    assert.equal(bench().read.waiting(), false);
-  });
-
-  test("is true from an ask until its answer is drawn", async () => {
-    const made = bench();
-    const asked = made.read.ask("first");
-    assert.equal(made.read.waiting(), true);
-    held(made, 1).answer("one");
-    await asked;
-    assert.equal(made.read.waiting(), false);
-  });
-
-  test("is true until the latest ask's failure is shown", async () => {
-    const made = bench();
-    const asked = made.read.ask("first");
-    held(made, 1).fail(new Error("the read failed"));
-    assert.equal(made.read.waiting(), true);
-    await asked;
-    assert.equal(made.read.waiting(), false);
-  });
-
-  test("stays true when an older answer is dropped, until the latest arrives", async () => {
-    const made = bench();
-    const first = made.read.ask("first");
-    const second = made.read.ask("second");
-    held(made, 1).answer("old");
-    await first;
-    assert.equal(made.read.waiting(), true);
-    held(made, 2).answer("new");
-    await second;
-    assert.equal(made.read.waiting(), false);
-  });
-
-  test("is false once the answer on its way is canceled, and true again at the next ask", () => {
-    const made = bench();
-    void made.read.ask("first");
-    made.read.cancel();
-    assert.equal(made.read.waiting(), false);
-    void made.read.ask("second");
-    assert.equal(made.read.waiting(), true);
   });
 });
 

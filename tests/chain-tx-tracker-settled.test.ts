@@ -33,6 +33,10 @@ import { soon } from "./helpers/rpc-fakes.ts";
 const UNREACHABLE =
   "The network cannot be reached right now. The app keeps trying, and nothing is lost: the transaction stays open until the network says what became of it.";
 
+/** What it says while it cannot be reached for the check before sending. */
+const UNCHECKED =
+  "The network cannot be reached right now to check the transaction. Nothing was sent yet. The app tries a few times more.";
+
 /** What a landed transaction says before its block is final. */
 const LANDED = "Landed. Waiting for the network to make it final.";
 
@@ -215,6 +219,25 @@ describe("createTxTracker: a network that cannot be reached", () => {
     );
     assert.deepEqual(bench.chain.sent, []);
     assert.equal(bench.tracker.inFlight(bench.wallet.address), false);
+  });
+
+  test("is told while the check before sending goes unanswered: nothing was sent yet", async (t) => {
+    const bench = await trackerBench(t);
+    bench.chain.state.silent = (method) => method === "simulate";
+    await bench.send();
+    await bench.advance(2_000);
+    const view = latest(bench);
+    assert.deepEqual(
+      [view.state, view.sent, view.reachable, view.problem],
+      ["sending", false, false, UNCHECKED],
+    );
+    bench.chain.state.silent = null;
+    await bench.advance(2_000);
+    const after = latest(bench);
+    assert.deepEqual(
+      [after.state, after.sent, after.reachable, after.problem],
+      ["sending", true, true, null],
+    );
   });
 
   test("is no longer the record's problem once the chain has settled the transaction", async (t) => {

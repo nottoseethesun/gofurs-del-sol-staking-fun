@@ -1,11 +1,16 @@
 /**
- * Links to the block explorer, which shows what the network holds of
- * an account or a transaction. Which explorer, and how its addresses
- * are written, is a setting the server passes on (`AppInfo.explorer`).
+ * Links to other websites, each opened in a new tab. Where they lead is a
+ * setting the server passes on.
+ *
+ * - **The block explorer** (`ClientInfo.explorer`) shows what the network
+ *   holds of an account or a transaction.
+ * - **The coin's logo** in the top row leads to a page about the token's
+ *   pool on a decentralized exchange (`ClientInfo.liquidityPool`).
  *
  * @module
  */
-import type { AppInfo } from "../server/routes.ts";
+import type { PageLink } from "../../../lib/config/staking-settings.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { elide } from "./format.ts";
 
 /**
@@ -15,7 +20,7 @@ import { elide } from "./format.ts";
  * @param address - The account's address.
  * @returns The page's address.
  */
-export function addressPage(info: AppInfo, address: string): string {
+export function addressPage(info: ClientInfo, address: string): string {
   return info.explorer.address.replace(
     "{address}",
     encodeURIComponent(address),
@@ -29,7 +34,7 @@ export function addressPage(info: AppInfo, address: string): string {
  * @param signature - The transaction's signature.
  * @returns The page's address.
  */
-export function transactionPage(info: AppInfo, signature: string): string {
+export function transactionPage(info: ClientInfo, signature: string): string {
   return info.explorer.transaction.replace(
     "{signature}",
     encodeURIComponent(signature),
@@ -47,7 +52,7 @@ export function transactionPage(info: AppInfo, signature: string): string {
  */
 export function showAddress(
   link: HTMLAnchorElement,
-  info: AppInfo,
+  info: ClientInfo,
   address: string,
   whole = false,
 ): void {
@@ -66,10 +71,24 @@ export function showAddress(
  */
 export function showTransaction(
   link: HTMLAnchorElement,
-  info: AppInfo,
+  info: ClientInfo,
   signature: string,
 ): void {
   link.href = transactionPage(info, signature);
   link.textContent = elide(signature);
   link.title = `${signature}: opens on ${info.explorer.name}, in a new tab`;
+}
+
+/**
+ * Makes a link that has a picture, and no words, lead to a page. Its name,
+ * for a pointer and for a screen reader, says what the page is and which
+ * website has it.
+ *
+ * @param link - The link.
+ * @param page - What the page is, and its address.
+ */
+export function leadTo(link: HTMLAnchorElement, page: PageLink): void {
+  link.href = page.url;
+  link.title = `${page.label}: opens on ${new URL(page.url).host}, in a new tab`;
+  link.setAttribute("aria-label", link.title);
 }

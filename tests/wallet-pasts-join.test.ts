@@ -70,9 +70,9 @@ describe("createWalletPasts: a copy handed over", () => {
   });
 
   test("that reaches no further is not taken, and changes nothing", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, pasts, read } = keeper();
     await staked(bench);
-    await pasts.read(AT.wallet, false);
+    await read(AT.wallet, false);
     const held = pasts.kept(AT.wallet);
     assert.deepEqual(held?.numbers[0]?.edge, {
       slot: 100n,
@@ -84,17 +84,17 @@ describe("createWalletPasts: a copy handed over", () => {
     assert.equal(pasts.kept(AT.wallet), held);
     /*- The read is young enough, and is kept still. */
     bench.clearNotes();
-    await pasts.read(AT.wallet, false);
+    await read(AT.wallet, false);
     assert.deepEqual(bench.lists, []);
   });
 
   test("that reaches further makes the next read go on from it, though the last read is young", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, pasts, read } = keeper();
     await staked(bench);
-    await pasts.read(AT.wallet, false);
+    await read(AT.wallet, false);
     bench.clearNotes();
     assert.equal(pasts.seed(AT.wallet, keptOf([handed(0, 400n)])), true);
-    await pasts.read(AT.wallet, false);
+    await read(AT.wallet, false);
     assert.equal(bench.lists[0]?.until, "number 0 in 400");
   });
 
@@ -105,11 +105,11 @@ describe("createWalletPasts: a copy handed over", () => {
   });
 
   test("is taken for each wallet by itself, and still after a read that failed", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, pasts, read } = keeper();
     const other = dummyAddress(71);
     bench.chain.state.failure = (method) =>
       method === "tip" ? new Error("no answer") : null;
-    await assert.rejects(pasts.read(AT.wallet, false), {
+    await assert.rejects(read(AT.wallet, false), {
       message: "no answer",
     });
     const kept = keptOf([handed(0, 200n)]);
@@ -128,7 +128,7 @@ describe("createWalletPasts: a copy handed over", () => {
   });
 
   test("while a read is under way is held still once the read is over", async () => {
-    const { bench, pasts } = keeper();
+    const { bench, pasts, read } = keeper();
     await staked(bench);
     let goOn = (): void => undefined;
     bench.watch.reach = () =>
@@ -137,7 +137,7 @@ describe("createWalletPasts: a copy handed over", () => {
           resolve();
         };
       });
-    const reading = pasts.read(AT.wallet, false);
+    const reading = read(AT.wallet, false);
     await settleAll();
     const other = handed(2, 300n);
     assert.equal(pasts.seed(AT.wallet, keptOf([null, null, other])), true);
@@ -151,12 +151,12 @@ describe("createWalletPasts: a copy handed over", () => {
 
 describe("createWalletPasts: a read that a provider could not answer whole", () => {
   test("moves the numbers it could, and takes nothing from the others", async () => {
-    const { bench, pasts, clock } = keeper();
+    const { bench, pasts, clock, read } = keeper();
     const zero = await staked(bench);
     const one = await bench.tell(1, (about) => [
       stakeIn(150n, "made too", about, 1),
     ]);
-    await pasts.read(AT.wallet, false);
+    await read(AT.wallet, false);
     const before = pasts.kept(AT.wallet);
     /*- Both stakes are claimed from. The provider lists both claims, and
         has the record of the first alone. */
@@ -170,7 +170,7 @@ describe("createWalletPasts: a read that a provider could not answer whole", () 
     ]);
     bench.chain.transactions.delete("claimed too");
     await clock.advance(1_000);
-    const { past } = await pasts.read(AT.wallet, true);
+    const { past } = await read(AT.wallet, true);
     assert.equal(past.complete, false);
     const kept = pasts.kept(AT.wallet);
     assert.deepEqual(kept?.numbers[0]?.edge, {

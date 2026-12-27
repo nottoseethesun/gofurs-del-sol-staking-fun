@@ -1,6 +1,6 @@
 {
   "extends": "stylelint-config-standard",
-  "ignoreFiles": ["tmp/**", "app-data/**", "logs/**", "_site/**"],
+  "ignoreFiles": ["tmp/**", "logs/**", "_site/**"],
   "rules": {
     "selector-class-pattern": [
       "^gofurs-[a-z0-9]+(-[a-z0-9]+)*$",

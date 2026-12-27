@@ -190,6 +190,16 @@ export function presetDays(
 }
 
 /**
+ * Names one of those lock-ups, as its button shows it.
+ *
+ * @param days - The lock-up, in days.
+ * @returns Such as `365 Days`.
+ */
+export function presetLabel(days: number): string {
+  return days === 1 ? "1 Day" : `${countText(days)} Days`;
+}
+
+/**
  * Writes an amount as the form's field takes it: plain digits, with
  * no grouping.
  *

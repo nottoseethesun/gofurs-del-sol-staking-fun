@@ -33,10 +33,10 @@ import type { MatrixDataPoint } from "chartjs-chart-matrix";
 import type { PoolSpanView } from "../../../lib/staking/pool-timeline.ts";
 import type { StatsView } from "../../../lib/staking/stats.ts";
 import type { PoolView } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
 import { createFigure, type TableView } from "./chart-figure.ts";
 import { tooltipLook, type ChartTheme } from "./chart-theme.ts";
-import { stakesText } from "./chart-words.ts";
+import { NO_OPEN_STAKES, stakesText } from "./chart-words.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { bothTimes, countText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
 import { timeLines } from "./stake-facts.ts";
@@ -83,7 +83,7 @@ export interface PoolTimelineDeps {
   /** Where the timeline's figure goes. */
   readonly host: Element;
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** The charts' colors and font. */
@@ -147,7 +147,7 @@ const OTHER_CLAIM = 2;
 const STAKED_SET = 2;
 
 /** The figure's title. */
-const TITLE = "The pool's open stakes over time";
+const TITLE = "The Pool's Open Stakes Over Time";
 
 /** The sentences under the title. */
 const NOTE =
@@ -155,9 +155,6 @@ const NOTE =
   "Stakes that were already unstaked are not shown. On top is what " +
   "the stakes may claim now. No reward is projected, since the pool " +
   `schedules none. ${WORTH_NOTE}`;
-
-/** What the chart says when no stake is open. */
-const NO_STAKES = "No stake is open.";
 
 /**
  * Reads one of a stretch's sums.
@@ -279,7 +276,7 @@ export function frameOf(
   return {
     range: timeRange(Math.min(first, shown.now), Math.max(last, shown.now)),
     top: bars.reduce((top, bar) => Math.max(top, bar.staked + bar.earned), 0),
-    other: most > 0 ? { title: `${symbol} to claim now`, top: most } : null,
+    other: most > 0 ? { title: `${symbol} to Claim Now`, top: most } : null,
   };
 }
 
@@ -300,7 +297,7 @@ function valuedOf(stretch: Stretch, shown: Shown): Valued {
       sumOf(stretch, CLAIM),
       sumOf(stretch, OTHER_CLAIM),
     ),
-    verb: "To claim now",
+    verb: "To Claim Now",
   };
 }
 
@@ -323,10 +320,10 @@ export function tipOf(stretch: Stretch, shown: Shown): TimelineTip {
       `Staked ${words.staked(sumOf(stretch, STAKED))}`,
       ...(places.same === null
         ? []
-        : [`To claim now ${words.staked(sumOf(stretch, CLAIM))}`]),
+        : [`To Claim Now ${words.staked(sumOf(stretch, CLAIM))}`]),
       ...(places.other === null
         ? []
-        : [`To claim now ${words.other(sumOf(stretch, OTHER_CLAIM))}`]),
+        : [`To Claim Now ${words.other(sumOf(stretch, OTHER_CLAIM))}`]),
     ],
     worth: worthLines(valuedOf(stretch, shown), shown.prices),
     more: [...timeLines("From", stretch.from), ...timeLines("To", stretch.to)],
@@ -367,16 +364,16 @@ export function tableOf(shown: Shown, staked: string): TableView {
       { heading: "Moment", numeric: false },
       { heading: "Stakes", numeric: true },
       { heading: "Staked", numeric: true },
-      { heading: "Staked, in USD", numeric: true, usd: true },
+      { heading: "Staked, in $usd", numeric: true, usd: true },
       ...(places.same === null
         ? []
-        : [{ heading: `${staked} to claim now`, numeric: true }]),
+        : [{ heading: `${staked} to Claim Now`, numeric: true }]),
       ...(places.other === null
         ? []
-        : [{ heading: `${symbol} to claim now`, numeric: true }]),
+        : [{ heading: `${symbol} to Claim Now`, numeric: true }]),
       ...(paysNone
         ? []
-        : [{ heading: "To claim now, in USD", numeric: true, usd: true }]),
+        : [{ heading: "To Claim Now, in $usd", numeric: true, usd: true }]),
     ],
     rows: moments.map(({ at, stretch }) => {
       const { staked: held, earned } = valuedOf(stretch, shown);
@@ -411,7 +408,7 @@ export function summaryOf(shown: Shown): string {
   const last = shown.stretches.at(-1);
   const today = stretchAt(shown.stretches, shown.now);
   if (first === undefined || last === undefined) {
-    return NO_STAKES;
+    return NO_OPEN_STAKES;
   }
   const { words } = shown;
   const one = shown.count === 1;
@@ -474,17 +471,17 @@ function locksOfMany(
 function keyItems(shown: Shown, frame: Frame, staked: string): Array<Element> {
   const symbol = shown.places.otherToken?.symbol ?? "";
   return timelineKey({
-    staked: `${staked} staked`,
-    earned: shown.places.same === null ? null : `${staked} to claim now`,
+    staked: `${staked} Staked`,
+    earned: shown.places.same === null ? null : `${staked} to Claim Now`,
     other:
       frame.other === null
         ? null
         : {
             swatch: "gofurs-legend-swatch-step",
-            label: `${symbol} to claim now (right-hand scale)`,
+            label: `${symbol} to Claim Now (Right-Hand Scale)`,
           },
     planned: shown.stretches.some((stretch) => stretch.from >= shown.now)
-      ? "Days still to come"
+      ? "Days Still to Come"
       : null,
   });
 }
@@ -504,7 +501,7 @@ export function createPoolTimeline(deps: PoolTimelineDeps): PoolTimeline {
     title: TITLE,
     note: NOTE,
     info: {
-      label: "About the timeline of the pool's open stakes",
+      label: "About the Timeline of the Pool's Open Stakes",
       open: () => {
         deps.help("chart-pool-timeline");
       },
@@ -579,7 +576,7 @@ export function createPoolTimeline(deps: PoolTimelineDeps): PoolTimeline {
       }
       chart.update();
       figure.setSummary(summaryOf(next));
-      figure.setEmpty(drawn.length === 0 ? NO_STAKES : null);
+      figure.setEmpty(drawn.length === 0 ? NO_OPEN_STAKES : null);
       figure.setLegend(keyItems(next, frame, info.tokenText));
       figure.setTable(tableOf(next, info.tokenText));
     },

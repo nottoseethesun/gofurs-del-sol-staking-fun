@@ -167,10 +167,11 @@ function listedInRules(): Array<string> {
 }
 
 describe("the workflows GitHub runs", () => {
-  test("are the four the CI rules list, each a file of .github/workflows/", () => {
+  test("are the five the CI rules list, each a file of .github/workflows/", () => {
     const names = workflowFiles().map((file) => file.slice(WORKFLOWS.length));
     assert.deepEqual(names, [
       "ci.yml",
+      "install-test.yml",
       "pages.yml",
       "publish.yml",
       "security-audit.yml",

@@ -8,34 +8,11 @@
  *
  * @module
  */
-import { fileURLToPath } from "node:url";
-import {
-  folderReader,
-  repositoryFiles,
-} from "../../lib/storage/repository-files.ts";
+import { folderReader } from "../../lib/storage/repository-files.ts";
+import { repositoryRoot, repositoryText } from "./scripts-repository.ts";
 
 /** The folders a walk of the repository never enters. */
 const NOT_WALKED: ReadonlySet<string> = new Set(["node_modules", ".git"]);
-
-/**
- * Finds the repository's root folder: two folders above this file.
- *
- * @returns The folder's path on the disk.
- */
-function root(): string {
-  return fileURLToPath(new URL("../../", import.meta.url));
-}
-
-/**
- * Reads one of the repository's files as text.
- *
- * @param file - The file, from the repository's root.
- * @returns Its text, read as UTF-8.
- * @throws {Error} When there is no such file.
- */
-export function docsText(file: string): string {
-  return new TextDecoder().decode(repositoryFiles(root()).read(file));
-}
 
 /**
  * Says what a path of the repository names.
@@ -45,7 +22,7 @@ export function docsText(file: string): string {
  *   something else is, such as a link.
  */
 export function docsPathKind(path: string): "file" | "folder" | null {
-  const kind = folderReader(root()).state(path)?.kind;
+  const kind = folderReader(repositoryRoot()).state(path)?.kind;
   return kind === "file" || kind === "folder" ? kind : null;
 }
 
@@ -57,7 +34,7 @@ export function docsPathKind(path: string): "file" | "folder" | null {
  * @throws {Error} When `package.json` names no GitHub repository.
  */
 export function docsRepositoryAddress(): string {
-  const manifest = JSON.parse(docsText("package.json")) as {
+  const manifest = JSON.parse(repositoryText("package.json")) as {
     readonly repository?: { readonly url?: unknown };
   };
   const url = String(manifest.repository?.url ?? "");
@@ -90,7 +67,7 @@ export function docsSiteAddress(): string {
  * @returns Each such file, from the repository's root, in name order.
  */
 export function docsFilesIn(folder: string, ending: string): Array<string> {
-  const reader = folderReader(root());
+  const reader = folderReader(repositoryRoot());
   return reader
     .names(folder)
     .filter((name) => name.endsWith(ending))
@@ -107,7 +84,7 @@ export function docsFilesIn(folder: string, ending: string): Array<string> {
  * @returns Each such file, from the repository's root, in path order.
  */
 export function docsFilesEverywhere(ending: string): Array<string> {
-  const reader = folderReader(root());
+  const reader = folderReader(repositoryRoot());
   const found: Array<string> = [];
   const walk = (folder: string): void => {
     for (const name of reader.names(folder)) {

@@ -11,11 +11,10 @@
  * @module
  */
 import type { Address } from "@solana/kit";
-import { bytesOfBase64 } from "../../lib/base64.ts";
 import type { Built } from "../../lib/chain/build.ts";
 import type { ChainClient } from "../../lib/chain/chain-client.ts";
 import type { FollowClock } from "../../lib/chain/follow.ts";
-import type { PastReads } from "../../lib/chain/past-chain.ts";
+import type { EndingReads, PastReads } from "../../lib/chain/past-chain.ts";
 import {
   IN_FLIGHT,
   createTxTracker,
@@ -24,12 +23,9 @@ import {
 } from "../../lib/chain/tx-tracker.ts";
 import type { SeaCreatures } from "../../lib/prices/sea-creature.ts";
 import { failureExplainer } from "../../lib/staking/explain.ts";
-import type {
-  PoolActivity,
-  PoolHistory,
-  PoolPast,
-} from "../../lib/staking/history.ts";
+import type { PoolActivity, PoolPast } from "../../lib/staking/history.ts";
 import { keptChecker } from "../../lib/staking/kept-schema.ts";
+import type { PoolKeeper } from "../../lib/staking/pasts.ts";
 import type { TxSummary } from "../../lib/staking/plan.ts";
 import {
   createStakingService,
@@ -41,6 +37,7 @@ import type { PriceView } from "../../lib/staking/view-types.ts";
 import { UserError } from "../../lib/user-error.ts";
 import { logInto } from "./base-log.ts";
 import { fakeClock, type FakeClock } from "./fake-clock.ts";
+import { fakeOrders, type FakeOrders } from "./fake-orders.ts";
 import type { ServiceWorld } from "./service-world.ts";
 
 /** Names shares, and keeps each share it was asked to name. */
@@ -143,7 +140,6 @@ export function fakeTracker(): FakeTracker {
           summary,
           feeLamports: built.feeLamports.toString(),
           unsigned: built.wire,
-          openedAt: 0,
           changedAt: 0,
         };
         opened.push({ wallet, summary, built, view });
@@ -166,10 +162,7 @@ export function fakeTracker(): FakeTracker {
 /** What the chain's past says of the pool, as a test sets it. */
 export interface FakeHistory {
   /** The keeper the service is given. */
-  readonly history: Pick<
-    PoolHistory,
-    "openedAt" | "activity" | "catchUp" | "seed" | "kept"
-  >;
+  readonly history: PoolKeeper;
   /** When the pool opened: what `openedAt` answers. */
   opened: bigint | null;
   /** The pool's transactions by day: what `activity` answers. */
@@ -262,12 +255,14 @@ export function serviceSettings(world: ServiceWorld): ServiceSettings {
       network: "a test network",
     },
     calendar: { reminderMs: 6 * 3_600_000, eventMs: 15 * 60_000 },
+    prices: { updateMinutes: 20, updateChoices: [20, 40] },
     history: {
       maxPages: 3,
       statsWaitMs: 5_000,
       emptyRun: 1,
       cacheMs: 60_000,
       transactionsKept: 50,
+      browser: { characters: 100_000 },
     },
   };
 }
@@ -290,12 +285,26 @@ export function pastReadsOf(
   };
 }
 
+/**
+ * One list of providers of the past, which every person shares whatever
+ * they set, and which is never let go.
+ *
+ * @param past - The reads through it.
+ * @returns The list, as the service uses it.
+ */
+export function oneList(past: PastReads): ServiceDeps["lists"] {
+  const reads: EndingReads = { ...past, ended: new AbortController().signal };
+  return { use: async (_own, work) => work(reads) };
+}
+
 /** A service over a world, with what a test reads and changes. */
 export interface ServiceHarness {
   /** The service under test. */
   readonly service: StakingService;
   /** The clock the service reads. */
   readonly clock: FakeClock;
+  /** The orders in which the service asked its rpc endpoints. */
+  readonly orders: FakeOrders;
   /** The record of transactions, when the harness made a stand-in. */
   readonly tracker: FakeTracker;
   /** The namer of shares. */
@@ -311,6 +320,8 @@ export interface ServiceHarness {
   readonly trouble: Array<string>;
   /** The prices the service hands on; a test may add to them. */
   readonly prices: Record<string, PriceView>;
+  /** How old a price could be each time the prices were asked, in ms. */
+  readonly priceAges: ReadonlyArray<number>;
 }
 
 /** What a harness is made with, in place of its own. */
@@ -320,10 +331,12 @@ export interface HarnessOptions {
   /** The chain client; the world's own when omitted. */
   readonly chain?: ChainClient;
   /**
-   * The reads of the chain's past; those of the chain client, which
-   * has always caught up, when omitted.
+   * The reads of the chain's past, which every person shares; those of
+   * the chain client, which has always caught up, when omitted.
    */
   readonly past?: PastReads;
+  /** The lists of the past's providers, in place of the one above. */
+  readonly lists?: ServiceDeps["lists"];
   /** The record of transactions; a stand-in when omitted. */
   readonly tracker?: TxTracker;
   /** The clock; a new one when omitted. */
@@ -331,10 +344,11 @@ export interface HarnessOptions {
   /** The name of a share; `size of 0.25` for a quarter when omitted. */
   readonly nameOf?: (fraction: number) => string;
   /**
-   * The keeper of the pool's past; a stand-in when omitted. A test
-   * hands in the app's own to have the pool's past read from the world.
+   * Opens the keeper of the pool's past for one list; a stand-in that
+   * every list shares when omitted. A test hands in the app's own to
+   * have the pool's past read from the world.
    */
-  readonly history?: ServiceDeps["history"];
+  readonly poolHistoryOf?: ServiceDeps["poolHistoryOf"];
 }
 
 /**
@@ -356,16 +370,23 @@ export function serviceHarness(
   const logs: Array<string> = [];
   const trouble: Array<string> = [];
   const prices: Record<string, PriceView> = {};
+  const priceAges: Array<number> = [];
   const chain = options.chain ?? world.chain.client;
+  const orders = fakeOrders(chain);
   const service = createStakingService({
-    chain,
-    past: options.past ?? pastReadsOf(chain),
+    orders: orders.orders,
+    lists: options.lists ?? oneList(options.past ?? pastReadsOf(chain)),
+    poolHistoryOf: options.poolHistoryOf ?? (() => history.history),
     settings: options.settings ?? serviceSettings(world),
     creatures: creatures.creatures,
     tracker: options.tracker ?? tracker.tracker,
     explain: failureExplainer(world.pool.program),
-    prices: { known: () => prices },
-    history: options.history ?? history.history,
+    prices: {
+      known: (maxAgeMs) => {
+        priceAges.push(maxAgeMs);
+        return prices;
+      },
+    },
     kept: keptChecker(),
     log: logInto(logs, trouble),
     now: clock.clock.now,
@@ -373,12 +394,14 @@ export function serviceHarness(
   return {
     service,
     clock,
+    orders,
     tracker,
     creatures,
     history,
     logs,
     trouble,
     prices,
+    priceAges,
   };
 }
 
@@ -421,10 +444,12 @@ export function heldTracker(
       }),
   };
   const tracker = createTxTracker({
-    chain,
+    orders: fakeOrders(chain).orders,
     settings: {
+      signatureMs: 600_000,
       resendMs: 2_000,
       statusMs: 500,
+      answerMs: 30_000,
       settleChecks: 2,
       validBlocks: 150,
       finalityMs: 10_000,
@@ -451,49 +476,4 @@ export function heldTracker(
       });
     },
   };
-}
-
-/**
- * The bytes a wallet would hand back for a prepared transaction: the
- * same transaction, with the paying wallet's signature filled in. The
- * signature is made up. The app checks that one is there, and leaves
- * its checking to the network.
- *
- * @param unsigned - The prepared transaction, as its view gives it.
- * @param mark - The byte the signature is made of; not 0.
- * @returns The signed bytes.
- * @throws {Error} When the view holds no unsigned transaction.
- */
-export function signedBytes(unsigned: string | null, mark = 7): Uint8Array {
-  if (unsigned === null) {
-    throw new Error("the transaction is not waiting for a signature");
-  }
-  const bytes = bytesOfBase64(unsigned);
-  /*- A transaction's bytes open with how many signatures it has, in
-      one byte here, and then hold each in sixty-four. The paying
-      wallet's is the first. */
-  bytes.fill(mark, 1, 65);
-  return bytes;
-}
-
-/** Something a test holds shut, and opens when it chooses. */
-export interface Gate {
-  /** Settles once the gate is opened. */
-  readonly opened: Promise<void>;
-  /** Opens the gate. */
-  readonly open: () => void;
-}
-
-/**
- * Makes a gate: a read made to wait at it goes on when a test opens
- * it. So a test decides what happens while the read is under way.
- *
- * @returns The gate, shut.
- */
-export function gate(): Gate {
-  let open: () => void = () => undefined;
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  return { opened, open: () => open() };
 }

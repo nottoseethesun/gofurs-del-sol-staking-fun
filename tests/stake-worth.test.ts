@@ -42,7 +42,7 @@ describe("the words beside the values", () => {
   test("each of them says that the prices are today's, and that the values are in US dollars", () => {
     for (const words of [WORTH_LEAD, WORTH_NOTE, WORTH_CAPTION]) {
       assert.match(words, /today's prices/i);
-      assert.match(words, /\bUSD\b|US dollars/);
+      assert.match(words, /\$usd\b|US dollars/);
     }
   });
 
@@ -111,30 +111,30 @@ describe("worthLines", () => {
     ];
     assert.deepEqual(
       worthLines({ staked, earned, verb: "Earned" }, pricesToday()),
-      ["At today's prices, in USD:", "Staked ≈ $4.00", "Earned ≈ $1.50"],
+      ["At today's prices, in $usd:", "Staked ≈ $4.00", "Earned ≈ $1.50"],
     );
   });
 
   test("the earnings are called what the chart calls them", () => {
     const earned = [{ amount: 0n, token: gofurs() }];
     const lines = worthLines(
-      { staked, earned, verb: "To claim now" },
+      { staked, earned, verb: "To Claim Now" },
       pricesToday(),
     );
-    assert.equal(lines[2], "To claim now ≈ $0.00");
+    assert.equal(lines[2], "To Claim Now ≈ $0.00");
   });
 
   test("a pool that pays no reward has no line of earnings", () => {
     assert.deepEqual(
       worthLines({ staked, earned: [], verb: "Earned" }, pricesToday()),
-      ["At today's prices, in USD:", "Staked ≈ $4.00"],
+      ["At today's prices, in $usd:", "Staked ≈ $4.00"],
     );
   });
 
   test("earnings that are not known have a line, with a missing value", () => {
     assert.deepEqual(
       worthLines({ staked, earned: null, verb: "Earned" }, pricesToday()),
-      ["At today's prices, in USD:", "Staked ≈ $4.00", "Earned ---"],
+      ["At today's prices, in $usd:", "Staked ≈ $4.00", "Earned ---"],
     );
   });
 
@@ -145,7 +145,7 @@ describe("worthLines", () => {
     ];
     assert.deepEqual(
       worthLines({ staked, earned, verb: "Earned" }, pricesToday()),
-      ["At today's prices, in USD:", "Staked ≈ $4.00", "Earned ---"],
+      ["At today's prices, in $usd:", "Staked ≈ $4.00", "Earned ---"],
     );
   });
 });
@@ -154,8 +154,8 @@ describe("pricesUsed", () => {
   test("the sentence says that the stake's dates play no part, then each price and when they are from", () => {
     const lead =
       "Values in US dollars use today's prices, whatever the stake's " +
-      `dates: 1 GOFURS ≈ $2.00 (${PRICE_SOURCE}) · 1 SOL ≈ $100.00 ` +
-      `(${PRICE_SOURCE}) · prices from `;
+      `dates: 1 GOFURS ≈ $2.00 (${PRICE_SOURCE})\u00a0· 1 SOL ≈ $100.00 ` +
+      `(${PRICE_SOURCE})\u00a0· prices from `;
     const said = pricesUsed(POOL, pricesToday());
     assert.ok(said.startsWith(lead), said);
     assert.ok(said.endsWith("."), said);
@@ -166,12 +166,12 @@ describe("pricesUsed", () => {
   test("a token the pool pays that has no price is named", () => {
     const said = pricesUsed(poolOf([gofurs(), cents()]), pricesToday());
     assert.match(said, /whatever the stake's dates: 1 GOFURS ≈ \$2\.00/);
-    assert.match(said, /· no price for CENT ·/);
+    assert.match(said, /· no price for CENT\u00a0·/);
   });
 
   test("with no price at all, the sentence says that no value is shown", () => {
     const said =
-      "No price could be read, so no value in US dollars is shown. " +
+      "No price has been read yet, so no value in US dollars is shown. " +
       "Staking works the same without it.";
     assert.equal(pricesUsed(POOL, {}), said);
     /*- A price of a token the pool does not have is no price here. */

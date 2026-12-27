@@ -3,8 +3,8 @@
  * page puts in front of an amount of the staked token. The getter
  * answers with the address the saved logo is served at when a usable
  * logo is saved, and with the token's symbol as text when none is. It
- * is a string either way, and the page tells the two apart by the
- * slash an address begins with.
+ * is a string either way, and the page's own `isLogoAddress` tells the
+ * two apart by the slash an address begins with.
  *
  * The saved logo is looked for in a temp folder of each test's own,
  * through the reader the app itself uses
@@ -15,11 +15,9 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { isLogoAddress } from "../app/staking/ui/coin-logo.ts";
 import { readIfPresent } from "../lib/storage/build-file.ts";
-import {
-  isLogoAddress,
-  tokenMarkGetter,
-} from "../lib/token-logo/saved-logo.ts";
+import { tokenMarkGetter } from "../lib/token-logo/saved-logo.ts";
 import { logInto } from "./helpers/base-log.ts";
 import { withTempFolder, type TempFolder } from "./helpers/http-temp-folder.ts";
 import { PNG_HEADER_BYTES, pngBytes } from "./helpers/server-png.ts";
@@ -89,7 +87,7 @@ describe("the token's mark", () => {
       assert.equal(typeof mark(), "string");
       assert.equal(isLogoAddress(mark()), false);
       assert.deepEqual(lines, [
-        "[staking] no coin logo is saved: amounts show $gofurs. npm run build fetches it.",
+        "[staking] no coin logo is saved: a browser that stores no copy of it shows $gofurs. npm run build fetches it.",
       ]);
     });
   });
@@ -99,7 +97,7 @@ describe("the token's mark", () => {
       const { mark, lines } = await markOver(folder, "GOFURS");
       assert.equal(mark(), "GOFURS");
       assert.deepEqual(lines, [
-        "[staking] no coin logo is saved: amounts show GOFURS. npm run build fetches it.",
+        "[staking] no coin logo is saved: a browser that stores no copy of it shows GOFURS. npm run build fetches it.",
       ]);
     });
   });
@@ -110,7 +108,7 @@ describe("the token's mark", () => {
       const { mark, lines } = await markOver(folder);
       assert.equal(mark(), "$gofurs");
       assert.deepEqual(lines, [
-        "[staking] the saved coin logo is not used, as it is not a PNG image: amounts show $gofurs",
+        "[staking] the saved coin logo is not used, as it is not a PNG image: a browser that stores no copy of it shows $gofurs",
       ]);
     });
   });
@@ -121,13 +119,13 @@ describe("the token's mark", () => {
       const large = await markOver(folder);
       assert.equal(large.mark(), "$gofurs");
       assert.deepEqual(large.lines, [
-        "[staking] the saved coin logo is not used, as it is larger than 100 bytes: amounts show $gofurs",
+        "[staking] the saved coin logo is not used, as it is larger than 100 bytes: a browser that stores no copy of it shows $gofurs",
       ]);
       await folder.write(SAVED, pngBytes(65, 64));
       const wide = await markOver(folder);
       assert.equal(wide.mark(), "$gofurs");
       assert.deepEqual(wide.lines, [
-        "[staking] the saved coin logo is not used, as it is 65 by 64 pixels, and the most allowed is 64 each way: amounts show $gofurs",
+        "[staking] the saved coin logo is not used, as it is 65 by 64 pixels, and the most allowed is 64 each way: a browser that stores no copy of it shows $gofurs",
       ]);
     });
   });
@@ -141,7 +139,7 @@ describe("the token's mark", () => {
       assert.equal(lines.length, 1);
       assert.match(
         lines[0] ?? "",
-        /^\[staking\] the saved coin logo cannot be read \(.+\): amounts show \$gofurs$/,
+        /^\[staking\] the saved coin logo cannot be read \(.+\): a browser that stores no copy of it shows \$gofurs$/,
       );
     });
   });
@@ -157,20 +155,5 @@ describe("the token's mark", () => {
       const { mark: next } = await markOver(folder);
       assert.equal(next(), "/token-logo.png", "the next start finds it");
     });
-  });
-});
-
-describe("isLogoAddress", () => {
-  test("takes what begins with a slash for a logo's address, and anything else for text", () => {
-    assert.equal(isLogoAddress("/token-logo.png"), true);
-    for (const text of [
-      "$gofurs",
-      "GOFURS",
-      "GOFURS/USD",
-      "token-logo.png",
-      "",
-    ]) {
-      assert.equal(isLogoAddress(text), false, text);
-    }
   });
 });

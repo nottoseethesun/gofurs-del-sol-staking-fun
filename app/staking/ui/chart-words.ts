@@ -1,7 +1,7 @@
 /**
  * The words the charts of the Stats section share: an amount of the
- * staked token, a count of stakes, a holder's name, and a holder's
- * place on the block explorer.
+ * staked token, a count of stakes, a holder's name, a holder's place on
+ * the block explorer, and what stands in place of an empty chart.
  *
  * The server sends each amount as digits, in the token's smallest
  * unit. A chart writes it as the rest of the page does, with the
@@ -12,11 +12,14 @@
  * @module
  */
 import type { TokenView } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
 import type { LinkCell } from "./chart-figure.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { countText, elide } from "./format.ts";
 import { addressPage } from "./links.ts";
 import type { TokenMarks } from "./marks.ts";
+
+/** What a chart or a list of the pool's stakes says when it has none. */
+export const NO_OPEN_STAKES = "No stakes are open.";
 
 /** The most decimal places the charts write of an amount. */
 const PLACES = 2;
@@ -65,7 +68,7 @@ export interface Words {
  * @returns The words.
  */
 export function wordsFor(
-  info: AppInfo,
+  info: ClientInfo,
   marks: TokenMarks,
   token: TokenView,
 ): Words {

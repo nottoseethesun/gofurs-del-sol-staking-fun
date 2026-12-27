@@ -47,10 +47,6 @@ const KEPT_OUT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "config/stray.json",
     "config/local/rpc.json",
   ],
-  "data the app would keep": [
-    "app-data/prices.json",
-    "app-data/history/stakes.json",
-  ],
   logs: [
     "logs/spec-report.txt",
     "logs/server.log",

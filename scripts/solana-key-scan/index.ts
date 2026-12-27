@@ -12,7 +12,8 @@
  * base58 string. ESLint's `no-secrets` rule, in
  * `npm run audit:security`, catches a keypair's base58 string in
  * TypeScript alone. This command catches both forms, and a seed phrase
- * (`seed.ts`), in any text file (CLAUDE.md, "Security").
+ * (`seed.ts`), in any text file (`docs/claude/CLAUDE-SECURITY.md`,
+ * "Private key exposure").
  *
  * @module
  */

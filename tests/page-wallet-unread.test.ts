@@ -83,10 +83,10 @@ describe("the words in the place of a wallet's figures", () => {
     assert.deepEqual([read, failed], ["Stake", "Stake"]);
   });
 
-  test("say, where a read failed, that the page tries again by itself", () => {
+  test("say, where a read failed, that the app tries again by itself", () => {
     const { card, stake, timeline } = UNREAD_WORDS.failed;
     for (const words of [card, stake, timeline]) {
-      assert.match(words, /The page tries again by itself\.$/);
+      assert.match(words, /The app tries again by itself\.$/);
     }
   });
 });

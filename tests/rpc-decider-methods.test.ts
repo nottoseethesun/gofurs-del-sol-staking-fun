@@ -22,8 +22,8 @@ import {
   gapsOf,
   httpError,
   linesWith,
+  refusing,
   result,
-  rpcError,
   soon,
   timesOf,
   type Payload,
@@ -31,24 +31,6 @@ import {
 
 /** An account to read. */
 const ACCOUNT = anAccount();
-
-/**
- * Answers one method with a JSON-RPC error, and every other as a
- * healthy endpoint does.
- *
- * @param method - The method refused.
- * @param code - The error's code.
- * @param message - The error's message.
- * @returns The handler.
- */
-function refusing(
-  method: string,
-  code: number,
-  message: string,
-): (payload: Payload) => unknown {
-  return (payload) =>
-    payload.method === method ? rpcError(payload, code, message) : undefined;
-}
 
 /**
  * Answers one method with an empty list, and every other as a healthy
@@ -79,8 +61,9 @@ async function assertUnserved(
     assert.equal(error.status, 503);
     assert.equal(
       error.message,
-      `No rpc endpoint in use serves ${method} right now. Try again ` +
-        "later, or add an endpoint that does, in an override of rpc.json.",
+      `None of the rpc endpoints that can be used now serves ${method}. ` +
+        "Try again later. If you run the app yourself, you can also add an " +
+        "endpoint that does, in an override of rpc.json.",
     );
     return true;
   });

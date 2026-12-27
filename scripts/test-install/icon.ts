@@ -6,10 +6,11 @@
  * A container has no desktop to double-click on. So the icon is opened
  * by `gio`, the tool of GNOME's that reads a desktop entry and starts
  * what it says, as GNOME's own desktop does. The entry asks for a
- * terminal's window. A stand-in for one is put where `gio` looks first,
- * and runs the program in the terminal that the test holds. The page
- * then opens in the default browser. A stand-in for that one keeps the
- * page it was told to open in a file.
+ * terminal's window. A stand-in for one has the name of the terminal that
+ * the system's own desktop comes with. So the test also sees that the
+ * system finds that one for an icon. It runs the program in the terminal
+ * that the test holds. The page then opens in the default browser. A
+ * stand-in for that one keeps the page it was told to open in a file.
  *
  * @module
  */
@@ -25,14 +26,15 @@ const FOLDERS = ["Desktop", ".local/share/applications"] as const;
 /** Whose the icon must be, and what may be done with it. */
 const OWN = `${ACCOUNT} 755`;
 
-/** Where the stand-in for a terminal's window is put. */
-const WINDOW_FILE = "/usr/local/bin/xdg-terminal-exec";
+/** The folder that the stand-in for a terminal's window is put in. */
+const WINDOWS_FOLDER = "/usr/local/bin";
 
 /**
- * The stand-in for a terminal's window. As in a real one, the program's
- * keyboard is the terminal, which `gio` gives no program by itself.
+ * The stand-in for a terminal's window. `gio` gives it `--`, and then the
+ * program that it is to run. As in a real one, the program's keyboard is
+ * the terminal, which `gio` gives no program by itself.
  */
-const WINDOW = '#!/bin/sh\nexec "$@" </dev/tty\n';
+const WINDOW = '#!/bin/sh\nshift\nexec "$@" </dev/tty\n';
 
 /** Where the stand-in for a browser keeps the page: at each opening. */
 const OPENED = "/tmp/opened-by-the-icon.html";
@@ -59,14 +61,14 @@ function onDesktop(name: string): string {
 }
 
 /**
- * Makes the person's desktop folder. Ubuntu Desktop makes one for each
- * account, and the server image that LXD starts from does not.
+ * Makes the person's desktop folder. A system with a desktop makes one
+ * for each account, and the images that LXD starts from do not.
  *
  * @param trial - The test's parts.
  */
 export async function makeDesktop({ computer }: Trial): Promise<void> {
   await computer.type(
-    "making a desktop folder, as Ubuntu Desktop does",
+    "making a desktop folder, as a system with a desktop does",
     `mkdir "$HOME/${FOLDERS[0]}"`,
   );
 }
@@ -167,13 +169,14 @@ export async function tryIcon(
   name: string,
   logs: LogPlaces,
 ): Promise<void> {
-  const { computer, found } = trial;
+  const { computer, system, found } = trial;
   await computer.setUp("placing a stand-in for a terminal's window", [
     "sh",
     "-c",
-    `printf '%s' "$1" >${WINDOW_FILE} && chmod 755 ${WINDOW_FILE}`,
+    'printf \'%s\' "$1" >"$2" && chmod 755 "$2"',
     "sh",
     WINDOW,
+    `${WINDOWS_FOLDER}/${system.terminal}`,
   ]);
   await tryApp(trial, {
     what: "opening the icon, as a double-click does",

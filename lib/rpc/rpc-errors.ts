@@ -20,8 +20,9 @@ import { UserError } from "../user-error.ts";
 export const NOT_RPC = "it does not answer as an rpc service does";
 
 /**
- * No endpoint answered at startup as a healthy node, with the network's
- * genesis hash.
+ * No endpoint answered as a healthy node, with the network's genesis
+ * hash: as the app started, or as the first request was made in an order
+ * that a person set.
  */
 export class RpcUnavailableError extends UserError {
   override readonly name = "RpcUnavailableError";
@@ -44,6 +45,22 @@ export class RpcStoppedError extends UserError {
 }
 
 /**
+ * The list of the past's providers that a read went through is no longer
+ * in use: the person changed it, or many other lists were used since
+ * (`lib/chain/past-lists.ts`).
+ */
+export class PastListEndedError extends UserError {
+  override readonly name = "PastListEndedError";
+  constructor() {
+    super(
+      "This read of the network's past was ended, since its list of history " +
+        "providers is no longer in use. Try it again.",
+      503,
+    );
+  }
+}
+
+/**
  * No endpoint that is in use serves the method a request asked for. A
  * public endpoint often refuses the methods that list accounts.
  * `rpc.json` names what each endpoint does not serve, and an endpoint
@@ -57,8 +74,9 @@ export class RpcMethodUnservedError extends UserError {
    */
   constructor(readonly method: string) {
     super(
-      `No rpc endpoint in use serves ${method} right now. Try again ` +
-        "later, or add an endpoint that does, in an override of rpc.json.",
+      `None of the rpc endpoints that can be used now serves ${method}. ` +
+        "Try again later. If you run the app yourself, you can also add an " +
+        "endpoint that does, in an override of rpc.json.",
       503,
     );
   }

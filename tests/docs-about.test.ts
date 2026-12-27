@@ -4,8 +4,9 @@
  *
  * About repeats what stands elsewhere: the license's copyright line,
  * the license's file, the project's address, and the place of the
- * vignette at the top of the README. These tests hold each to its
- * source, so none can fall behind it.
+ * vignette at the top of the README. Check for Updates names what
+ * starts the app again after an update, for each way to install it.
+ * These tests hold each to its source, so none can fall behind it.
  *
  * The page is read as text. No browser is used.
  *
@@ -14,36 +15,27 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, test } from "node:test";
-import { docsText } from "./helpers/docs-files.ts";
+import type { InstallWay } from "../lib/updates/update-commands.ts";
+import { readmeCommands } from "../scripts/test-install/readme.ts";
 import {
   descendantsOf,
   readMarkup,
   textOf,
+  theElement,
   withId,
-  type MarkupElement,
 } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The app's page. */
-const PAGE = readMarkup(docsText("app/staking/ui/index.html"));
+const PAGE = readMarkup(repositoryText("app/staking/ui/index.html"));
 
 /** What the package says of itself. */
-const PACKAGE = JSON.parse(docsText("package.json")) as {
+const PACKAGE = JSON.parse(repositoryText("package.json")) as {
+  readonly name: string;
   readonly license: string;
   readonly homepage: string;
   readonly repository: { readonly url: string };
 };
-
-/**
- * Finds an element of the page by its id.
- *
- * @param id - The id.
- * @returns The element.
- */
-function byId(id: string): MarkupElement {
-  const [found] = withId(PAGE, id);
-  assert.ok(found, `the page has no id "${id}"`);
-  return found;
-}
 
 /**
  * Finds the project's address on GitHub, as `package.json` gives it.
@@ -61,7 +53,7 @@ function project(): string {
  * @returns Where it leads.
  */
 function aboutLink(label: string): string {
-  const link = descendantsOf(byId("gofurs-about")).find(
+  const link = descendantsOf(theElement(PAGE, "gofurs-about")).find(
     (element) => element.name === "a" && textOf(element) === label,
   );
   assert.ok(link, `About has no link "${label}"`);
@@ -86,11 +78,13 @@ describe("the Help menu", () => {
     const opener = PAGE.elements.find(
       (element) =>
         element.name === "button" &&
-        textOf(element) === "Help" &&
+        element.attributes.get("aria-label") === "Help" &&
         element.attributes.has("commandfor"),
     );
     assert.ok(opener, "the page has no Help menu");
-    const items = descendantsOf(byId(opener.attributes.get("commandfor") ?? ""))
+    const items = descendantsOf(
+      theElement(PAGE, opener.attributes.get("commandfor") ?? ""),
+    )
       .filter(({ name }) => name === "a" || name === "button")
       .map(textOf);
     assert.deepEqual(items.slice(-2), ["Check for Updates", "About"]);
@@ -100,15 +94,19 @@ describe("the Help menu", () => {
 describe("the About dialog", () => {
   test("names the app whole", () => {
     assert.match(
-      textOf(byId("gofurs-about")),
+      textOf(theElement(PAGE, "gofurs-about")),
       /^About Gofurs del Sol Staking Fun\b/,
     );
   });
 
   test("gives the license's own copyright line, with its year", () => {
-    const [line] = /^ *Copyright \d{4} .+$/m.exec(docsText("LICENSE")) ?? [];
+    const [line] =
+      /^ *Copyright \d{4} .+$/m.exec(repositoryText("LICENSE")) ?? [];
     assert.ok(line, "the license has no copyright line");
-    assert.equal(textOf(byId("gofurs-about-copyright")), line.trim());
+    assert.equal(
+      textOf(theElement(PAGE, "gofurs-about-copyright")),
+      line.trim(),
+    );
   });
 
   test("links to the license's file, under the license's own name", () => {
@@ -121,36 +119,83 @@ describe("the About dialog", () => {
   });
 
   test("links to the project and to the vignette, both at the README's title", () => {
-    const [, title] = /^# (.+)$/m.exec(docsText("README.md")) ?? [];
+    const [, title] = /^# (.+)$/m.exec(repositoryText("README.md")) ?? [];
     assert.ok(title, "the README has no title");
     const place = `${project()}/tree/main#${anchorOf(title)}`;
-    assert.equal(aboutLink("The project on GitHub"), place);
-    assert.equal(aboutLink("The vignette, “Dusk on the Row”"), place);
-    assert.match(docsText("README.md"), /Dusk on the Row/);
+    assert.equal(aboutLink("The Project on GitHub"), place);
+    assert.equal(aboutLink("The Vignette, “Dusk on the Row”"), place);
+    assert.match(repositoryText("README.md"), /Dusk on the Row/);
   });
 
   test("leads to Check for Updates", () => {
-    const button = byId("gofurs-about-updates");
-    assert.ok(descendantsOf(byId("gofurs-about")).includes(button));
-    assert.equal(textOf(button), textOf(byId("gofurs-open-updates")));
-    assert.equal(textOf(button), textOf(byId("gofurs-updates-title")));
+    const button = theElement(PAGE, "gofurs-about-updates");
+    assert.ok(descendantsOf(theElement(PAGE, "gofurs-about")).includes(button));
+    assert.equal(
+      textOf(button),
+      textOf(theElement(PAGE, "gofurs-open-updates")),
+    );
+    assert.equal(
+      textOf(button),
+      textOf(theElement(PAGE, "gofurs-updates-title")),
+    );
   });
 });
 
 describe("the Check for Updates dialog", () => {
-  test("leads to the part of the manual that says how to update", () => {
-    const manual = readMarkup(docsText("app/staking/ui/user-manual.html"));
-    const [get] = descendantsOf(byId("gofurs-updates-get")).filter(
-      ({ name }) => name === "a",
+  test("leads to the parts of the manual on an update, and on a copy that someone hosts", () => {
+    const manual = readMarkup(
+      repositoryText("app/staking/ui/user-manual.html"),
     );
-    assert.ok(get);
-    const [file, id] = (get.attributes.get("href") ?? "").split("#");
-    assert.equal(file, "/user-manual.html");
-    assert.equal(withId(manual, id ?? "").length, 1);
+    for (const [part, id] of [
+      ["gofurs-updates-steps", "update"],
+      ["gofurs-updates-hosted", "hosted"],
+    ] as const) {
+      const links = descendantsOf(theElement(PAGE, part)).filter(
+        ({ name }) => name === "a",
+      );
+      assert.deepEqual(
+        links.map((link) => link.attributes.get("href")),
+        [`/user-manual.html#${id}`],
+      );
+      const [heading] = withId(manual, id);
+      assert.ok(heading, `the manual has a part "${id}"`);
+      assert.deepEqual(links.map(textOf), [textOf(heading)]);
+    }
+  });
+
+  test("tells each way to install the app its own steps, and how it starts again", () => {
+    const { npm, git } = readmeCommands(repositoryText("README.md"));
+    const parts = descendantsOf(
+      theElement(PAGE, "gofurs-updates-steps"),
+    ).filter(({ attributes }) => attributes.has("data-way"));
+    const startsOf = (way: InstallWay): Array<string> =>
+      parts
+        .filter(({ attributes }) => attributes.get("data-way") === way)
+        .flatMap(descendantsOf)
+        .filter(({ name }) => name === "code")
+        .map(textOf);
+    assert.deepEqual(startsOf("npm"), [npm.start]);
+    assert.deepEqual(startsOf("git"), [git.start]);
+    assert.deepEqual(
+      parts.map(({ attributes }) => attributes.get("data-way")),
+      ["npm", "git", "npm", "git"],
+    );
+  });
+
+  test("asks npm for this package's latest version", () => {
+    const { latestPackage } = JSON.parse(
+      repositoryText("config/defaults/updates.json"),
+    ) as { readonly latestPackage: string };
+    assert.equal(
+      latestPackage,
+      `https://registry.npmjs.org/${PACKAGE.name}/latest`,
+    );
   });
 
   test("asks GitHub for this project's releases, and links to them", () => {
-    const updates = JSON.parse(docsText("config/defaults/updates.json")) as {
+    const updates = JSON.parse(
+      repositoryText("config/defaults/updates.json"),
+    ) as {
       readonly latestRelease: string;
       readonly releasePage: string;
     };

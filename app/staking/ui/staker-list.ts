@@ -35,8 +35,8 @@ import type { ListedStaker, StatsView } from "../../../lib/staking/stats.ts";
 import type { TokenView } from "../../../lib/staking/view-types.ts";
 import { setVisible } from "../../../lib/ui/dom.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
-import { wordsFor, type Words } from "./chart-words.ts";
+import { NO_OPEN_STAKES, wordsFor, type Words } from "./chart-words.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { MISSING, countText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
 
@@ -45,7 +45,7 @@ export interface StakerListDeps {
   /** Where the list goes. */
   readonly host: Element;
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** Opens the help topic of a key, as a circled "i" does. */
@@ -98,10 +98,7 @@ interface Line {
 const HELP_KEY = "staker-list";
 
 /** The list's title while it lists no one. */
-const TITLE = "The largest stakers, by share of the pool";
-
-/** What stands in the list's place when the pool has no staker. */
-const NO_STAKES = "No stakes are open.";
+const TITLE = "The Largest Stakers, by Share of the Pool";
 
 /** What the list says of a connected wallet that it does not hold. */
 const NOT_LISTED = "Your wallet is not in this list.";
@@ -116,15 +113,15 @@ const PLACES = 2;
  * Writes the list's title.
  *
  * @param listed - How many stakers are listed.
- * @returns Such as `The 100 largest stakers, by share of the pool`.
+ * @returns Such as `The 100 Largest Stakers, by Share of the Pool`.
  */
 function titleOf(listed: number): string {
   if (listed === 0) {
     return TITLE;
   }
   return listed === 1
-    ? "The largest staker, by share of the pool"
-    : `The ${countText(listed)} largest stakers, by share of the pool`;
+    ? "The Largest Staker, by Share of the Pool"
+    : `The ${countText(listed)} Largest Stakers, by Share of the Pool`;
 }
 
 /**
@@ -323,7 +320,7 @@ export function createStakerList(deps: StakerListDeps): StakerList {
         build(texts, token);
       }
       if (texts.length === 0) {
-        show(TITLE, "", NO_STAKES);
+        show(TITLE, "", NO_OPEN_STAKES);
       } else {
         show(
           titleOf(texts.length),

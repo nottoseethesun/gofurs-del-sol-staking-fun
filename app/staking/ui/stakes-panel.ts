@@ -1,5 +1,5 @@
 /**
- * The card "Your stakes", at the top of the page: the connected
+ * The card "Your Stakes", at the top of the page: the connected
  * wallet's totals, its Sea Creature sizes, and each of its open
  * stakes with what it may claim.
  *
@@ -23,7 +23,7 @@ import type {
   WalletView,
 } from "../../../lib/staking/view-types.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { shareText, sizeText, solText, tokenText } from "./format.ts";
 import { showAddress } from "./links.ts";
 import type { TokenMarks } from "./marks.ts";
@@ -50,7 +50,7 @@ export interface WalletRead {
 /** What the card uses from the rest of the page. */
 export interface StakesPanelDeps {
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** What a stake's buttons do. */
@@ -59,7 +59,7 @@ export interface StakesPanelDeps {
   readonly held: () => string | null;
 }
 
-/** The card "Your stakes". */
+/** The card "Your Stakes". */
 export interface StakesPanel {
   /** Draws a read of the pool and the wallet. */
   readonly draw: (read: WalletRead) => void;
@@ -107,7 +107,8 @@ export function walletWarnings(
   if (wallet.freeNonce === null) {
     warnings.push(
       `This wallet has used all ${wallet.slotsLookedUp} stake numbers the ` +
-        "app looks up, so it cannot make another stake here.",
+        "app looks up, so it cannot make another stake here. Unstake one " +
+        "first.",
     );
   }
   return warnings;

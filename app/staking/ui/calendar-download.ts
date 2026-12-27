@@ -11,21 +11,30 @@
  *
  * An entry names the transaction that made its stake, which only the
  * wallet's past tells. So a file asked for while that past is read for
- * the first time waits for it, and the status says so.
+ * the first time waits for it, and the status says so. When the wallet
+ * changes meanwhile, the file is let go: it would be of the wallet
+ * before.
  *
  * @module
  */
 import {
   API_PATHS,
   CALENDAR_FORMATS,
+  type CalendarBody,
   type CalendarFormat,
 } from "../../../lib/staking/api-paths.ts";
 import type { CalendarFileView } from "../../../lib/staking/view-types.ts";
-import { ApiError, getJson } from "../../../lib/ui/api.ts";
-import { byId } from "../../../lib/ui/dom.ts";
+import { ApiError, postJson } from "../../../lib/ui/api.ts";
+import {
+  byId,
+  onPress,
+  within,
+  type PressButton,
+} from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import type { PastKeeper } from "./kept-past.ts";
+import type { LocalSettings } from "./local-settings.ts";
 
 /** How long the browser is given to start saving, in milliseconds. */
 const SAVE_MS = 60_000;
@@ -79,25 +88,30 @@ export function savedText(file: CalendarFileView): string {
  * reads only what is newer.
  *
  * @param keeper - The keeping of the chain's past in this browser.
+ * @param settings - What the person set in this browser.
  * @param ask - The wallet, and the file's format.
  * @param signal - Ends the call early.
  * @returns The file.
  */
 export async function askForFile(
   keeper: Pick<PastKeeper, "hand">,
+  settings: Pick<LocalSettings, "along">,
   ask: CalendarAsk,
   signal: AbortSignal,
 ): Promise<CalendarFileView> {
   await keeper.hand(ask.wallet, signal);
-  const query = new URLSearchParams({
-    wallet: ask.wallet,
-    format: ask.format,
+  const body: CalendarBody = {
+    ...ask,
     zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  });
-  return getJson<CalendarFileView>(
-    `${API_PATHS.calendar}?${query.toString()}`,
-    signal,
-  );
+    ...settings.along(),
+  };
+  return postJson<CalendarFileView>(API_PATHS.calendar, body, signal);
+}
+
+/** The calendar buttons, as the page's entry uses them. */
+export interface CalendarButtons {
+  /** The connected wallet changed: a file on its way is of another one. */
+  readonly walletChanged: () => void;
 }
 
 /**
@@ -105,22 +119,22 @@ export async function askForFile(
  *
  * @param wallet - The connected wallet's address; `null` when none is.
  * @param keeper - The keeping of the chain's past in this browser.
+ * @param settings - What the person set in this browser.
+ * @returns The buttons.
  */
 export function setUpCalendar(
   wallet: () => string | null,
   keeper: Pick<PastKeeper, "hand">,
-): void {
+  settings: Pick<LocalSettings, "along">,
+): CalendarButtons {
   const group = byId("gofurs-calendar", HTMLDivElement);
   const status = byId("gofurs-calendar-status", HTMLParagraphElement);
   const link = byId("gofurs-calendar-link", HTMLAnchorElement);
-  const buttons = [...group.querySelectorAll("button[data-calendar]")].filter(
-    (button): button is HTMLButtonElement =>
-      button instanceof HTMLButtonElement,
-  );
+  const buttons: Array<PressButton> = [];
 
   const setBusy = (busy: boolean): void => {
     for (const button of buttons) {
-      button.disabled = busy;
+      button.setOff(busy);
     }
   };
 
@@ -140,7 +154,7 @@ export function setUpCalendar(
   const reader = latest<CalendarAsk, CalendarFileView>({
     tag: "calendar",
     what: "a calendar file",
-    load: (ask, signal) => askForFile(keeper, ask, signal),
+    load: (ask, signal) => askForFile(keeper, settings, ask, signal),
     draw: (file) => {
       pageLog.info(
         `[calendar] made ${file.filename}: stakes= ${file.stakes}, ` +
@@ -159,18 +173,29 @@ export function setUpCalendar(
     },
   });
 
-  for (const button of buttons) {
-    button.addEventListener("click", () => {
-      const address = wallet();
-      const format = CALENDAR_FORMATS.find(
-        (item) => item === button.getAttribute("data-calendar"),
-      );
-      if (address === null || format === undefined) {
-        return;
-      }
-      setBusy(true);
-      status.textContent = MAKING;
-      void reader.ask({ wallet: address, format });
-    });
+  for (const format of CALENDAR_FORMATS) {
+    const button = within(
+      group,
+      `button[data-calendar="${format}"]`,
+      HTMLButtonElement,
+    );
+    buttons.push(
+      onPress(button, () => {
+        const address = wallet();
+        if (address === null) {
+          return;
+        }
+        setBusy(true);
+        status.textContent = MAKING;
+        void reader.ask({ wallet: address, format });
+      }),
+    );
   }
+  return {
+    walletChanged: () => {
+      reader.cancel();
+      setBusy(false);
+      status.textContent = "";
+    },
+  };
 }

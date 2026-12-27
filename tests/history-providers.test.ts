@@ -3,27 +3,28 @@
  * past, under Settings, History Providers
  * (`lib/rpc/history-providers.ts`).
  *
- * A provider that is new, or has a new key, is checked before anything
- * is changed. A list is saved before it is put in force. A change that
- * is refused changes nothing, and two changes at once are made one
- * after the other. The page is told each provider's name and state,
- * and never an address or a key.
+ * The person's browser keeps the list. Each change is handed the list
+ * and hands a new one back, and nothing is kept in between: two people
+ * can change theirs at once. A provider that is new, or has a new key,
+ * is checked before anything is changed, and a change that is refused
+ * changes nothing. A view has each provider's name and state, and never
+ * an address or a key.
  *
- * The reads of the past are a fake here, which notes what it is asked
- * to check and to use. `chain-past-chain.test.ts` tests the real ones.
+ * The lists that are read through are a fake here, which notes what it
+ * is asked to check and to let go. `chain-past-lists.test.ts` tests the
+ * real ones.
  *
  * @module
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import {
-  MAX_ENDPOINTS,
-  type EndpointConfig,
-} from "../lib/config/rpc-settings.ts";
-import type { SavedProvider } from "../lib/config/saved-settings.ts";
+import type { OwnProvider } from "../lib/config/own-settings.ts";
+import { MAX_ENDPOINTS } from "../lib/config/provider-shape.ts";
+import type { EndpointConfig } from "../lib/config/rpc-settings.ts";
 import {
   createHistoryProviders,
   type HistoryProviders,
+  type ProvidersChange,
 } from "../lib/rpc/history-providers.ts";
 import type { RpcStatus } from "../lib/rpc/rpc-decider.ts";
 import { RpcStoppedError } from "../lib/rpc/rpc-errors.ts";
@@ -39,100 +40,87 @@ import {
   providerNames,
 } from "./helpers/history-providers.ts";
 
-/** A provider the person added, as it is saved. */
-const MINE: SavedProvider = {
+/** A person's list. */
+type OwnList = ReadonlyArray<OwnProvider>;
+
+/** A provider the person added, as their browser keeps it. */
+const MINE = {
   name: "rpc.mine.example",
   url: `https://rpc.mine.example/${KEY}`,
-};
+} as const;
 
 /** A check no test here waits out, in milliseconds. */
 const AMPLE_MS = 60_000;
 
-/** The list of providers over fakes, and what a test reads and changes. */
+/** A list that was put in the place of another. */
+interface Replaced {
+  /** The list before. */
+  readonly before: OwnList;
+  /** The list after. */
+  readonly after: OwnList;
+}
+
+/** The changes over fakes, and what a test reads and changes. */
 interface Bench {
-  /** The list, and its changes. */
+  /** The view, and the changes. */
   readonly providers: HistoryProviders;
-  /** What was done, in order: `check NAME`, `save`, `use NAME, NAME`. */
-  readonly done: Array<string>;
-  /** Each provider that was checked. */
+  /** Each provider that was checked, in order. */
   readonly checked: Array<EndpointConfig>;
-  /** Each list that was saved. */
-  readonly saves: Array<ReadonlyArray<SavedProvider>>;
+  /** Each list that was let go, with the one in its place. */
+  readonly replaced: Array<Replaced>;
   /** What the fakes do, which a test may change. */
   readonly fakes: {
     /** Runs in a check's place; a check passes when it is `null`. */
     check: ((name: string, gaveUp: AbortSignal) => Promise<void>) | null;
-    /** What a save throws; `null` when it is well. */
-    saveFails: Error | null;
-    /** How the reads say their list stands. */
+    /** How each list is said to stand. */
     status: Pick<RpcStatus, "endpoints" | "holdRemainingMs">;
   };
 }
 
 /**
- * Opens the list over fakes.
+ * Builds the changes over fakes.
  *
- * @param saved - What the person set before.
  * @param checkMs - How long a check may take; ample when omitted.
- * @returns The list, and what a test reads and changes.
+ * @returns The changes, and what a test reads and changes.
  */
-function bench(
-  saved: ReadonlyArray<SavedProvider> = [],
-  checkMs: number = AMPLE_MS,
-): Bench {
-  const done: Array<string> = [];
+function bench(checkMs: number = AMPLE_MS): Bench {
   const checked: Array<EndpointConfig> = [];
-  const saves: Array<ReadonlyArray<SavedProvider>> = [];
+  const replaced: Array<Replaced> = [];
   const fakes: Bench["fakes"] = {
     check: null,
-    saveFails: null,
     status: { endpoints: [], holdRemainingMs: 0 },
   };
   const providers = createHistoryProviders({
     settings: PROVIDER_SETTINGS,
-    saved,
-    save: async (list) => {
-      if (fakes.saveFails !== null) {
-        throw fakes.saveFails;
-      }
-      done.push("save");
-      saves.push(list);
-    },
     checkMs,
-    past: {
+    lists: {
       check: async (endpoint, gaveUp) => {
-        done.push(`check ${endpoint.name}`);
         checked.push(endpoint);
         await fakes.check?.(endpoint.name, gaveUp);
       },
-      use: (endpoints) => {
-        done.push(`use ${providerNames(endpoints).join(", ")}`);
+      replaced: (before, after) => {
+        replaced.push({ before, after });
       },
-      status: () => ({
-        network: "test-net",
-        current: "",
-        ...fakes.status,
-      }),
+      status: () => ({ network: "test-net", current: "", ...fakes.status }),
     },
   });
-  return { providers, done, checked, saves, fakes };
+  return { providers, checked, replaced, fakes };
 }
 
 /**
- * Asserts that a change is refused with a sentence, and changed
- * nothing.
+ * Asserts that a change is refused with a sentence, shows no key, and
+ * lets no list go.
  *
- * @param from - The list it was asked of.
+ * @param at - The changes.
  * @param change - The change.
  * @param message - What it must say; a pattern, or the whole text.
  */
 async function assertRefused(
-  from: Bench,
-  change: (providers: HistoryProviders) => Promise<unknown>,
+  at: Bench,
+  change: (providers: HistoryProviders) => Promise<ProvidersChange>,
   message: string | RegExp,
 ): Promise<void> {
-  const before = from.providers.view();
-  await assert.rejects(change(from.providers), (error: unknown) => {
+  await assert.rejects(change(at.providers), (error: unknown) => {
     assert.ok(error instanceof UserError, String(error));
     if (typeof message === "string") {
       assert.equal(error.message, message);
@@ -142,17 +130,12 @@ async function assertRefused(
     assert.equal(error.message.includes(KEY), false);
     return true;
   });
-  assert.deepEqual(from.providers.view(), before);
-  assert.deepEqual(from.saves, []);
-  assert.equal(
-    from.done.some((step) => step.startsWith("use")),
-    false,
-  );
+  assert.deepEqual(at.replaced, []);
 }
 
-describe("what the page is shown", () => {
+describe("what the person is shown", () => {
   test("is each provider in its order, with its state, and never an address or a key", () => {
-    const { providers, fakes } = bench([MINE, { name: IN_PATH, key: KEY }]);
+    const { providers, fakes } = bench();
     fakes.status = {
       endpoints: [
         {
@@ -165,7 +148,7 @@ describe("what the page is shown", () => {
       ],
       holdRemainingMs: 1_500,
     };
-    const view = providers.view();
+    const view = providers.view([MINE, { name: IN_PATH, key: KEY }]);
     assert.deepEqual(view, {
       providers: [
         {
@@ -206,45 +189,43 @@ describe("what the page is shown", () => {
 });
 
 describe("adding a provider", () => {
-  test("checks it, saves the list with it in front, then puts that list in force", async () => {
-    const { providers, done, checked, saves } = bench();
-    const view = await providers.add(` https://rpc.mine.example/${KEY} `);
+  test("checks it, then hands back the list with it in front, and lets the list before it go", async () => {
+    const { providers, checked, replaced } = bench();
+    const { own, view } = await providers.add([], ` ${MINE.url} `);
+    assert.deepEqual(
+      checked.map(({ name, url }) => [name, url]),
+      [[MINE.name, MINE.url]],
+    );
+    assert.deepEqual(own, [
+      MINE,
+      { name: OPEN },
+      { name: IN_PATH },
+      { name: IN_QUERY },
+    ]);
+    assert.deepEqual(replaced, [{ before: [], after: own }]);
     assert.deepEqual(providerNames(view.providers), [
       MINE.name,
       OPEN,
       IN_PATH,
       IN_QUERY,
     ]);
-    assert.deepEqual(done, [
-      `check ${MINE.name}`,
-      "save",
-      `use ${MINE.name}, ${OPEN}`,
-    ]);
-    assert.equal(checked[0]?.url, MINE.url);
-    assert.deepEqual(saves, [
-      [MINE, { name: OPEN }, { name: IN_PATH }, { name: IN_QUERY }],
-    ]);
-    assert.deepEqual(providers.view(), view);
+    assert.deepEqual(providers.view(own), view);
   });
 
   test("one that fails its check is refused with the reason, and nothing is changed", async () => {
-    const from = bench();
+    const at = bench();
     const reason = `${MINE.name} cannot be used: HTTP 401.`;
-    from.fakes.check = async () => {
+    at.fakes.check = async () => {
       throw new UserError(reason, 422);
     };
-    await assertRefused(
-      from,
-      (providers) => providers.add(MINE.url ?? ""),
-      reason,
-    );
-    assert.deepEqual(from.done, [`check ${MINE.name}`]);
+    await assertRefused(at, ({ add }) => add([], MINE.url), reason);
+    assert.equal(at.checked.length, 1);
   });
 
   test("one that does not answer in time is refused, and its check is ended", async () => {
-    const from = bench([], 5);
+    const at = bench(5);
     let ended = false;
-    from.fakes.check = (_name, gaveUp) =>
+    at.fakes.check = (_name, gaveUp) =>
       new Promise((_resolve, reject) => {
         gaveUp.addEventListener("abort", () => {
           ended = true;
@@ -252,8 +233,8 @@ describe("adding a provider", () => {
         });
       });
     await assertRefused(
-      from,
-      (providers) => providers.add(MINE.url ?? ""),
+      at,
+      ({ add }) => add([], MINE.url),
       `${MINE.name} took too long to answer, so it cannot be used now. ` +
         "Nothing was changed.",
     );
@@ -261,58 +242,61 @@ describe("adding a provider", () => {
   });
 
   test("a stop of the app during the check is not told as a slow provider", async () => {
-    const { providers, fakes, saves } = bench();
+    const { providers, fakes, replaced } = bench();
     fakes.check = async () => {
       throw new RpcStoppedError();
     };
-    await assert.rejects(providers.add(MINE.url ?? ""), RpcStoppedError);
-    assert.deepEqual(saves, []);
+    await assert.rejects(providers.add([], MINE.url), RpcStoppedError);
+    assert.deepEqual(replaced, []);
   });
 
   test("an address that is no full https address is refused before anything is checked", async () => {
-    const from = bench();
+    const at = bench();
     await assertRefused(
-      from,
-      (providers) => providers.add("http://rpc.mine.example"),
+      at,
+      ({ add }) => add([], "http://rpc.mine.example"),
       /^The address must begin with https/,
     );
-    assert.deepEqual(from.done, []);
+    assert.deepEqual(at.checked, []);
   });
 
   test("an address that is listed already moves its provider to the front, once it has passed its check", async () => {
-    const { providers, done, saves } = bench([{ name: OPEN }, MINE]);
-    const view = await providers.add(MINE.url ?? "");
-    assert.deepEqual(providerNames(view.providers).slice(0, 2), [
-      MINE.name,
-      OPEN,
+    const { providers, checked } = bench();
+    const { own } = await providers.add([{ name: OPEN }, MINE], MINE.url);
+    assert.deepEqual(own, [
+      MINE,
+      { name: OPEN },
+      { name: IN_PATH },
+      { name: IN_QUERY },
     ]);
-    assert.equal(view.providers.length, 4);
-    assert.equal(done[0], `check ${MINE.name}`);
-    assert.deepEqual(saves[0]?.[0], MINE);
+    assert.deepEqual(providerNames(checked), [MINE.name]);
   });
 
   test("the address of a service that needs a key, with a key in it, sets that service's key and puts it in front", async () => {
-    const { providers, checked, saves } = bench();
-    const view = await providers.add(`https://query.example/?api-key=${KEY}`);
-    assert.deepEqual(providerNames(view.providers), [IN_QUERY, OPEN, IN_PATH]);
+    const { providers, checked } = bench();
+    const { own, view } = await providers.add(
+      [],
+      `https://query.example/?api-key=${KEY}`,
+    );
+    assert.deepEqual(own, [
+      { name: IN_QUERY, key: KEY },
+      { name: OPEN },
+      { name: IN_PATH },
+    ]);
     assert.equal(view.providers[0]?.kind, "keyed");
     assert.deepEqual(
       checked.map(({ name, url }) => [name, url]),
       [[IN_QUERY, `https://query.example/?api-key=${KEY}`]],
     );
-    assert.deepEqual(saves[0]?.[0], { name: IN_QUERY, key: KEY });
   });
 });
 
 describe("a full list", () => {
   /** Providers the person added: as many as a list may hold. */
-  const FULL: ReadonlyArray<SavedProvider> = Array.from(
-    { length: MAX_ENDPOINTS },
-    (_, at) => ({
-      name: `node${at}.example`,
-      url: `https://node${at}.example/`,
-    }),
-  );
+  const FULL: OwnList = Array.from({ length: MAX_ENDPOINTS }, (_, at) => ({
+    name: `node${at}.example`,
+    url: `https://node${at}.example/`,
+  }));
 
   /** What one more is told. */
   const NO_ROOM =
@@ -320,145 +304,150 @@ describe("a full list", () => {
 
   test("takes no other provider, nor a service of the settings that found no room in it", async () => {
     await assertRefused(
-      bench(FULL),
-      async ({ add }) => add("https://rpc.other.example/"),
+      bench(),
+      ({ add }) => add(FULL, "https://rpc.other.example/"),
       NO_ROOM,
     );
     await assertRefused(
-      bench(FULL),
-      async ({ add }) => add(`https://path.example/v2/${KEY}/rpc`),
+      bench(),
+      ({ add }) => add(FULL, `https://path.example/v2/${KEY}/rpc`),
       NO_ROOM,
     );
   });
 
   test("still sets the key of a service that is in it", async () => {
-    const { providers, saves } = bench([{ name: IN_PATH }, ...FULL.slice(1)]);
-    await providers.add(`https://path.example/v2/${KEY}/rpc`);
-    assert.deepEqual(saves, [[{ name: IN_PATH, key: KEY }, ...FULL.slice(1)]]);
+    const { own } = await bench().providers.add(
+      [{ name: IN_PATH }, ...FULL.slice(1)],
+      `https://path.example/v2/${KEY}/rpc`,
+    );
+    assert.deepEqual(own, [{ name: IN_PATH, key: KEY }, ...FULL.slice(1)]);
   });
 });
 
 describe("setting a key", () => {
-  test("checks the service with it, then saves it, and the service keeps its place", async () => {
-    const { providers, done, checked, saves } = bench();
-    const view = await providers.setKey(IN_PATH, KEY);
+  test("checks the service with it, and the service keeps its place", async () => {
+    const { providers, checked, replaced } = bench();
+    const { own, view } = await providers.setKey([], IN_PATH, KEY);
+    assert.deepEqual(own, [
+      { name: OPEN },
+      { name: IN_PATH, key: KEY },
+      { name: IN_QUERY },
+    ]);
     assert.deepEqual(providerNames(view.providers), [OPEN, IN_PATH, IN_QUERY]);
-    assert.deepEqual(done, [
-      `check ${IN_PATH}`,
-      "save",
-      `use ${OPEN}, ${IN_PATH}`,
-    ]);
     assert.equal(checked[0]?.url, `https://path.example/v2/${KEY}/rpc`);
-    assert.deepEqual(saves, [
-      [{ name: OPEN }, { name: IN_PATH, key: KEY }, { name: IN_QUERY }],
-    ]);
+    assert.deepEqual(replaced, [{ before: [], after: own }]);
   });
 
-  test("a key the service does not accept is refused, and the one before it stays", async () => {
-    const from = bench([{ name: IN_PATH, key: OTHER_KEY }]);
-    from.fakes.check = async () => {
+  test("a key the service does not accept is refused, and its list is not let go", async () => {
+    const at = bench();
+    at.fakes.check = async () => {
       throw new UserError("Path Keys cannot be used: HTTP 401.", 422);
     };
     await assertRefused(
-      from,
-      (providers) => providers.setKey(IN_PATH, KEY),
+      at,
+      ({ setKey }) => setKey([{ name: IN_PATH, key: OTHER_KEY }], IN_PATH, KEY),
       "Path Keys cannot be used: HTTP 401.",
     );
-    from.fakes.check = null;
-    await from.providers.useFirst(OPEN);
-    assert.deepEqual(from.saves[0]?.[1], { name: IN_PATH, key: OTHER_KEY });
   });
 
   test("a text that is no key, and a provider that takes none, are refused before anything is checked", async () => {
-    const from = bench([MINE]);
+    const at = bench();
     await assertRefused(
-      from,
-      (providers) => providers.setKey(IN_PATH, "no key"),
+      at,
+      ({ setKey }) => setKey([MINE], IN_PATH, "no key"),
       /^That is not a key to Path Keys\./,
     );
     for (const name of [OPEN, MINE.name, "Gone"]) {
       await assertRefused(
-        from,
-        (providers) => providers.setKey(name, KEY),
+        at,
+        ({ setKey }) => setKey([MINE], name, KEY),
         "That provider takes no key.",
       );
     }
-    assert.deepEqual(from.done, []);
+    assert.deepEqual(at.checked, []);
   });
 });
 
 describe("the order, and taking one out", () => {
-  test("a provider is moved to the front without a check", async () => {
-    const { providers, done } = bench([MINE]);
-    const view = await providers.useFirst(OPEN);
-    assert.deepEqual(providerNames(view.providers).slice(0, 2), [
+  test("the providers are put into the order asked for, each with its address or its key, without a check", async () => {
+    const { providers, checked, replaced } = bench();
+    const before = [MINE, { name: IN_PATH, key: KEY }];
+    const { own, view } = await providers.setOrder(before, [
+      IN_QUERY,
+      IN_PATH,
       OPEN,
       MINE.name,
     ]);
-    assert.deepEqual(done, ["save", `use ${OPEN}, ${MINE.name}`]);
+    assert.deepEqual(own, [
+      { name: IN_QUERY },
+      { name: IN_PATH, key: KEY },
+      { name: OPEN },
+      MINE,
+    ]);
+    assert.deepEqual(
+      view.providers.map(({ name, state }) => [name, state]),
+      [
+        [IN_QUERY, "needs a key"],
+        [IN_PATH, "unchecked"],
+        [OPEN, "unchecked"],
+        [MINE.name, "unchecked"],
+      ],
+    );
+    assert.deepEqual(checked, []);
+    assert.deepEqual(replaced, [{ before, after: own }]);
   });
 
-  test("a service that lacks its key cannot be first", async () => {
-    await assertRefused(
-      bench(),
-      (providers) => providers.useFirst(IN_PATH),
-      `${IN_PATH} needs your key first.`,
-    );
+  test("a provider the order leaves out comes after the others as it stood, and a name that is not listed is passed over", async () => {
+    const { providers } = bench();
+    const { own } = await providers.setOrder([MINE], ["Gone", IN_QUERY]);
+    assert.deepEqual(providerNames(own), [IN_QUERY, MINE.name, OPEN, IN_PATH]);
   });
 
   test("a provider the person added is taken out, and a service's key is taken away", async () => {
-    const { providers, done } = bench([MINE, { name: IN_PATH, key: KEY }]);
-    const without = await providers.remove(MINE.name);
-    assert.deepEqual(providerNames(without.providers), [
-      IN_PATH,
-      OPEN,
-      IN_QUERY,
+    const { providers, checked } = bench();
+    const without = await providers.remove(
+      [MINE, { name: IN_PATH, key: KEY }],
+      MINE.name,
+    );
+    assert.deepEqual(without.own, [
+      { name: IN_PATH, key: KEY },
+      { name: OPEN },
+      { name: IN_QUERY },
     ]);
-    const keyless = await providers.remove(IN_PATH);
+    const keyless = await providers.remove(without.own, IN_PATH);
+    assert.deepEqual(keyless.own, [
+      { name: IN_PATH },
+      { name: OPEN },
+      { name: IN_QUERY },
+    ]);
     assert.deepEqual(
-      keyless.providers.map(({ name, state }) => [name, state]),
+      keyless.view.providers.map(({ name, state }) => [name, state]),
       [
         [IN_PATH, "needs a key"],
         [OPEN, "unchecked"],
         [IN_QUERY, "needs a key"],
       ],
     );
-    assert.deepEqual(done, [
-      "save",
-      `use ${IN_PATH}, ${OPEN}`,
-      "save",
-      `use ${OPEN}`,
-    ]);
+    assert.deepEqual(checked, []);
   });
 
   test("the provider that needs no key, and a name that is not listed, cannot be taken out", async () => {
     await assertRefused(
       bench(),
-      (providers) => providers.remove(OPEN),
+      ({ remove }) => remove([], OPEN),
       /^The Open One comes with the app and stays in the list\./,
     );
     await assertRefused(
       bench(),
-      (providers) => providers.remove("Gone"),
+      ({ remove }) => remove([], "Gone"),
       /^The list has no such provider any more\./,
     );
   });
 });
 
-describe("each change", () => {
-  test("that cannot be saved is refused, and the list before it stays in force", async () => {
-    const from = bench();
-    from.fakes.saveFails = new UserError("The setting could not be saved.");
-    await assertRefused(
-      from,
-      (providers) => providers.add(MINE.url ?? ""),
-      "The setting could not be saved.",
-    );
-    assert.deepEqual(from.done, [`check ${MINE.name}`]);
-  });
-
-  test("starts from the list the one before it left, however long that one took", async () => {
-    const { providers, fakes, saves } = bench();
+describe("two people's changes at once", () => {
+  test("each starts from its own list and ends with its own, whichever check ends first", async () => {
+    const { providers, fakes } = bench();
     let pass: () => void = () => undefined;
     fakes.check = (name) =>
       name === MINE.name
@@ -466,22 +455,20 @@ describe("each change", () => {
             pass = resolve;
           })
         : Promise.resolve();
-    const adding = providers.add(MINE.url ?? "");
-    const keying = providers.setKey(IN_PATH, KEY);
-    await settleAll();
-    assert.deepEqual(saves, [], "both wait for the first one's check");
-    let idle = false;
-    const waited = providers.idle().then(() => {
-      idle = true;
-    });
-    await settleAll();
-    assert.equal(idle, false);
-    pass();
-    await Promise.all([adding, keying, waited]);
-    assert.deepEqual(saves.at(-1), [
-      MINE,
+    const adding = providers.add([], MINE.url);
+    const keyed = await providers.setKey([{ name: IN_QUERY }], IN_PATH, KEY);
+    assert.deepEqual(keyed.own, [
+      { name: IN_QUERY },
       { name: OPEN },
       { name: IN_PATH, key: KEY },
+    ]);
+    await settleAll();
+    pass();
+    const added = await adding;
+    assert.deepEqual(added.own, [
+      MINE,
+      { name: OPEN },
+      { name: IN_PATH },
       { name: IN_QUERY },
     ]);
   });

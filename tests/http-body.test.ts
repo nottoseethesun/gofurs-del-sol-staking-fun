@@ -8,12 +8,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import {
-  MAX_JSON_BYTES,
-  readBody,
-  readJson,
-  readJsonObject,
-} from "../lib/http/body.ts";
+import { readBody, readJsonObject } from "../lib/http/body.ts";
 import { HttpError } from "../lib/http/respond.ts";
 import { ORIGIN } from "./helpers/http-requests.ts";
 
@@ -22,6 +17,9 @@ const TOO_LARGE = "That upload is too large.";
 
 /** What a body that is not JSON is told. */
 const NOT_JSON = "The request is not JSON.";
+
+/** The limit of a JSON body, for the tests that need just one, in bytes. */
+const LIMIT = 1_000;
 
 /** What a streamed body's source saw of its reader. */
 interface Seen {
@@ -150,6 +148,24 @@ describe("readBody", () => {
     await refused(readBody(request, 10), 413, TOO_LARGE);
   });
 
+  test("a body that breaks off is refused with 400, in words, and is no fault of the app", async () => {
+    const init: RequestInit & { duplex: "half" } = {
+      method: "POST",
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array(4));
+          controller.error(new Error("aborted"));
+        },
+      }),
+      duplex: "half",
+    };
+    await refused(
+      readBody(new Request(`${ORIGIN}/x`, init), 10),
+      400,
+      "The request broke off before its end.",
+    );
+  });
+
   test("a declared length that is no number is not taken for a size", async () => {
     const small = post("hello", { "content-length": "many" });
     assert.equal((await readBody(small, 10)).length, 5);
@@ -161,7 +177,7 @@ describe("readBody", () => {
 describe("readJsonObject", () => {
   test("a JSON object is read whole", async () => {
     const body = '{"use":true,"key":"k","nested":{"list":[1,2]}}';
-    assert.deepEqual(await readJsonObject(post(body)), {
+    assert.deepEqual(await readJsonObject(post(body), LIMIT), {
       use: true,
       key: "k",
       nested: { list: [1, 2] },
@@ -170,51 +186,35 @@ describe("readJsonObject", () => {
 
   test("JSON that is not an object reads as an empty object", async () => {
     for (const body of ["[1]", "null", '"text"', "7", "true"]) {
-      assert.deepEqual(await readJsonObject(post(body)), {}, body);
+      assert.deepEqual(await readJsonObject(post(body), LIMIT), {}, body);
     }
   });
 
   test("a body that is not JSON is refused with 400, in words", async () => {
     for (const body of ["not json", "", '{"a":', "{'a': 1}"]) {
-      await refused(readJsonObject(post(body)), 400, NOT_JSON);
+      await refused(readJsonObject(post(body), LIMIT), 400, NOT_JSON);
     }
     const notText = post(Uint8Array.of(0xff, 0xfe, 0x00));
-    await refused(readJsonObject(notText), 400, NOT_JSON);
+    await refused(readJsonObject(notText, LIMIT), 400, NOT_JSON);
   });
 
   test("a JSON body of exactly the limit is read, and one byte more is refused", async () => {
-    const most = await readJsonObject(post(jsonOfSize(MAX_JSON_BYTES)));
-    assert.equal(String(most["a"]).length, MAX_JSON_BYTES - 8);
-    await refused(
-      readJsonObject(post(jsonOfSize(MAX_JSON_BYTES + 1))),
-      413,
-      TOO_LARGE,
-    );
+    for (const limit of [9, LIMIT]) {
+      const most = await readJsonObject(post(jsonOfSize(limit)), limit);
+      assert.equal(String(most["a"]).length, limit - 8);
+      await refused(
+        readJsonObject(post(jsonOfSize(limit + 1)), limit),
+        413,
+        TOO_LARGE,
+      );
+    }
   });
 
   test("the limit counts bytes, not characters", async () => {
     /*- Each `é` is two bytes. So this body has fewer characters than
         the limit, and more bytes. */
-    const body = `{"a":"${"é".repeat(MAX_JSON_BYTES / 2)}"}`;
-    assert.ok(body.length < MAX_JSON_BYTES);
-    await refused(readJsonObject(post(body)), 413, TOO_LARGE);
-  });
-});
-
-describe("readJson", () => {
-  test("gives back whatever value the JSON holds", async () => {
-    assert.deepEqual(await readJson(post("[1,2,3]"), 100), [1, 2, 3]);
-    assert.equal(await readJson(post("null"), 100), null);
-    assert.equal(await readJson(post('"text"'), 100), "text");
-    assert.deepEqual(await readJson(post('{"a":1}'), 100), { a: 1 });
-  });
-
-  test("keeps to the limit it is given", async () => {
-    assert.deepEqual(await readJson(post("[1,2,3]"), 7), [1, 2, 3]);
-    await refused(readJson(post("[1,2,3]"), 6), 413, TOO_LARGE);
-  });
-
-  test("refuses text that is not JSON with 400", async () => {
-    await refused(readJson(post("{"), 100), 400, NOT_JSON);
+    const body = `{"a":"${"é".repeat(LIMIT / 2)}"}`;
+    assert.ok(body.length < LIMIT);
+    await refused(readJsonObject(post(body), LIMIT), 413, TOO_LARGE);
   });
 });

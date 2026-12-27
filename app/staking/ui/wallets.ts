@@ -43,10 +43,10 @@ import { messageOf, reasonOf } from "../../../lib/error-message.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import type { Copier } from "./copy.ts";
 import { askDialog } from "./dialogs.ts";
-import { elide } from "./format.ts";
+import { DOT, elide } from "./format.ts";
 import { showAddress } from "./links.ts";
 import type { Notices } from "./notices.ts";
 
@@ -69,7 +69,7 @@ interface Connected {
 /** What the wallets use from the rest of the page. */
 export interface WalletsDeps {
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** The page's notices. */
   readonly notices: Notices;
   /** Copies a text to the clipboard. */
@@ -82,8 +82,6 @@ export interface WalletsDeps {
 export interface Wallets {
   /** The connected account's address; `null` when none is connected. */
   readonly address: () => string | null;
-  /** The connected wallet's name; `null` when none is connected. */
-  readonly name: () => string | null;
   /** Opens the list of wallets to pick from. */
   readonly choose: () => void;
   /**
@@ -108,7 +106,7 @@ const SOLANA_CHAINS = "solana:";
 /** What the list says when this browser has no wallet to offer. */
 const NO_WALLET =
   "No Solana wallet that can sign was found in this browser. Install a " +
-  "wallet's browser extension, unlock it, then reload this page.";
+  "wallet's browser extension, unlock it, then reload this tab.";
 
 /** What the list says above the wallets it offers. */
 const PICK = "Pick the wallet to connect. Its own window asks you to approve.";
@@ -195,7 +193,7 @@ export function createWallets(deps: WalletsDeps): Wallets {
       return;
     }
     chipText.textContent = elide(address);
-    menuName.textContent = `${connected.wallet.name} · ${address}`;
+    menuName.textContent = connected.wallet.name + DOT + address;
     showAddress(explorer, info, address);
     explorer.textContent = `View on ${info.explorer.name}`;
   };
@@ -250,7 +248,7 @@ export function createWallets(deps: WalletsDeps): Wallets {
         set(null);
         notices.show(
           "status",
-          `${wallet.name} disconnected from this page.`,
+          `${wallet.name} disconnected from the app.`,
           "wallet",
         );
       } else if (account.address !== connected.account.address) {
@@ -344,11 +342,10 @@ export function createWallets(deps: WalletsDeps): Wallets {
       drawList();
     }
   });
-  /*- These three are gone from the page once a wallet is connected, or
-      stand in the closed menu of the wallet's own button. */
+  /*- The first is gone from the page once a wallet is connected, and the
+      other stands in the closed menu of the wallet's own button. */
   for (const opener of [
     connect,
-    byId("gofurs-connect-inline", HTMLButtonElement),
     byId("gofurs-wallet-change", HTMLButtonElement),
   ]) {
     opener.addEventListener("click", () => {
@@ -374,7 +371,6 @@ export function createWallets(deps: WalletsDeps): Wallets {
 
   return {
     address: () => connected?.account.address ?? null,
-    name: () => connected?.wallet.name ?? null,
     choose: () => {
       choose(null);
     },

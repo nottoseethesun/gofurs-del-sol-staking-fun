@@ -10,7 +10,8 @@
  *
  * An endpoint can repeat the key itself, in what it says is wrong. Kit
  * makes an error of those words, and the error's message can reach the
- * log. So the key is taken out of them as the answer comes in.
+ * log and the page. So the key is taken out of them as the answer comes
+ * in, and only so much of them is kept as a line of the log has room for.
  *
  * @module
  */
@@ -23,15 +24,14 @@ import {
   createEndpointTransport,
   redact,
   type Attempt,
+  type AttemptLimits,
 } from "./endpoint-transport.ts";
-import { pacingFor, type Pacing } from "./request-queue.ts";
+import { pacingFor, type Pacing } from "./lanes.ts";
 
 /** An endpoint, ready to take requests. */
 export interface Endpoint {
   /** A hash of its URL: what its outcomes and lane are kept under. */
   readonly id: string;
-  /** Its URL, which can carry a key; never shown, never logged. */
-  readonly url: string;
   /** What logs and the page call it. */
   readonly name: string;
   /** How its requests are spaced. */
@@ -43,23 +43,40 @@ export interface Endpoint {
    * endpoint wherever it held the URL or its key.
    */
   readonly attempt: Attempt;
-  /** Replaces its URL, and any key in it, with its name. */
+  /**
+   * Replaces its URL, and any key in it, with its name. A long text is
+   * cut.
+   */
   readonly redact: (text: string) => string;
 }
 
 /** Builds how one request is sent to a URL; tests pass fakes. */
-export type AttemptFactory = (url: string, timeoutMs: number) => Attempt;
+export type AttemptFactory = (url: string, limits: AttemptLimits) => Attempt;
 
 /** The real one: one HTTP request for each attempt. */
 export const HTTP_ATTEMPTS: AttemptFactory = createEndpointTransport;
+
+/** The most characters that are kept of an endpoint's words. */
+const LONGEST_WORDS = 300;
+
+/**
+ * Names an endpoint in the app's memory, by a hash of its URL. So
+ * nothing that is kept under the name holds a key.
+ *
+ * @param url - The endpoint's URL.
+ * @returns Its id.
+ */
+export function endpointId(url: string): string {
+  return createHash("sha256").update(new URL(url).href).digest("hex");
+}
 
 /**
  * Takes an endpoint's key out of the words an answer's error holds.
  *
  * @param response - The answer, a JSON-RPC envelope or not.
- * @param clean - Takes the key out of a text.
- * @returns The answer. It is the one that came unless those words held
- *   the key.
+ * @param clean - Takes the key out of a text, and cuts a long one.
+ * @returns The answer. It is the one that came unless those words were
+ *   changed.
  */
 function withoutKey(
   response: unknown,
@@ -100,11 +117,16 @@ export function endpointFrom(
   requests: RequestSettings,
   attemptFor: AttemptFactory,
 ): Endpoint {
-  const send = attemptFor(config.url, requests.timeoutMs);
-  const clean = (text: string): string => redact(text, config.url, config.name);
+  const send = attemptFor(config.url, requests);
+  /*- The key goes first: a cut could leave a part of it. */
+  const clean = (text: string): string => {
+    const words = redact(text, config.url, config.name);
+    return words.length > LONGEST_WORDS
+      ? `${words.slice(0, LONGEST_WORDS)}…`
+      : words;
+  };
   return {
-    id: createHash("sha256").update(new URL(config.url).href).digest("hex"),
-    url: config.url,
+    id: endpointId(config.url),
     name: config.name,
     pacing: pacingFor(config.limits, requests.pacingMarginPercent),
     unserved: config.unservedMethods,

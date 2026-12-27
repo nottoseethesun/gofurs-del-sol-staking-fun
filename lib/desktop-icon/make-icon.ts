@@ -14,8 +14,9 @@
  * folder, so it is given the folder that the link leads to.
  *
  * On macOS the icon leads to a small program file, which this module
- * writes into the app's data folder. The file is given the app's
- * picture. A desktop icon that leads to it shows the same.
+ * writes into the folder the system gives the account for the app's
+ * data. The file is given the app's picture. A desktop icon that leads
+ * to it shows the same.
  *
  * An account with no desktop folder gets no icon: a server, say, or a
  * Linux inside Windows. Nothing is made then, and the reason is said.
@@ -42,7 +43,10 @@ export interface IconHost {
   readonly home: string;
   /** Where a Linux account keeps its programs' data. */
   readonly dataHome: string;
-  /** The app's data folder, for the program file of macOS. */
+  /**
+   * The folder that every copy of the app in this account shares, for
+   * the program file of macOS (`lib/storage/app-folders.ts`).
+   */
   readonly programs: string;
   /** Runs a tool of the system; its output, or `null` when it failed. */
   readonly run: (

@@ -2,8 +2,8 @@
  * Tests of the check of a signed transaction (`lib/chain/signed.ts`).
  * The app sends nothing it did not ask for: the wallet that pays must
  * be the wallet the transaction was prepared for, its signature must
- * be there, and each planned instruction must be in the transaction in
- * order and unchanged. A wallet may add instructions of its own. Each
+ * be there and be its own, and each planned instruction must be in the
+ * transaction in order and unchanged. A wallet may add instructions of its own. Each
  * refusal is a request the person can put right, and says that nothing
  * was sent.
  *
@@ -17,6 +17,7 @@ import { describe, test } from "node:test";
 import {
   AccountRole,
   getBase58Decoder,
+  signBytes,
   type Address,
   type Instruction,
 } from "@solana/kit";
@@ -323,6 +324,43 @@ describe("readSigned: who pays, and whether they signed", () => {
       () => readSigned(bytes, wallet.address, plan),
       "The wallet returned the transaction unsigned. Nothing was sent.",
     );
+  });
+});
+
+describe("readSigned: a signature that is not the wallet's over this transaction", () => {
+  /** What such a transaction is refused with. */
+  const NOT_THEIRS =
+    "The signature on the transaction is not the wallet's. Nothing was sent.";
+
+  test("refuses one that is made up", async () => {
+    const wallet = await testWallet();
+    const plan = planned(wallet.address);
+    const bytes = await signedBytes(wallet, plan);
+    for (const madeUp of [1, 7, 255]) {
+      const forged = Uint8Array.from(bytes).fill(madeUp, 1, 65);
+      assertRefused(() => readSigned(forged, wallet.address, plan), NOT_THEIRS);
+    }
+  });
+
+  test("refuses the wallet's own signature of another transaction", async () => {
+    const wallet = await testWallet();
+    const plan = planned(wallet.address);
+    const moved = await signedBytes(wallet, plan);
+    const other = await signedBytes(wallet, plan, {
+      blockhash: dummyAddress(31),
+    });
+    moved.set(other.subarray(1, 65), 1);
+    assertRefused(() => readSigned(moved, wallet.address, plan), NOT_THEIRS);
+  });
+
+  test("refuses the signature of another wallet over the same transaction", async () => {
+    const wallet = await testWallet(7);
+    const other = await testWallet(9);
+    const plan = planned(wallet.address);
+    const bytes = await signedBytes(wallet, plan);
+    const theirs = await signBytes(other.keys.privateKey, bytes.subarray(65));
+    bytes.set(theirs, 1);
+    assertRefused(() => readSigned(bytes, wallet.address, plan), NOT_THEIRS);
   });
 });
 

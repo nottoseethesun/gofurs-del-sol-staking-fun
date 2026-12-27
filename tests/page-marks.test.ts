@@ -15,7 +15,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { isLogoAddress, tokenMarks } from "../app/staking/ui/marks.ts";
+import { tokenMarks } from "../app/staking/ui/marks.ts";
 
 /** The staked token of the tests: six decimal places. */
 const GOFURS = { symbol: "GOFURS", decimals: 6 };
@@ -29,24 +29,9 @@ const SOL = { symbol: "SOL", decimals: 9 };
 /** The space between a number and its token, which never breaks. */
 const TIED = "\u00a0";
 
-describe("isLogoAddress", () => {
-  test("takes a mark that begins with a slash as the saved logo's address", () => {
-    assert.equal(isLogoAddress("/token-logo.png"), true);
-    assert.equal(isLogoAddress("/"), true);
-  });
-
-  test("takes anything else as the text that stands in for the logo", () => {
-    assert.equal(isLogoAddress("$gofurs"), false);
-    assert.equal(isLogoAddress("GOFURS"), false);
-    assert.equal(isLogoAddress(""), false);
-    assert.equal(isLogoAddress("https://logo.test/coin.png"), false);
-    assert.equal(isLogoAddress(" /token-logo.png"), false);
-  });
-});
-
 describe("tokenMarks, writing text", () => {
   test("puts the mark's text in front of an amount of the staked token", () => {
-    const marks = tokenMarks("$gofurs", "$gofurs");
+    const marks = tokenMarks("$gofurs");
     marks.setToken(GOFURS);
     assert.equal(
       marks.text({ amount: "1500000", token: GOFURS }),
@@ -59,7 +44,7 @@ describe("tokenMarks, writing text", () => {
   });
 
   test("puts its ticker after an amount of any other token", () => {
-    const marks = tokenMarks("$gofurs", "$gofurs");
+    const marks = tokenMarks("$gofurs");
     marks.setToken(GOFURS);
     assert.equal(
       marks.text({ amount: "500000000", token: SOL }),
@@ -72,7 +57,7 @@ describe("tokenMarks, writing text", () => {
   });
 
   test("tells the staked token by its ticker and its decimal places together", () => {
-    const marks = tokenMarks("$gofurs", "$gofurs");
+    const marks = tokenMarks("$gofurs");
     marks.setToken(GOFURS);
     const namesake = { symbol: "GOFURS", decimals: 9 };
     assert.equal(
@@ -81,17 +66,8 @@ describe("tokenMarks, writing text", () => {
     );
   });
 
-  test("writes the text, and not the logo's address, when the build saved a logo", () => {
-    const marks = tokenMarks("/token-logo.png", "$gofurs");
-    marks.setToken(GOFURS);
-    assert.equal(
-      marks.text({ amount: "1500000", token: GOFURS }),
-      `$gofurs${TIED}1.5`,
-    );
-  });
-
   test("writes every token with its ticker until the staked token is named", () => {
-    const marks = tokenMarks("$gofurs", "$gofurs");
+    const marks = tokenMarks("$gofurs");
     assert.equal(
       marks.text({ amount: "1500000", token: GOFURS }),
       `1.5${TIED}GOFURS`,
@@ -99,7 +75,7 @@ describe("tokenMarks, writing text", () => {
   });
 
   test("follows the staked token when another is named", () => {
-    const marks = tokenMarks("$other", "$other");
+    const marks = tokenMarks("$other");
     marks.setToken(GOFURS);
     marks.setToken(SOL);
     assert.equal(
@@ -112,7 +88,7 @@ describe("tokenMarks, writing text", () => {
   });
 
   test("writes a line's words as they are, between its amounts", () => {
-    const marks = tokenMarks("$gofurs", "$gofurs");
+    const marks = tokenMarks("$gofurs");
     marks.setToken(GOFURS);
     assert.equal(
       marks.text(
@@ -129,7 +105,7 @@ describe("tokenMarks, writing text", () => {
   });
 
   test("writes all of an amount's digits unless told how many places to keep", () => {
-    const marks = tokenMarks("$gofurs", "$gofurs");
+    const marks = tokenMarks("$gofurs");
     marks.setToken(GOFURS);
     assert.equal(
       marks.text({ amount: "1234567891", token: GOFURS }),

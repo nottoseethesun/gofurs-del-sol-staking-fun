@@ -1,5 +1,5 @@
 /**
- * Tests of what the card "Your stakes" works out for a stake and for
+ * Tests of what the card "Your Stakes" works out for a stake and for
  * a wallet, before any of it is drawn
  * (`app/staking/ui/stake-row.ts` and `app/staking/ui/stakes-panel.ts`):
  * what a stake may claim, why it cannot be unstaked yet, how much of
@@ -93,7 +93,7 @@ function claimLine(
   claimable: ReadonlyArray<string>,
   pool: PoolView = POOL,
 ): string {
-  const marks = tokenMarks("$gofurs", "$gofurs");
+  const marks = tokenMarks("$gofurs");
   marks.setToken(pool.token);
   return marks.text(...claimablePieces(claimable, pool));
 }
@@ -103,12 +103,12 @@ describe("claimablePieces", () => {
     const [gofurs, sol] = POOL.rewards;
     assert.deepEqual(claimablePieces(["7000000", "420"], POOL), [
       { amount: "7000000", token: gofurs?.token },
-      " · ",
+      "\u00a0· ",
       { amount: "420", token: sol?.token },
     ]);
     assert.equal(
       claimLine(["7000000", "420"]),
-      `$gofurs${TIED}7 · 0.00000042${TIED}SOL`,
+      `$gofurs${TIED}7\u00a0· 0.00000042${TIED}SOL`,
     );
   });
 
@@ -136,7 +136,7 @@ describe("claimablePieces", () => {
   test("writes every digit of the smallest amount, and of the largest", () => {
     assert.equal(
       claimLine(["1", "18446744073709551615"]),
-      `$gofurs${TIED}0.000001 · 18,446,744,073.709551615${TIED}SOL`,
+      `$gofurs${TIED}0.000001\u00a0· 18,446,744,073.709551615${TIED}SOL`,
     );
   });
 });
@@ -157,7 +157,7 @@ describe("unstakeBlock", () => {
   test("says when unstaking opens, in UTC and in local time, while the lock-up runs", () => {
     const reason = unstakeBlock(factsOf({ stake: pageStake() }));
     const lead =
-      "Unstaking opens when the lock-up ends, on 2026-08-30 12:00 UTC · ";
+      "Unstaking opens when the lock-up ends, on 2026-08-30 12:00 UTC\u00a0· ";
     assert.ok(reason !== null && reason.startsWith(lead), String(reason));
     assert.match(
       reason.slice(lead.length),
@@ -293,7 +293,7 @@ describe("walletWarnings", () => {
   test("says that no stake number is free, with how many the app looks up", () => {
     const wallet = pageWallet({ freeNonce: null, slotsLookedUp: 12 });
     assert.deepEqual(walletWarnings(POOL, wallet), [
-      "This wallet has used all 12 stake numbers the app looks up, so it cannot make another stake here.",
+      "This wallet has used all 12 stake numbers the app looks up, so it cannot make another stake here. Unstake one first.",
     ]);
   });
 

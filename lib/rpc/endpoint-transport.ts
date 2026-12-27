@@ -6,7 +6,7 @@
  *
  * It does what kit's own HTTP transport does, with kit's JSON, which
  * keeps large integers intact, and with kit's error for an HTTP status.
- * It is written here for three things that kit's has no setting for:
+ * It is written here for four things that kit's has no setting for:
  *
  * - **A redirect is not followed.** The other address could be anyone's,
  *   and need not be https. Then someone on the way could change what is
@@ -15,6 +15,9 @@
  *   connection and never answer, and a request to it would wait for
  *   ever. The caller's own signal still aborts the attempt. The decider
  *   tells the two apart by the caller's signal.
+ * - **An answer is read up to `maxAnswerBytes`.** A person can add a
+ *   provider at any address, and what is sent from there may have no
+ *   end. A larger answer is a fault.
  * - **An endpoint's own words stay out of the errors.** An HTTP status
  *   is told by its standard name, and an answer that is no JSON is not
  *   quoted: either could repeat the key.
@@ -29,7 +32,7 @@
  * those long enough to be a key. It does so in any text that may hold
  * them, such as an error's message, or an answer that repeats the key.
  *
- * So each attempt is one HTTP request, bounded by `timeoutMs`. No
+ * So each attempt is one HTTP request, bounded in time and in size. No
  * message shows an endpoint's URL.
  *
  * @module
@@ -43,7 +46,15 @@ import {
   parseJsonWithBigInts,
   stringifyJsonWithBigInts,
 } from "@solana/rpc-spec-types";
+import type { RequestSettings } from "../config/rpc-settings.ts";
+import { readCapped } from "../http/read-capped.ts";
 import { NOT_RPC } from "./rpc-errors.ts";
+
+/** What one attempt is kept within. */
+export type AttemptLimits = Pick<
+  RequestSettings,
+  "timeoutMs" | "maxAnswerBytes"
+>;
 
 /** Sends one JSON-RPC payload to the endpoint, and returns its answer. */
 export type Attempt = (
@@ -59,15 +70,25 @@ const HEADERS = {
 } as const;
 
 /**
- * Reads the body of an endpoint's answer.
+ * Reads an endpoint's answer.
  *
- * @param text - The body.
+ * @param response - The response.
+ * @param maxBytes - The most bytes to accept.
  * @returns The answer, its integers as `bigint`.
- * @throws When it is not JSON.
+ * @throws When it is larger than that, or is not JSON.
  */
-function parsed(text: string): unknown {
+async function answerOf(
+  response: Response,
+  maxBytes: number,
+): Promise<unknown> {
+  const body = await readCapped(response.body, maxBytes);
+  if (body === null) {
+    throw new Error(
+      `its answer is larger than ${Math.round(maxBytes / 1_000_000)} MB`,
+    );
+  }
   try {
-    return parseJsonWithBigInts(text);
+    return parseJsonWithBigInts(new TextDecoder().decode(body));
   } catch {
     throw new Error(NOT_RPC);
   }
@@ -77,15 +98,16 @@ function parsed(text: string): unknown {
  * Makes an endpoint's transport.
  *
  * @param url - The endpoint's URL.
- * @param timeoutMs - The longest one attempt may take.
+ * @param limits - The longest one attempt may take, and the largest
+ *   answer it may read.
  * @returns A function that sends one payload and returns its answer.
  */
 export function createEndpointTransport(
   url: string,
-  timeoutMs: number,
+  limits: AttemptLimits,
 ): Attempt {
   return async (payload, signal) => {
-    const timeout = AbortSignal.timeout(timeoutMs);
+    const timeout = AbortSignal.timeout(limits.timeoutMs);
     const response = await fetch(url, {
       method: "POST",
       headers: HEADERS,
@@ -106,12 +128,27 @@ export function createEndpointTransport(
         statusCode: status,
       });
     }
-    return parsed(await response.text());
+    return answerOf(response, limits.maxAnswerBytes);
   };
 }
 
 /** The shortest part of a URL that may be a key, in characters. */
 const SHORTEST_KEY = 8;
+
+/**
+ * Decodes a piece of a URL's path.
+ *
+ * @param piece - The piece, as the URL writes it.
+ * @returns What it stands for; the piece itself when it stands for
+ *   nothing, as `%zz` does.
+ */
+function decoded(piece: string): string {
+  try {
+    return decodeURIComponent(piece);
+  } catch {
+    return piece;
+  }
+}
 
 /**
  * Lists the parts of a URL that may be a key: each piece of its path,
@@ -122,16 +159,19 @@ const SHORTEST_KEY = 8;
  * @returns The parts.
  */
 function keysIn(url: URL): ReadonlyArray<string> {
+  const pieces = url.pathname.split("/");
   const written = [
-    ...url.pathname.split("/"),
+    ...pieces,
     ...url.search
       .slice(1)
       .split("&")
       .map((pair) => pair.slice(pair.indexOf("=") + 1)),
   ];
-  return [...written, ...url.searchParams.values()].filter(
-    (part) => part.length >= SHORTEST_KEY,
-  );
+  return [
+    ...written,
+    ...pieces.map(decoded),
+    ...url.searchParams.values(),
+  ].filter((part) => part.length >= SHORTEST_KEY);
 }
 
 /**

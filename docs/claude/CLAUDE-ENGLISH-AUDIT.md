@@ -19,10 +19,10 @@ The hand-off gives:
   made.
 
 The hand-off comes from audits of the owner's projects. Here, "this
-repo" is Gofurs del Sol Staking Fun: a web app a person runs on their
-own computer, to stake in a Solana staking pool through a browser wallet.
-The examples are this repo's own. Where a rule here is this repo's own,
-it says so.
+repo" is Gofurs del Sol Staking Fun: a web app for staking in a Solana
+staking pool through a browser wallet, easily either self-hosted, or
+alternatively, hosted on the Internet as a public app. The examples are
+this repo's own. Where a rule here is this repo's own, it says so.
 
 ## Table of Contents
 
@@ -80,7 +80,7 @@ changes what the code does. An audit covers every text a reader meets:
   - `docs/test-details.md` (the tests);
   - `docs/blockchain-contract-info.md` (the programs the staking runs
     on);
-  - `config/README.md` (every setting) and
+  - `docs/configuration.md` (every setting) and
     `config/overrides/README.md` (how to override one);
   - `spec/README.md` (the concurrency models);
 - the help a command line prints for `--help`: the app's, and that of
@@ -225,8 +225,8 @@ first day out.
 
 Quote a message, a column header or a file name as the code writes it.
 Put it in a code span, with the same capitals, spaces and punctuation.
-An example is `That request did not come from this page.`, the server's
-answer to a change that did not come from its own page. Where the
+An example is `That request did not come from the app itself.`, the
+server's answer to a change that another website asked for. Where the
 message holds a value, quote the fixed part and mark the rest:
 `[keys] … files; no Solana keypair or seed phrase in any`, the last line
 of `npm run audit:keys` when it finds none.
@@ -544,14 +544,19 @@ no reader: a program can run them. This repo runs some of these in
   - `MD051`, a default, so each link to a heading of the same file finds
     it.
 - A link and anchor check across files. Every link points at a file the
-  repo keeps, or at a heading in one. Each path in a code span that
-  starts with `.` or `..` exists. This repo has none yet; markdownlint
-  checks only links within a file.
-- A help check: each command line answers `--help`, and every option its
-  examples use is listed in its help. This repo has none yet.
-- A check that the docs name every test file and helper that exists, and
-  that each `npm run` target `docs/project-commands.md` names is
-  defined. This repo has neither yet.
+  repo keeps, or at a heading in one. `tests/docs-markdown.test.ts`
+  checks both, in `npm run check`, with the links to the published site
+  and to files on GitHub. No check reads the paths in code spans.
+- A help check: each command line answers `--help`, which the tests of
+  each tool's `cli.ts` hold, and every option its examples use is listed
+  in its help. No check compares the two.
+- A check that `docs/project-commands.md` has a row for each script of
+  `package.json`, and none for another: `tests/npm-scripts.test.ts`. No
+  check holds the docs to the test files and helpers that exist.
+- A check that `docs/configuration.md` has every setting, with its
+  shipped value and what is allowed: `tests/docs-configuration.test.ts`.
+- A check of the capitals of each title, button and label:
+  `tests/docs-titles.test.ts`.
 - Prettier, a program that formats code. `npm run format:check`, part of
   `npm run check`, runs it on this repo's TypeScript, JavaScript, JSON,
   Markdown and YAML, never on HTML or CSS. And ESLint, which checks

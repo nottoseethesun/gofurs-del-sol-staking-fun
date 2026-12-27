@@ -11,9 +11,9 @@
  * got, from the server's own count.
  *
  * The past is read when a wallet is connected, after one of its
- * transactions settles, and when the person asks. It is not read again
- * at every refresh of the page. Only the answer to the latest read is
- * drawn (`lib/ui/latest.ts`).
+ * transactions settles, when the list of history providers is changed,
+ * and when the person asks. It is not read again at every refresh of the
+ * page. Only the answer to the latest read is drawn (`lib/ui/latest.ts`).
  *
  * What this browser kept of the wallet's past is handed to the app
  * before each read (`kept-past.ts`). The app answers at once with the
@@ -23,7 +23,11 @@
  *
  * @module
  */
-import { API_PATHS } from "../../../lib/staking/api-paths.ts";
+import {
+  API_PATHS,
+  type HistoryBody,
+  type ProgressBody,
+} from "../../../lib/staking/api-paths.ts";
 import type {
   HistoryProgressView,
   HistoryView,
@@ -32,12 +36,13 @@ import type {
   StakeView,
   WalletView,
 } from "../../../lib/staking/view-types.ts";
-import { ApiError, getJson } from "../../../lib/ui/api.ts";
-import { byId, setVisible } from "../../../lib/ui/dom.ts";
+import { ApiError, postJson } from "../../../lib/ui/api.ts";
+import { byId, onPress, setVisible } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { bothTimes, countText } from "./format.ts";
 import type { PastKeeper } from "./kept-past.ts";
+import type { LocalSettings } from "./local-settings.ts";
 import { historyLine } from "./log-lines.ts";
 import type { Prices } from "./usd.ts";
 import { UNREAD_WORDS, type WalletUnread } from "./wallet-unread.ts";
@@ -242,11 +247,13 @@ export function timelineSpans(
  *
  * @param chart - The timeline's chart.
  * @param keeper - The keeping of the chain's past in this browser.
+ * @param settings - What the person set in this browser.
  * @returns The reading.
  */
 export function createHistoryLoader(
   chart: TimelineChart,
   keeper: Pick<PastKeeper, "hand" | "keep">,
+  settings: Pick<LocalSettings, "along">,
 ): HistoryLoader {
   const status = byId("gofurs-timeline-status", HTMLParagraphElement);
   const again = byId("gofurs-timeline-retry", HTMLButtonElement);
@@ -291,11 +298,14 @@ export function createHistoryLoader(
   const progress = latest<string, HistoryProgressView>({
     tag: "history",
     what: "how far the read of the wallet's past has got",
-    load: (wallet, signal) =>
-      getJson<HistoryProgressView>(
-        `${API_PATHS.historyProgress}?wallet=${encodeURIComponent(wallet)}`,
+    load: (wallet, signal) => {
+      const body: ProgressBody = { wallet, ...settings.along() };
+      return postJson<HistoryProgressView>(
+        API_PATHS.historyProgress,
+        body,
         signal,
-      ),
+      );
+    },
     draw: (view) => {
       /*- While the past as it was kept is shown, its line stays. */
       if (view.reading && !showingKept) {
@@ -327,17 +337,14 @@ export function createHistoryLoader(
           what is newer. */
       const held = await keeper.hand(ask.wallet, signal);
       if (held !== null && history === null && ask.wallet === address) {
-        pageLog.info(`${historyLine(held)}, as stored in this browser`);
+        pageLog.info(`${historyLine(held)}, as the app held it`);
         history = held;
         showingKept = true;
         status.textContent = keptLine(held.readAt);
         drawChart();
       }
-      return getJson<HistoryView>(
-        `${API_PATHS.history}?wallet=${encodeURIComponent(ask.wallet)}` +
-          (ask.fresh ? "&fresh=1" : ""),
-        signal,
-      );
+      const body: HistoryBody = { ...ask, ...settings.along() };
+      return postJson<HistoryView>(API_PATHS.history, body, signal);
     },
     draw: (view) => {
       pageLog.info(historyLine(view));
@@ -347,7 +354,7 @@ export function createHistoryLoader(
       status.textContent = view.complete
         ? `This wallet's past stakes were read ${bothTimes(view.readAt)}.`
         : PARTLY_READ;
-      setVisible(again, true);
+      offerAgain();
       drawChart();
       keeper.keep(view.wallet, view.readAt);
     },
@@ -359,7 +366,7 @@ export function createHistoryLoader(
         error instanceof ApiError && error.status !== 0
           ? `${said} ${error.message}`
           : said;
-      setVisible(again, true);
+      offerAgain();
     },
   });
 
@@ -373,14 +380,20 @@ export function createHistoryLoader(
       history === null
         ? `Reading this wallet's past stakes from the network. ${OPEN_MEANWHILE}`
         : "Reading this wallet's past stakes from the network again.";
-    setVisible(again, false);
+    /*- It is shown once a read is over, and then stays: a person who has
+        just pressed it keeps the focus. */
+    againPress.setOff(true);
     void reader.ask({ wallet: address, fresh });
     tick(address, round);
   };
 
-  again.addEventListener("click", () => {
+  const againPress = onPress(again, () => {
     read(true);
   });
+  const offerAgain = (): void => {
+    setVisible(again, true);
+    againPress.setOff(false);
+  };
   chart.say(UNREAD_WORDS.none.timeline);
 
   return {

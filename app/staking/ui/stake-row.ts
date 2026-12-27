@@ -1,6 +1,6 @@
 /**
  * One of the wallet's open stakes, as a row of the card "Your
- * stakes": what was staked, for how long, when, what it may claim,
+ * Stakes": what was staked, for how long, when, what it may claim,
  * and its two actions.
  *
  * A row is made once for a stake, from the page's own template, and
@@ -19,8 +19,10 @@ import type {
   StakeView,
   WalletView,
 } from "../../../lib/staking/view-types.ts";
+import { onPress } from "../../../lib/ui/dom.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import {
+  DOT,
   bothTimes,
   daysText,
   spanText,
@@ -82,7 +84,7 @@ export function claimablePieces(
       return;
     }
     if (pieces.length > 0) {
-      pieces.push(" · ");
+      pieces.push(DOT);
     }
     pieces.push({ amount, token: reward.token });
   });
@@ -176,12 +178,12 @@ export function createStakeRow(
   /*- The stake the buttons act on: the one last filled in. */
   let shown: StakeView | null = null;
 
-  claim.addEventListener("click", () => {
+  const claimPress = onPress(claim, () => {
     if (shown !== null) {
       actions.claim(shown);
     }
   });
-  unstake.addEventListener("click", () => {
+  const unstakePress = onPress(unstake, () => {
     if (shown !== null) {
       actions.unstake(shown);
     }
@@ -223,11 +225,13 @@ export function createStakeRow(
         ? "The lock-up has ended."
         : `${spanText(pool.chainTime, stake.unlocksAt)} left of ` +
           daysText(stake.lockupSeconds);
-      at("claim-what").textContent = ` of stake ${number}`;
-      at("unstake-what").textContent = ` stake ${number}`;
+      at("claim-what").textContent = ` of Stake ${number}`;
+      at("unstake-what").textContent = ` Stake ${number}`;
       const rewards = hasRewards(stake);
-      claim.disabled = facts.held !== null || !rewards;
-      unstake.disabled = facts.held !== null || unstakeBlock(facts) !== null;
+      claim.disabled = !rewards;
+      unstake.disabled = unstakeBlock(facts) !== null;
+      claimPress.setOff(facts.held !== null);
+      unstakePress.setOff(facts.held !== null);
       note.textContent =
         facts.held ??
         [rewards ? null : "It has no reward to claim yet.", unstakeNote(facts)]

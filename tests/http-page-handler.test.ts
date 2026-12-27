@@ -220,7 +220,7 @@ describe("the page's files", () => {
     const { handler, reads, lines } = world();
     const response = await handler(pageRead("/logo.png"));
     assert.equal(response.status, 404);
-    assert.equal(await errorOf(response), "Not found.");
+    assert.equal(await errorOf(response), "The app does not have that file.");
     carriesSharedHeaders(response, "the missing logo");
     assert.deepEqual(reads, ["logo.png"]);
     assert.deepEqual(lines, []);
@@ -477,7 +477,7 @@ describe("the check of who sent a request", () => {
       assert.equal(response.status, 403, JSON.stringify(headers));
       assert.equal(
         await errorOf(response),
-        "That request did not come from this page.",
+        "That request did not come from the app itself.",
       );
       carriesSharedHeaders(response, "a 403");
     }
@@ -523,7 +523,7 @@ describe("the check of who sent a request", () => {
         level: "warn",
         line:
           "[http] POST /api/stake: answered 403: That request did not come " +
-          "from this page.",
+          "from the app itself.",
       },
     ]);
   });

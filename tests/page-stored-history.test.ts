@@ -18,22 +18,25 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { LOGO_KEY } from "../app/staking/ui/coin-logo.ts";
 import { KEPT_KEY } from "../app/staking/ui/kept-past.ts";
+import { SETTINGS_KEY } from "../app/staking/ui/local-settings.ts";
 import { loadHistorySettings } from "../lib/config/feature-settings.ts";
 import { regionOf } from "../scripts/build-page/assemble.ts";
 import { shipped } from "./helpers/config.ts";
-import { docsText } from "./helpers/docs-files.ts";
 import { PAGE_FOLDER, pageBuiltText } from "./helpers/page-built.ts";
 import {
   classesOf,
   descendantsOf,
+  elementsIn,
   partUnder,
   readMarkup,
   textOf,
-  withId,
+  theElement,
   type Markup,
   type MarkupElement,
 } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The User Manual, from the repository's root. */
 const MANUAL = `${PAGE_FOLDER}/user-manual.html`;
@@ -74,21 +77,7 @@ function appPage(): Markup {
  * @returns Its elements.
  */
 function manual(): Markup {
-  return readMarkup(docsText(MANUAL));
-}
-
-/**
- * Finds the one element with an id.
- *
- * @param markup - The document.
- * @param id - The id.
- * @returns The element.
- */
-function only(markup: Markup, id: string): MarkupElement {
-  const [element, ...more] = withId(markup, id);
-  assert.ok(element, `no element has the id "${id}"`);
-  assert.deepEqual(more, [], `more than one element has the id "${id}"`);
-  return element;
+  return readMarkup(repositoryText(MANUAL));
 }
 
 /**
@@ -100,16 +89,6 @@ function only(markup: Markup, id: string): MarkupElement {
  */
 function inside(element: MarkupElement, name: string): Array<MarkupElement> {
   return descendantsOf(element).filter((held) => held.name === name);
-}
-
-/**
- * Lists the elements an element holds itself.
- *
- * @param element - The element.
- * @returns Its children that are elements, in order.
- */
-function childrenOf(element: MarkupElement): Array<MarkupElement> {
-  return element.children.filter((child) => typeof child !== "string");
 }
 
 /**
@@ -161,7 +140,7 @@ function closingForms(dialog: MarkupElement): Array<MarkupElement> {
  * @returns Its text.
  */
 function codeOf(name: string): string {
-  return docsText(`${PAGE_FOLDER}/${name}`).replace(COMMENT, "");
+  return repositoryText(`${PAGE_FOLDER}/${name}`).replace(COMMENT, "");
 }
 
 /**
@@ -188,7 +167,7 @@ function sentenceIn(code: string, name: string): string {
  * @returns The topic, read from the manual's region of help topics.
  */
 function topic(): MarkupElement {
-  const region = regionOf(docsText(MANUAL), "help-topics", MANUAL);
+  const region = regionOf(repositoryText(MANUAL), "help-topics", MANUAL);
   const topics = readMarkup(region).elements.filter(
     (element) => element.attributes.get("data-help") === TOPIC,
   );
@@ -214,31 +193,31 @@ function entriesUnder(markup: Markup, href: string): Array<string> {
   );
   assert.ok(contents, "the manual has no Contents");
   const linkOf = (item: MarkupElement): string =>
-    childrenOf(item)
+    elementsIn(item)
       .find((child) => child.name === "a")
       ?.attributes.get("href") ?? "";
   const entry = inside(contents, "li").find((item) => linkOf(item) === href);
   assert.ok(entry, `the Contents have no entry for ${href}`);
-  return childrenOf(entry)
+  return elementsIn(entry)
     .filter((child) => child.name === "ul" || child.name === "ol")
-    .flatMap(childrenOf)
+    .flatMap(elementsIn)
     .map(linkOf);
 }
 
 describe("the notice Safari shows before anything is stored", () => {
   test("is a dialog that neither the Escape key nor a click beside it closes", () => {
-    const notice = only(appPage(), NOTICE);
+    const notice = theElement(appPage(), NOTICE);
     assert.equal(notice.name, "dialog");
     assert.equal(notice.attributes.get("closedby"), "none");
   });
 
   test("is labeled by its own heading", () => {
-    const heading = headingOf(only(appPage(), NOTICE));
+    const heading = headingOf(theElement(appPage(), NOTICE));
     assert.notEqual(textOf(heading), "");
   });
 
   test("holds one button beside its circle-i, in the form that closes it, and the button says to go on", () => {
-    const notice = only(appPage(), NOTICE);
+    const notice = theElement(appPage(), NOTICE);
     const buttons = inside(notice, "button").filter(
       (button) => !classesOf(button).includes("gofurs-info"),
     );
@@ -257,8 +236,8 @@ describe("the notice Safari shows before anything is stored", () => {
   });
 
   test("gives, by its button, the value the page's code waits for", () => {
-    const [button] = closingForms(only(appPage(), NOTICE)).flatMap((form) =>
-      inside(form, "button"),
+    const [button] = closingForms(theElement(appPage(), NOTICE)).flatMap(
+      (form) => inside(form, "button"),
     );
     const waited = /\bconst CONTINUE = "([^"]*)";/.exec(
       codeOf("storage-notice.ts"),
@@ -275,38 +254,45 @@ describe("the notice Safari shows before anything is stored", () => {
   });
 
   test("says what will be stored, and what to do when that is not wanted", () => {
-    const said = inside(only(appPage(), NOTICE), "p").map(textOf);
-    const sentences = [
-      "For faster loading, this web app will store historical blockchain data in this browser's local storage.",
+    assert.deepEqual(inside(theElement(appPage(), NOTICE), "p").map(textOf), [
+      "For faster loading, this web app will store historical blockchain data and the coin's logo in this browser's local storage. It will also store there what you set in its Settings menu.",
+      "This web app will store the coin's logo, and what you set in its Settings menu, in this browser's local storage.",
       "If that is not desired, click the “Close” button on this web browser tab or window now.",
-    ];
-    for (const sentence of sentences) {
-      assert.ok(
-        said.includes(sentence),
-        `no paragraph of the notice says: ${sentence}`,
-      );
-    }
-    const [first = "", second = ""] = sentences;
-    assert.ok(said.indexOf(first) < said.indexOf(second));
+      "Nothing is stored until you choose Continue. What is stored never holds a wallet's private key or a seed phrase.",
+    ]);
+  });
+
+  test("shows at first the words of an app that stores the history, and has those of one that is set not to", () => {
+    const page = appPage();
+    const hidden = ["history", "no-history"].map((name) =>
+      classesOf(theElement(page, `${NOTICE}-${name}`)).includes(
+        "gofurs-hidden",
+      ),
+    );
+    assert.deepEqual(hidden, [false, true]);
+    assert.match(
+      codeOf("storage-notice.ts"),
+      /setVisible\(line\("history"\), storesHistory\);\s*setVisible\(line\("no-history"\), !storesHistory\);/,
+    );
   });
 
   test("has one circle-i, which opens the help topic on the stored history", () => {
-    assert.deepEqual(circlesIn(only(appPage(), NOTICE)), [TOPIC]);
+    assert.deepEqual(circlesIn(theElement(appPage(), NOTICE)), [TOPIC]);
   });
 });
 
 describe("the Stored History dialog", () => {
   test("is a dialog labeled by its heading, which says what the Settings item says", () => {
     const page = appPage();
-    const dialog = only(page, DIALOG);
+    const dialog = theElement(page, DIALOG);
     assert.equal(dialog.name, "dialog");
     assert.equal(textOf(headingOf(dialog)), "Stored History");
-    assert.equal(textOf(only(page, OPENER)), "Stored History");
+    assert.equal(textOf(theElement(page, OPENER)), "Stored History");
   });
 
   test("holds every element the page's code looks up for it", () => {
     const page = appPage();
-    const dialog = only(page, DIALOG);
+    const dialog = theElement(page, DIALOG);
     const ids = [...codeOf("kept-dialog.ts").matchAll(LOOKUP)].map(
       ([, id]) => id ?? "",
     );
@@ -314,7 +300,7 @@ describe("the Stored History dialog", () => {
     assert.ok(ids.includes(OPENER), "the code's look-ups were not read");
     const parts = [dialog, ...descendantsOf(dialog)];
     for (const id of new Set(ids)) {
-      const element = only(page, id);
+      const element = theElement(page, id);
       assert.equal(
         parts.includes(element),
         id !== OPENER,
@@ -324,11 +310,11 @@ describe("the Stored History dialog", () => {
   });
 
   test("labels each figure the code writes, as the help topic names it", () => {
-    const dialog = only(appPage(), DIALOG);
+    const dialog = theElement(appPage(), DIALOG);
     const labels = new Map(
       inside(dialog, "dd").map((figure) => {
         const pair = inside(dialog, "div").find((held) =>
-          childrenOf(held).includes(figure),
+          elementsIn(held).includes(figure),
         );
         const [label] = pair === undefined ? [] : inside(pair, "dt");
         return [
@@ -340,41 +326,41 @@ describe("the Stored History dialog", () => {
     assert.deepEqual(
       [...labels],
       [
-        ["gofurs-kept-pool", "The pool's history"],
-        ["gofurs-kept-wallets", "Wallets' past stakes"],
-        ["gofurs-kept-space", "Space used"],
+        ["gofurs-kept-pool", "The Pool's History"],
+        ["gofurs-kept-wallets", "Wallets' Past Stakes"],
+        ["gofurs-kept-space", "Space Used"],
       ],
     );
     assert.deepEqual(inside(topic(), "dt").map(textOf), [...labels.values()]);
   });
 
   test("has a button that deletes without closing the dialog, so that the dialog can say what happened", () => {
-    const forget = only(appPage(), "gofurs-kept-forget");
+    const forget = theElement(appPage(), "gofurs-kept-forget");
     assert.equal(forget.name, "button");
     assert.equal(forget.attributes.get("type"), "button");
-    assert.equal(textOf(forget), "Delete stored history");
+    assert.equal(textOf(forget), "Delete Stored History");
   });
 
   test("has a button that closes it", () => {
-    const closing = closingForms(only(appPage(), DIALOG))
+    const closing = closingForms(theElement(appPage(), DIALOG))
       .flatMap((form) => inside(form, "button"))
       .filter((button) => button.attributes.get("type") === "submit");
     assert.deepEqual(closing.map(textOf), ["Close"]);
   });
 
   test("has one circle-i, which opens the help topic on the stored history", () => {
-    assert.deepEqual(circlesIn(only(appPage(), DIALOG)), [TOPIC]);
+    assert.deepEqual(circlesIn(theElement(appPage(), DIALOG)), [TOPIC]);
   });
 });
 
 describe("the Settings menu", () => {
   test("has the item Stored History, a button that submits nothing", () => {
     const page = appPage();
-    const opener = only(page, OPENER);
+    const opener = theElement(page, OPENER);
     assert.equal(opener.name, "button");
     assert.equal(opener.attributes.get("type"), "button");
     assert.ok(
-      descendantsOf(only(page, "gofurs-settings-menu")).includes(opener),
+      descendantsOf(theElement(page, "gofurs-settings-menu")).includes(opener),
       "the item stands outside the Settings menu",
     );
   });
@@ -383,19 +369,19 @@ describe("the Settings menu", () => {
     const page = appPage();
     /*- A group's choices are made as the page runs. Its title, which
         names the group, stands in the markup. */
-    const items = descendantsOf(only(page, "gofurs-settings-menu")).flatMap(
-      (element) => {
-        if (classesOf(element).includes("gofurs-menu-item")) {
-          return [element];
-        }
-        const title = element.attributes.get("aria-labelledby");
-        return element.attributes.get("role") === "group" && title !== undefined
-          ? [only(page, title)]
-          : [];
-      },
-    );
+    const items = descendantsOf(
+      theElement(page, "gofurs-settings-menu"),
+    ).flatMap((element) => {
+      if (classesOf(element).includes("gofurs-menu-item")) {
+        return [element];
+      }
+      const title = element.attributes.get("aria-labelledby");
+      return element.attributes.get("role") === "group" && title !== undefined
+        ? [theElement(page, title)]
+        : [];
+    });
     const guide = manual();
-    const listed = partUnder(guide, only(guide, "using-settings")).filter(
+    const listed = partUnder(guide, theElement(guide, "using-settings")).filter(
       (element) => element.name === "dt",
     );
     assert.ok(listed.map(textOf).includes("Stored History"));
@@ -414,7 +400,7 @@ describe("the User Manual on the stored history", () => {
   test("names in the topic each button of the notice and of the dialog by what it says", () => {
     const found = topic();
     const page = appPage();
-    const [goOn] = closingForms(only(page, NOTICE)).flatMap((form) =>
+    const [goOn] = closingForms(theElement(page, NOTICE)).flatMap((form) =>
       inside(form, "button"),
     );
     assert.match(textOf(found), /\bSafari\b/);
@@ -423,7 +409,7 @@ describe("the User Manual on the stored history", () => {
     assert.ok(
       inside(found, "strong")
         .map(textOf)
-        .includes(textOf(only(page, "gofurs-kept-forget"))),
+        .includes(textOf(theElement(page, "gofurs-kept-forget"))),
     );
   });
 
@@ -445,7 +431,7 @@ describe("the User Manual on the stored history", () => {
 
   test("has the trouble under Troubleshooting, and leads from it to the topic and back", () => {
     const guide = manual();
-    const trouble = only(guide, "trouble-stored");
+    const trouble = theElement(guide, "trouble-stored");
     assert.equal(trouble.name, "h3");
     const headings = guide.elements.filter(({ name }) => name === "h2");
     const before = headings.filter(
@@ -465,7 +451,7 @@ describe("the User Manual on the stored history", () => {
 
   test("answers the question among those on control and safety, and leads to the topic", () => {
     const guide = manual();
-    const question = only(guide, "faq-control-stored");
+    const question = theElement(guide, "faq-control-stored");
     assert.equal(question.name, "h4");
     assert.equal(
       textOf(question),
@@ -485,17 +471,17 @@ describe("the User Manual on the stored history", () => {
     assert.ok(links.includes("#help-stored-history"));
   });
 
-  test("quotes the page's two notices of a write that did not go well, word for word", () => {
+  test("quotes the app's two notices of a write that did not go well, word for word", () => {
     const code = codeOf("main.ts");
     const guide = manual();
-    const quoted = partUnder(guide, only(guide, "trouble-stored"))
+    const quoted = partUnder(guide, theElement(guide, "trouble-stored"))
       .filter((element) => element.name === "strong")
       .map(textOf);
     for (const name of ["STORAGE_FULL", "STORAGE_REFUSED"]) {
       const sentence = sentenceIn(code, name);
       assert.ok(sentence.length > 40, `${name} was not read: "${sentence}"`);
       assert.ok(
-        quoted.includes(`The page says: "${sentence}"`),
+        quoted.includes(`The app says: "${sentence}"`),
         `the manual's trouble does not quote ${name}: "${sentence}"`,
       );
     }
@@ -535,18 +521,18 @@ describe("the security reference on the browser's storage", () => {
    * @returns Its text, with each run of white space as one space.
    */
   function section(): string {
-    const text = docsText("docs/security.md");
+    const text = repositoryText("docs/security.md");
     const from = text.indexOf("\n## The Browser's Storage\n");
     assert.notEqual(from, -1, "the reference has no such section");
     const to = text.indexOf("\n## ", from + 1);
     return text.slice(from, to === -1 ? undefined : to).replace(/\s+/g, " ");
   }
 
-  test("names the key the page keeps its one value under", () => {
-    assert.ok(
-      section().includes(`under the key \`${KEPT_KEY}\``),
-      `the section does not name the key ${KEPT_KEY}`,
+  test("names the key of each value the page keeps", () => {
+    const named = [...section().matchAll(/under the key `([^`]+)`/g)].map(
+      ([, key]) => key,
     );
+    assert.deepEqual(named, [SETTINGS_KEY, KEPT_KEY, LOGO_KEY]);
   });
 
   test("states the shipped limits as history.json has them", () => {

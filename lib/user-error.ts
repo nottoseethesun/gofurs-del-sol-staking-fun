@@ -1,10 +1,10 @@
 /**
  * The base class for errors whose message is written for the person
- * using an app. Examples are a request to correct, a wrong password,
- * and a damaged file to repair. Each module's own error class extends
- * the base class. So a server answers any of them with that error's own
- * message. It answers every other error with a generic one that leaks
- * nothing (`lib/http/respond.ts`).
+ * using an app. Examples are an amount to correct, a transaction that is
+ * on its way already, and a settings file to repair. Each module's own
+ * error class extends the base class. So a server answers any of them
+ * with that error's own message. It answers every other error with a
+ * generic one that leaks nothing (`lib/http/respond.ts`).
  *
  * @module
  */
@@ -16,8 +16,8 @@ export class UserError extends Error {
   /**
    * @param message - What went wrong, in the user's terms.
    * @param status - The HTTP status that reports it. It is 400 for a
-   *   request to correct. It is 500 for stored data the operator must
-   *   repair.
+   *   request to correct. It is 500 for what whoever runs the app must
+   *   put right.
    */
   constructor(
     message: string,

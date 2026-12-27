@@ -10,7 +10,8 @@
  *   `ical-generator` package. Each entry carries an alarm.
  * - **Google Calendar CSV**, written by `csv-stringify`. Google's
  *   format has no column for a reminder, so each stake has a second
- *   row: an entry of its own at the reminder's moment.
+ *   row: an entry of its own at the reminder's moment, whose note says
+ *   that the stake unlocks later.
  * - **Outlook CSV**, written by `csv-stringify`, with Outlook's own
  *   reminder columns.
  *
@@ -124,7 +125,7 @@ export function assertZone(zone: string): void {
     new Intl.DateTimeFormat("en-US", { timeZone: zone }).format(0);
   } catch {
     throw new UserError(
-      "The calendar file needs a time zone this computer knows.",
+      "The calendar file needs a time zone the app knows.",
       400,
     );
   }
@@ -279,34 +280,40 @@ function reminderOf(entry: CalendarStake, input: CalendarInput): string {
  * @param input - The names, the tokens and the zone.
  * @param timesIn - The zone a CSV row's own times are in; `null` for a
  *   format that names its moments in UTC.
+ * @param isReminder - Whether the note is of a row for the reminder,
+ *   which comes before the stake unlocks.
  * @returns The note.
  */
 function noteOf(
   entry: CalendarStake,
   input: CalendarInput,
   timesIn: string | null,
+  isReminder = false,
 ): string {
   const { stake } = entry;
   const { token, stakeToken, zone } = input;
+  const when = isReminder
+    ? `in ${before(input.reminderMs)}, at the time beside "Unlocks" below,`
+    : "at this moment,";
   return [
-    `A stake of ${amountOf(entry, input)} unlocks at this moment, by the ` +
-      "chain's clock. From then on it can be withdrawn.",
+    `A stake of ${amountOf(entry, input)} unlocks ${when} by the chain's ` +
+      "clock. From then on it can be withdrawn.",
     "",
     `Blockchain: ${input.blockchain} (${input.network})`,
     `Token: ${token.name} (${token.symbol})`,
-    `Token contract address: ${token.mint}`,
-    `Amount staked: ${amountOf(entry, input)}`,
+    `Token Contract Address: ${token.mint}`,
+    `Amount Staked: ${amountOf(entry, input)}`,
     `Lock-up: ${lockupOf(stake.lockupSeconds)}`,
     `Staked: ${bothTimes(stake.depositedAt, zone)}`,
     `Unlocks: ${bothTimes(stake.unlocksAt, zone)}`,
     `Weight: ${stake.weight.toFixed(4)}`,
     `Shares: ${formatAmount(BigInt(stake.shares), token.decimals)}`,
-    "Staking tokens to return: " +
+    "Staking Tokens to Return: " +
       `${formatAmount(BigInt(stake.stakeTokens), stakeToken.decimals)} ` +
       stakeToken.symbol,
-    `Stake number: ${stake.nonce + 1}`,
-    `Stake receipt: ${stake.receipt}`,
-    `Staking transaction: ${entry.signature ?? MISSING}`,
+    `Stake Number: ${stake.nonce + 1}`,
+    `Stake Receipt: ${stake.receipt}`,
+    `Staking Transaction: ${entry.signature ?? MISSING}`,
     `Wallet: ${input.wallet}`,
     "",
     `Written by ${input.app} on ${bothTimes(input.generatedAt, zone)}. ` +
@@ -397,11 +404,14 @@ function googleText(input: CalendarInput): string {
   return csvText(
     GOOGLE_COLUMNS,
     input.stakes.flatMap((entry) => {
-      const note = noteOf(entry, input, zone);
       const { unlocksAt } = entry.stake;
       return [
-        row(reminderOf(entry, input), unlocksAt - input.reminderMs, note),
-        row(summaryOf(entry, input), unlocksAt, note),
+        row(
+          reminderOf(entry, input),
+          unlocksAt - input.reminderMs,
+          noteOf(entry, input, zone, true),
+        ),
+        row(summaryOf(entry, input), unlocksAt, noteOf(entry, input, zone)),
       ];
     }),
   );

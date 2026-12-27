@@ -33,8 +33,8 @@ import type {
 import { createPoolHistory } from "../../lib/staking/history.ts";
 import type { StakingService } from "../../lib/staking/service.ts";
 import { logInto } from "./base-log.ts";
+import { dummySignature } from "./chain-signing.ts";
 import { fakeClock, type FakeClock } from "./fake-clock.ts";
-import { dummySignature } from "./kept-samples.ts";
 import { serviceHarness, serviceSettings } from "./service-fakes.ts";
 import {
   claimCall,
@@ -122,6 +122,11 @@ export interface KeptServiceOptions {
   readonly clock?: FakeClock;
   /** The network's genesis hash; the chain's own when omitted. */
   readonly genesisHash?: string;
+  /**
+   * The most characters a browser keeps of the past; the harness's own
+   * number when omitted.
+   */
+  readonly characters?: number;
 }
 
 /**
@@ -279,13 +284,20 @@ export function keptService(
     now: clock.clock.now,
   });
   const settings = serviceSettings(world);
+  const { history: limits } = settings;
   const { service, logs, trouble, tracker } = serviceHarness(world, {
     chain: heard.chain,
     clock,
-    history,
+    poolHistoryOf: () => history,
     settings: {
       ...settings,
       genesisHash: options.genesisHash ?? settings.genesisHash,
+      history: {
+        ...limits,
+        browser: {
+          characters: options.characters ?? limits.browser.characters,
+        },
+      },
     },
   });
   return {

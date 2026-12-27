@@ -8,7 +8,9 @@
  *
  * - **Check, then send.** The signed transaction is first run without
  *   being sent. A transaction that would fail is never sent, so it is
- *   reported as failed at once, at no cost.
+ *   reported as failed at once, at no cost. When the network cannot be
+ *   reached for the check, the follower asks a few times, and then says
+ *   that nothing was sent.
  * - **Send, and send again.** The same signed bytes are sent until the
  *   chain has them. The network may drop a transaction, and sending
  *   the same bytes twice can never make it land twice.
@@ -20,6 +22,11 @@
  *   fails, or a clock running out, settles nothing. While the network
  *   cannot be reached, the transaction stays open, and the follower
  *   keeps trying.
+ *
+ * The Rpc Decider never gives a call up by itself: while no endpoint
+ * answers, it holds the call, and asks again. So the follower gives each
+ * of its calls up after `answerMs`, says that the network cannot be
+ * reached, and makes the call anew.
  *
  * @module
  */
@@ -44,6 +51,8 @@ export interface FollowSettings {
   readonly resendMs: number;
   /** How often its status is read, in milliseconds. */
   readonly statusMs: number;
+  /** How long a call to the network may go unanswered, in milliseconds. */
+  readonly answerMs: number;
   /**
    * How many reads must find no trace of it, once it can no longer
    * land, before it is called expired.
@@ -71,8 +80,8 @@ export type Progress =
   | { readonly step: "sent"; readonly sends: number }
   /** In a block that is not confirmed yet. */
   | { readonly step: "seen" }
-  /** The network could not be reached. */
-  | { readonly step: "unreachable" }
+  /** The network could not be reached: for the check, or since. */
+  | { readonly step: "unreachable"; readonly checked: boolean }
   /** The network answered. */
   | { readonly step: "reachable" };
 
@@ -134,6 +143,41 @@ export const NOT_CHECKED =
   "The network could not be reached to check the transaction, so it " +
   "was not sent. Nothing was changed; try again in a moment.";
 
+/** How many times the check before sending may go unanswered. */
+const CHECK_TRIES = 3;
+
+/** The network did not answer a call in the time it has. */
+class NoAnswerError extends Error {
+  override readonly name = "NoAnswerError";
+}
+
+/**
+ * Makes a call to the network, and gives it up after `answerMs`.
+ *
+ * @param call - Makes the call; its signal aborts when it is given up.
+ * @param deps - The settings, the clock, and the app's stop.
+ * @returns What the call brought.
+ * @throws {NoAnswerError} When it was given up.
+ */
+async function inTime<T>(
+  call: (signal: AbortSignal) => Promise<T>,
+  deps: FollowDeps,
+): Promise<T> {
+  const { answerMs } = deps.settings;
+  const late = new AbortController();
+  const over = new AbortController();
+  void deps.clock
+    .sleep(answerMs, AbortSignal.any([over.signal, deps.stop]))
+    .then(() => {
+      late.abort(new NoAnswerError(`no answer in ${answerMs / 1_000} seconds`));
+    });
+  try {
+    return await call(AbortSignal.any([late.signal, deps.stop]));
+  } finally {
+    over.abort();
+  }
+}
+
 /** The reads that found no trace of a transaction past its last block. */
 interface Gone {
   /** The final slot at which it was first seen to be past; `null` before. */
@@ -187,8 +231,85 @@ function explained(
   }
 }
 
+/** What a trial run of a signed transaction showed. */
+interface Trial {
+  /** The run. */
+  readonly run: Simulation;
+  /** The last block the transaction can land in. */
+  readonly lastValid: bigint;
+}
+
 /**
- * Runs the signed transaction without sending it.
+ * Runs the signed transaction once, without sending it.
+ *
+ * @param tx - The transaction.
+ * @param deps - The chain client and the settings.
+ * @returns What the run showed.
+ * @throws When the network could not be asked.
+ */
+async function trialOf(tx: Followed, deps: FollowDeps): Promise<Trial> {
+  let lastValid = tx.lastValidBlockHeight;
+  if (lastValid === null) {
+    const tip = await inTime(
+      async (signal) => deps.chain.tip("confirmed", signal),
+      deps,
+    );
+    lastValid = tip.blockHeight + BigInt(deps.settings.validBlocks);
+  }
+  const run = await inTime(
+    async (signal) => deps.chain.simulate(tx.signed.wire, "signed", signal),
+    deps,
+  );
+  return { run, lastValid };
+}
+
+/**
+ * Runs the signed transaction without sending it, until a run says
+ * whether it may be sent.
+ *
+ * A run that is not answered in time is made anew. So is one that does
+ * not know the blockhash a wallet put in itself: the endpoint may not
+ * have got as far yet.
+ *
+ * @param tx - The transaction.
+ * @param deps - The chain client, the settings and the callbacks.
+ * @returns What the last run showed.
+ * @throws When the network could not be asked.
+ */
+async function trialsOf(tx: Followed, deps: FollowDeps): Promise<Trial> {
+  let unanswered = 0;
+  let unknown = 0;
+  for (;;) {
+    try {
+      const trial = await trialOf(tx, deps);
+      if (unanswered > 0) {
+        deps.progress({ step: "reachable" });
+      }
+      const { err } = trial.run;
+      if (err === null || failureOf(err).kind !== "BlockhashNotFound") {
+        return trial;
+      }
+      unknown += 1;
+      if (
+        tx.lastValidBlockHeight !== null ||
+        unknown >= deps.settings.settleChecks
+      ) {
+        return trial;
+      }
+      await deps.clock.sleep(deps.settings.statusMs, deps.stop);
+      deps.stop.throwIfAborted();
+    } catch (error) {
+      unanswered += 1;
+      if (!(error instanceof NoAnswerError) || unanswered >= CHECK_TRIES) {
+        throw error;
+      }
+      deps.progress({ step: "unreachable", checked: false });
+    }
+  }
+}
+
+/**
+ * Checks the signed transaction before it is sent.
  *
  * @param tx - The transaction.
  * @param deps - The chain client and the callbacks.
@@ -200,14 +321,9 @@ async function checkedBeforeSending(
   deps: FollowDeps,
 ): Promise<bigint | null> {
   deps.progress({ step: "checking" });
-  let run: Simulation;
-  let lastValid = tx.lastValidBlockHeight;
+  let trial: Trial;
   try {
-    if (lastValid === null) {
-      const tip = await deps.chain.tip("confirmed", deps.stop);
-      lastValid = tip.blockHeight + BigInt(deps.settings.validBlocks);
-    }
-    run = await deps.chain.simulate(tx.signed.wire, "signed");
+    trial = await trialsOf(tx, deps);
   } catch (error) {
     if (!deps.stop.aborted) {
       deps.log.warn(
@@ -218,6 +334,7 @@ async function checkedBeforeSending(
     }
     return null;
   }
+  const { run, lastValid } = trial;
   if (run.err === null) {
     return lastValid;
   }
@@ -239,6 +356,27 @@ async function checkedBeforeSending(
 }
 
 /**
+ * Tells of a call that failed while the transaction is on its way.
+ *
+ * @param what - What failed, for the log.
+ * @param tx - The transaction.
+ * @param error - Why.
+ * @param deps - The log and the callbacks.
+ */
+function tellFailed(
+  what: string,
+  tx: Followed,
+  error: unknown,
+  deps: FollowDeps,
+): void {
+  if (deps.stop.aborted) {
+    return;
+  }
+  deps.log.warn(`[tx] ${what}, ${named(tx)}: ${messageOf(error)}`);
+  deps.progress({ step: "unreachable", checked: true });
+}
+
+/**
  * Hands the signed transaction to the network once.
  *
  * @param tx - The transaction.
@@ -247,16 +385,13 @@ async function checkedBeforeSending(
  */
 async function sentOnce(tx: Followed, deps: FollowDeps): Promise<boolean> {
   try {
-    await deps.chain.send(tx.signed.wire, deps.stop);
+    await inTime(
+      async (signal) => deps.chain.send(tx.signed.wire, signal),
+      deps,
+    );
     return true;
   } catch (error) {
-    if (!deps.stop.aborted) {
-      deps.log.warn(
-        `[tx] a send failed, and is tried again, ${named(tx)}: ` +
-          messageOf(error),
-      );
-      deps.progress({ step: "unreachable" });
-    }
+    tellFailed("a send failed, and is tried again", tx, error, deps);
     return false;
   }
 }
@@ -311,17 +446,18 @@ async function observed(
   let read: StatusRead;
   let tip: Tip | null = null;
   try {
-    read = await deps.chain.status(tx.signed.signature, deps.stop);
+    read = await inTime(
+      async (signal) => deps.chain.status(tx.signed.signature, signal),
+      deps,
+    );
     if (read.status === null) {
-      tip = await deps.chain.tip("finalized", deps.stop);
+      tip = await inTime(
+        async (signal) => deps.chain.tip("finalized", signal),
+        deps,
+      );
     }
   } catch (error) {
-    if (!deps.stop.aborted) {
-      deps.log.warn(
-        `[tx] a status read failed, ${named(tx)}: ${messageOf(error)}`,
-      );
-      deps.progress({ step: "unreachable" });
-    }
+    tellFailed("a status read failed", tx, error, deps);
     return null;
   }
   deps.progress({ step: "reachable" });
@@ -398,7 +534,10 @@ async function watchFinality(tx: Followed, deps: FollowDeps): Promise<void> {
       return;
     }
     try {
-      const read = await deps.chain.status(tx.signed.signature, deps.stop);
+      const read = await inTime(
+        async (signal) => deps.chain.status(tx.signed.signature, signal),
+        deps,
+      );
       if (read.status?.confirmationStatus === "finalized") {
         deps.finalized();
         return;

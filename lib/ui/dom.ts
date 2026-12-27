@@ -4,7 +4,9 @@
  * Every element the code uses is looked up by id. Each is checked
  * against the type the code expects. So a renamed id fails loudly at
  * startup, instead of as a silent `null` later. Visibility is a class,
- * never an inline style.
+ * never an inline style. A button that is off for a moment keeps the
+ * focus, and a line that is read out by itself is written only when it
+ * changes.
  *
  * @module
  */
@@ -56,28 +58,54 @@ export function setVisible(element: Element, visible: boolean): void {
   element.classList.toggle("gofurs-hidden", !visible);
 }
 
-/** One choice a select offers. */
-export interface Choice {
-  readonly value: string;
-  readonly label: string;
+/** A button that can be off for a moment. */
+export interface PressButton {
+  /** Says that it is off, or on again. While it is off, a press does nothing. */
+  readonly setOff: (isOff: boolean) => void;
 }
 
 /**
- * Fills a select with its choices. It keeps the one chosen while that
- * is still offered. Otherwise the first is chosen.
+ * Has a button do something at each press.
  *
- * @param select - The select.
- * @param choices - What it offers, in order.
+ * While the app works on a press, the button is off (`aria-disabled`).
+ * It is not `disabled`: that would take the focus from the person who has
+ * just pressed it.
+ *
+ * @param button - The button.
+ * @param press - What a press does.
+ * @returns The button, which is on.
  */
-export function fillSelect(
-  select: HTMLSelectElement,
-  choices: ReadonlyArray<Choice>,
-): void {
-  const chosen = select.value;
-  select.replaceChildren(
-    ...choices.map((choice) => new Option(choice.label, choice.value)),
-  );
-  if (choices.some((choice) => choice.value === chosen)) {
-    select.value = chosen;
-  }
+export function onPress(
+  button: HTMLButtonElement,
+  press: () => void,
+): PressButton {
+  let isOffNow = false;
+  button.addEventListener("click", () => {
+    if (!isOffNow) {
+      press();
+    }
+  });
+  return {
+    setOff: (isOff) => {
+      isOffNow = isOff;
+      button.setAttribute("aria-disabled", String(isOff));
+    },
+  };
+}
+
+/**
+ * Writes a line that a screen reader reads out each time it is written:
+ * only when it changes.
+ *
+ * @param line - The line's element.
+ * @returns Writes the line.
+ */
+export function liveLine(line: Element): (text: string) => void {
+  let said: string | null = null;
+  return (text) => {
+    if (text !== said) {
+      said = text;
+      line.textContent = text;
+    }
+  };
 }

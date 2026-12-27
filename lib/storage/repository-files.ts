@@ -7,8 +7,8 @@
  * So their own modules, and their tests, read none.
  *
  * Those checks need this one module exempt from the security lint's
- * `detect-non-literal-fs-filename` (CLAUDE.md, "Security lint
- * exceptions"). Every path it opens is one git lists, or one
+ * `detect-non-literal-fs-filename` (`docs/claude/CLAUDE-SECURITY.md`,
+ * "Exempt files"). Every path it opens is one git lists, or one
  * under a named path. A check names that path in its code. No path
  * comes from a request or the command line. A path is given from the
  * repository's root, with forward slashes, as git lists it.

@@ -1,7 +1,9 @@
 /**
- * Tests for the app's API as the page and the server both know it: its
+ * Tests for the app's API as the client and the server both know it: its
  * paths (`lib/staking/api-paths.ts`) and the check of each request's
- * body (`lib/staking/api-schema.ts`).
+ * body (`lib/staking/api-schema.ts`). The bodies of the reads, and of the
+ * changes to a person's own list of providers, are in
+ * `staking-api-reads.test.ts`.
  *
  * The paths and the fields of each body are those the table in
  * `docs/architecture.md` lists under "The API Layer". A body the
@@ -20,7 +22,7 @@ import {
 import { apiBodies } from "../lib/staking/api-schema.ts";
 import { UserError } from "../lib/user-error.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
-import { refusal } from "./helpers/staking-refusal.ts";
+import { refusal, refusedFor, without } from "./helpers/staking-refusal.ts";
 
 /** A made-up wallet, in the 32 characters of the shortest address. */
 const WALLET = dummyAddress(50);
@@ -35,42 +37,6 @@ const STAKE = {
 
 /** A claim, or an unstake, of the wallet's first stake. */
 const ACTION = { wallet: WALLET, nonce: 0, unwrap: true };
-
-/**
- * A copy of a body without one of its fields.
- *
- * @param body - The body.
- * @param field - The field to leave out.
- * @returns The copy.
- */
-function without(
-  body: Readonly<Record<string, unknown>>,
-  field: string,
-): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(body).filter(([name]) => name !== field),
-  );
-}
-
-/**
- * A check that a body is refused for one of its fields: with status
- * 400, and a sentence that opens with the field's name.
- *
- * @param field - The field.
- * @param sent - What the caller sent in it, which must not be repeated.
- * @returns The check, for `assert.throws`.
- */
-function refusedFor(field: string, sent?: string): (error: unknown) => true {
-  return (error) => {
-    assert.ok(error instanceof UserError, String(error));
-    assert.equal(error.status, 400);
-    assert.ok(error.message.startsWith(`"${field}" `), error.message);
-    if (sent !== undefined) {
-      assert.ok(!error.message.includes(sent), error.message);
-    }
-    return true;
-  };
-}
 
 describe("the API's paths", () => {
   test("they are the ones the architecture document lists", () => {
@@ -88,14 +54,14 @@ describe("the API's paths", () => {
       calendar: "/api/calendar",
       history: "/api/history",
       historyProgress: "/api/history/progress",
-      kept: "/api/kept",
+      handKept: "/api/kept/hand",
+      takeKept: "/api/kept/take",
       rpc: "/api/rpc-endpoints",
       providers: "/api/history-providers",
       addProvider: "/api/history-providers/add",
       providerKey: "/api/history-providers/key",
-      firstProvider: "/api/history-providers/first",
+      orderProviders: "/api/history-providers/order",
       removeProvider: "/api/history-providers/remove",
-      priceFrequency: "/api/price-frequency",
       updates: "/api/updates",
     });
   });
@@ -430,7 +396,7 @@ describe("the body of a signed transaction", () => {
 });
 
 describe("the body of a hand-over of the kept past", () => {
-  const { kept } = apiBodies();
+  const { handKept: kept } = apiBodies();
 
   test("the pool's past, a wallet and the wallet's past are taken, and the body is handed back", () => {
     /*- Each past is an object here, whatever it holds. Its own check

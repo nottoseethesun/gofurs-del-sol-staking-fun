@@ -39,9 +39,9 @@ import type {
 } from "../../../lib/staking/view-types.ts";
 import { setVisible } from "../../../lib/ui/dom.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
 import { createFigure } from "./chart-figure.ts";
 import { tooltipLook, type ChartTheme } from "./chart-theme.ts";
+import type { ClientInfo } from "./client-info.ts";
 import type { TokenMarks } from "./marks.ts";
 import { createStakeDetail, detailOf } from "./stake-detail.ts";
 import {
@@ -89,7 +89,7 @@ export interface StakeTimelineDeps {
   /** Where the timeline's figure goes. */
   readonly host: Element;
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** The charts' colors and font. */
@@ -160,7 +160,7 @@ const STEM = 2;
 const STEM_CLEAR = 1;
 
 /** The figure's title. */
-const TITLE = "Your stakes over time";
+const TITLE = "Your Stakes Over Time";
 
 /** The sentences under the title. */
 const NOTE =
@@ -182,7 +182,7 @@ const PAID_NOTES: Readonly<Record<PaidKnown, string>> = {
 /**
  * What a stake's tooltip says of how to see the stake in full. It is
  * one short line: a tooltip can be no larger than the chart, which is
- * low, and narrow on a phone.
+ * low.
  */
 const CHOOSE_HINT = "Click or tap for more, below";
 
@@ -221,17 +221,17 @@ function keyItems(shown: Shown, staked: string): Array<Element> {
   const verb = earnedWord(drawn);
   const symbol = drawn.places.otherToken?.symbol;
   return timelineKey({
-    staked: `${staked} staked`,
+    staked: `${staked} Staked`,
     earned: drawn.places.same === null ? null : `${staked} ${verb}`,
     other:
       symbol === undefined || shown.pins.length === 0
         ? null
         : {
             swatch: "gofurs-legend-swatch-pin",
-            label: `${symbol} ${verb} (right-hand scale)`,
+            label: `${symbol} ${verb} (Right-Hand Scale)`,
           },
     planned: shown.pieces.some((piece) => piece.planned)
-      ? "Days still to come"
+      ? "Days Still to Come"
       : null,
   });
 }
@@ -366,7 +366,7 @@ export function createStakeTimeline(deps: StakeTimelineDeps): StakeTimeline {
     title: TITLE,
     note: NOTE,
     info: {
-      label: "About the timeline of your stakes",
+      label: "About the Timeline of Your Stakes",
       open: () => {
         deps.help("timeline");
       },

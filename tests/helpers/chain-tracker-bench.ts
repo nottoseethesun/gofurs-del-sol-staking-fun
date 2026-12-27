@@ -11,12 +11,7 @@
  */
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
-import {
-  AccountRole,
-  type Address,
-  type Base64EncodedWireTransaction,
-  type Instruction,
-} from "@solana/kit";
+import { AccountRole, type Address, type Instruction } from "@solana/kit";
 import type { Built } from "../../lib/chain/build.ts";
 import type { StatusRead } from "../../lib/chain/chain-client.ts";
 import {
@@ -34,7 +29,7 @@ import {
   followClock,
 } from "./chain-follow-bench.ts";
 import {
-  signWire,
+  signView,
   signedBytes,
   testWallet,
   unsignedWire,
@@ -42,10 +37,12 @@ import {
 } from "./chain-signing.ts";
 import { fakeChain, type FakeChain } from "./fake-chain.ts";
 import { fakeClock, settle } from "./fake-clock.ts";
+import { fakeOrders, type FakeOrders } from "./fake-orders.ts";
 
 /** How the bench's tracker runs: no figure is the shipped one. */
 const TRACKER_SETTINGS: TrackerSettings = {
   ...FOLLOW_SETTINGS,
+  signatureMs: 900_000,
   waitMs: 60_000,
   remembered: 5,
 };
@@ -62,6 +59,8 @@ export interface TrackerBench {
   readonly tracker: TxTracker;
   /** The chain held in memory. */
   readonly chain: FakeChain;
+  /** The orders in which the tracker asked its rpc endpoints. */
+  readonly orders: FakeOrders;
   /** The wallet most tests prepare for: its key is made as the test runs. */
   readonly wallet: TestWallet;
   /** Every line logged, in order. */
@@ -73,9 +72,9 @@ export interface TrackerBench {
    * clock, running each wait as it comes due.
    */
   readonly advance: (ms: number) => Promise<void>;
-  /** Registers a transaction prepared for a wallet: the bench's own when omitted. */
+  /** Registers a transaction prepared for a wallet: the bench's, or this. */
   readonly open: (wallet?: TestWallet, kind?: TxKind) => TxView;
-  /** The bytes the wallet hands back after signing a transaction as prepared. */
+  /** The bytes the wallet hands back, a transaction signed as prepared. */
   readonly sign: (view: TxView, wallet?: TestWallet) => Promise<Uint8Array>;
   /** Prepares a transaction, signs it as prepared, and hands the bytes in. */
   readonly send: (wallet?: TestWallet) => Promise<TxView>;
@@ -187,13 +186,14 @@ export async function trackerBench(
   options: TrackerBenchOptions = {},
 ): Promise<TrackerBench> {
   const chain = fakeChain();
+  const orders = fakeOrders(chain.client);
   const { clock, advance: move } = fakeClock();
   const wallet = await testWallet();
   const lines: Array<string> = [];
   const trouble: Array<string> = [];
   let opened = 0;
   const tracker = createTxTracker({
-    chain: chain.client,
+    orders: orders.orders,
     settings: { ...TRACKER_SETTINGS, ...options.settings },
     explain: explained,
     describe: ({ kind }, by) => `${kind} for ${by}`,
@@ -213,13 +213,12 @@ export async function trackerBench(
   });
   const open = (by: TestWallet = wallet, kind: TxKind = "stake"): TxView =>
     tracker.open(by.address, summaryOf(kind), builtFor(by.address));
-  const sign = (view: TxView, by: TestWallet = wallet): Promise<Uint8Array> => {
-    assert.ok(view.unsigned !== null, "the transaction is not to be signed");
-    return signWire(by, view.unsigned as Base64EncodedWireTransaction);
-  };
+  const sign = (view: TxView, by: TestWallet = wallet): Promise<Uint8Array> =>
+    signView(by, view);
   return {
     tracker,
     chain,
+    orders,
     wallet,
     lines,
     trouble,

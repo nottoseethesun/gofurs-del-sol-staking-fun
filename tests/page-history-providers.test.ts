@@ -1,15 +1,24 @@
 /**
  * Tests of the words of Settings, History Providers: where a provider
- * stands (`app/staking/ui/endpoint-words.ts`), the gist of the list,
- * and what each row shows and offers
- * (`app/staking/ui/providers-dialog.ts`).
+ * stands and which choice it is (`app/staking/ui/endpoint-words.ts`),
+ * the gist of the list, what each row shows and offers, and what is said
+ * of a move (`app/staking/ui/providers-words.ts`).
  *
  * @module
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { endpointWords } from "../app/staking/ui/endpoint-words.ts";
-import { providersGist, rowWords } from "../app/staking/ui/providers-dialog.ts";
+import {
+  choiceTag,
+  endpointWords,
+  placeWord,
+} from "../app/staking/ui/endpoint-words.ts";
+import {
+  movedWords,
+  providersGist,
+  rowWords,
+} from "../app/staking/ui/providers-words.ts";
+import { MAX_ENDPOINTS } from "../lib/config/provider-shape.ts";
 import type {
   HistoryProviderView,
   HistoryProvidersView,
@@ -99,6 +108,25 @@ describe("where an endpoint stands", () => {
   });
 });
 
+describe("a place in the list", () => {
+  test("has a word of its own up to the most a list holds", () => {
+    const words = Array.from({ length: MAX_ENDPOINTS }, (_, at) =>
+      placeWord(at + 1),
+    );
+    assert.equal(new Set(words).size, MAX_ENDPOINTS);
+    assert.deepEqual(
+      [words[0], words[1], words.at(-1)],
+      ["first", "second", "tenth"],
+    );
+    assert.equal(placeWord(MAX_ENDPOINTS + 1), "number 11");
+  });
+
+  test("names the choice an endpoint is", () => {
+    assert.equal(choiceTag(1), "First Choice");
+    assert.equal(choiceTag(3), "Third Choice");
+  });
+});
+
 describe("the gist of the list", () => {
   test("names the provider in use", () => {
     assert.deepEqual(
@@ -180,34 +208,44 @@ describe("the gist of the list", () => {
 });
 
 describe("a provider's row", () => {
-  test("tells the first choice from a standby, and offers to put the others in front", () => {
+  test("tells where the provider stands, and which choice it is", () => {
     const first = provider("A", "in use");
     const second = provider("B", "standby");
     const view = listOf(first, second);
     assert.deepEqual(rowWords(first, view), {
       dot: "gofurs-dot-good",
       says: "In use: it answers.",
-      tag: "first choice",
+      tag: "First Choice",
       asksKey: false,
-      canLead: false,
       takesAway: null,
     });
     assert.deepEqual(rowWords(second, view), {
       dot: "gofurs-dot-good",
       says: "Ready to take over.",
-      tag: "standby",
+      tag: "Second Choice",
       asksKey: false,
-      canLead: true,
       takesAway: null,
     });
+  });
+
+  test("counts the choices among the providers that can be asked: one that lacks its key is none", () => {
+    const rows = [
+      provider("Keyless", "needs a key", "keyed"),
+      provider("A", "in use"),
+      provider("Keyless too", "needs a key", "keyed"),
+      provider("B", "down"),
+    ];
+    assert.deepEqual(
+      rows.map((row) => rowWords(row, listOf(...rows)).tag),
+      ["No Key Yet", "First Choice", "No Key Yet", "Second Choice"],
+    );
   });
 
   test("of a service that lacks its key asks for one, and offers nothing else", () => {
     const keyless = provider("Keyless", "needs a key", "keyed");
     const row = rowWords(keyless, listOf(provider("A", "in use"), keyless));
-    assert.equal(row.tag, "no key yet");
+    assert.equal(row.tag, "No Key Yet");
     assert.equal(row.asksKey, true);
-    assert.equal(row.canLead, false);
     assert.equal(row.takesAway, null);
   });
 
@@ -216,13 +254,32 @@ describe("a provider's row", () => {
     const keyed = provider("Keyed", "standby", "keyed");
     const view = listOf(own, keyed, provider("Open", "standby"));
     assert.equal(rowWords(own, view).takesAway, "Remove");
-    assert.equal(rowWords(keyed, view).takesAway, "Remove key");
+    assert.equal(rowWords(keyed, view).takesAway, "Remove Key");
+  });
+});
+
+describe("what is said once a provider was moved", () => {
+  const keyless = provider("Keyless", "needs a key", "keyed");
+  const [a, b] = [provider("A", "in use"), provider("B", "standby")];
+
+  test("names its place, when that is also when it is asked", () => {
+    assert.equal(movedWords("B", listOf(b, a)), "B is now asked first.");
+    assert.equal(movedWords("A", listOf(b, a)), "A is now asked second.");
   });
 
-  test("of a provider that serves another network does not offer to put it in front", () => {
-    const other = provider("Other", "other network", "own");
-    const row = rowWords(other, listOf(provider("A", "in use"), other));
-    assert.equal(row.canLead, false);
-    assert.equal(row.takesAway, "Remove");
+  test("tells its place from when it is asked, when providers with no key stand before it", () => {
+    assert.equal(
+      movedWords("A", listOf(keyless, a, b)),
+      "A is now second in the list. The app asks it first: a provider " +
+        "that has no key yet is passed over.",
+    );
+  });
+
+  test("says of one that lacks its key when it will be asked", () => {
+    assert.equal(
+      movedWords("Keyless", listOf(keyless, a, b)),
+      "Keyless is now first in the list. The app asks it once it has your " +
+        "key.",
+    );
   });
 });

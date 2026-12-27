@@ -47,6 +47,12 @@ const ENDED = modelStake(0, {
   effectiveStake: 10n ** 16n,
 });
 
+/** What is said of a stake of a year, made on 2026-06-01. */
+const STILL_LOCKED =
+  "This stake is still locked. It can be unstaked from 2027-06-01 " +
+  "00:00:00 UTC. Your Stakes shows that moment in your local time too, " +
+  "under Unlocks.";
+
 /** The staking tokens {@link ENDED} minted, and its withdrawal burns. */
 const MINTED = 1_000_000n;
 
@@ -335,22 +341,14 @@ describe("the lock-up", () => {
   test("a stake still locked is refused, and the message says until when", () => {
     assert.throws(
       () => planUnstake(yearStakeAt(MODEL_TIME), 0, false, planSettings()),
-      refusal(
-        "This stake is still locked. It can be unstaked from " +
-          "2027-06-01T00:00:00.000Z.",
-        422,
-      ),
+      refusal(STILL_LOCKED, 422),
     );
   });
 
   test("a stake is locked until the very second its lock-up ends", () => {
     assert.throws(
       () => planUnstake(yearStakeAt(unlocksAt - 1n), 0, false, planSettings()),
-      refusal(
-        "This stake is still locked. It can be unstaked from " +
-          "2027-06-01T00:00:00.000Z.",
-        422,
-      ),
+      refusal(STILL_LOCKED, 422),
     );
     /*- The program refuses while the clock is before the end, so at
         the end itself the stake is free. */
@@ -383,11 +381,7 @@ describe("the lock-up", () => {
       assert.throws(
         () =>
           planUnstake(yearStakeAt(MODEL_TIME, flags), 0, false, planSettings()),
-        refusal(
-          "This stake is still locked. It can be unstaked from " +
-            "2027-06-01T00:00:00.000Z.",
-          422,
-        ),
+        refusal(STILL_LOCKED, 422),
       );
     }
   });

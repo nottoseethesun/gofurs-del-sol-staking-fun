@@ -217,10 +217,23 @@ describe("Google Calendar's CSV file", () => {
     ]);
   });
 
-  test("both of a stake's rows carry its note, which names the zone of the times", () => {
+  test("both of a stake's rows carry its note, and the reminder's says how much later the stake unlocks", () => {
     const [reminder, unlock, , other] = notesOf("google-csv");
-    assert.equal(reminder, unlock);
+    const ofReminder =
+      'A stake of 12.5 GOPHER unlocks in 6 hours, at the time beside "Unlocks" below, by the ';
+    assert.ok(reminder?.startsWith(ofReminder), reminder);
+    assert.equal(
+      reminder?.replace(
+        ofReminder,
+        "A stake of 12.5 GOPHER unlocks at this moment, by the ",
+      ),
+      unlock,
+    );
     assert.notEqual(other, unlock);
+  });
+
+  test("a note names the zone of its row's times", () => {
+    const [, unlock] = notesOf("google-csv");
     assert.ok(
       unlock?.endsWith(
         "\n\nWritten by Gopher Staking on 2026-06-15 09:30 UTC / 2026-06-15 " +
@@ -240,17 +253,17 @@ describe("Google Calendar's CSV file", () => {
       [
         ["Blockchain", "Burrow (Burrow Testnet)"],
         ["Token", "Gopher Gold (GOPHER)"],
-        ["Token contract address", AT.token.mint],
-        ["Amount staked", "12.5 GOPHER"],
+        ["Token Contract Address", AT.token.mint],
+        ["Amount Staked", "12.5 GOPHER"],
         ["Lock-up", "365 days"],
         ["Staked", "2026-01-05 14:03 UTC / 2026-01-05 08:03 America/Chicago"],
         ["Unlocks", "2027-01-05 14:03 UTC / 2027-01-05 08:03 America/Chicago"],
         ["Weight", "1.2947"],
         ["Shares", "16.183574"],
-        ["Staking tokens to return", "16.18357 sGOPHER"],
-        ["Stake number", "1"],
-        ["Stake receipt", dummyAddress(100)],
-        ["Staking transaction", madeUpSignature(1)],
+        ["Staking Tokens to Return", "16.18357 sGOPHER"],
+        ["Stake Number", "1"],
+        ["Stake Receipt", dummyAddress(100)],
+        ["Staking Transaction", madeUpSignature(1)],
         ["Wallet", AT.wallet],
       ],
     );
@@ -262,7 +275,7 @@ describe("Google Calendar's CSV file", () => {
     const file = calendarFile("google-csv", calendarInput({ stakes }));
     assert.equal(file.withoutTransaction, 1);
     for (const note of notesOf("google-csv", { stakes })) {
-      assert.equal(noteFacts(note).get("Staking transaction"), "---");
+      assert.equal(noteFacts(note).get("Staking Transaction"), "---");
     }
   });
 });
@@ -472,7 +485,7 @@ describe("the text of a CSV file", () => {
       );
       const facts = noteFacts(notesOf(format, changes).at(-1) ?? "");
       assert.equal(facts.get("Token"), 'Gopher "Gold", the coin (GOPHER)');
-      assert.equal(facts.get("Amount staked"), "1,250,000.5 GOPHER");
+      assert.equal(facts.get("Amount Staked"), "1,250,000.5 GOPHER");
     }
   });
 });

@@ -1,12 +1,13 @@
 /**
- * Test helper: the routes of what a person sets in the app's Settings
- * menu (`app/staking/server/settings-routes.ts`), over fakes.
+ * Test helper: the routes of the rpc endpoints, and of the providers of
+ * the chain's past (`app/staking/server/settings-routes.ts`), over
+ * fakes.
  *
- * The routes read a request, ask the list of history providers or the
- * price frequency, and answer in JSON. So a test of them needs neither
- * a provider nor a settings file: fakes note each call and answer with
- * views of a test's own. A test may replace any method, as with one
- * that refuses.
+ * The routes read a request, with the person's own order or list in it,
+ * ask what tells how each stands or makes the changes of a list, and
+ * answer in JSON. So a test of them needs no endpoint: a fake notes each
+ * call and answers with a view of a test's own. A test may replace any
+ * method, as with one that refuses.
  *
  * Every name and address here is made up.
  *
@@ -16,21 +17,24 @@ import {
   settingsRoutes,
   type SettingsRouteDeps,
 } from "../../app/staking/server/settings-routes.ts";
+import type { OwnProvider } from "../../lib/config/own-settings.ts";
 import type { Handler } from "../../lib/http/node-adapter.ts";
 import { createPageHandler } from "../../lib/http/page-handler.ts";
-import type { PriceFrequencyView } from "../../lib/prices/price-frequency.ts";
-import type { HistoryProvidersView } from "../../lib/rpc/history-providers.ts";
+import type {
+  HistoryProvidersView,
+  ProvidersChange,
+} from "../../lib/rpc/history-providers.ts";
 import { apiBodies } from "../../lib/staking/api-schema.ts";
 import { logInto } from "./base-log.ts";
 import { LISTEN } from "./http-requests.ts";
-import type { Call } from "./server-fakes.ts";
+import { sampleRpcStatus, type Call } from "./server-fakes.ts";
 
 /** What a test may set of the routes' surroundings. */
 export interface SettingsWorldOptions {
   /** Methods of the providers' list, in place of the fake's own. */
   readonly providers?: Partial<SettingsRouteDeps["providers"]>;
-  /** Methods of the price frequency, in place of the fake's own. */
-  readonly frequency?: Partial<SettingsRouteDeps["frequency"]>;
+  /** How the endpoints stand, in place of the sample status. */
+  readonly status?: SettingsRouteDeps["orders"]["status"];
 }
 
 /** The settings routes over fakes, and what a test hears from them. */
@@ -48,7 +52,7 @@ export interface SettingsWorld {
 /**
  * A list of history providers with one of each kind.
  *
- * @returns The list, as the page is given it.
+ * @returns The list, as the client is given it.
  */
 export function sampleProviders(): HistoryProvidersView {
   return {
@@ -80,12 +84,25 @@ export function sampleProviders(): HistoryProvidersView {
 }
 
 /**
- * How often the prices are asked for, with no shipped value in it.
+ * That list, as a person's browser keeps it.
  *
- * @returns The view, as the page is given it.
+ * @returns The list, with the address the person added.
  */
-export function sampleFrequency(): PriceFrequencyView {
-  return { minutes: 15, choices: [15, 45] };
+export function sampleOwn(): ReadonlyArray<OwnProvider> {
+  return [
+    { name: "rpc.mine.example", url: "https://rpc.mine.example/" },
+    { name: "The Open One" },
+    { name: "The Keyed One" },
+  ];
+}
+
+/**
+ * What comes of a change, whichever one was asked for.
+ *
+ * @returns The new list, for keeping and for showing.
+ */
+export function sampleChange(): ProvidersChange {
+  return { own: sampleOwn(), view: sampleProviders() };
 }
 
 /**
@@ -105,48 +122,40 @@ export function settingsWorld(
   };
   const providers: SettingsRouteDeps["providers"] = {
     view: sampleProviders,
-    add: async () => sampleProviders(),
-    setKey: async () => sampleProviders(),
-    useFirst: async () => sampleProviders(),
-    remove: async () => sampleProviders(),
+    add: async () => sampleChange(),
+    setKey: async () => sampleChange(),
+    setOrder: async () => sampleChange(),
+    remove: async () => sampleChange(),
     ...options.providers,
   };
-  const frequency: SettingsRouteDeps["frequency"] = {
-    view: sampleFrequency,
-    pick: async (minutes) => ({ ...sampleFrequency(), minutes }),
-    ...options.frequency,
-  };
+  const status = options.status ?? (async () => sampleRpcStatus());
   const deps: SettingsRouteDeps = {
-    providers: {
-      view: () => {
-        note("view", []);
-        return providers.view();
-      },
-      add: (address) => {
-        note("add", [address]);
-        return providers.add(address);
-      },
-      setKey: (name, key) => {
-        note("setKey", [name, key]);
-        return providers.setKey(name, key);
-      },
-      useFirst: (name) => {
-        note("useFirst", [name]);
-        return providers.useFirst(name);
-      },
-      remove: (name) => {
-        note("remove", [name]);
-        return providers.remove(name);
+    orders: {
+      status: async (order) => {
+        note("status", [order]);
+        return status(order);
       },
     },
-    frequency: {
-      view: () => {
-        note("frequency", []);
-        return frequency.view();
+    providers: {
+      view: (own) => {
+        note("view", [own]);
+        return providers.view(own);
       },
-      pick: (minutes) => {
-        note("pick", [minutes]);
-        return frequency.pick(minutes);
+      add: (own, address) => {
+        note("add", [own, address]);
+        return providers.add(own, address);
+      },
+      setKey: (own, name, key) => {
+        note("setKey", [own, name, key]);
+        return providers.setKey(own, name, key);
+      },
+      setOrder: (own, names) => {
+        note("setOrder", [own, names]);
+        return providers.setOrder(own, names);
+      },
+      remove: (own, name) => {
+        note("remove", [own, name]);
+        return providers.remove(own, name);
       },
     },
     bodies: apiBodies(),

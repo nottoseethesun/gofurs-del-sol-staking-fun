@@ -20,16 +20,18 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { docsFilesIn, docsText } from "./helpers/docs-files.ts";
+import { docsFilesIn } from "./helpers/docs-files.ts";
 import { PAGE_FOLDER, pageBuiltText } from "./helpers/page-built.ts";
 import {
   descendantsOf,
+  elementsIn,
   readMarkup,
   textOf,
   withId,
   type Markup,
   type MarkupElement,
 } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The folders of the code that runs in the page. */
 const CODE_FOLDERS: ReadonlyArray<string> = [PAGE_FOLDER, "lib/ui"];
@@ -99,7 +101,7 @@ interface Page {
 function lookups(call: string): Array<Lookup> {
   const found = CODE_FOLDERS.flatMap((folder) => docsFilesIn(folder, ".ts"))
     .flatMap((file) =>
-      [...docsText(file).replace(COMMENT, "").matchAll(LOOKUP)].map(
+      [...repositoryText(file).replace(COMMENT, "").matchAll(LOOKUP)].map(
         ([, called = "", id = "", type = ""]) => ({
           file,
           call: called,
@@ -125,7 +127,7 @@ function partsAsked(): Array<{ file: string; name: string; type: string }> {
   const found = CODE_FOLDERS.flatMap((folder) =>
     docsFilesIn(folder, ".ts"),
   ).flatMap((file) =>
-    [...docsText(file).replace(COMMENT, "").matchAll(PART)].map(
+    [...repositoryText(file).replace(COMMENT, "").matchAll(PART)].map(
       ([, name = "", type = ""]) => ({ file, name, type }),
     ),
   );
@@ -179,16 +181,6 @@ function isA(tag: string, type: string): boolean {
   }
   const named = CLASS_NAME.exec(type)?.[1]?.toLowerCase();
   return (TAGS.get(type) ?? [named]).includes(tag);
-}
-
-/**
- * Lists the elements an element holds itself.
- *
- * @param element - The element.
- * @returns Its children that are elements, in order.
- */
-function elementsIn(element: MarkupElement): Array<MarkupElement> {
-  return element.children.filter((child) => typeof child !== "string");
 }
 
 describe("an id the page's code looks an element up by", () => {

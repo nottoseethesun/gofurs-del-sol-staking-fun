@@ -296,7 +296,7 @@ function checkStake(
   const day = 86_400n;
   if (poolFlags(pool.flags).depositsDisabled) {
     throw new UserError(
-      "The stake pool is not taking new stakes: its administrator has " +
+      "The stake pool is not taking new stakes: its authority has " +
         "switched deposits off.",
       CANNOT,
     );
@@ -331,7 +331,7 @@ function checkStake(
   }
   if (wallet.receipts.some((entry) => entry.nonce === request.nonce)) {
     throw new UserError(
-      "This wallet's stakes have changed since the page last read " +
+      "This wallet's stakes have changed since the app last read " +
         "them. They have been read again: check them, then stake " +
         "again if you still mean to.",
       CHANGED,
@@ -459,6 +459,17 @@ export function planClaim(
 }
 
 /**
+ * Writes a moment of the chain's clock.
+ *
+ * @param at - The moment, in seconds since 1970.
+ * @returns The moment, such as `2029-10-06 08:00:00 UTC`.
+ */
+function inUtc(at: bigint): string {
+  const iso = new Date(Number(at) * 1_000).toISOString();
+  return `${iso.slice(0, 19).replace("T", " ")} UTC`;
+}
+
+/**
  * Checks an unstake against the pool and the wallet.
  *
  * @param snapshot - The pool and the wallet.
@@ -474,8 +485,8 @@ function checkUnstake(snapshot: PoolSnapshot, stake: WalletReceipt): bigint {
     stake.receipt.depositTimestamp + stake.receipt.lockupDuration;
   if (!flags.escapeHatch && snapshot.chainTime < unlocksAt) {
     throw new UserError(
-      "This stake is still locked. It can be unstaked from " +
-        `${new Date(Number(unlocksAt) * 1000).toISOString()}.`,
+      `This stake is still locked. It can be unstaked from ${inUtc(unlocksAt)}. ` +
+        "Your Stakes shows that moment in your local time too, under Unlocks.",
       CANNOT,
     );
   }

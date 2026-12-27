@@ -25,7 +25,7 @@ import type { TxView } from "../lib/chain/tx-tracker.ts";
 import type { StakingService } from "../lib/staking/service.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { serviceHarness } from "./helpers/service-fakes.ts";
-import { walletWorld, type WalletWorld } from "./helpers/service-wallet.ts";
+import { unlockedWorld } from "./helpers/service-wallet.ts";
 import { DAY, GOFURS, SOL } from "./helpers/service-world.ts";
 
 /** One of the three transactions the service prepares. */
@@ -67,7 +67,7 @@ const ON_ITS_WAY = {
   name: "UserError",
   status: 409,
   message:
-    "This wallet has a transaction on its way. Wait for it to finish; its progress is shown under Your transaction.",
+    "This wallet has a transaction on its way. Wait for it to finish; its progress is shown under Your Transaction.",
 };
 
 /** What a person reads when the request for a transaction gave up. */
@@ -85,19 +85,6 @@ const GAVE_UP = {
  */
 function stillWaiting(): AbortSignal {
   return new AbortController().signal;
-}
-
-/**
- * The hand-worked wallet's world at the moment its stake unlocks, with
- * the 20 sGOFURS its unstake burns in the wallet.
- *
- * @returns The world.
- */
-async function unlockedWorld(): Promise<WalletWorld> {
-  const made = await walletWorld();
-  made.world.setClock(made.stakedAt + 1_095n * DAY);
-  made.world.setAmount(made.stakeTokens, 2_000_000n);
-  return made;
 }
 
 describe("while the wallet's transaction is on its way", () => {
@@ -226,7 +213,8 @@ describe("a trial run that shows the transaction would fail", () => {
         name: "UserError",
         status: 422,
         message:
-          "The stake pool is not taking new stakes: its administrator has switched deposits off. (program error 6013)",
+          "The app tried the transaction out on the network, and it would fail, so nothing was sent. " +
+          "The stake pool is not taking new stakes: its authority has switched deposits off. (program error 6013)",
       },
     );
     assert.deepEqual(tracker.opened, []);
@@ -255,6 +243,7 @@ describe("a trial run that shows the transaction would fail", () => {
         name: "UserError",
         status: 422,
         message:
+          "The app tried the transaction out on the network, and it would fail, so nothing was sent. " +
           "The wallet does not hold enough SOL to pay the network fee. (InsufficientFundsForFee)",
       },
     );

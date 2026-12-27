@@ -9,12 +9,13 @@
  * was read later reaches further, by a slot for each millisecond. Every
  * address is a dummy one (`addresses.ts`).
  *
- * The store stands in for the page's one value in the browser's local
- * storage (`lib/ui/browser-store.ts`). It holds the value as JSON
+ * The store stands in for one of the page's values in the browser's
+ * local storage (`lib/ui/browser-store.ts`). It holds the value as JSON
  * text, as the browser does. So what the page reads back is a copy,
  * and never the object it wrote. A test looks into it, writes to it
  * and empties it as another tab of the page would, with the browser's
  * news of that at once, later or never, and says how each write ends.
+ * The news says whether what is stored by then is the page's own write.
  *
  * A keeping is the page's own (`createPastKeeper`), built over such a
  * store. A stand-in answers for the app (`page-requests.ts`).
@@ -86,6 +87,11 @@ export interface MadeUpKeeping {
   /** How each write ended, as the keeping told it. */
   readonly told: ReadonlyArray<StoreOutcome>;
 }
+
+/** What a keeping uses in place of the tests' own. */
+export type KeepingChanges = Partial<
+  Pick<PastKeeperDeps, "available" | "limits" | "settings">
+>;
 
 /** How a made-up store behaves. */
 export interface MadeUpStoreOptions {
@@ -192,12 +198,19 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
   const writes: Array<StoreWrite> = [];
   let text: string | null =
     options.held === undefined ? null : JSON.stringify(options.held);
+  /*- Whether what it holds is the page's own write. */
+  let isOwn = false;
   let clears = 0;
-  const listeners: Array<() => void> = [];
+  const listeners: Array<(isCrossed: boolean) => void> = [];
   const hearEmptied = (): void => {
+    const isCrossed = isOwn;
     listeners.forEach((heard) => {
-      heard();
+      heard(isCrossed);
     });
+  };
+  const changeElsewhere = (next: string | null): void => {
+    text = next;
+    isOwn = false;
   };
   const parsed = (): unknown => {
     const value: unknown = text === null ? null : JSON.parse(text);
@@ -213,6 +226,7 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
         const outcome = ends(wallets.length);
         if (outcome === "kept") {
           text = written;
+          isOwn = true;
         }
         writes.push({ value: copy, wallets, outcome });
         return outcome;
@@ -222,6 +236,7 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
         clears += 1;
         if (outcome === "kept") {
           text = null;
+          isOwn = false;
         }
         return outcome;
       },
@@ -231,14 +246,14 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
     },
     held: parsed,
     put: (value) => {
-      text = JSON.stringify(value);
+      changeElsewhere(JSON.stringify(value));
     },
     emptyElsewhere: () => {
-      text = null;
+      changeElsewhere(null);
       hearEmptied();
     },
     emptyUnheard: () => {
-      text = null;
+      changeElsewhere(null);
     },
     hearEmptied,
     writes,
@@ -249,7 +264,7 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
 /**
  * Builds a keeping of the past over a store a test already has, as a
  * page does each time it is opened: in a browser that lets the page
- * store, with {@link ROOMY_LIMITS}.
+ * store, with {@link ROOMY_LIMITS}, for a person who set nothing.
  *
  * @param browser - The store.
  * @param changes - What the keeping uses, where a test sets it.
@@ -257,13 +272,14 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
  */
 export function keepingOver(
   browser: MadeUpStore,
-  changes: Partial<Pick<PastKeeperDeps, "available" | "limits">> = {},
+  changes: KeepingChanges = {},
 ): MadeUpKeeping {
   const told: Array<StoreOutcome> = [];
   const keeper = createPastKeeper({
     store: browser.store,
     available: true,
     limits: ROOMY_LIMITS,
+    settings: { along: () => ({}) },
     wrote: (outcome) => {
       told.push(outcome);
     },
@@ -282,7 +298,7 @@ export function keepingOver(
  */
 export function madeUpKeeping(
   options: MadeUpStoreOptions = {},
-  changes: Partial<Pick<PastKeeperDeps, "available" | "limits">> = {},
+  changes: KeepingChanges = {},
 ): MadeUpKeeping {
   return keepingOver(madeUpStore(options), changes);
 }
@@ -313,10 +329,12 @@ export function appGiving(
   pool: KeptView["pool"],
   wallet: KeptView["wallet"],
 ): PageServer {
-  return ({ line }) =>
+  return ({ body }) =>
     Promise.resolve(
       pageAnswer(
-        line.includes("?wallet=") ? keptView(null, wallet) : keptView(pool),
+        typeof body === "object" && body !== null && "wallet" in body
+          ? keptView(null, wallet)
+          : keptView(pool),
       ),
     );
 }

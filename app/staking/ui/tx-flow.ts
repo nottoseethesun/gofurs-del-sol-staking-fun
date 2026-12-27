@@ -33,7 +33,8 @@
  * approval is handed over even when the page has moved on, and a
  * refusal is recorded. Signed bytes are kept until the server has
  * them, and handed over again if the app did not answer. The wallet
- * is never asked to sign the same transaction twice.
+ * is never asked to sign the same transaction twice. When it could not
+ * sign, the card says why, and the person can have it asked again.
  *
  * Each step is a line of the page's log, tagged `[tx]`, whether it went
  * well or not. The bytes of a transaction are in none of them.
@@ -59,6 +60,7 @@ import {
 } from "../../../lib/ui/api.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { elide } from "./format.ts";
+import type { LocalSettings } from "./local-settings.ts";
 import { txLine } from "./log-lines.ts";
 import type { Notices } from "./notices.ts";
 import type { TxLocal } from "./tx-panel.ts";
@@ -69,6 +71,8 @@ export type PreparePath = (typeof API_PATHS)["stake" | "claim" | "unstake"];
 
 /** What the flow uses from the rest of the page. */
 export interface TxFlowDeps {
+  /** What the person set: each request brings the rpc order along. */
+  readonly settings: Pick<LocalSettings, "orderAlong">;
   /** The page's notices. */
   readonly notices: Notices;
   /** The browser wallet. */
@@ -77,6 +81,8 @@ export interface TxFlowDeps {
   readonly draw: (view: TxView | null, local: TxLocal) => void;
   /** Told when the page starts, and stops, preparing a transaction. */
   readonly preparing: (on: boolean) => void;
+  /** Says in the transaction's card why none was prepared. */
+  readonly refused: (why: string) => void;
   /** Moves the focus to the transaction's card. */
   readonly focus: () => void;
   /** Asks for the overview again, at once. */
@@ -123,10 +129,18 @@ interface Followed {
   readonly watch: AbortController;
   /** Whether the app has stopped answering that wait. */
   readonly silent: boolean;
+  /** Why the wallet did not sign it, in words; `null` for nothing. */
+  readonly unsigned: string | null;
 }
 
 /** How long the page waits before it asks a silent app again, in ms. */
 const RETRY_MS = 3_000;
+
+/** The first status of an answer that turns a request down. */
+const REFUSED = 400;
+
+/** The first status of an answer that the server itself failed at. */
+const FAILED = 500;
 
 /** The pause after an answer that held no news, in milliseconds. */
 const NO_NEWS_MS = 500;
@@ -136,13 +150,28 @@ const PREPARING = "A transaction is being prepared.";
 
 /** What holds an action while a transaction is being sent. */
 const ON_ITS_WAY =
-  "A transaction is on its way. Its progress is under Your transaction.";
+  "A transaction is on its way. Its progress is under Your Transaction.";
+
+/** What the card says when the app stops answering its wait. */
+const SILENT =
+  "The app's server is not answering, so this may be out of date. The " +
+  "app keeps asking it. A transaction that was sent is settled by the " +
+  "network either way.";
 
 /** What the page says when the app forgot the transaction. */
 const FORGOTTEN =
-  "The app no longer remembers the transaction this page was following. " +
-  "It may have been restarted. Your stakes above show what the network " +
-  "holds.";
+  "The app no longer remembers the transaction this tab was following. " +
+  "It may have been restarted. Your Stakes shows what the network holds.";
+
+/**
+ * What the page says when the app forgot a transaction whose signed bytes
+ * it may never have been given.
+ */
+const FORGOTTEN_SIGNED =
+  "The app was started again, and no longer knows the transaction you " +
+  "signed. This tab lets it go, and nothing more is sent. If Your Stakes " +
+  "shows no change in the next two minutes, nothing came of it, and you " +
+  "can start again.";
 
 /** What the page says when the wallet changed before the request. */
 const WALLET_CHANGED_BEFORE =
@@ -161,8 +190,8 @@ const DECLINED =
 /** What the page says when signed bytes could not be handed over. */
 const NOT_HANDED =
   "The signed transaction could not be handed to the app, which is not " +
-  "answering. It is kept on this page: once the app runs, press the " +
-  "button under Your transaction to hand it over. Nothing is signed twice.";
+  "answering. It is kept in this tab: once the app answers, press the " +
+  "button under Your Transaction to hand it over. Nothing is signed twice.";
 
 /**
  * Waits, unless the signal ends the wait first.
@@ -182,6 +211,19 @@ async function pause(ms: number, signal: AbortSignal): Promise<void> {
       { once: true },
     );
   });
+}
+
+/**
+ * Puts two texts into one, each a sentence or more. A wallet's own words
+ * can lack the full stop.
+ *
+ * @param first - The first.
+ * @param second - The second; empty for none.
+ * @returns The text.
+ */
+function inOne(first: string, second: string): string {
+  const ended = /[.!?…]$/.test(first.trimEnd()) ? first.trimEnd() : `${first}.`;
+  return `${ended} ${second}`.trimEnd();
 }
 
 /**
@@ -224,7 +266,8 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       prompting: prompting.has(id),
       kept: kept.has(id),
       own: followed?.own ?? false,
-      silent: followed?.silent ?? false,
+      trouble:
+        followed?.silent === true ? SILENT : (followed?.unsigned ?? null),
     });
   };
 
@@ -250,7 +293,7 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     if (view.state === "landed") {
       notices.show("good", `Your ${view.summary.kind} landed.`, "tx");
     } else if (view.state === "failed") {
-      notices.show("error", view.problem ?? view.status, "tx");
+      notices.show("error", inOne(view.status, view.problem ?? ""), "tx");
     } else if (view.state === "expired") {
       notices.show("warning", view.status, "tx");
     }
@@ -267,8 +310,10 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     ) {
       return;
     }
-    followed = { ...before, view, silent: false };
-    if (view.state !== "awaiting-signature") {
+    const isWaiting = view.state === "awaiting-signature";
+    const unsigned = isWaiting ? before.unsigned : null;
+    followed = { ...before, view, silent: false, unsigned };
+    if (!isWaiting) {
       kept.delete(view.id);
     }
     draw();
@@ -291,9 +336,15 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
 
   /*- The app forgot the transaction, as when it was started again. */
   const forgotten = (view: TxView): void => {
+    const wasSigned = kept.delete(view.id);
     pageLog.warn(txLine(view, "the app no longer knows it"));
     unfollow();
-    notices.show("status", FORGOTTEN, "tx");
+    notices.clear("sign");
+    if (wasSigned) {
+      notices.show("warning", FORGOTTEN_SIGNED, "tx");
+    } else {
+      notices.show("status", FORGOTTEN, "tx");
+    }
   };
 
   /*- Marks whether the app answers the wait for a transaction's news:
@@ -355,7 +406,8 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
   const follow = (view: TxView, own: boolean): void => {
     followed?.watch.abort();
     const controller = new AbortController();
-    followed = { view, own, watch: controller, silent: false };
+    const watched = { watch: controller, silent: false, unsigned: null };
+    followed = { view, own, ...watched };
     pageLog.info(
       txLine(view, own ? "prepared" : "learned of", `, state= ${view.state}`),
     );
@@ -388,16 +440,23 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     }
     handing.add(id);
     try {
-      const body: SignedBody = { transaction: bytes };
+      const body: SignedBody = {
+        transaction: bytes,
+        ...deps.settings.orderAlong(),
+      };
       const view = await postJson<TxView>(txPath(API_PATHS.signed, id), body);
       kept.delete(id);
       notices.clear("sign");
       apply(view);
     } catch (error) {
       if (error instanceof ApiError && error.status !== 0) {
-        kept.delete(id);
         logFailed(`[tx] the app refused the signed transaction ${id}`, error);
-        notices.show("warning", error.message, "sign");
+        if (error.status === 404 && followed?.view.id === id) {
+          forgotten(followed.view);
+        } else {
+          kept.delete(id);
+          notices.show("warning", error.message, "sign");
+        }
       } else {
         logFailed(
           `[tx] the signed transaction ${id} is kept on this page, as the ` +
@@ -424,12 +483,16 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       return;
     }
     pageLog.warn(txLine(view, "the wallet did not sign", why));
-    notices.show(
-      "warning",
-      `Your wallet did not sign: ${messageOf(error)} Nothing was sent. ` +
-        "Press Sign in your wallet to try again, or cancel the transaction.",
-      "sign",
+    const words = inOne(
+      `Your wallet did not sign: ${messageOf(error)}`,
+      "Nothing was sent.",
     );
+    if (followed?.view.id === id) {
+      const next = "Press Sign in Your Wallet to try again, or cancel it.";
+      followed = { ...followed, unsigned: inOne(words, next) };
+    } else {
+      notices.show("warning", words, "sign");
+    }
     draw();
   };
 
@@ -440,11 +503,11 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     const bytes = base64Of(signed);
     kept.set(id, bytes);
     pageLog.info(txLine(view, "signed in the wallet"));
-    if (followed?.view.id !== id) {
+    if (view.wallet !== wallets.address()) {
       notices.show(
         "status",
         `The transaction you approved is for the wallet ` +
-          `${elide(view.wallet)}, which this page no longer shows. It is ` +
+          `${elide(view.wallet)}, which this tab no longer shows. It is ` +
           "being sent all the same; connect that wallet to follow it.",
         "sign",
       );
@@ -464,6 +527,9 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       return;
     }
     prompting.add(id);
+    if (followed?.view.id === id) {
+      followed = { ...followed, unsigned: null };
+    }
     pageLog.info(txLine(view, "the wallet is asked to sign"));
     draw();
     let signed: Uint8Array;
@@ -497,17 +563,29 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       pageLog.info(`[tx] the app is asked to prepare one, at ${path}`);
       let view: TxView;
       try {
-        view = await postJson<TxView>(path, body);
+        view = await postJson<TxView>(path, {
+          ...body,
+          ...deps.settings.orderAlong(),
+        });
       } catch (error) {
         busy = false;
         logFailed(`[tx] the app prepared none, at ${path}`, error);
         deps.preparing(false);
         deps.heldChanged();
+        const status = error instanceof ApiError ? error.status : FAILED;
         notices.show(
-          error instanceof ApiError && error.status < 500 ? "warning" : "error",
+          status < FAILED ? "warning" : "error",
           messageOf(error),
           "prepare",
         );
+        /*- The notice is at the top of the page. The card is where the
+            person looks for the transaction. */
+        deps.refused(messageOf(error));
+        deps.focus();
+        if (status >= REFUSED && status < FAILED) {
+          /*- What the page shows may be behind the network. */
+          deps.refresh();
+        }
         return;
       }
       busy = false;

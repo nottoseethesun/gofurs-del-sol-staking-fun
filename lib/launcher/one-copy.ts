@@ -1,11 +1,11 @@
 /**
  * One copy of the app at a time.
  *
- * Two copies would be in each other's way. Both would keep what a
- * person sets in the same file, and the second would write over what
- * was set in the first. So a start that finds a copy running says so in
- * the log, leaves that copy as it is, and ends. The start that the
- * desktop icon makes opens that copy's page first.
+ * Two copies would be in each other's way. Both would write into the same
+ * logs, and both would ask the same endpoints, whose limits count for the
+ * whole computer. So a start that finds a copy running says so in the
+ * log, leaves that copy as it is, and ends. The start that the desktop
+ * icon makes opens that copy's page first.
  *
  * The copy that runs is found in two ways:
  *
@@ -391,6 +391,22 @@ export function oneCopy(deps: OneCopyDeps): OneCopy {
 }
 
 /**
+ * Says of a copy that it runs, and where.
+ *
+ * @param copy - The copy.
+ * @param name - The app's name.
+ * @returns A sentence.
+ */
+export function runsAlready(
+  { address, record }: RunningCopy,
+  name: string,
+): string {
+  const which =
+    record === null ? "" : `, as process ${record.pid} since ${record.since}`;
+  return `${name} runs already, at ${address}${which}.`;
+}
+
+/**
  * Ends a start that found a copy of the app running. The log says so.
  * When the page was asked for, as the desktop icon does, that copy's
  * page is opened: whoever opens the icon wants to see the app, whether
@@ -411,12 +427,10 @@ export async function deferTo(
   open: OpenAddress | null,
   log: Log,
 ): Promise<number> {
-  const { address, record } = copy;
-  const which =
-    record === null ? "" : `, as process ${record.pid} since ${record.since}`;
+  const { address } = copy;
   log.info(
-    `[${app.tag}] ${app.name} runs already, at ${address}${which}. One copy ` +
-      `runs at a time, so this start, process ${app.pid}, ends here.`,
+    `[${app.tag}] ${runsAlready(copy, app.name)} One copy runs at a time, ` +
+      `so this start, process ${app.pid}, ends here.`,
   );
   if (open === null) {
     log.info(`[${app.tag}] open ${address} in your browser to see the app`);

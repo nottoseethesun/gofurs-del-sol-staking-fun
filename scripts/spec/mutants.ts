@@ -92,6 +92,24 @@ export const MUTANTS = {
     { flags: ["-DTAKES_BACK=0"], breaks: ["deletedIsGone"] },
     { flags: ["-DSTOP_ENDS=0"], breaks: ["stopNeedsDeletion"] },
   ],
+  settings: [
+    { flags: ["-DOVER_SAME=0"], breaks: ["otherTabStays"] },
+    { flags: ["-DCLEAR_COUNTS=0"], breaks: ["clearedIsGone"] },
+    { flags: ["-DTAKES_BACK=0"], breaks: ["clearedIsGone"] },
+    { flags: ["-DLATEST_STORES=0"], breaks: ["laterMoveHolds"] },
+    { flags: ["-DGOES_BACK=0"], breaks: ["failedGoesBack"] },
+    { flags: ["-DREAD_WAITS=0"], breaks: ["changeAnswered"] },
+    { flags: ["-DONE_WAITS=0"], breaks: ["changeAnswered"] },
+    { flags: ["-DMAKES_NEXT=0"], breaks: ["changeAnswered"] },
+    { flags: ["-DPER_REQUEST=0"], breaks: ["drawnAsSet"] },
+    { flags: ["-DASKS_ANEW=0"], breaks: ["drawnAsSet"] },
+    { flags: ["-DKEEPS_USED=0"], breaks: ["stopReachesAll"] },
+    { flags: ["-DENDS_LET_GO=0"], breaks: ["stopReachesAll"] },
+    { flags: ["-DSTOPS_LATER=0"], breaks: ["stopReachesAll"] },
+    { flags: ["-DSIGN_RAISES=0"], breaks: ["preparedIsKnown"] },
+    { flags: ["-DRAISES_ALL=0"], breaks: ["readSinceLanding"] },
+    { flags: ["-DLANDING_SEEN=0"], breaks: ["readSinceLanding"] },
+  ],
   "rpc-failover": [
     {
       flags: ["-DMOVE_WAITS=0"],
@@ -101,6 +119,7 @@ export const MUTANTS = {
       flags: ["-DRETURN_WAITS=0"],
       breaks: ["oneDecision", "holdOnlyAllDown"],
     },
+    { flags: ["-DHOLD_WAITS=0"], breaks: ["holdStartsOver"] },
   ],
 } as const satisfies Readonly<Record<string, ReadonlyArray<Mutant>>>;
 

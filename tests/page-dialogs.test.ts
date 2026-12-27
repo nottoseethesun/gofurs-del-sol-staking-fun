@@ -1,7 +1,7 @@
 /**
- * Tests of how the page opens a dialog, and learns which of its
- * buttons closed it (`openDialog` and `askDialog` of
- * `app/staking/ui/dialogs.ts`).
+ * Tests of how the page opens a dialog, learns which of its buttons
+ * closed it, and reads again what an open one shows (`openDialog`,
+ * `askDialog` and `whileOpen` of `app/staking/ui/dialogs.ts`).
  *
  * A dialog's buttons each carry a `value`. Pressing one closes the
  * dialog, and the value becomes the dialog's answer. A dialog closed
@@ -9,7 +9,7 @@
  * reads the answer when the dialog closes, and then clears it, so
  * that the next closing starts afresh.
  *
- * Both functions take the dialog they work on. So a stand-in takes
+ * Each function takes the dialog it works on. So a stand-in takes
  * the place of the browser's `<dialog>` here: it opens as a modal,
  * refuses to be opened twice as the browser does, and says that it
  * closed through Node's own `EventTarget`. No page exists, and
@@ -19,7 +19,9 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { askDialog, openDialog } from "../app/staking/ui/dialogs.ts";
+import { askDialog, openDialog, whileOpen } from "../app/staking/ui/dialogs.ts";
+import { fakeClock } from "./helpers/fake-clock.ts";
+import { whileWindow } from "./helpers/ui-navigator.ts";
 
 /** A dialog on no page, and what a test does to it and asks of it. */
 interface StandIn {
@@ -167,4 +169,77 @@ describe("askDialog", () => {
     made.close("close");
     assert.equal(await asked, "close");
   });
+});
+
+describe("whileOpen", () => {
+  /**
+   * Runs work in a window whose timers a test moves.
+   *
+   * @param work - The work, given the way to let time pass.
+   */
+  const timed = async (
+    work: (pass: (ms: number) => Promise<void>) => Promise<void>,
+  ): Promise<void> => {
+    const { clock, advance } = fakeClock();
+    await whileWindow(
+      { setTimeout: clock.setTimer, clearTimeout: clock.clearTimer },
+      () => work(advance),
+    );
+  };
+
+  test("reads again some seconds after the last read, until the dialog is closed", () =>
+    timed(async (pass) => {
+      const made = standIn(true);
+      let reads = 0;
+      const again = whileOpen(made.dialog, () => {
+        reads += 1;
+        again.arm();
+      });
+      await pass(60_000);
+      assert.equal(reads, 0, "nothing is read before it is armed");
+      again.arm();
+      await pass(2_999);
+      assert.equal(reads, 0);
+      await pass(1);
+      assert.equal(reads, 1);
+      await pass(6_000);
+      assert.equal(reads, 3);
+      /*- The read that is due by then is dropped. */
+      made.close();
+      await pass(60_000);
+      assert.equal(reads, 3);
+    }));
+
+  test("has one read on its way at most, and none once it is disarmed", () =>
+    timed(async (pass) => {
+      const made = standIn(true);
+      let reads = 0;
+      const again = whileOpen(made.dialog, () => {
+        reads += 1;
+      });
+      again.arm();
+      await pass(1_000);
+      again.arm();
+      await pass(2_999);
+      assert.equal(reads, 0);
+      await pass(1);
+      assert.equal(reads, 1);
+      again.arm();
+      again.disarm();
+      again.disarm();
+      await pass(60_000);
+      assert.equal(reads, 1);
+    }));
+
+  test("arms no read while the dialog is closed", () =>
+    timed(async (pass) => {
+      const made = standIn();
+      let reads = 0;
+      const again = whileOpen(made.dialog, () => {
+        reads += 1;
+      });
+      again.arm();
+      await pass(60_000);
+      assert.equal(reads, 0);
+    }));
 });

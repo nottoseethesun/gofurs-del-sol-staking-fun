@@ -44,6 +44,7 @@ work without `run`.
 | Script                | Group         | What it does                                                                         |
 | --------------------- | ------------- | ------------------------------------------------------------------------------------ |
 | `start`               | Run and build | Starts the app's server                                                              |
+| `build-and-start`     | Run and build | Builds the app, and then starts it. It takes the options of both                     |
 | `build`               | Run and build | Checks the settings, builds the page, and fetches the coin's logo                    |
 | `build:page`          | Run and build | The same without the logo                                                            |
 | `desktop-icon`        | Run and build | Puts an icon on your desktop that starts the app from this checkout                  |
@@ -78,7 +79,7 @@ work without `run`.
 | `audit:secrets`       | Audits        | secretlint: no token of an outside service, and no private key, in any file          |
 | `audit:keys`          | Audits        | Names each Solana keypair and seed phrase written in the repository                  |
 | `audit:security`      | Audits        | ESLint's security pass, `eslint-security.config.ts`                                  |
-| `spec`                | The models    | Checks the five concurrency models with Spin                                         |
+| `spec`                | The models    | Checks the six concurrency models with Spin                                          |
 | `postinstall`         | Other         | The build, then the icon of an installed app. npm runs it at the end of an install   |
 | `prepack`             | Other         | The build without the logo, with the installed command. npm runs it before it packs  |
 | `prepare`             | Other         | Points git at the hooks in `.githooks/`. npm runs it at the end of `npm install`     |
@@ -111,6 +112,29 @@ tool is never run through `npx`.
 
 ## Run and Build
 
+`npm install` builds the app, so `npm start` is all it takes to run it.
+After a change of the app's code, one command does both steps:
+
+```bash
+npm run build-and-start
+npm run build-and-start -- --port 5050 --no-logo
+```
+
+`npm run build-and-start` runs `scripts/build-and-start/index.ts`. It takes
+every option of [the start](#starting-the-app-npm-start) and of
+[the build](#building-the-page-npm-run-build), and hands each one to the
+program that has it, as it was typed: `--port` to the app, `--no-logo` to
+the build, and `--overrides` to both.
+
+- **A wrong option stops it** before anything is built.
+- **When the build fails, the app is not started.**
+- **When a copy of the app runs already, nothing is built,** since that copy
+  would serve the new page with its old server. The command says at which
+  address the copy runs. Stop it first.
+
+Its exit codes are those of `npm start`. It is also 1 when a copy runs
+already, and when the build failed.
+
 ### Starting the App: npm start
 
 `npm start` runs `exec node --import tsx app/staking/server/index.ts`.
@@ -125,7 +149,7 @@ stops it, and so does closing its window, or a SIGTERM to npm.
 | `--open`                         | Opens the page in the default browser, whether or not a copy of the app was running already  |
 | `--port <number>`                | Listens on this port, a whole number from 1024 to 65535, in place of `port` in `server.json` |
 | `--overrides <folder>`           | Reads setting overrides from this folder, in place of `config/overrides/`                    |
-| `--data <folder>`                | Keeps `settings.json` and `running.json` in this folder, and the logs in its folder `logs`   |
+| `--data <folder>`                | Keeps `running.json` in this folder, and the logs in its folder `logs`                       |
 | `--log-file [path]`              | Keeps the log in this file, and the error log beside it, in place of `logs/`                 |
 | `--delete-pre-existing-log-file` | Deletes the log of the earlier runs, once the app runs                                       |
 | `-v`, `--verbose`                | Logs each small step too: each request of the page, and each to an rpc endpoint              |
@@ -161,11 +185,12 @@ file under `config/` against its JSON Schema, bundles the page's script
 into `app/staking/dist/main.js`, assembles `app/staking/dist/index.html`,
 and fetches the coin's logo into `app/staking/dist/token-logo.png`.
 
-| Option         | What it does                                      |
-| -------------- | ------------------------------------------------- |
-| `--no-logo`    | Does not fetch the coin's logo; needs no internet |
-| `--launcher`   | Also builds the command that npm installs         |
-| `-h`, `--help` | Prints the help                                   |
+| Option                 | What it does                                                                       |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `--no-logo`            | Does not fetch the coin's logo; needs no internet                                  |
+| `--overrides <folder>` | Checks and reads the setting overrides in this folder, and not `config/overrides/` |
+| `--launcher`           | Also builds the command that npm installs                                          |
+| `-h`, `--help`         | Prints the help                                                                    |
 
 `npm run build:page` is the build with `--no-logo`. The two scripts npm
 runs by itself are builds too: `postinstall` is the build as it is,
@@ -345,33 +370,50 @@ npm run check
 
 ### The Install Test: npm run test-install
 
-`npm run test-install` runs `scripts/test-install/index.ts`. It creates a
-brand-new LXD container of stock Ubuntu for each of the two ways to
-install the app, types the README's own commands in it, and checks that
-the app works there. It is no part of the gate. GitHub runs it for every
-pull request, as a job of `ci.yml`.
+`npm run test-install` runs `scripts/test-install/index.ts`. It installs
+the app on each of three stock Linux systems
+([The Operating Systems](architecture.md#the-operating-systems)), in each of
+the two ways to install it, each time in a brand-new LXD container. It types
+the README's own commands for that system there, and checks that the app
+works. It is no part of the gate.
 
-| Argument or option | What it does                                                             |
-| ------------------ | ------------------------------------------------------------------------ |
-| `npm` or `git`     | Tries this way only; without it, both, one after the other               |
-| `--keep`           | Keeps each container until the next run, to look into it                 |
-| `--published`      | Installs what npm and GitHub hand out now, in place of this working copy |
-| `-h`, `--help`     | Prints the help                                                          |
+| Argument or option | What it does                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------- |
+| `npm` or `git`     | Tries this way only; without it, both, one after the other                                                |
+| `--system <name>`  | Installs on this system only: `ubuntu`, `almalinux` or `centos`; without it, on each, one after the other |
+| `--keep`           | Keeps each container until the next run, to look into it                                                  |
+| `--published`      | Installs what npm and GitHub hand out now, in place of this working copy                                  |
+| `-h`, `--help`     | Prints the help                                                                                           |
 
 ```bash
 npm run test-install
 npm run test-install -- npm --keep
+npm run test-install -- --system centos
 ```
 
 It needs LXD, set up, and an account in the group `lxd`
 ([Trying an Install in a New Container](installation-notes.md#trying-an-install-in-a-new-container)).
-It takes about a minute for each way, and more the first time, when LXD
-fetches Ubuntu. The exit code is 0 when every check held, 1 for bad
+It takes about a minute for each install, and more the first time, when LXD
+fetches the systems. The exit code is 0 when every check held, 1 for bad
 arguments or a computer without LXD, and 2 when a step or a check failed,
 or a container could not be deleted. Ctrl+C deletes the container and
 stops: the exit code is then 130. One run at a time: a run begins by
 deleting any container of its own names, also one that `--keep` kept.
 [The Install Test](test-details.md#the-install-test) says what it checks.
+
+On GitHub the test runs on Ubuntu for every pull request, as a job of
+`ci.yml`. On the other systems it runs when someone starts it. There are two
+ways to do that:
+
+- **On GitHub's page of the project:** _Actions_, then _Install Test_, then
+  _Run workflow_, where the branch is chosen.
+- **With GitHub's `gh`:**
+
+  ```bash
+  gh workflow run install-test.yml                  # on main
+  gh workflow run install-test.yml --ref <branch>   # on another branch
+  gh run watch                                      # follow it
+  ```
 
 ## Audits
 
@@ -401,7 +443,7 @@ says how an advisory is handled.
 
 ### The Concurrency Models: npm run spec
 
-`npm run spec` runs `scripts/spec/index.ts`. It checks the five models
+`npm run spec` runs `scripts/spec/index.ts`. It checks the six models
 in `spec/` with Spin, an outside party's model checker: every order of
 events of the page's requests, the wallet, the chain and the clock.
 It takes the models one at a time. For each, it first runs the model's
@@ -410,13 +452,13 @@ design rule switched off, and it must break the properties that the rule
 guards. Then it makes a full search of each of the model's
 configurations in `scripts/spec/runs.ts`. One search runs at a time.
 
-| Option              | What it does                                                                                     |
-| ------------------- | ------------------------------------------------------------------------------------------------ |
-| `--model <name>`    | Checks only this model: `transaction`, `cache`, `pages`, `stored-history` or `rpc-failover`      |
-| `--property <name>` | Checks only this property                                                                        |
-| `--spin-run`        | Checks the models, also after `--no-spin-run`                                                    |
-| `--no-spin-run`     | Checks nothing and says so. `npm run check` passes it, since the models are optional in the gate |
-| `-h`, `--help`      | Prints the help                                                                                  |
+| Option              | What it does                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------- |
+| `--model <name>`    | Checks only this model: `transaction`, `cache`, `pages`, `stored-history`, `settings` or `rpc-failover` |
+| `--property <name>` | Checks only this property                                                                               |
+| `--spin-run`        | Checks the models, also after `--no-spin-run`                                                           |
+| `--no-spin-run`     | Checks nothing and says so. `npm run check` passes it, since the models are optional in the gate        |
+| `-h`, `--help`      | Prints the help                                                                                         |
 
 ```bash
 npm run spec
@@ -501,39 +543,40 @@ open, until Enter is pressed. So the reason can be read there.
 
 ## What Needs the Internet
 
-| Command                                   | What it reaches                                                                              | Without the internet                   |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `npm start`, `gofurs-del-sol-staking-fun` | The rpc endpoints; GeckoTerminal for prices; GitHub, when a person opens _Check for Updates_ | The app does not start                 |
-| `npm run test-install`                    | Ubuntu's image and packages, NodeSource, npm, the logo's host, and the rpc endpoints         | The test cannot be made                |
-| `npm run build`, `postinstall`            | The host of the coin's logo                                                                  | The build succeeds, without a new logo |
-| `npm run audit:npm`                       | The advisory database                                                                        | The audit cannot be made               |
-| `npm run audit`, `check:ci`, `check`      | The same, through `audit:npm`                                                                | The gate cannot pass its audit step    |
-| `npm install`                             | npm, for the packages, and then the build's logo                                             | No install                             |
+| Command                                   | What it reaches                                                                                                                                                                                                                 | Without the internet                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `npm start`, `gofurs-del-sol-staking-fun` | The rpc endpoints; GeckoTerminal for prices; GitHub for `npm start`, and npm for the installed command, when a person opens _Check for Updates_                                                                                 | The app does not start                                             |
+| `npm run build-and-start`                 | What `npm run build` reaches, and then what `npm start` does                                                                                                                                                                    | The build succeeds, without a new logo, and the app does not start |
+| `npm run test-install`                    | The images and the packages of the three Linux systems, NodeSource, npm and the rpc endpoints, and with `--published` GitHub too. The app it installs also asks the logo's host and the price service, and works without either | The test cannot be made                                            |
+| `npm run build`, `postinstall`            | The host of the coin's logo                                                                                                                                                                                                     | The build succeeds, without a new logo                             |
+| `npm run audit:npm`                       | The advisory database                                                                                                                                                                                                           | The audit cannot be made                                           |
+| `npm run audit`, `check:ci`, `check`      | The same, through `audit:npm`                                                                                                                                                                                                   | The gate cannot pass its audit step                                |
+| `npm install`                             | npm, for the packages, and then the build's logo                                                                                                                                                                                | No install                                                         |
 
 The other steps of the gate work without the internet, and so do
 `build:page`, `build:pages` and `spec`. zizmor runs with `--offline`.
 The project's rule for the tests is that a test asks no service outside
-the computer: fakes stand in for the chain and the rpc endpoints
-(`tests/helpers/`), and chain data is saved in `tests/fixtures/`.
+the computer: fakes stand in for the chain, the rpc endpoints, the price service and npm's registry (`tests/helpers/`), and chain data is saved in `tests/fixtures/`.
 
 ## What Writes Files
 
-| Command                                               | What it writes                                                                                                        |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `build`, `postinstall`                                | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`                          |
-| `build:page`                                          | `app/staking/dist/main.js`, `app/staking/dist/index.html`                                                             |
-| `prepack`                                             | The same two, and `app/staking/dist/launcher.js`                                                                      |
-| `lint:html`, `lint:apps`, `lint`, `check:ci`, `check` | The same two as `build:page`, which `lint:html` runs first                                                            |
-| `build:pages`                                         | `_site/`                                                                                                              |
-| `format`, `lint:fix`, `lint:js:fix`, `lint:css:fix`   | Source files, rewritten in place                                                                                      |
-| `spec`                                                | `logs/spec-report.txt`, and folders under the system's temp directory                                                 |
-| `test`                                                | Folders of the tests' own under the system's temp directory                                                           |
-| `test:coverage`, `test:folders-kept`                  | The same, and `coverage/report.txt`                                                                                   |
-| `npm start`                                           | `logs/`, `app-data/settings.json`, and a note that it runs, in the account's data folder                              |
-| `gofurs-del-sol-staking-fun`                          | The same files, in the account's own folders                                                                          |
-| `desktop-icon`, `postinstall` of a global install     | The icon, on the person's desktop, and on Linux in the applications menu                                              |
-| `test-install`                                        | A folder under the system's temp directory, and LXD containers, all removed at the end; `--keep` keeps the containers |
-| `prepare`                                             | The checkout's git configuration: `core.hooksPath`                                                                    |
+| Command                                               | What it writes                                                                                                                                                                     |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`, `postinstall`                                | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`                                                                                       |
+| `build:page`                                          | `app/staking/dist/main.js`, `app/staking/dist/index.html`                                                                                                                          |
+| `prepack`                                             | The same two, and `app/staking/dist/launcher.js`                                                                                                                                   |
+| `lint:html`, `lint:apps`, `lint`, `check:ci`, `check` | The same two as `build:page`, which `lint:html` runs first                                                                                                                         |
+| `build:pages`                                         | `_site/`                                                                                                                                                                           |
+| `format`, `lint:fix`, `lint:js:fix`, `lint:css:fix`   | Source files, rewritten in place                                                                                                                                                   |
+| `spec`                                                | `logs/spec-report.txt`, and folders under the system's temp directory                                                                                                              |
+| `test`                                                | Folders of the tests' own under the system's temp directory                                                                                                                        |
+| `test:coverage`, `test:folders-kept`                  | The same, and `coverage/report.txt`                                                                                                                                                |
+| `npm start`                                           | `logs/`, and a note that it runs, in the account's data folder                                                                                                                     |
+| `build-and-start`                                     | What `build` writes, and then what `npm start` does                                                                                                                                |
+| `gofurs-del-sol-staking-fun`                          | The same files, in the account's own folders                                                                                                                                       |
+| `desktop-icon`, `postinstall` of a global install     | The icon, on the person's desktop, and on Linux in the applications menu                                                                                                           |
+| `test-install`                                        | The same as `prepack`, since it packs the app. And a folder under the system's temp directory, and LXD containers, which are all removed at the end; `--keep` keeps the containers |
+| `prepare`                                             | The checkout's git configuration: `core.hooksPath`                                                                                                                                 |
 
 The other steps of the gate only read. Git ignores `app/staking/dist/`,
-`_site/`, `coverage/`, `logs/` and `app-data/`.
+`_site/`, `coverage/` and `logs/`.

@@ -78,26 +78,33 @@ function refuses(assemble: () => unknown, message: string): void {
  *
  * @param args - The command's arguments.
  * @param problems - What the check of `config/` finds.
- * @returns Each step run, in order, each line logged, and what the
- *   command wrote.
+ * @returns Each step run, in order, the folder of overrides that each
+ *   step that reads the settings was given, each line logged, and what
+ *   the command wrote.
  */
 async function built(
   args: ReadonlyArray<string>,
   problems: ReadonlyArray<string> = [],
 ): Promise<{
   readonly steps: ReadonlyArray<string>;
+  readonly folders: ReadonlyArray<string | null | undefined>;
   readonly lines: ReadonlyArray<string>;
   readonly run: CommandRun;
 }> {
   const steps: Array<string> = [];
+  const folders: Array<string | null | undefined> = [];
   const lines: Array<string> = [];
-  const step = (name: string) => (): Promise<void> => {
-    steps.push(name);
-    return Promise.resolve();
-  };
+  const step =
+    (name: string) =>
+    (overrides?: string | null): Promise<void> => {
+      steps.push(name);
+      folders.push(overrides);
+      return Promise.resolve();
+    };
   const command = buildCommand({
-    checkConfig: () => {
+    checkConfig: (overrides) => {
       steps.push("config");
+      folders.push(overrides);
       return problems;
     },
     buildPage: step("page"),
@@ -107,7 +114,7 @@ async function built(
       lines.push(line);
     },
   });
-  return { steps, lines, run: await runCommand(command, args) };
+  return { steps, folders, lines, run: await runCommand(command, args) };
 }
 
 describe("the parts a page names", () => {
@@ -356,6 +363,13 @@ describe("the build's command", () => {
     }
   });
 
+  test("--overrides has the check, the page and the logo go by that folder, and by config/overrides/ without it", async () => {
+    const named = await built(["--overrides", "/home/me/settings"]);
+    assert.deepEqual(named.steps, ["config", "page", "logo"]);
+    assert.deepEqual(named.folders, Array(3).fill("/home/me/settings"));
+    assert.deepEqual((await built([])).folders, [null, null, null]);
+  });
+
   test("builds nothing when a file under config/ breaks its JSON Schema, and names each problem", async () => {
     const problems = [
       'config server.json: "port" must be a whole number from 1 to 65535',
@@ -385,7 +399,7 @@ describe("the build's command", () => {
         assert.equal(error.name, "ConfigBrokenError");
         assert.equal(
           error.message,
-          "the page is not built: fix the config above, then build again",
+          "nothing is built: fix the config above, then build again",
         );
         return true;
       });
@@ -443,14 +457,19 @@ describe("the build's command", () => {
     for (const phrase of [
       "--no-logo do not fetch the coin's logo; needs no internet",
       "--launcher also build the command that npm installs",
-      "npm run build the page, and the coin's logo",
-      "npm run build:page the page only; needs no internet",
+      "--overrides <folder> read setting overrides from this folder",
+      "npm run build the client, and the coin's logo",
+      "npm run build:page the client only; needs no internet",
+      "npm run build-and-start the build, and then the app",
+      "With --overrides, the overrides come from the folder it names, and config/overrides/ is not read. Name the folder that the app is started with.",
       "npm runs it with --launcher before it packs the app for publishing. That also bundles the installed command, app/staking/dist/launcher.js, which starts the server.",
       "npm also runs the build when it installs the app.",
       "A file that breaks one is named, with its key, and nothing is built.",
+      "The HTML also gets the settings the client starts with, as config/ says them. The address of an rpc endpoint is never one of them.",
+      "It gives the client the settings it started with, whatever the build put there.",
       "The coin's logo is fetched from the address in config/defaults/token-logo.json and saved as app/staking/dist/token-logo.png.",
       "When it cannot be fetched, the build says why and still succeeds.",
-      "Exit codes: 0 built, 1 bad arguments, a file under config/ that breaks its JSON Schema, or the page could not be built.",
+      "Exit codes: 0 built, 1 bad arguments, a file under config/ that breaks its JSON Schema, or the client could not be built.",
     ]) {
       assert.ok(help.includes(phrase), `the help says: ${phrase}`);
     }

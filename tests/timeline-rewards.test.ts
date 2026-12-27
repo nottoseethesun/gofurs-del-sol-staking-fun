@@ -247,7 +247,7 @@ describe("amountWords, of the other reward token", () => {
 describe("amountWords, of the pool it is given", () => {
   test("the other token is the one the places name, not one the pool is searched for", () => {
     const pool = poolOf([gofurs(), sol()]);
-    const marks = tokenMarks(STAKED_TEXT, STAKED_TEXT);
+    const marks = tokenMarks(STAKED_TEXT);
     marks.setToken(pool.token);
     const words = amountWords(marks, pool, {
       same: 0,

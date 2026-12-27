@@ -42,7 +42,6 @@ import { formatShare } from "../../../lib/format-amount.ts";
 import type { HeatCell } from "../../../lib/staking/holders.ts";
 import type { HeatmapView } from "../../../lib/staking/stats.ts";
 import type { TokenView } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
 import {
   createFigure,
   legendItem,
@@ -52,7 +51,8 @@ import {
 } from "./chart-figure.ts";
 import { tooltipLook, type ChartTheme } from "./chart-theme.ts";
 import { holderName, wordsFor, type Words } from "./chart-words.ts";
-import { countText } from "./format.ts";
+import type { ClientInfo } from "./client-info.ts";
+import { DOT, countText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
 
 /** What the heat maps use from the rest of the page. */
@@ -60,7 +60,7 @@ export interface HeatmapsDeps {
   /** Where the maps' figures go. */
   readonly host: Element;
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** The charts' colors and font. */
@@ -143,12 +143,9 @@ const ROUND = 3;
 const OUTLINE = 2;
 
 /**
- * A square at least this wide has its wallet's rank written on it. A
- * screen 390 pixels wide draws its squares a little under 28 wide.
+ * How large a rank is written on its square, in pixels. A square is more
+ * than 40 wide on the narrowest page, so a rank of four digits fits.
  */
-const NUMBERED_FROM = 26;
-
-/** The largest a rank is written, in pixels. */
 const RANK_SIZE = 13;
 
 /** The least a scale spans: its top is this many times its bottom. */
@@ -162,26 +159,26 @@ const NO_HOLDERS = "No wallet holds the token.";
 
 /** The map of all a wallet's tokens. */
 const HOLDINGS: MapSpec = {
-  title: "The largest holders, by all their tokens",
+  title: "The Largest Holders, by All Their Tokens",
   note:
     "One square for each wallet, the largest first, row by row. A " +
     "lighter square holds a larger share of the circulating supply.",
   high: "heatHoldings",
   low: "heatHoldingsLow",
   swatch: "gofurs-legend-swatch-holdings",
-  none: "No tokens",
+  none: "No Tokens",
   of: "of the circulating supply",
   share: (cell) => cell.supplyShare,
   columns: [
-    { heading: "All its tokens", numeric: true },
-    { heading: "Share of the circulating supply", numeric: true },
+    { heading: "All Its Tokens", numeric: true },
+    { heading: "Share of the Circulating Supply", numeric: true },
   ],
   cells: (cell, words) => [
     words.amount(cell.total),
     formatShare(cell.supplyShare),
   ],
   more: (cell, words) => [
-    `All its tokens: ${words.amount(cell.total)}`,
+    `All Its Tokens: ${words.amount(cell.total)}`,
     `Staked: ${words.amount(cell.staked)}`,
     `${formatShare(cell.poolShare)} of the staking pool`,
   ],
@@ -189,19 +186,19 @@ const HOLDINGS: MapSpec = {
 
 /** The map of a wallet's share of the staking pool. */
 const POOL: MapSpec = {
-  title: "The same wallets, by their share of the staking pool",
+  title: "The Same Wallets, by Their Share of the Staking Pool",
   note:
     "The same squares in the same places. A lighter square has a " +
     "larger share of the staking pool, and a dim one has no stake.",
   high: "heatPool",
   low: "heatPoolLow",
   swatch: "gofurs-legend-swatch-pool",
-  none: "No stake",
+  none: "No Stake",
   of: "of the staking pool",
   share: (cell) => cell.poolShare,
   columns: [
-    { heading: "Tokens staked", numeric: true },
-    { heading: "Share of the staking pool", numeric: true },
+    { heading: "Tokens Staked", numeric: true },
+    { heading: "Share of the Staking Pool", numeric: true },
   ],
   cells: (cell, words) => [
     words.amount(cell.staked),
@@ -209,7 +206,7 @@ const POOL: MapSpec = {
   ],
   more: (cell, words) => [
     `Staked: ${words.amount(cell.staked)}`,
-    `All its tokens: ${words.amount(cell.total)}`,
+    `All Its Tokens: ${words.amount(cell.total)}`,
     `${formatShare(cell.supplyShare)} of the circulating supply`,
   ],
 };
@@ -266,19 +263,18 @@ function titleOf(heat: HeatmapView): string {
   const last = heat.cells.at(-1);
   if (heat.mode === "around" && first !== undefined && last !== undefined) {
     return (
-      `Holders number ${countText(first.rank)} to ` +
-      `${countText(last.rank)}, by all their tokens`
+      `Holders Number ${countText(first.rank)} to ` +
+      `${countText(last.rank)}, by All Their Tokens`
     );
   }
   const count = countText(heat.cells.length);
   return heat.cells.length === 1
-    ? "The largest holder, by all its tokens"
-    : `The ${count} largest holders, by all their tokens`;
+    ? "The Largest Holder, by All Its Tokens"
+    : `The ${count} Largest Holders, by All Their Tokens`;
 }
 
 /**
- * Writes the ranks on a map's squares, when the squares are wide
- * enough for the longest of them.
+ * Writes each wallet's rank on its square.
  *
  * @param chart - The map.
  * @param shown - What the map shows.
@@ -297,30 +293,22 @@ function writeRanks(
   if (x === undefined || y === undefined) {
     return;
   }
-  const width = x.width / COLUMNS - GAP;
-  if (width < NUMBERED_FROM) {
-    return;
-  }
   const { ctx } = chart;
   const rows = rowsOf(shown.cells.length);
-  const longest = Math.max(...shown.cells.map((cell) => cell.rank));
-  const size = Math.min(RANK_SIZE, Math.floor(width * 0.36));
   ctx.save();
-  ctx.font = `600 ${size}px ${theme.font}`;
+  ctx.font = `600 ${RANK_SIZE}px ${theme.font}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  if (ctx.measureText(String(longest)).width <= width - 2 * OUTLINE - 2) {
-    shown.cells.forEach((cell, at) => {
-      /*- Every color of the scale is light enough for the dark ink.
-          The dim square of a wallet with no share takes the light. */
-      ctx.fillStyle = (steps[at] ?? null) === null ? theme.ink : theme.dark;
-      ctx.fillText(
-        String(cell.rank),
-        x.getPixelForValue(((at % COLUMNS) + 0.5) / COLUMNS),
-        y.getPixelForValue((Math.floor(at / COLUMNS) + 0.5) / rows),
-      );
-    });
-  }
+  shown.cells.forEach((cell, at) => {
+    /*- Every color of the scale is light enough for the dark ink. The
+        dim square of a wallet with no share takes the light. */
+    ctx.fillStyle = (steps[at] ?? null) === null ? theme.ink : theme.dark;
+    ctx.fillText(
+      String(cell.rank),
+      x.getPixelForValue(((at % COLUMNS) + 0.5) / COLUMNS),
+      y.getPixelForValue((Math.floor(at / COLUMNS) + 0.5) / rows),
+    );
+  });
   ctx.restore();
 }
 
@@ -417,7 +405,7 @@ function heatMap(deps: HeatmapsDeps, spec: MapSpec): HeatMap {
               const cell = cellAt(items[0]?.dataIndex);
               return cell === undefined
                 ? ""
-                : `Number ${countText(cell.rank)} · ` +
+                : `Number ${countText(cell.rank)}${DOT}` +
                     holderName(cell.owner, cell.label);
             },
             label: (item: TooltipItem<"matrix">) => {
@@ -575,7 +563,7 @@ function legendOf(
   }
   if (shown.found !== null) {
     items.push(
-      legendItem(["gofurs-legend-swatch-found"], "The wallet you searched for"),
+      legendItem(["gofurs-legend-swatch-found"], "The Wallet You Searched For"),
     );
   }
   return items;

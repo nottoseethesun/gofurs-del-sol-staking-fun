@@ -1,8 +1,8 @@
 /**
  * Tests of the list of the providers of the chain's past
  * (`lib/rpc/provider-list.ts`): how it is composed from what `rpc.json`
- * lists and what the person set, what is to be saved after each
- * change, and how what a person types is read.
+ * lists and what the person set, what the person's browser is to keep
+ * after each change, and how what a person types is read.
  *
  * No message repeats what was typed, since that can hold a key.
  *
@@ -10,8 +10,11 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { MAX_ENDPOINTS } from "../lib/config/rpc-settings.ts";
-import type { SavedProvider } from "../lib/config/saved-settings.ts";
+import type { OwnProvider } from "../lib/config/own-settings.ts";
+import {
+  LONGEST_ADDRESS,
+  MAX_ENDPOINTS,
+} from "../lib/config/provider-shape.ts";
 import {
   composeProviders,
   endpointsOf,
@@ -40,8 +43,8 @@ import {
   providerNames,
 } from "./helpers/history-providers.ts";
 
-/** A provider the person added, as it is saved. */
-const MINE: SavedProvider = {
+/** A provider the person added, as their browser keeps it. */
+const MINE: OwnProvider = {
   name: "rpc.mine.example",
   url: `https://rpc.mine.example/${KEY}`,
 };
@@ -53,22 +56,20 @@ const NEVER_A_SECRET =
 /**
  * Composes the list from what the person set.
  *
- * @param saved - What they set.
+ * @param set - What they set.
  * @returns The list.
  */
-function listOf(
-  ...saved: ReadonlyArray<SavedProvider>
-): ReadonlyArray<Provider> {
-  return composeProviders(saved, PROVIDER_SETTINGS);
+function listOf(...set: ReadonlyArray<OwnProvider>): ReadonlyArray<Provider> {
+  return composeProviders(set, PROVIDER_SETTINGS);
 }
 
 /**
  * Makes providers the person added.
  *
  * @param count - How many.
- * @returns Each one, as it is saved.
+ * @returns Each one, as the person's browser keeps it.
  */
-function own(count: number): ReadonlyArray<SavedProvider> {
+function added(count: number): ReadonlyArray<OwnProvider> {
   return Array.from({ length: count }, (_, index) => ({
     name: `node${index}.example`,
     url: `https://node${index}.example/`,
@@ -112,12 +113,7 @@ describe("composeProviders", () => {
   test("lists what the settings list, in their order, when the person set nothing", () => {
     const list = listOf();
     assert.deepEqual(
-      list.map(({ name, kind, keyPage, saved }) => [
-        name,
-        kind,
-        keyPage,
-        saved,
-      ]),
+      list.map(({ name, kind, keyPage, own }) => [name, kind, keyPage, own]),
       [
         [OPEN, "open", null, { name: OPEN }],
         [IN_PATH, "keyed", "https://path.example/keys", { name: IN_PATH }],
@@ -170,32 +166,46 @@ describe("composeProviders", () => {
     });
   });
 
-  test("a saved name the settings no longer list stands for nothing", () => {
+  test("a name the settings no longer list stands for nothing", () => {
     const list = listOf({ name: "Gone", key: KEY }, { name: IN_PATH });
     assert.deepEqual(providerNames(list), [IN_PATH, OPEN, IN_QUERY]);
   });
 
-  test("a key saved for a provider that needs none is not used", () => {
-    const [first] = listOf({ name: OPEN, key: KEY });
-    assert.equal(first?.endpoint?.url, "https://open.example");
-    assert.deepEqual(first?.saved, { name: OPEN });
+  test("a name that comes a second time stands for nothing, whatever comes with it", () => {
+    const list = listOf(
+      MINE,
+      { name: IN_PATH, key: KEY },
+      { ...MINE, url: "https://another.example/" },
+      { name: IN_PATH, key: OTHER_KEY },
+    );
+    assert.deepEqual(providerNames(list), [MINE.name, IN_PATH, OPEN, IN_QUERY]);
+    assert.deepEqual(
+      endpointsOf(list).map(({ url }) => url),
+      [MINE.url, `https://path.example/v2/${KEY}/rpc`, "https://open.example"],
+    );
   });
 
-  test("what is saved from a list composes the same list", () => {
+  test("a key set for a provider that needs none is not used", () => {
+    const [first] = listOf({ name: OPEN, key: KEY });
+    assert.equal(first?.endpoint?.url, "https://open.example");
+    assert.deepEqual(first?.own, { name: OPEN });
+  });
+
+  test("what a person's browser keeps of a list composes the same list", () => {
     const list = listOf(MINE, { name: IN_PATH, key: KEY });
-    const again = listOf(...list.map(({ saved }) => saved));
+    const again = listOf(...list.map(({ own }) => own));
     assert.deepEqual(again, list);
   });
 
   test("the list ends at the most providers it may hold: one of the settings' that finds no room is left out", () => {
-    const list = listOf(...own(MAX_ENDPOINTS - 1));
+    const list = listOf(...added(MAX_ENDPOINTS - 1));
     assert.deepEqual(providerNames(list), [
-      ...own(MAX_ENDPOINTS - 1).map(({ name }) => name),
+      ...added(MAX_ENDPOINTS - 1).map(({ name }) => name),
       OPEN,
     ]);
     assert.deepEqual(
-      providerNames(listOf(...own(MAX_ENDPOINTS))),
-      own(MAX_ENDPOINTS).map(({ name }) => name),
+      providerNames(listOf(...added(MAX_ENDPOINTS))),
+      added(MAX_ENDPOINTS).map(({ name }) => name),
     );
   });
 });
@@ -229,7 +239,7 @@ describe("the changes of the list", () => {
     assert.deepEqual(changed[1], { name: IN_PATH, key: OTHER_KEY });
     assert.deepEqual(
       withKey(listOf(...changed), IN_PATH, null),
-      list.map(({ saved }) => saved),
+      list.map(({ own }) => own),
     );
   });
 
@@ -253,8 +263,8 @@ describe("the changes of the list", () => {
       refusalOf(() => without(listOf(), OPEN)),
       {
         message:
-          `${OPEN} comes with the app and stays in the list. Use another one ` +
-          "first, and the app asks this one only when the others fail.",
+          `${OPEN} comes with the app and stays in the list. Move it to the ` +
+          "end, and the app asks it only when the others fail.",
         status: 422,
       },
     );
@@ -305,9 +315,9 @@ describe("a new provider", () => {
   test("is refused once the list is full", () => {
     const address = new URL("https://rpc.mine.example");
     const shippedCount = PROVIDER_SETTINGS.historyEndpoints.length;
-    const nearlyFull = listOf(...own(MAX_ENDPOINTS - shippedCount - 1));
+    const nearlyFull = listOf(...added(MAX_ENDPOINTS - shippedCount - 1));
     assert.equal(newProvider(nearlyFull, address).name, "rpc.mine.example");
-    const full = listOf(...own(MAX_ENDPOINTS - shippedCount));
+    const full = listOf(...added(MAX_ENDPOINTS - shippedCount));
     const refused = {
       message:
         "The list holds 10 providers at most. Remove one that you added " +
@@ -334,6 +344,21 @@ describe("an address, as a person types it", () => {
     );
   });
 
+  test("is measured as it is written out, since that is what the browser keeps and sends", () => {
+    const path = (length: number): string =>
+      `https://rpc.mine.example/${"x".repeat(length - 25)}`;
+    assert.equal(readAddress(path(LONGEST_ADDRESS)).href.length, 2_048);
+    /*- Each of these letters takes six characters once written out. */
+    const grows = `https://rpc.mine.example/${"é".repeat(400)}`;
+    const long = `https://${"a.".repeat(127)}example`;
+    for (const typed of [path(LONGEST_ADDRESS + 1), grows, long]) {
+      assert.match(
+        refusalOf(() => readAddress(typed)).message,
+        /^Enter the provider's full https address/,
+      );
+    }
+  });
+
   test("is refused, in words that help, when it is no full https address", () => {
     const refused: ReadonlyArray<readonly [string, string]> = [
       [
@@ -355,6 +380,11 @@ describe("an address, as a person types it", () => {
         `http://rpc.mine.example/${KEY}`,
         "The address must begin with https, so that no one on the way can " +
           "read or change what the provider answers.",
+      ],
+      [
+        "https://rpc.mine.example/{key}",
+        "The address still has a place for your key in it, in curly " +
+          "brackets. Put your key there, without the brackets.",
       ],
       [
         `https://me:${KEY}@rpc.mine.example`,

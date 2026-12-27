@@ -22,18 +22,16 @@ import {
   getU128Encoder,
   getU64Encoder,
   getU8Encoder,
-  unixTimestamp,
   type Address,
   type ReadonlyUint8Array,
 } from "@solana/kit";
 import {
   AccountState,
   TOKEN_PROGRAM_ADDRESS,
-  getMintEncoder,
   getTokenDecoder,
   getTokenEncoder,
 } from "@solana-program/token";
-import { SYSVAR_CLOCK_ADDRESS, getSysvarClockEncoder } from "@solana/sysvars";
+import { SYSVAR_CLOCK_ADDRESS } from "@solana/sysvars";
 import type { ChainAccount } from "../../lib/chain/chain-client.ts";
 import {
   receiptAddress,
@@ -49,6 +47,7 @@ import {
   poolFixture,
   type PoolFixture,
 } from "./pool-fixture.ts";
+import { clockAccount, mintAccount } from "./staking-accounts.ts";
 
 /** The chain's clock in a new world: 2027-01-15 08:00:00 UTC. */
 export const WORLD_TIME = 1_800_000_000n;
@@ -274,59 +273,6 @@ export function tokenAccount(
         isNative: null,
         delegatedAmount: 0n,
         closeAuthority: null,
-      }),
-    ),
-  };
-}
-
-/**
- * A token's mint account.
- *
- * @param at - The mint's address.
- * @param decimals - The token's decimal places.
- * @param supply - The tokens in existence, in the smallest unit.
- * @returns The account, owned by the token program.
- */
-function mintAccount(
-  at: Address,
-  decimals: number,
-  supply: bigint,
-): ChainAccount {
-  return {
-    address: at,
-    owner: TOKEN_PROGRAM_ADDRESS,
-    lamports: 1_461_600n,
-    data: Uint8Array.from(
-      getMintEncoder().encode({
-        mintAuthority: null,
-        supply,
-        decimals,
-        isInitialized: true,
-        freezeAuthority: null,
-      }),
-    ),
-  };
-}
-
-/**
- * The chain's clock account. Its owner is a made-up address: nothing
- * that reads the clock looks at it.
- *
- * @param seconds - The clock's reading: seconds since 1970.
- * @returns The account, at the clock's own address.
- */
-function clockAccount(seconds: bigint): ChainAccount {
-  return {
-    address: SYSVAR_CLOCK_ADDRESS,
-    owner: dummyAddress(250),
-    lamports: 1_169_280n,
-    data: Uint8Array.from(
-      getSysvarClockEncoder().encode({
-        slot: 1_000n,
-        epochStartTimestamp: unixTimestamp(seconds),
-        epoch: 1n,
-        leaderScheduleEpoch: 2n,
-        unixTimestamp: unixTimestamp(seconds),
       }),
     ),
   };

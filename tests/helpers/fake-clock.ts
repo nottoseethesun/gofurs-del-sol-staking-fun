@@ -1,15 +1,15 @@
 /**
  * A clock and timers for tests. Time moves only when the calling test
  * moves it. Each timer due runs in order, its promises settled before
- * the next. The rpc queue and decider take the clock and timers through
- * their {@link QueueClock} seam. So no global timer is ever replaced.
+ * the next. The rpc lanes, queue and decider take the clock and timers
+ * through their {@link QueueClock} seam. So no global timer is ever replaced.
  * Also the two waits a test uses in place of time. The first is one
  * turn of the event loop, for settled promises. The second is many
  * turns, for work queued behind work.
  *
  * @module
  */
-import type { QueueClock } from "../../lib/rpc/request-queue.ts";
+import type { QueueClock } from "../../lib/rpc/lanes.ts";
 
 /** A pending timer. */
 interface Timer {

@@ -29,7 +29,7 @@
       <!-- gofurs:region disclosure -->
       <p>
         This Disclosure belongs to Gofurs del Sol Staking Fun, called "the
-        software" and "the app" below. The app shows it every time it starts,
+        software" and "the app" below. The app shows it each time you open it,
         and it must be acknowledged before the app can be used. Until then, no
         wallet is connected, nothing is read from your wallet, and no
         transaction is prepared or sent.
@@ -41,14 +41,15 @@
 
       <h2>What This Software Is</h2>
       <p>
-        Gofurs del Sol Staking Fun is free, open-source software. A person
-        downloads it and runs it on their own computer, where it serves a page
-        to their own browser. It reads one staking pool on the Solana network:
-        the pool of the Gofurs del Sol token (GOFURS). It prepares three kinds
-        of transaction for that pool: a stake, a claim of rewards, and an
-        unstake. The person's own browser wallet shows each transaction and
-        signs it. The software then sends the signed transaction to the network
-        and follows it until the network has settled it.
+        Gofurs del Sol Staking Fun is free, open-source software: a web app that
+        is easily either self-hosted, or alternatively, hosted on the Internet
+        as a public app. A person who runs it on their own computer uses it in
+        their own browser there. It reads one staking pool on the Solana
+        network: the pool of the Gofurs del Sol token (GOFURS). It prepares
+        three kinds of transaction for that pool: a stake, a claim of rewards,
+        and an unstake. The person's own browser wallet shows each transaction
+        and signs it. The software then sends the signed transaction to the
+        network and follows it until the network has settled it.
       </p>
       <p>
         The software also shows estimates of value in US dollars, which it works
@@ -63,9 +64,11 @@
         custody of anyone's tokens: a person's tokens are in that person's own
         wallet, or in the accounts of the staking program on the network.
       </p>
+      <!-- OWNER REVIEW: self-hosted or hosted wording -->
       <p>
-        The software runs only as a download. There is no hosted copy of it, and
-        a running copy accepts connections from its own computer only.
+        The project that publishes the software hosts no copy of it. As shipped,
+        a running copy accepts connections from its own computer only. Whoever
+        hosts one on the Internet puts a web server of their own in front of it.
       </p>
 
       <h2>Creator, Offeror, and Operator</h2>
@@ -100,24 +103,28 @@
         asset, staking pool, lock-up, exchange, or wallet.
       </p>
       <p>
-        The <strong>Operator</strong> is the person running this software: that
-        is, you. You downloaded this software, you run it on your own computer,
-        you connect it to your own self-custodial wallet, and you alone decide
-        each stake, each claim and each unstake. You are the operator of this
-        copy of Gofurs del Sol Staking Fun. Every transaction the software
-        prepares is requested by you, approved and signed in your own wallet,
-        and sent to the public blockchain on your own behalf.
+        The <strong>Operator</strong> is whoever runs this copy of the software.
+        If you downloaded it and run it on your own computer, that is you. In
+        either case, you connect it to your own self-custodial wallet, and you
+        alone decide each stake, each claim and each unstake. Every transaction
+        the software prepares is requested by you, approved and signed in your
+        own wallet, and sent to the public blockchain on your own behalf.
       </p>
       <!-- OWNER REVIEW: hosted-service wording; no statute is named -->
 
       <p>
-        The software is made to be run by one person, on that person's own
-        computer, for that person's own wallet. As written, it accepts
-        connections from the computer it runs on and from nowhere else. If you
-        change the software so that other people use your copy with their
-        wallets, you are offering a service to them, and obligations may apply
+        <strong>If you host this software</strong> on the Internet as a public
+        app, for other people to use with their own wallets, you are its
+        Operator, and you are offering a service to them. Obligations may apply
         to you under the laws that govern such services. Seek legal counsel
         before you do so.
+      </p>
+      <p>
+        <strong>If you use a copy that someone else hosts</strong>, you rely on
+        that Operator. The Operator can change the software, and with it what it
+        shows and what it asks your wallet to sign; can see what you do with it;
+        and can end the service at any time. The contributors have no control
+        over such a copy, and no part in it.
       </p>
 
       <h2>Risk Disclaimer and Limitation of Liability</h2>
@@ -281,6 +288,10 @@
         <li>the operator of any block explorer, including Solscan;</li>
         <li>the operator of any price service, including GeckoTerminal;</li>
         <li>
+          the operator of any website about tokens and their trading, including
+          DEXTools and DEX Screener;
+        </li>
+        <li>
           the maker of any calendar, including Apple, Google and Microsoft;
         </li>
         <li>
@@ -291,7 +302,7 @@
       <p>
         The software works with the following programs and services solely
         because the Gofurs del Sol stake pool runs on them, because they are
-        needed to reach it, or because they supply a figure the page shows:
+        needed to reach it, or because they supply something the software shows:
       </p>
       <ul>
         <li>
@@ -313,12 +324,16 @@
           <strong>Your browser wallet</strong>, which signs each transaction.
         </li>
         <li>
-          <strong>A block explorer</strong>, to which addresses and transaction
-          signatures on the page link.
+          <strong>A block explorer</strong>, to which the software links
+          addresses and transaction signatures.
         </li>
         <li>
           <strong>A price service</strong>, from which the software takes the
           prices behind its estimates in US dollars.
+        </li>
+        <li>
+          <strong>A host of token logos</strong>, from which the software's
+          build fetches the Gofurs del Sol logo: as shipped, DEX Screener.
         </li>
       </ul>
 
@@ -354,6 +369,15 @@
         transaction it prepares: no fee, no tip and no donation. Rewards that
         you claim go directly to your own wallet.
       </p>
+      <!-- OWNER REVIEW: donations wording -->
+      <p>
+        Gofurs del Sol Staking Fun accepts voluntary donations, which are
+        entirely optional, not connected to any transaction, and have no effect
+        on what the software does. Help, then Donate, shows an address for them.
+        The software sends nothing there. A donor sends a donation from the
+        donor's own wallet, and must not have any expectation of any result. The
+        Operator of a copy can set another address there.
+      </p>
       <p>
         The only costs incurred in using the software are those of the Solana
         network: the network fee of each transaction, which is a base fee plus a
@@ -380,7 +404,7 @@
 
       <h2>The "Buy Gofurs del Sol" Link</h2>
       <p>
-        The app's page has a button named "Buy Gofurs del Sol". It is a
+        The software has a button named "Buy Gofurs del Sol". It is a
         convenience link to a third-party website: as shipped, a page of
         Raydium, a decentralized exchange on Solana, with a swap from SOL to
         Gofurs del Sol filled in. Pressing the button first shows a notice. Only
@@ -419,13 +443,33 @@
           fees of its own, and this software has no part in it.
         </li>
       </ul>
+      <!-- OWNER REVIEW: liquidity-pool link wording -->
+      <p>
+        The coin's logo at the top of the software is a second link to a
+        third-party website: as shipped, to the page of DEXTools about the
+        liquidity pool in which Gofurs del Sol is traded for SOL. It opens at
+        once, in a new browser tab, without a notice before it. What is said
+        above of the linked website, of your responsibility, and of referral
+        codes and compensation holds for this link as well.
+      </p>
 
       <h2>What Other Parties Can See</h2>
       <p>
-        The software runs on your own computer, but it cannot work without
-        reaching other parties. Each of them can see something.
+        The software cannot work without reaching other parties. Each of them
+        can see something. What is said of your computer here holds for a copy
+        that you run yourself.
       </p>
       <ul>
+        <!-- OWNER REVIEW: what a host can see -->
+        <li>
+          <strong>The Operator of a copy that someone else hosts.</strong> The
+          software then runs on the Operator's computer. The Operator can see
+          your IP address, the address of the wallet you connect, each
+          transaction the software prepares and sends for you, and any key to a
+          history provider that you enter. The other parties below then see the
+          Operator's IP address in place of yours, except where your own browser
+          goes to them: the block explorer and the linked websites.
+        </li>
         <li>
           <strong>RPC endpoints.</strong> The software reaches the Solana
           network through RPC endpoints: servers that third parties run. As
@@ -451,30 +495,30 @@
           code.
         </li>
         <li>
-          <strong>The block explorer.</strong> Addresses and transaction
-          signatures on the page are links to a block explorer: as shipped,
-          Solscan. So is each square of the heat maps in the Stats section. When
-          you open such a link, your browser goes to the explorer's website,
-          which can see your IP address and which address or transaction you
-          opened.
+          <strong>The block explorer.</strong> The addresses and transaction
+          signatures that the software shows are links to a block explorer: as
+          shipped, Solscan. So is each square of the heat maps in the Stats
+          section. When you open such a link, your browser goes to the
+          explorer's website, which can see your IP address and which address or
+          transaction you opened.
         </li>
         <li>
           <strong>The price service.</strong> For its estimates in US dollars,
           the software asks a third-party price service what two tokens last
-          traded for: Gofurs del Sol and wrapped SOL. As shipped, that service
-          is GeckoTerminal. It can see your computer's IP address and which
-          tokens were asked about. The software sends it no wallet address. The
+          traded for: Gofurs del Sol and wrapped SOL. That service is
+          GeckoTerminal. It can see your computer's IP address and which tokens
+          were asked about. The software sends it no wallet address. The
           software first asks when it starts, before this Disclosure is
-          acknowledged, and then while the page is open, as often as the
+          acknowledged, and then while it is open in a browser, as often as the
           Settings menu says.
         </li>
         <li>
           <strong>The coin logo's host.</strong> When the software is installed
           or built, it fetches the Gofurs del Sol logo once, from an address
-          named in its settings: as shipped, a host of Raydium's. That host can
-          see the IP address of the computer at that moment, and which token's
-          logo was asked for. While the app runs, the page loads the logo from
-          your own computer only.
+          named in its settings: as shipped, a host of DEX Screener's. That host
+          can see the IP address of the computer at that moment, and which
+          token's logo was asked for. While the software runs, your browser has
+          the logo from the software's own server, and asks nobody else for it.
         </li>
         <li>
           <strong>The download.</strong> Installing or updating the software
@@ -484,10 +528,11 @@
         </li>
         <li>
           <strong>The check for updates.</strong> When you open Help, then Check
-          for Updates, the software asks GitHub for the project's latest
-          release. GitHub can see your computer's IP address then. The software
-          asks at no other time, and it neither downloads nor installs an update
-          by itself.
+          for Updates, the software asks for its latest version: the npm
+          registry if you installed it from there, or GitHub if you run it from
+          source. The one asked can see your computer's IP address then. The
+          software asks at no other time, and it neither downloads nor installs
+          an update by itself.
         </li>
         <li>
           <strong>Your wallet extension.</strong> Your wallet can see the
@@ -497,9 +542,15 @@
           wallet, not by this software.
         </li>
         <li>
-          <strong>The linked exchange.</strong> If you open the "Buy Gofurs del
-          Sol" link, that website can see your IP address and whatever you do
-          there.
+          <strong>The linked websites.</strong> If you open the "Buy Gofurs del
+          Sol" link, or press the coin's logo at the top, the website that opens
+          can see your IP address and whatever you do there.
+        </li>
+        <li>
+          <strong>GitHub, by a link.</strong> Help, then Feedback, and the links
+          under Help, then About, open the project's pages on GitHub. GitHub can
+          see your IP address and what you do there. What you write there is
+          public.
         </li>
         <li>
           <strong>A calendar you use.</strong> The software sends nothing to any
@@ -536,16 +587,18 @@
       <p>
         The software shows a transaction's signature, its state and its network
         fee while it follows that transaction. This information comes from the
-        public blockchain, read by the program on your own computer. That
-        program keeps its record of the transactions it has followed in its
-        memory only: the record is gone when the program stops. Nothing of it is
-        transmitted to, stored by, or accessible to the contributors of this
-        project.
+        public blockchain, read by the software's server: the program that
+        serves the software to your browser. The server keeps its record of the
+        transactions it has followed in its memory only: the record is gone when
+        the server stops. The server's log, a file on the computer that it runs
+        on, names the wallets that were connected and the transactions that were
+        made with them. Nothing of either is transmitted to, stored by, or
+        accessible to the contributors of this project.
       </p>
 
       <!-- OWNER REVIEW: stored-history wording -->
       <p>
-        For faster loading, the software's page stores a part of the public
+        For faster loading, the software stores a part of the public
         blockchain's past in your web browser's local storage, on your own
         computer: the stake pool's transactions counted by day, and the past
         stakes of each wallet you connect, with that wallet's address. Anyone
@@ -557,20 +610,34 @@
 
       <!-- OWNER REVIEW: saved-settings wording -->
       <p>
-        What you choose in the app's Settings menu, the software saves in a file
-        on your own computer: how often the prices in US dollars are updated,
-        and your list of history providers, with any key you entered to them.
-        The software lets only your own account on that computer read the file.
-        A key in it is sent to the service it belongs to, and to no one else. It
-        is not a wallet's private key, and it can move no tokens.
+        What you set in the app's Settings menu is stored in your web browser's
+        local storage as well: how often the prices in US dollars are updated,
+        the order you gave the RPC endpoints, and your list of history
+        providers, with any key you entered to them. Anyone who can use that
+        browser on your computer can read it there, and so can a browser
+        extension that you allowed to read every website. The software sends it
+        from your browser to the software's server, with the requests whose
+        answers go by it. The server writes none of it down. It sends a key to
+        the service the key belongs to, and to no one else. Such a key is not a
+        wallet's private key, and can move no tokens. What you set stays until
+        you clear it, under Settings, Clear Local Settings, or until the browser
+        deletes it.
+      </p>
+      <!-- OWNER REVIEW: stored-logo wording -->
+      <p>
+        The software also stores a copy of the coin's logo in your web browser's
+        local storage, so that it can show the logo when its server has none to
+        give. The logo is a public picture, and says nothing about you. The copy
+        stays until you delete it in the browser's own settings, or until the
+        browser deletes it.
       </p>
 
       <h2>Cybersecurity</h2>
       <p>
         You are responsible for the security of the computer, the browser and
         the wallet that you use this software with. The software can be no more
-        secure than they are. The following is a summary of how the software is
-        built, as of the current Disclosure version date:
+        secure than they are. The following is a summary of how this version of
+        the software is built:
       </p>
       <ul>
         <li>
@@ -586,30 +653,33 @@
           Anyone who asks for either is attempting to steal from you.
         </li>
         <li>
-          The software listens on your own computer only. It accepts no
-          connection from any other machine, and its settings do not allow that
-          to be changed.
+          The software listens on the computer it runs on, and nowhere else. It
+          accepts no connection from any other machine, and its settings do not
+          allow that to be changed.
         </li>
         <li>
-          The software answers only requests addressed to this computer. It
+          The software answers only requests addressed to that computer. It
           takes a request to prepare a transaction, or to send a signed one,
-          only from its own page.
+          only from its own address.
         </li>
         <li>
-          The page is served under a strict Content Security Policy: it loads
-          its script, its styles and its images from your own computer only.
+          The software is served under a strict Content Security Policy: it
+          loads its script, its styles and its images from the address it is
+          served at, and from no other website.
         </li>
         <li>
           Before it sends a transaction that your wallet has signed, the
           software checks that the transaction still holds every instruction the
-          software prepared, unchanged, and that the wallet that pays is the one
-          connected. It then runs the transaction on the network without sending
-          it. A transaction that fails either check is not sent.
+          software prepared, unchanged, that the wallet that pays is the one
+          connected, and that the signature is that wallet's. It then runs the
+          transaction on the network without sending it. A transaction that
+          fails either check is not sent.
         </li>
         <li>
-          There is no hosted copy of this software. A website that offers this
-          software's page, and asks you to connect a wallet there, is not this
-          software.
+          This project hosts no copy of this software. A website that offers the
+          software, and asks you to connect a wallet there, is run by someone
+          else, who may have changed it. Connect a wallet there only if you
+          trust whoever runs it.
         </li>
         <li>This software has had no formal security audit.</li>
       </ul>
@@ -621,12 +691,12 @@
       <h2>User Education</h2>
       <p>
         The software explains itself. A circled "i" beside each figure and each
-        choice on the page opens a short explanation of what the thing is, what
-        its figures mean, and what you can do. The
+        choice opens a short explanation of what the thing is, what its figures
+        mean, and what you can do. The
         <a href="user-manual.html" target="_blank" rel="noopener"
           >User Manual</a
         >
-        explains every part of the page, the fees, the messages the software
+        explains every part of the app, the fees, the messages the software
         shows, and how staking in this pool works.
       </p>
       <p>
@@ -644,23 +714,24 @@
 
       <p>
         What the User Manual, its Frequently Asked Questions and the
-        explanations on the page say about how staking works is this project's
-        own reading of the staking program's published source and of the pool's
-        accounts on the network. A best effort was made to get it right. It has
-        not been audited, and its accuracy cannot be guaranteed: see
+        explanations in the software say about how staking works is this
+        project's own reading of the staking program's published source and of
+        the pool's accounts on the network. A best effort was made to get it
+        right. It has not been audited, and its accuracy cannot be guaranteed:
+        see
         <a href="user-manual.html#accuracy" target="_blank" rel="noopener"
-          >A best effort, not an audit</a
-        >. The figures the page works out from those accounts, such as those of
-        its Stats section, rest on the same reading, and the same holds for
+          >A Best Effort, Not an Audit</a
+        >. The figures the software works out from those accounts, such as those
+        of its Stats section, rest on the same reading, and the same holds for
         them. The staking program on the network alone decides what happens to a
         stake.
       </p>
       <p>
-        Before any stake, the page shows a preview of it: its weight, its
+        Before any stake, the software shows a preview of it: its weight, its
         shares, the staking tokens it would bring, and when it would unlock.
-        Before any transaction, the page shows a summary, and your wallet then
-        shows the transaction itself. Nothing is sent until you approve it in
-        your wallet.
+        Before any transaction, the software shows a summary, and your wallet
+        then shows the transaction itself. Nothing is sent until you approve it
+        in your wallet.
       </p>
 
       <h2>Taxes and the Law</h2>
@@ -687,7 +758,7 @@
           >Apache 2.0 License</a
         >.
       </p>
-      <p>Disclosure version: 2026-12-25</p>
+      <p>Disclosure version: 2026-12-26</p>
       <!-- gofurs:end disclosure -->
     </main>
 

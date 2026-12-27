@@ -11,11 +11,12 @@
  * and each attempt is one step, with the plain code that follows it.
  * Time is not kept: a sticky window or a hold may run out at any moment.
  *
- * The endpoint list is fixed for a run of the app, so the model has no
- * list change. An endpoint set aside for serving another network is not
- * modeled either: it leaves the list for good, which gives a shorter
- * list. Sending a method to an endpoint that serves it is plain code
- * with no step of its own, and is tested, not modeled.
+ * A decider's endpoint list is fixed, so the model has no list change:
+ * each list of the past's providers has a decider of its own
+ * (lib/chain/past-chain.ts). An endpoint set aside for serving another
+ * network is not modeled either: it leaves the list for good, which
+ * gives a shorter list. Sending a method to an endpoint that serves it
+ * is plain code with no step of its own, and is tested, not modeled.
  *
  * The decider makes one decision at a time. While the return checks the
  * first endpoint, a failure starts no move, though requests go on as
@@ -25,17 +26,26 @@
  * which passed its check, just before the move holds every request: a
  * hold while an endpoint is known to answer (holdOnlyAllDown).
  *
+ * During the hold a failure starts no move (HOLD_WAITS). Every new
+ * request waits then, but one that was sent just before the hold began
+ * can still fail in it. A move it started could put another endpoint in
+ * use, and the list would not start over from the first one once the
+ * hold is over (holdStartsOver).
+ *
  * That concurrent failures start one move at most needs no search: as in
  * the code, a move starts only while none is in flight, and only from
  * the endpoint in use, in the same step that checks both.
  *
- * Its sizes are the smallest that still show that race, were either
- * rule left out: three endpoints, as a list with one added to the two
- * shipped; two requests of two attempts each, since the race needs one
- * failure to move off the first endpoint and another to move off the
- * second; four health changes, since the first endpoint must go down,
- * the other two after it, and the first come back; and one sticky window
- * running out, which starts the return.
+ * Its sizes are the smallest that still show the race of a move and the
+ * return, were either of its two rules left out: three endpoints, as in
+ * the shipped lists; two requests of two attempts each, since the race
+ * needs one failure to move off the first endpoint and another to move
+ * off the second; four health changes, since the first endpoint must go
+ * down, the other two after it, and the first come back; and one sticky
+ * window running out, which starts the return. The race of a failure
+ * and the hold fits in them: it needs two requests that fail at once,
+ * and four health changes, since every endpoint must go down, and one
+ * come back during the hold.
  *
  * Each process sets the values it no longer needs back to their start,
  * in the steps it takes anyway. A finished process keeps its values in
@@ -52,6 +62,9 @@
 #endif
 #ifndef RETURN_WAITS
 #define RETURN_WAITS 1      /* 0: the return starts while a move runs */
+#endif
+#ifndef HOLD_WAITS
+#define HOLD_WAITS 1        /* 0: a failure starts a move during the hold */
 #endif
 
 /* The endpoints, numbered in list order: 0 is the first. */
@@ -90,6 +103,9 @@ bool lapsed = false;        /* the clock is past it */
 bool restart = false;       /* start over from the first once it lapses */
 bool held = false;          /* every request is held */
 
+/* holding(): the hold is not over yet. */
+#define holding (restart && !lapsed)
+
 /* A hold now would be false: an endpoint passed its latest check, whoever made it. */
 #define anyPassed \
   (lastHealth[0] == PASSED || lastHealth[1] == PASSED || lastHealth[2] == PASSED)
@@ -97,12 +113,15 @@ bool held = false;          /* every request is held */
 /* Ghosts */
 bool falseHold;             /* every request was held though an endpoint had passed */
 bool overlap;               /* a move and the return ran at once */
+bool overtaken;             /* an endpoint was put in use during the hold */
 
 ltl holdOnlyAllDown { [] !falseHold }
 ltl oneDecision     { [] !overlap }
+ltl holdStartsOver  { [] !overtaken }
 
 /* use(): the sticky window starts unless the endpoint is the first. */
 inline use(e) {
+  overtaken = overtaken || held;
   inUse = e;
   sticky = (e != FIRST); lapsed = false; restart = false
 }
@@ -196,7 +215,8 @@ proctype Request() {
           fi;
           if
           :: e == inUse && oos[e] && !moving &&
-             (!MOVE_WAITS || !returning) ->     /* no move while the return checks */
+             (!MOVE_WAITS || !returning) &&     /* no move while the return checks */
+             (!HOLD_WAITS || !holding) ->       /* no move during the hold */
              overlap = overlap || returning;
              moving = true; run Move(e)
           :: else -> skip

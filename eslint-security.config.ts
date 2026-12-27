@@ -16,7 +16,7 @@
  * its invariant holds. If it stops holding, turn that rule on.
  * `security/detect-non-literal-fs-filename` is on, because its
  * invariant is kept by a short list of exempt modules. See
- * docs/claude/CLAUDE-SECURITY.md, "Per-line exceptions", which lists
+ * docs/claude/CLAUDE-SECURITY.md, "Exempt files", which lists
  * each one with its reason.
  *
  * Some files are exempt from one rule each. Each exemption below gives
@@ -40,9 +40,11 @@ export default tseslint.config(
   },
 
   {
-    /*- A disable directive that suppresses nothing fails
-     *  `npm run audit:security`, as it fails `npm run lint:js`. So a
-     *  per-line exception cannot outlive the code it excused. */
+    /*- A comment that switches a rule off for nothing fails
+     *  `npm run audit:security`, as it fails `npm run lint:js`. One that
+     *  switches a rule off for something fails
+     *  tests/lint-config.test.ts: a file is exempt only by its name,
+     *  below. */
     linterOptions: { reportUnusedDisableDirectives: "error" },
   },
 
@@ -128,7 +130,7 @@ export default tseslint.config(
      *  names may come between. The file name must be a bare
      *  `name.json`. So the path cannot leave config/. Only this rule is
      *  relaxed, and only here; see docs/claude/CLAUDE-SECURITY.md,
-     *  "Per-line exceptions". */
+     *  "Exempt files". */
     files: ["lib/config/read-config.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
@@ -140,7 +142,7 @@ export default tseslint.config(
      *  a constant place under the app's own dist/ or ui/, or a file
      *  the page's own HTML names beside it. None comes from a request
      *  or a command-line argument. See docs/claude/CLAUDE-SECURITY.md,
-     *  "Per-line exceptions". */
+     *  "Exempt files". */
     files: ["lib/storage/build-file.ts", "scripts/build-page/index.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
@@ -151,20 +153,8 @@ export default tseslint.config(
     /*- The page files' reader. It reads the app's page files from the
      *  app's own map of constant locations, by the name the page asks
      *  for. So no path comes from a request. See
-     *  docs/claude/CLAUDE-SECURITY.md, "Per-line exceptions". */
+     *  docs/claude/CLAUDE-SECURITY.md, "Exempt files". */
     files: ["lib/http/page-files.ts"],
-    rules: {
-      "security/detect-non-literal-fs-filename": "off",
-    },
-  },
-
-  {
-    /*- The app's own data file, settings.json. It is in the app's
-     *  folder under the person's home, or in the one the person names
-     *  with --data. Its name is a constant of the app. No path comes
-     *  from a request. See docs/claude/CLAUDE-SECURITY.md, "Per-line
-     *  exceptions". */
-    files: ["lib/storage/data-file.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
     },
@@ -175,7 +165,7 @@ export default tseslint.config(
      *  in the account's folder for the app's data, or in the one the
      *  person names with --data. Its name is a constant of the module.
      *  No path comes from a request. See
-     *  docs/claude/CLAUDE-SECURITY.md, "Per-line exceptions". */
+     *  docs/claude/CLAUDE-SECURITY.md, "Exempt files". */
     files: ["lib/storage/run-record.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
@@ -187,8 +177,7 @@ export default tseslint.config(
      *  the names in config/defaults/logging.json, which must be bare
      *  file names; or the log is the file the person names with
      *  --log-file, and the error log is beside it. No path comes from a
-     *  request. See docs/claude/CLAUDE-SECURITY.md, "Per-line
-     *  exceptions". */
+     *  request. See docs/claude/CLAUDE-SECURITY.md, "Exempt files". */
     files: ["lib/log/log-file.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
@@ -200,7 +189,7 @@ export default tseslint.config(
      *  desktop and applications folders, as the system names them, and
      *  at the place of the Node.js that runs it. No path comes from a
      *  request or a command-line argument. See
-     *  docs/claude/CLAUDE-SECURITY.md, "Per-line exceptions". */
+     *  docs/claude/CLAUDE-SECURITY.md, "Exempt files". */
     files: ["scripts/desktop-icon/index.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
@@ -213,7 +202,7 @@ export default tseslint.config(
      *  path the reader opens is one git lists, or one under a path a
      *  check names in its code. No path comes from a request or a
      *  command-line argument. See docs/claude/CLAUDE-SECURITY.md,
-     *  "Per-line exceptions". */
+     *  "Exempt files". */
     files: ["lib/storage/repository-files.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
@@ -227,7 +216,7 @@ export default tseslint.config(
      *  temp directory, and write the last run's report to
      *  logs/spec-report.txt. No path comes from a request, and --model
      *  must name a model runs.ts lists. See
-     *  docs/claude/CLAUDE-SECURITY.md, "Per-line exceptions". */
+     *  docs/claude/CLAUDE-SECURITY.md, "Exempt files". */
     files: ["scripts/spec/index.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
@@ -241,7 +230,7 @@ export default tseslint.config(
      *  name and version are package.json's. It also reads the
      *  repository's own README. No path comes from a request or a
      *  command-line argument. See docs/claude/CLAUDE-SECURITY.md,
-     *  "Per-line exceptions". */
+     *  "Exempt files". */
     files: ["scripts/test-install/index.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
@@ -253,7 +242,7 @@ export default tseslint.config(
      *  comes from a path a route table writes in code. Its `{id}` is
      *  one fixed pattern: 1 to 64 letters, digits and hyphens. No
      *  request shapes it. Only this rule is relaxed, and only here;
-     *  see docs/claude/CLAUDE-SECURITY.md, "Per-line exceptions". */
+     *  see docs/claude/CLAUDE-SECURITY.md, "Exempt files". */
     files: ["lib/http/id-path.ts"],
     rules: {
       "security/detect-non-literal-regexp": "off",
@@ -264,7 +253,7 @@ export default tseslint.config(
     /*- The test helper that reads the saved pool. It opens one file,
      *  tests/fixtures/mainnet-stake-pool.json, at a location that is a
      *  constant of the module. See docs/claude/CLAUDE-SECURITY.md,
-     *  "Per-line exceptions". */
+     *  "Exempt files". */
     files: ["tests/helpers/pool-fixture.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
@@ -277,7 +266,7 @@ export default tseslint.config(
      *  vouch for its writer. Every path is in a folder the test made
      *  under the system's temp directory, and removes, or is a constant
      *  place in the repository, which is only read. See
-     *  docs/claude/CLAUDE-SECURITY.md, "Per-line exceptions". */
+     *  docs/claude/CLAUDE-SECURITY.md, "Exempt files". */
     files: ["tests/helpers/base-disk.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
@@ -289,8 +278,7 @@ export default tseslint.config(
      *  looks at the disk itself to see what its module did there: a
      *  module's own reader cannot vouch for its writer. Every path is
      *  in a folder the test made under the system's temp directory,
-     *  and removes. See docs/claude/CLAUDE-SECURITY.md, "Per-line
-     *  exceptions". */
+     *  and removes. See docs/claude/CLAUDE-SECURITY.md, "Exempt files". */
     files: ["tests/build-file.test.ts", "tests/repository-files.test.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",

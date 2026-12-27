@@ -108,6 +108,20 @@ describe("an approval in the wallet", () => {
       assert.equal(bench.notice("sign"), null);
     }));
 
+  test("is handed over with the order of the rpc endpoints that holds by then: the app sends it that way", () =>
+    flowBench(async (bench) => {
+      await preparesStake(bench);
+      bench.rank(["Two", "One"]);
+      await walletWindow(bench).approve();
+      assert.deepEqual(sentTo(bench, HAND), [
+        {
+          transaction: base64Of(SIGNED),
+          own: { rpcOrder: ["Two", "One"] },
+        },
+      ]);
+      await bench.answer(HAND, flowSending());
+    }));
+
   test("reaches the app though the page now shows another wallet", () =>
     flowBench(async (bench) => {
       await preparesStake(bench);
@@ -120,7 +134,7 @@ describe("an approval in the wallet", () => {
         kind: "status",
         message:
           `The transaction you approved is for the wallet ${elide(FLOW_WALLET)}, ` +
-          "which this page no longer shows. It is being sent all the same; " +
+          "which this tab no longer shows. It is being sent all the same; " +
           "connect that wallet to follow it.",
       });
       await bench.answer(HAND, flowSending());
@@ -176,6 +190,56 @@ describe("signed bytes that the app could not be given", () => {
       assert.equal(sentTo(bench, HAND).length, 1);
     }));
 
+  const forgetting: ReadonlyArray<
+    readonly [string, (bench: FlowBench) => Promise<void>]
+  > = [
+    [
+      "in answer to the bytes",
+      async (bench) => {
+        bench.flow.sign();
+        await settleAll();
+        await bench.answer(HAND, { error: "No such transaction." }, 404);
+      },
+    ],
+    [
+      "in answer to the wait for news",
+      (bench) =>
+        bench.answer(
+          "GET /api/tx/tx-1?after=1",
+          { error: "No such transaction." },
+          404,
+        ),
+    ],
+    [
+      "by an overview that carries none",
+      async (bench) => {
+        bench.flow.learn(null);
+        await settleAll();
+      },
+    ],
+  ];
+  for (const [how, forget] of forgetting) {
+    test(`are let go when the app was started again, as it says ${how}: the person is told what to look at before starting anew`, () =>
+      flowBench(async (bench) => {
+        await keepsBytes(bench);
+        await forget(bench);
+        assert.equal(bench.card().view, null);
+        assert.equal(bench.notice("sign"), null);
+        assert.deepEqual(bench.notice("tx"), {
+          kind: "warning",
+          message:
+            "The app was started again, and no longer knows the transaction " +
+            "you signed. This tab lets it go, and nothing more is sent. If " +
+            "Your Stakes shows no change in the next two minutes, nothing " +
+            "came of it, and you can start again.",
+        });
+        bench.flow.sign();
+        await bench.pass(60_000);
+        assert.deepEqual(bench.waiting(), []);
+        assert.equal(bench.windows.length, 1);
+      }));
+  }
+
   test("are let go when the app refuses them, with its reason", () =>
     flowBench(async (bench) => {
       await preparesStake(bench);
@@ -192,6 +256,17 @@ describe("signed bytes that the app could not be given", () => {
       assert.equal(bench.windows.length, 2);
     }));
 });
+
+test("an approval of a transaction that the app has forgotten meanwhile says so, and nothing of another wallet", () =>
+  flowBench(async (bench) => {
+    await preparesStake(bench);
+    bench.flow.learn(null);
+    await walletWindow(bench).approve();
+    assert.equal(bench.notice("sign"), null);
+    const error = "The app no longer remembers this transaction.";
+    await bench.answer(HAND, { error }, 404);
+    assert.deepEqual(bench.notice("sign"), { kind: "warning", message: error });
+  }));
 
 describe("a wallet that did not sign", () => {
   test("because the person said no: the app is told, and the page says so", () =>
@@ -215,22 +290,37 @@ describe("a wallet that did not sign", () => {
       assert.deepEqual(troubleIn(lines), []);
     }));
 
-  test("for another reason: the reason is shown, and it can be asked again", () =>
+  for (const reason of ["The wallet is locked.", "The wallet is locked"]) {
+    test(`for another reason, "${reason}": the card says why, and it can be asked again`, () =>
+      flowBench(async (bench) => {
+        await preparesStake(bench);
+        await walletWindow(bench).refuse(new Error(reason));
+        assert.deepEqual(sentTo(bench, DECLINE), []);
+        const { prompting, trouble } = bench.card().local;
+        assert.equal(prompting, false);
+        assert.equal(
+          trouble,
+          "Your wallet did not sign: The wallet is locked. Nothing was " +
+            "sent. Press Sign in Your Wallet to try again, or cancel it.",
+        );
+        assert.equal(bench.notice("sign"), null);
+        bench.flow.sign();
+        await settleAll();
+        assert.equal(bench.windows.length, 2);
+        assert.equal(bench.card().local.trouble, null);
+      }));
+  }
+
+  test("what the card does not show any more: a notice says why", () =>
     flowBench(async (bench) => {
       await preparesStake(bench);
+      bench.flow.walletChanged();
       await walletWindow(bench).refuse(new Error("The wallet is locked."));
-      assert.deepEqual(sentTo(bench, DECLINE), []);
-      assert.equal(bench.card().local.prompting, false);
       assert.deepEqual(bench.notice("sign"), {
         kind: "warning",
         message:
-          "Your wallet did not sign: The wallet is locked. Nothing was " +
-          "sent. Press Sign in your wallet to try again, or cancel the " +
-          "transaction.",
+          "Your wallet did not sign: The wallet is locked. Nothing was sent.",
       });
-      bench.flow.sign();
-      await settleAll();
-      assert.equal(bench.windows.length, 2);
     }));
 });
 

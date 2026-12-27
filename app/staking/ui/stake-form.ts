@@ -1,5 +1,5 @@
 /**
- * The card "Stake GOFURS": an amount, a lock-up, and a live picture of
+ * The card "Stake Gofurs del Sol": an amount, a lock-up, and a live picture of
  * what that stake would be.
  *
  * As the person types, or moves the lock-up slider, the form asks the
@@ -35,22 +35,24 @@ import { ApiError, postJson } from "../../../lib/ui/api.ts";
 import { byId, setVisible } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
 import { cloneTemplate } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import {
   DAY_SECONDS,
+  DOT,
   bothTimes,
   countText,
-  daysText,
   shareText,
   sizeText,
   tokenText,
   weightText,
 } from "./format.ts";
+import type { LocalSettings } from "./local-settings.ts";
 import type { TokenMarks } from "./marks.ts";
 import {
   amountAsTyped,
   daysRange,
   presetDays,
+  presetLabel,
   previewAsked,
   readAmount,
   readDays,
@@ -72,7 +74,9 @@ export interface StakeRequest {
 /** What the form uses from the rest of the page. */
 export interface StakeFormDeps {
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
+  /** What the person set: a preview brings the rpc order along. */
+  readonly settings: Pick<LocalSettings, "orderAlong">;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** Says something once to a screen reader. */
@@ -87,7 +91,7 @@ export interface StakeFormDeps {
   readonly lockupShown: (days: number | null) => void;
 }
 
-/** The card "Stake GOFURS". */
+/** The card "Stake Gofurs del Sol". */
 export interface StakeForm {
   /**
    * Takes a read of the pool and the wallet.
@@ -124,12 +128,9 @@ interface Field {
 const PREVIEW_IDLE =
   "Enter an amount to see its weight, its shares and its Sea Creature size.";
 
-/** What the preview says while the server works it out. */
-const PREVIEW_WAITING = "Working it out…";
-
 /** What the preview says when the server could not be asked. */
 const PREVIEW_FAILED =
-  "The preview could not be worked out just now. The page tries again by " +
+  "The preview could not be worked out just now. The app tries again by " +
   "itself. Staking is not affected.";
 
 /**
@@ -167,20 +168,21 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
   const slider = byId("gofurs-lockup-slider", HTMLInputElement);
   const max = byId("gofurs-amount-max", HTMLButtonElement);
   const submit = byId("gofurs-stake-submit", HTMLButtonElement);
+  const connectInfo = byId("gofurs-stake-connect-info", HTMLButtonElement);
   const presets = at("lockup-presets");
   const previewStatus = at("preview-status");
   const previewFacts = at("preview-facts");
   const amount: Field = {
     input: byId("gofurs-amount", HTMLInputElement),
     error: byId("gofurs-amount-error", HTMLParagraphElement),
-    label: "Amount to stake",
+    label: "Amount to Stake",
     touched: false,
     shown: "",
   };
   const days: Field = {
     input: byId("gofurs-lockup-days", HTMLInputElement),
     error: byId("gofurs-lockup-error", HTMLParagraphElement),
-    label: "Lock-up, in days",
+    label: "Lock-up, in Days",
     touched: false,
     shown: "",
   };
@@ -194,8 +196,8 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
   let preview: { readonly asked: string; readonly view: PreviewView } | null =
     null;
   let waiting: number | null = null;
-  /*- Whether the last question about the preview failed. */
-  let failed = false;
+  /*- What the last question about the preview was, when it failed. */
+  let failed: string | null = null;
 
   const balance = (): bigint | null =>
     wallet === null ? null : BigInt(wallet.tokens.amount);
@@ -249,17 +251,20 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
     );
     at("preview-unlocks").textContent = bothTimes(view.unlocksAt);
     at("preview-of-supply").textContent =
-      `${sizeText(view.stakeOfSupply)} · ` +
+      sizeText(view.stakeOfSupply) +
+      DOT +
       shareText(view.stakeOfSupply, "of the circulating supply");
     at("preview-of-pool").textContent =
-      `${sizeText(view.stakeOfPool)} · ` +
+      sizeText(view.stakeOfPool) +
+      DOT +
       shareText(view.stakeOfPool, "of the pool's shares, with this stake");
     setVisible(at("preview-wallet-row"), view.walletOfPool !== null);
     at("preview-wallet").textContent =
-      `${sizeText(view.walletOfPool)} · ` +
+      sizeText(view.walletOfPool) +
+      DOT +
       shareText(view.walletOfPool, "of the pool's shares");
     at("preview-wallet-now").textContent =
-      `now: ${sizeText(view.walletOfPoolNow)} · ` +
+      `now: ${sizeText(view.walletOfPoolNow)}${DOT}` +
       shareText(view.walletOfPoolNow, "of the pool's shares");
     setVisible(previewFacts, true);
     previewFacts.classList.remove("gofurs-dimmed");
@@ -269,15 +274,19 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
     tag: "stake",
     what: "a preview of the stake",
     load: (body, signal) =>
-      postJson<PreviewView>(API_PATHS.preview, body, signal),
+      postJson<PreviewView>(
+        API_PATHS.preview,
+        { ...body, ...deps.settings.orderAlong() },
+        signal,
+      ),
     draw: (view, body) => {
-      failed = false;
+      failed = null;
       preview = { asked: JSON.stringify(body), view };
       previewStatus.textContent = "";
       drawPreview(view);
     },
-    fail: (error) => {
-      failed = true;
+    fail: (error, body) => {
+      failed = JSON.stringify(body);
       preview = null;
       setVisible(previewFacts, false);
       previewStatus.textContent =
@@ -305,7 +314,8 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
     }
     /*- An answer still on its way is to what the form held before. */
     previewer.cancel();
-    failed = false;
+    const before = failed;
+    failed = null;
     const body = bodyOf();
     if (body === null) {
       preview = null;
@@ -313,7 +323,11 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
       previewStatus.textContent = PREVIEW_IDLE;
       return;
     }
-    previewStatus.textContent = PREVIEW_WAITING;
+    /*- What was wrong was said of what the form held then. */
+    if (before !== null && before !== JSON.stringify(body)) {
+      previewStatus.textContent = "";
+    }
+    /*- Seen only when the answer takes long (`styles.css`). */
     previewFacts.classList.add("gofurs-dimmed");
     waiting = window.setTimeout(() => {
       waiting = null;
@@ -328,19 +342,23 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
     /*- What stands in for a wallet that has no figures. */
     const words = wallet === null ? UNREAD_WORDS[unread] : null;
     const isWaiting = wallet === null && unread !== "none";
-    submit.disabled = held !== null || closed || full;
-    /*- Connecting a wallet from this button gives the focus back to it.
-        So the button is not `disabled` while that wallet is read, which
-        would drop the focus: it says that it is off, and does nothing. */
-    submit.setAttribute("aria-disabled", String(isWaiting));
+    submit.disabled = closed || full;
+    /*- Connecting a wallet from this button gives the focus back to it,
+        and so does the question that a stake is confirmed in. So the
+        button is not `disabled` while that wallet is read, or while a
+        transaction is prepared, which would drop the focus: it says that
+        it is off, and does nothing. */
+    submit.setAttribute("aria-disabled", String(isWaiting || held !== null));
     submit.textContent = words?.button ?? "Stake";
+    setVisible(connectInfo, wallet === null && unread === "none");
     at("stake-hint").textContent =
       held ??
       (closed
         ? "The pool takes no new stakes now: its authority has switched " +
           "deposits off."
         : full
-          ? "This wallet has used every stake number the app looks up."
+          ? "This wallet has used every stake number the app looks up. " +
+            "Unstake one first."
           : (words?.stake ?? ""));
   };
 
@@ -367,7 +385,7 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
           "gofurs-preset-template",
           HTMLButtonElement,
         );
-        button.textContent = daysText(value * DAY_SECONDS);
+        button.textContent = presetLabel(value);
         button.addEventListener("click", () => {
           days.touched = true;
           setDays(value);
@@ -440,6 +458,9 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
       }
       return;
     }
+    if (deps.held() !== null) {
+      return;
+    }
     amount.touched = true;
     days.touched = true;
     check(null);
@@ -478,7 +499,7 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
       drawHints();
       drawButton();
       check(null);
-      if (walletChanged || failed) {
+      if (walletChanged || failed !== null) {
         askPreview();
       }
     },

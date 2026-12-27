@@ -120,7 +120,7 @@ export interface TickLook {
 const MOVE_MS = 300;
 
 /** The size of the labels along an axis, in pixels. */
-const TICK_SIZE = 11;
+export const TICK_SIZE = 15;
 
 /** From this value up, an axis writes its numbers short: `20K`. */
 const SHORT_FROM = 10_000;
@@ -243,7 +243,7 @@ export function tickLook(theme: ChartTheme): TickLook {
   return {
     color: theme.text,
     font: { family: theme.font, size: TICK_SIZE },
-    padding: 6,
+    padding: 8,
   };
 }
 
@@ -257,4 +257,23 @@ export function tickLook(theme: ChartTheme): TickLook {
  */
 export function axisNumber(value: number, largest: number): string {
   return largest >= SHORT_FROM ? SHORT.format(value) : FULL.format(value);
+}
+
+/**
+ * Writes the number of one tick, as Chart.js asks for it.
+ *
+ * @param value - The number.
+ * @param _index - The tick's place, which is not used.
+ * @param ticks - Every tick of the axis.
+ * @returns The number, written as the whole axis writes its numbers.
+ */
+export function numberTick(
+  value: string | number,
+  _index: number,
+  ticks: ReadonlyArray<{ readonly value: number }>,
+): string {
+  return axisNumber(
+    Number(value),
+    Math.max(...ticks.map((tick) => tick.value)),
+  );
 }

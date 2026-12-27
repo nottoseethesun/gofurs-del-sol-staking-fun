@@ -41,7 +41,8 @@
  *   comes, a browser can also show the page the value that was
  *   deleted, and the page can write in that moment. So as it hears of
  *   a deletion, the page removes what the storage holds, if that is
- *   its own last write. What another page wrote is not its to remove.
+ *   such a write of its own (`lib/ui/browser-store.ts`). What another
+ *   page wrote is not its to remove.
  * - **Stopped for one page only.** That a page stopped is held in its
  *   memory, and never in the storage. So it ends with the page: once
  *   reloaded or opened again, the page keeps the past as before.
@@ -55,7 +56,12 @@
  *
  * @module
  */
-import { API_PATHS, type KeptBody } from "../../../lib/staking/api-paths.ts";
+import { isRecord } from "../../../lib/is-record.ts";
+import {
+  API_PATHS,
+  type HandKeptBody,
+  type TakeKeptBody,
+} from "../../../lib/staking/api-paths.ts";
 import {
   LAST_MOMENT,
   further,
@@ -67,12 +73,13 @@ import type {
   KeptTakenView,
   KeptView,
 } from "../../../lib/staking/view-types.ts";
-import { getJson, isAbort, logFailed, postJson } from "../../../lib/ui/api.ts";
+import { isAbort, logFailed, postJson } from "../../../lib/ui/api.ts";
 import type {
   BrowserStore,
   StoreOutcome,
 } from "../../../lib/ui/browser-store.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
+import type { LocalSettings } from "./local-settings.ts";
 
 /** The key the kept past stands under in the browser's storage. */
 export const KEPT_KEY = "gofurs-del-sol-staking:past";
@@ -180,6 +187,11 @@ export interface PastKeeperDeps {
   /** How much may be kept. */
   readonly limits: KeptLimits;
   /**
+   * What the person set. The app holds the past apart for each list of
+   * history providers, so each hand-over names the one that is set.
+   */
+  readonly settings: Pick<LocalSettings, "along">;
+  /**
    * Told how each write ended: `full` when the browser had no room
    * for all of it, whether or not less of it was then kept.
    */
@@ -194,16 +206,6 @@ const STOPPED = "this page stores nothing more until it is opened again";
 
 /** The keys of a store. A value with any other key is not one. */
 const STORE_KEYS: ReadonlySet<string> = new Set(["pool", "wallets"]);
-
-/**
- * Tells whether a value is an object with keys.
- *
- * @param value - Any value.
- * @returns Whether it is.
- */
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /**
  * Tells whether a value may be a kept past: an object that says when
@@ -514,7 +516,7 @@ export function merged(
  * @returns The keeping.
  */
 export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
-  const { store, limits } = deps;
+  const { store, limits, settings } = deps;
   const available = deps.available && limits.characters > 0;
   if (deps.available && !available) {
     store.clear();
@@ -525,8 +527,6 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
   if (available) {
     pageLog.info(`[stored] found in this browser: ${storedText(held)}`);
   }
-  /*- What this page wrote last; `null` when it wrote nothing. */
-  let written: KeptStore | null = null;
   let allowed = false;
   /*- Whether what was kept was deleted, in this tab or elsewhere in
       this browser. It is never stored, so it ends with the page. */
@@ -540,11 +540,8 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
   };
   /*- The browser's news that another page deleted what was kept. A
       write of this page's may have crossed that deletion. */
-  const hearDeletion = (): void => {
-    if (
-      written !== null &&
-      JSON.stringify(store.read()) === JSON.stringify(written)
-    ) {
+  const hearDeletion = (isCrossed: boolean): void => {
+    if (isCrossed) {
       store.clear();
       pageLog.info("[stored] this page's write crossed a deletion: removed");
     }
@@ -580,7 +577,6 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
     }
     if (ended === "kept") {
       held = cut;
-      written = cut;
       pageLog.info(`[stored] stored: ${storedText(cut)}`);
     } else {
       const why = ended === "full" ? "no room is left" : "it was refused";
@@ -604,11 +600,11 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
 
   const take = async (wallet: string | null): Promise<void> => {
     try {
-      const view = await getJson<KeptView>(
-        wallet === null
-          ? API_PATHS.kept
-          : `${API_PATHS.kept}?wallet=${encodeURIComponent(wallet)}`,
-      );
+      const body: TakeKeptBody = {
+        ...(wallet === null ? {} : { wallet }),
+        ...settings.along(),
+      };
+      const view = await postJson<KeptView>(API_PATHS.takeKept, body);
       /*- One step with no wait in it: the storage is read, added to
           and written. So what another tab wrote meanwhile is kept. */
       readAgain();
@@ -633,10 +629,11 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
       if (held.pool === null && wallet === null) {
         return null;
       }
-      const body: KeptBody = {
+      const body: HandKeptBody = {
         ...(held.pool === null ? {} : { pool: held.pool }),
         ...(wallet === null ? {} : { wallet }),
         ...(past === null ? {} : { walletPast: past }),
+        ...settings.along(),
       };
       try {
         pageLog.verbose(
@@ -646,7 +643,7 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
           })}`,
         );
         const taken = await postJson<KeptTakenView>(
-          API_PATHS.kept,
+          API_PATHS.handKept,
           body,
           signal,
         );

@@ -26,7 +26,7 @@ import {
 } from "./usd.ts";
 
 /** What stands over the values of a tooltip. */
-export const WORTH_LEAD = "At today's prices, in USD:";
+export const WORTH_LEAD = "At today's prices, in $usd:";
 
 /** What the note under a chart's title says of the values. */
 export const WORTH_NOTE =
@@ -120,7 +120,7 @@ export function worthLines(valued: Valued, prices: Prices): Array<string> {
  *   tokens.
  * @param prices - Today's prices.
  * @returns The sentence, with each price and when it was read; or that
- *   no price could be read.
+ *   no price has been read yet.
  */
 export function pricesUsed(pool: PoolView, prices: Prices): string {
   const tokens = pricedTokens(pool);

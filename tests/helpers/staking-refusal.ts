@@ -46,3 +46,42 @@ export function misconfigured(what: string): (error: unknown) => true {
     500,
   );
 }
+
+/**
+ * A copy of a body without one of its fields.
+ *
+ * @param body - The body.
+ * @param field - The field to leave out.
+ * @returns The copy.
+ */
+export function without(
+  body: Readonly<Record<string, unknown>>,
+  field: string,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(body).filter(([name]) => name !== field),
+  );
+}
+
+/**
+ * A check that a body is refused for one of its fields: with status
+ * 400, and a sentence that opens with the field's name.
+ *
+ * @param field - The field.
+ * @param sent - What the caller sent in it, which must not be repeated.
+ * @returns The check, for `assert.throws`.
+ */
+export function refusedFor(
+  field: string,
+  sent?: string,
+): (error: unknown) => true {
+  return (error) => {
+    assert.ok(error instanceof UserError, String(error));
+    assert.equal(error.status, 400);
+    assert.ok(error.message.startsWith(`"${field}" `), error.message);
+    if (sent !== undefined) {
+      assert.ok(!error.message.includes(sent), error.message);
+    }
+    return true;
+  };
+}

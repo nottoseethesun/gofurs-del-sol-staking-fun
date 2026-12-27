@@ -45,11 +45,11 @@ A change made purely for testability must be behavior-neutral: the wrapper still
 
 Each layer of tests has its own tool, scope and speed:
 
-| Layer                  | Tool                                 | Scope                                                                                         | Speed                                             |
-| ---------------------- | ------------------------------------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| **TypeScript**         | `tsx --test` (`node:test` under tsx) | TypeScript helpers, codecs, builders                                                          | A minute's limit on each test                     |
-| **Concurrency models** | Spin (`npm run spec`)                | Every interleaving of the off-chain processes, in Promela models (`spec/`)                    | Grows with a model's states; on this machine only |
-| **Install**            | LXD (`npm run test-install`)         | The README's own commands on a new Ubuntu, from npm and from source, and the app they install | About a minute for each way; no part of the gate  |
+| Layer                  | Tool                                 | Scope                                                                                                    | Speed                                                |
+| ---------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| **TypeScript**         | `tsx --test` (`node:test` under tsx) | TypeScript helpers, codecs, builders                                                                     | A minute's limit on each test                        |
+| **Concurrency models** | Spin (`npm run spec`)                | Every interleaving of the off-chain processes, in Promela models (`spec/`)                               | Grows with a model's states; on this machine only    |
+| **Install**            | LXD (`npm run test-install`)         | The README's own commands on three new Linux systems, from npm and from source, and the app they install | About a minute for each install; no part of the gate |
 
 ---
 
@@ -115,15 +115,19 @@ durable runtime data, and write-only logs never share a directory.
 
 - `config/defaults/*.json` — tracked, shipped defaults.
 - `config/overrides/*.json` — an operator's overrides. Gitignored contents, tracked `README.md`.
-- `settings.json` — what a person set in the app's own menu, which can hold their key to an rpc service. A checkout keeps it in `app-data/`, which git ignores. An app installed from npm keeps it in the account's data folder (`lib/storage/app-folders.ts`).
-- `running.json` — the note of the copy that runs. Every copy keeps it in the account's data folder, a checkout's too.
+- `running.json` — the note of the copy that runs. Every copy keeps it in the account's data folder, a checkout's too (`lib/storage/app-folders.ts`).
 - The app's log and its error log — write-only diagnostic output; the app never reads it back. A checkout keeps them in `logs/`, an installed app in the account's log folder. **Not protected** — see [below](#logs).
 
-**Caches (when added):** under `app-data/`, never `config/` or `tmp/`.
+What a person sets in the app's own menu is in no file: their browser
+keeps it (`lib/config/own-settings.ts`). A test gives the page a store of
+its own (`tests/helpers/`).
+
+**Caches (when added):** in the account's data folder, never `config/` or
+`tmp/`.
 
 The gate checks `config/` alone. An app that runs in the checkout while
-the gate does writes to `app-data/` and `logs/` itself, and would fail a
-check of them with nothing wrong in the tests.
+the gate does writes to `logs/` itself, and would fail a check of it with
+nothing wrong in the tests.
 
 ### How a test keeps off them
 
@@ -150,7 +154,7 @@ gets `--log-file` in a folder of the test's own.
 
 When adding a new disk-backed cache or config file:
 
-1. If it's durable runtime data the app reads back later, a cache of what the chain or a service answered among it → the app's data folder, `app-data/` in a checkout, never `config/` or `tmp/`.
+1. If it's durable runtime data the app reads back later, a cache of what the chain or a service answered among it → the account's data folder, never `config/` or `tmp/`. What one person set or read never goes there: one server serves many people, so it stays in their own browser.
 2. If it's an override an operator chooses → `config/overrides/`, under the name of the default it overrides.
 3. If it's a shipped default → `config/defaults/`, one file per concern, and commit it. Its JSON Schema sits beside its loader, listed in `lib/config/file-schemas.ts`. The build and `tests/config-schema.test.ts` fail a shipped file that no schema covers, or that breaks its schema, naming the file and, where there is one, the key.
 4. If it's write-only diagnostic output → the app's folder of logs, `logs/` in a checkout, which no test may open from the repository's root: see above.

@@ -1,15 +1,16 @@
 /**
  * Tests of an app's page files (`lib/http/page-files.ts`): a file is
- * read by the name its page asks for, from the app's own map of
- * places; the page counts as built once its bundle exists; and an app
- * whose page is not built refuses to start, in words that name the
- * script to run.
+ * given by the name its page asks for, from the app's own map of
+ * places, as it was when the app started; the page counts as built when
+ * its bundle was there; and an app whose page is not built refuses to
+ * start, in words that name the script to run.
  *
  * The files are in a temp folder of each test's own.
  *
  * @module
  */
 import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
 import { describe, test } from "node:test";
 import { pageFiles, requirePageBuilt } from "../lib/http/page-files.ts";
 import { isMissing } from "../lib/storage/build-file.ts";
@@ -57,6 +58,25 @@ describe("pageFiles", () => {
     });
   });
 
+  test("a file that a build or an update changes, removes or adds while the app runs is given as it was at the start", async () => {
+    await withTempFolder("page-files", async (folder) => {
+      await folder.write("index.html", "the first page");
+      await folder.write("built/main.js", "the first script");
+      const files = pageFiles(placesIn(folder), "app.js");
+      assert.equal(await files.isBuilt(), true);
+      const given = async (name: Name): Promise<string> =>
+        new TextDecoder().decode(await files.read(name));
+      assert.equal(await given("index.html"), "the first page");
+      await folder.write("index.html", "another page");
+      await rm(folder.at("built/main.js"));
+      await folder.write("logo.png", "a logo");
+      assert.equal(await given("index.html"), "the first page");
+      assert.equal(await given("app.js"), "the first script");
+      assert.equal(await files.isBuilt(), true);
+      await assert.rejects(files.read("logo.png"), (error) => isMissing(error));
+    });
+  });
+
   test("a file that is not there fails the read as missing", async () => {
     await withTempFolder("page-files", async (folder) => {
       const files = pageFiles(placesIn(folder), "app.js");
@@ -64,13 +84,22 @@ describe("pageFiles", () => {
     });
   });
 
-  test("the page is built once its bundle exists, and not before", async () => {
+  test("the page is built when its bundle exists, and not before", async () => {
     await withTempFolder("page-files", async (folder) => {
-      const files = pageFiles(placesIn(folder), "app.js");
+      const isBuilt = (): Promise<boolean> =>
+        pageFiles(placesIn(folder), "app.js").isBuilt();
       await folder.write("index.html", "<!doctype html>");
-      assert.equal(await files.isBuilt(), false);
+      assert.equal(await isBuilt(), false);
       await folder.write("built/main.js", "");
-      assert.equal(await files.isBuilt(), true);
+      assert.equal(await isBuilt(), true);
+    });
+  });
+
+  test("a bundle that is there and cannot be read is told as that, and not as a page that is not built", async () => {
+    await withTempFolder("page-files", async (folder) => {
+      await folder.write("built/main.js/inner.txt", "a folder in its place");
+      const files = pageFiles(placesIn(folder), "app.js");
+      await assert.rejects(files.isBuilt(), { code: "EISDIR" });
     });
   });
 
@@ -105,7 +134,7 @@ describe("requirePageBuilt", () => {
             assert.equal(error.status, 500);
             assert.equal(
               error.message,
-              "the page is not built; run npm run build:page, then start again",
+              "the app is not built; run npm run build:page, then start again",
             );
             return true;
           },

@@ -8,7 +8,8 @@
  * another, and the rules every page keeps: no style and no script of
  * its own, the one dark theme from the one stylesheet, every class
  * with the project's prefix, and no new tab that can reach back into
- * the page that opened it.
+ * the page that opened it. The one block of data, the settings the
+ * client starts with, is no script: a browser never runs it.
  *
  * The pages are read as text and never changed. No browser is used.
  *
@@ -16,8 +17,9 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { SETTINGS_BLOCK } from "../lib/config/settings-block.ts";
 import { includesOf } from "../scripts/build-page/assemble.ts";
-import { docsFilesIn, docsText } from "./helpers/docs-files.ts";
+import { docsFilesIn } from "./helpers/docs-files.ts";
 import {
   classesOf,
   descendantsOf,
@@ -27,6 +29,7 @@ import {
   type Markup,
   type MarkupElement,
 } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The folder the pages are written in. */
 const UI = "app/staking/ui";
@@ -52,6 +55,21 @@ interface Place {
   readonly file: string;
   /** The id of the place. */
   readonly id: string;
+}
+
+/**
+ * Tells whether an element is a block of data. A browser reads one, and
+ * runs only what has no type or a script's type.
+ *
+ * @param element - The element.
+ * @returns Whether it is.
+ */
+function isData(element: MarkupElement): boolean {
+  return (
+    element.name === "script" &&
+    element.attributes.get("type") === "application/json" &&
+    !element.attributes.has("src")
+  );
 }
 
 /**
@@ -87,7 +105,7 @@ function pages(): Array<string> {
  * @returns Its elements.
  */
 function page(file: string): Markup {
-  return readMarkup(docsText(file));
+  return readMarkup(repositoryText(file));
 }
 
 /**
@@ -108,7 +126,7 @@ function idsOf(file: string): Set<string> {
  * Finds the menu a button of the header opens.
  *
  * @param markup - The app's page.
- * @param label - What the button says.
+ * @param label - The button's name.
  * @returns The menu the button names.
  */
 function menuOf(markup: Markup, label: string): MarkupElement {
@@ -116,7 +134,7 @@ function menuOf(markup: Markup, label: string): MarkupElement {
     (element) =>
       element.name === "button" &&
       element.attributes.has("commandfor") &&
-      textOf(element) === label,
+      element.attributes.get("aria-label") === label,
   );
   assert.ok(button, `the page has no button "${label}" that opens a menu`);
   const [menu] = withId(markup, button.attributes.get("commandfor") ?? "");
@@ -211,7 +229,7 @@ describe("the app's page", () => {
   });
 
   test("the Disclosure's text comes into the dialog from the Disclosure's own page", () => {
-    const included = includesOf(docsText(APP_PAGE)).map(
+    const included = includesOf(repositoryText(APP_PAGE)).map(
       ({ file, region }) => `${file}#${region}`,
     );
     assert.ok(
@@ -283,10 +301,31 @@ describe("every page", () => {
       }
       const inline =
         element.name === "script" &&
+        !isData(element) &&
         (!element.attributes.has("src") || textOf(element) !== "");
       return inline ? "a <script> with code of its own" : null;
     });
     assert.deepEqual(scripted, []);
+  });
+
+  test("has no data in it but the place for the client's settings, empty until the build fills it and ahead of the client's script", () => {
+    const data = pages().flatMap((file) =>
+      page(file)
+        .elements.filter(isData)
+        .map((element) => [file, element.attributes, textOf(element)]),
+    );
+    const attributes = new Map([
+      ["type", "application/json"],
+      ["id", SETTINGS_BLOCK],
+    ]);
+    assert.deepEqual(data, [[APP_PAGE, attributes, "{}"]]);
+    const scripts = page(APP_PAGE).elements.filter(
+      ({ name }) => name === "script",
+    );
+    assert.deepEqual(
+      scripts.map((element) => element.attributes.get("src") ?? "the settings"),
+      ["the settings", "/app.js"],
+    );
   });
 
   test("says that its colors are dark, and takes its styles from the one stylesheet", () => {

@@ -58,10 +58,15 @@ describe("the app, while it starts", () => {
 
   test("answers each read of the API with its name, and that it is starting", async () => {
     const handler = starting();
-    for (const path of [API_PATHS.app, API_PATHS.overview, API_PATHS.stats]) {
-      const response = await handler(pageRead(path));
-      assert.equal(response.status, 503, path);
-      assert.deepEqual(await response.json(), ANSWER, path);
+    for (const request of [
+      pageRead(API_PATHS.app),
+      pageRead(API_PATHS.rpc),
+      pageChange(API_PATHS.overview, {}),
+      pageChange(API_PATHS.stats, {}),
+    ]) {
+      const response = await handler(request);
+      assert.equal(response.status, 503, request.url);
+      assert.deepEqual(await response.json(), ANSWER, request.url);
     }
     assert.match(STILL_STARTING, /goes on by itself once it is ready/);
   });

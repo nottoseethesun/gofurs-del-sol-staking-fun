@@ -103,8 +103,8 @@ shipped value as the cause. The failures that value causes would come
 after. Wiring it splits `test` in two: that file first, then the rest.
 
 **The install test is no part of the gate.** `npm run test-install`
-installs the app as the README says, in new LXD containers of stock
-Ubuntu, and checks that it works there
+installs the app as the README says, in new LXD containers of three stock
+Linux systems, and checks that it works there
 ([test-details.md § The Install Test](../test-details.md#the-install-test)).
 Run it by hand before a push that changes what an install does: the
 README's commands, `files` or the install scripts in `package.json`, the
@@ -149,19 +149,24 @@ files.
 
 ## What Runs on the Remote
 
-Four GitHub Actions workflows run on the remote, each a file in
+Five GitHub Actions workflows run on the remote, each a file in
 `.github/workflows/`.
 
 | GitHub Actions workflow | What it does                                                                                                                                                                                                                                                                                                                                       |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`                | Two jobs, side by side, on Node 26. `check` installs zizmor and actionlint (`.github/actions/install-workflow-linters`), then runs `npm run check:ci`, the gate without the optional Spin models. `install-test` installs LXD, then runs `npm run test-install`                                                                                    |
+| `ci.yml`                | Two jobs, side by side, on Node 26. `check` installs zizmor and actionlint (`.github/actions/install-workflow-linters`), then runs `npm run check:ci`, the gate without the optional Spin models. `install-test` installs LXD, then runs `npm run test-install` on Ubuntu                                                                          |
+| `install-test.yml`      | Runs `npm run test-install` on the other systems of `scripts/test-install/systems.ts`, each as a job of its own, side by side                                                                                                                                                                                                                      |
 | `security-audit.yml`    | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own — one npm script each                                                                                                                                                                                                              |
 | `pages.yml`             | Builds the site with `npm run build:pages`, and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves                                                                                                                                                                                               |
 | `publish.yml`           | Runs when a GitHub release is published, as two jobs, one after the other. `check` checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. `stage`, which alone can ask for the token npm knows it by, stages the package on npm with provenance (`npm stage publish`). The owner approves the staged release |
 
 `ci.yml` and `security-audit.yml` run on PRs to `main`, on pushes to
-`main`, and when started by hand. `pages.yml` runs when one of the
-site's files changes on `main`, or when started by hand.
+`main`, and when started by hand. `pages.yml` runs when one of the site's
+files, the script that builds the site or the workflow itself changes on
+`main`, or when started by hand. `install-test.yml` is optional, and runs
+only when started by hand: on GitHub by _Actions_, _Install Test_, _Run
+workflow_, or by `gh workflow run install-test.yml --ref <branch>`. No
+merge waits for it. Only the install test on Ubuntu is required there.
 
 Every workflow installs with `npm ci --ignore-scripts`. So no
 dependency's install script runs on a runner, and no runner fetches the
@@ -172,12 +177,13 @@ of its releases, the release in a comment beside it, since a tag can be
 moved. Each workflow gives no permission at its top, and each job is
 given only the ones it uses.
 
-**The install test can fail through no fault of the code.** It asks
-Ubuntu, the Snap Store, NodeSource, npm, GitHub and the chain, and any of
-them may not answer. Read the job's last lines first: they name the step,
-with what it wrote. For an outside service's fault, start the failed job
-again with `gh run rerun <run id> --failed`. A pull request is merged only
-once it is green.
+**The install test can fail through no fault of the code.** It asks the
+Snap Store for LXD, and then the makers of its Linux systems, NodeSource,
+npm and the chain's rpc endpoints, and any of them may not answer. Read
+the job's last lines first: they name the step, with what it wrote. For
+an outside service's fault, start the failed job again with
+`gh run rerun <run id> --failed`. A pull request is merged only once it
+is green.
 
 zizmor and actionlint are not npm packages. A development machine
 installs both with Homebrew (`brew install zizmor actionlint`), and

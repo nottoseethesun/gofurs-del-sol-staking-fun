@@ -96,6 +96,21 @@ describe("an endpoint that is not in use", () => {
     ]);
   });
 
+  test("is down while it asks for a rest too long to be waited out, and says so", async () => {
+    const fixture = selectionFixture();
+    const { selection, rests, window, byName } = fixture;
+    await selection.start();
+    rests.set("b", "asks for a rest of 30 min");
+    window.note(byName("b").id, false);
+    assert.deepEqual(standings(fixture)[1], [
+      "b",
+      "down",
+      "it asks for a rest of 30 min",
+    ]);
+    rests.delete("b");
+    assert.deepEqual(standings(fixture)[1], ["b", "failing", null]);
+  });
+
   test("is down no longer once it answered a request", async () => {
     const fixture = selectionFixture();
     const { selection, health, byName } = fixture;
@@ -117,6 +132,17 @@ describe("the endpoint in use", () => {
     window.note(byName("a").id, true);
     window.note(byName("a").id, true);
     assert.deepEqual(standings(fixture), [["a", "in use", null]]);
+  });
+
+  test("says that it asks for a long rest, where no other can be used", async () => {
+    const fixture = selectionFixture(["a"]);
+    const { selection, rests, fail } = fixture;
+    await selection.start();
+    rests.set("a", "asks for a rest of 30 min");
+    await fail("a");
+    assert.deepEqual(standings(fixture), [
+      ["a", "in use", "it asks for a rest of 30 min"],
+    ]);
   });
 
   test("says what its check found while every request is held, and nothing more once it answers", async () => {

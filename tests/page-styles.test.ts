@@ -7,7 +7,7 @@
  * They also hold the stylesheet to what uses it: a custom property
  * the stylesheet reads with `var()`, or the page's code reads for the
  * charts' colors, is one the stylesheet sets. And they hold it to the
- * project's one theme, a dark one.
+ * project's one theme, a dark one, and to the app's one least width.
  *
  * Every stylesheet in the pages' folder is held to the rules, so a new
  * one is too. The files are read as text and never changed. No
@@ -17,13 +17,15 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { docsFilesIn, docsText } from "./helpers/docs-files.ts";
+import { docsFilesIn } from "./helpers/docs-files.ts";
+import { readMarkup } from "./helpers/page-markup.ts";
 import {
   classesNamed,
   colorCodes,
   readStyles,
   type StyleDeclaration,
 } from "./helpers/page-styles.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The folder the pages and their stylesheet are written in. */
 const UI = "app/staking/ui";
@@ -60,7 +62,7 @@ function where(declaration: Placed): string {
  */
 function declarations(): Array<Placed> {
   return docsFilesIn(UI, ".css").flatMap((file) =>
-    readStyles(docsText(file)).declarations.map((declaration) => ({
+    readStyles(repositoryText(file)).declarations.map((declaration) => ({
       ...declaration,
       file,
     })),
@@ -106,7 +108,7 @@ describe("the pages' stylesheet", () => {
 
   test("names only classes that begin with the project's prefix", () => {
     const named = docsFilesIn(UI, ".css").flatMap((file) =>
-      readStyles(docsText(file)).preludes.flatMap((prelude) =>
+      readStyles(repositoryText(file)).preludes.flatMap((prelude) =>
         classesNamed(prelude.text).map((name) => ({
           name,
           at: `${file}:${prelude.line}`,
@@ -144,6 +146,101 @@ describe("the pages' stylesheet", () => {
   });
 });
 
+describe("a menu's place", () => {
+  /** What a browser that cannot tie a menu to its button goes by. */
+  const WITHOUT_TIES = "@supports not (position-area: block-end)";
+
+  /** The properties that would move a menu away from its button. */
+  const MOVES = /^(?:top|right|bottom|left|inset.*)$/;
+
+  /**
+   * Lists the declarations that move a menu.
+   *
+   * @returns Each one.
+   */
+  const moves = (): Array<Placed> =>
+    declarations().filter(
+      ({ property, within }) =>
+        MOVES.test(property) && within.at(-1) === ".gofurs-menu",
+    );
+
+  test("is right below its button: the stylesheet moves it nowhere else", () => {
+    const elsewhere = moves()
+      .filter(({ within, property, value }) => {
+        const isReset = property === "inset" && value === "auto";
+        return !isReset && !within.includes(WITHOUT_TIES);
+      })
+      .map((moved) => `${where(moved)} ${moved.property}: ${moved.value}`);
+    assert.deepEqual(elsewhere, []);
+  });
+
+  test("is written out for a browser that cannot tie a menu to its button", () => {
+    const written = moves()
+      .filter(({ within }) => within.includes(WITHOUT_TIES))
+      .map(({ property }) => property);
+    assert.ok(written.includes("top"), `only ${written.join(", ")}`);
+  });
+});
+
+describe("a title", () => {
+  /**
+   * Finds what a rule of the stylesheets sets.
+   *
+   * @param rule - The rule's selectors.
+   * @param property - The property.
+   * @returns Its value; `undefined` when the rule sets none.
+   */
+  const setIn = (rule: string, property: string): string | undefined =>
+    declarations().find(
+      ({ property: set, within }) =>
+        set === property && within.length === 1 && within[0] === rule,
+    )?.value;
+
+  test("of a card, of a dialog and of a part of one is tawny brown, and so is the app's name", () => {
+    const heading = "var(--gofurs-heading)";
+    assert.equal(setIn("h1, h2, h3, h4, h5", "color"), heading);
+    assert.equal(setIn(".gofurs-brand-name", "color"), heading);
+    assert.equal(
+      setIn(":root", "--gofurs-heading"),
+      "var(--gofurs-tawny-brown)",
+    );
+  });
+});
+
+describe("the app's least width", () => {
+  /**
+   * Reads what a page tells a phone about its width.
+   *
+   * @param page - The page's file.
+   * @returns The text of its `viewport`; `undefined` when it has none.
+   */
+  const viewportOf = (page: string): string | undefined =>
+    readMarkup(repositoryText(`${UI}/${page}`))
+      .elements.find((one) => one.attributes.get("name") === "viewport")
+      ?.attributes.get("content");
+
+  test("is the same in the stylesheet, in the page's markup and in its script", () => {
+    const least = declarations()
+      .filter(
+        ({ property, within }) =>
+          property === "min-width" && within[0]?.startsWith("body"),
+      )
+      .map(({ value }) => value);
+    assert.deepEqual(least, ["750px"]);
+    assert.equal(viewportOf("index.html"), "width=750");
+    assert.match(
+      repositoryText(`${UI}/main.ts`),
+      /^const LEAST_WIDTH = 750;$/m,
+    );
+  });
+
+  test("is asked of no other page: the manual and the Disclosure are text, which fits any screen", () => {
+    for (const page of ["user-manual.html", "disclosure.html"]) {
+      assert.equal(viewportOf(page), "width=device-width, initial-scale=1");
+    }
+  });
+});
+
 describe("the pages' one theme", () => {
   test("is dark, and the stylesheet says so", () => {
     const schemes = declarations()
@@ -155,7 +252,7 @@ describe("the pages' one theme", () => {
 
   test("has no second theme beside it: nothing is styled by the color scheme a person prefers", () => {
     const byPreference = docsFilesIn(UI, ".css").flatMap((file) =>
-      readStyles(docsText(file))
+      readStyles(repositoryText(file))
         .preludes.filter((prelude) =>
           /prefers-color-scheme/i.test(prelude.text),
         )
@@ -184,7 +281,7 @@ describe("a custom property", () => {
   test("that the page's code reads is one the stylesheets set", () => {
     const set = propertiesSet();
     const read = docsFilesIn(UI, ".ts").flatMap((file) =>
-      [...docsText(file).matchAll(NAMED_IN_CODE)].map((match) => ({
+      [...repositoryText(file).matchAll(NAMED_IN_CODE)].map((match) => ({
         file,
         name: String(match[1]),
       })),

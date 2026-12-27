@@ -6,10 +6,9 @@
  *
  * The section reads its figures from the server (`API_PATHS.stats`),
  * when it is asked to and then by itself, once in every
- * `AppInfo.statsRefreshMs` while the page is in view. One timer waits
- * for the next read, and each read sets it again. A read that comes
- * due while the page is out of view waits until the page is seen. Only
- * the answer to the latest read is drawn (`lib/ui/latest.ts`).
+ * `ClientInfo.statsRefreshMs` while the page is in view
+ * (`lib/ui/next-read.ts`). Only the answer to the latest read is drawn
+ * (`lib/ui/latest.ts`).
  *
  * The status line says what is being read, and then when the figures
  * shown were read. A read that fails says so gently, and the figures
@@ -31,32 +30,35 @@
  * @module
  */
 import { formatAmount, formatShare } from "../../../lib/format-amount.ts";
-import { API_PATHS } from "../../../lib/staking/api-paths.ts";
+import { API_PATHS, type StatsBody } from "../../../lib/staking/api-paths.ts";
 import type { StatsView } from "../../../lib/staking/stats.ts";
 import type {
   PoolView,
   TokenView,
   WalletView,
 } from "../../../lib/staking/view-types.ts";
-import { ApiError, getJson } from "../../../lib/ui/api.ts";
-import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
+import { ApiError, postJson } from "../../../lib/ui/api.ts";
+import { byId, onPress, setVisible, within } from "../../../lib/ui/dom.ts";
 import { latest } from "../../../lib/ui/latest.ts";
+import { nextRead } from "../../../lib/ui/next-read.ts";
 import { pageLog } from "../../../lib/ui/page-log.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import type { AppInfo } from "../server/routes.ts";
 import { createActivityMap } from "./activity-map.ts";
 import { readTheme } from "./chart-theme.ts";
 import { createCharts } from "./charts.ts";
+import type { ClientInfo } from "./client-info.ts";
 import {
+  DOT,
   MISSING,
-  bothTimes,
   countText,
+  localTime,
   shareText,
   sizeText,
   weightText,
 } from "./format.ts";
 import { createHeatmaps } from "./heatmaps.ts";
 import type { PastKeeper } from "./kept-past.ts";
+import type { LocalSettings } from "./local-settings.ts";
 import { statsLine } from "./log-lines.ts";
 import type { Piece, TokenMarks } from "./marks.ts";
 import { createPoolTimeline } from "./pool-timeline.ts";
@@ -65,10 +67,12 @@ import { samePrices, type Prices } from "./usd.ts";
 import { createWalletSearch } from "./wallet-search.ts";
 import { UNREAD_WORDS, type WalletUnread } from "./wallet-unread.ts";
 
-/** What the Stats section uses from the rest of the page. */
+/** What the Stats section uses from the rest of the client. */
 export interface StatsPanelDeps {
-  /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  /** What the client knows from the start. */
+  readonly info: ClientInfo;
+  /** What the person set in this browser. */
+  readonly settings: Pick<LocalSettings, "along">;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** Opens the help topic of a key, as a circled "i" does. */
@@ -139,7 +143,7 @@ const NOT_READ_YET = "The figures are not read yet.";
 
 /** What a failure says when the server gave no sentence of its own. */
 const COULD_NOT_READ =
-  "The figures could not be read. Use “Read again now” to try once more.";
+  "The figures could not be read. Use “Read Again Now” to try once more.";
 
 /** What stands in each chart's place before the first read. */
 const WAITING = "Reading…";
@@ -149,20 +153,6 @@ const WAITING_FOR_POOL = "Waiting for the pool…";
 
 /** What stands in each chart's place when the first read failed. */
 const NO_FIGURES = "No figures yet.";
-
-/**
- * Builds the address of a read.
- *
- * @param ask - What the read asks for.
- * @returns The path, with its query.
- */
-function pathOf(ask: Ask): string {
-  const query = new URLSearchParams({ wallet: ask.wallet });
-  if (ask.fresh) {
-    query.set("fresh", "1");
-  }
-  return `${API_PATHS.stats}?${query.toString()}`;
-}
 
 /**
  * Tells whether two tokens are written the same way.
@@ -336,10 +326,6 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
   let lastPool: PoolView | null = null;
   /*- Today's prices, as they came with that pool. */
   let prices: Prices = {};
-  /*- The one timer: it waits for the next read. */
-  let timer: number | null = null;
-  /*- Set when a read came due while the page was out of view. */
-  let overdue = false;
 
   const say = (message: string): void => {
     charts.say(message);
@@ -353,7 +339,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
       again stay in place, dimmed. */
   const setBusy = (busy: boolean): void => {
     setVisible(spinner, busy);
-    again.disabled = busy;
+    againPress.setOff(busy);
     for (const host of [chartsHost, mapsHost, listHost]) {
       host.classList.toggle("gofurs-dimmed", busy && view !== null);
     }
@@ -405,44 +391,27 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
     stakerList.draw(view, staked);
   };
 
-  const disarm = (): void => {
-    if (timer !== null) {
-      window.clearTimeout(timer);
-      timer = null;
-    }
-    overdue = false;
-  };
-
   const read = (fresh: boolean): void => {
-    disarm();
+    timer.disarm();
     words.textContent = READING;
     setBusy(true);
     void reader.ask({ wallet: search.wallet(), fresh });
   };
 
-  /*- Sets the timer for the next read. A read that comes due while the
-      page is out of view is made when the page is next seen. */
+  const timer = nextRead(() => {
+    read(false);
+  });
+
+  /*- Has the figures read again. The pool's past comes from other
+      endpoints than they do, and can take longer. Until it is as new as
+      they are, the page asks again sooner: the server answers with the
+      figures it has kept, and with the past once that is read. */
   const arm = (): void => {
-    disarm();
-    if (!(info.statsRefreshMs > 0)) {
-      return;
-    }
-    /*- The pool's past comes from other endpoints than the figures,
-        and can take longer. Until it is as new as they are, the page
-        asks again sooner: the server answers with the figures it has
-        kept, and with the past once that is read. */
-    const wait =
+    timer.arm(
       view?.activityBehind === true
         ? Math.min(info.refreshMs, info.statsRefreshMs)
-        : info.statsRefreshMs;
-    timer = window.setTimeout(() => {
-      timer = null;
-      if (document.visibilityState === "visible") {
-        read(false);
-      } else {
-        overdue = true;
-      }
-    }, wait);
+        : info.statsRefreshMs,
+    );
   };
 
   const search = createWalletSearch(() => {
@@ -456,13 +425,14 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
       /*- What this browser kept of the pool's past is handed over
           first, so that the app lists only what is newer. */
       await deps.keeper.hand(null, signal);
-      return getJson<StatsView>(pathOf(ask), signal);
+      const body: StatsBody = { ...ask, ...deps.settings.along() };
+      return postJson<StatsView>(API_PATHS.stats, body, signal);
     },
     draw: (next) => {
       pageLog.info(statsLine(next));
       view = next;
       clearNotice();
-      words.textContent = `Read ${bothTimes(next.readAt)} · slot ${next.slot}`;
+      words.textContent = `Read ${localTime(next.readAt)}${DOT}slot ${next.slot}`;
       setBusy(false);
       tiles.stats(next);
       search.show(next.heatmap);
@@ -481,7 +451,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
         showNotice(message);
         say(NO_FIGURES);
       } else {
-        const from = bothTimes(view.readAt);
+        const from = localTime(view.readAt);
         words.textContent = `${message} These figures are from ${from}.`;
       }
       setBusy(false);
@@ -489,13 +459,8 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
     },
   });
 
-  again.addEventListener("click", () => {
+  const againPress = onPress(again, () => {
     read(true);
-  });
-  document.addEventListener("visibilitychange", () => {
-    if (overdue && document.visibilityState === "visible") {
-      read(false);
-    }
   });
   say(WAITING);
 

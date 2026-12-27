@@ -10,6 +10,7 @@
  * @module
  */
 import { fileURLToPath } from "node:url";
+import { isRecord } from "../../lib/is-record.ts";
 import { writeLine } from "../../lib/log/log-line.ts";
 import { repositoryFiles } from "../../lib/storage/repository-files.ts";
 import { EXIT, buildCommand } from "./cli.ts";
@@ -37,12 +38,14 @@ function strings(value: unknown): ReadonlyArray<string> | null {
  * @returns The map; `null` when it is not one.
  */
 function stringMap(value: unknown): Readonly<Record<string, string>> | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return null;
   }
-  const entries = Object.entries(value);
-  return entries.every(([, item]) => typeof item === "string")
-    ? Object.fromEntries(entries)
+  const texts = Object.entries(value).flatMap(([key, item]) =>
+    typeof item === "string" ? [[key, item] as const] : [],
+  );
+  return texts.length === Object.keys(value).length
+    ? Object.fromEntries(texts)
     : null;
 }
 
@@ -58,16 +61,8 @@ function check(): number {
   const text = (file: string): string => decoder.decode(repository.read(file));
   const knip: unknown = JSON.parse(text("knip.json"));
   const pkg: unknown = JSON.parse(text("package.json"));
-  const knipEntries = strings(
-    typeof knip === "object" && knip !== null && "entry" in knip
-      ? knip.entry
-      : null,
-  );
-  const scripts = stringMap(
-    typeof pkg === "object" && pkg !== null && "scripts" in pkg
-      ? pkg.scripts
-      : null,
-  );
+  const knipEntries = strings(isRecord(knip) ? knip["entry"] : null);
+  const scripts = stringMap(isRecord(pkg) ? pkg["scripts"] : null);
   if (knipEntries === null || scripts === null) {
     writeLine(
       "[unused-modules] knip.json's entry must be a list of globs, and " +

@@ -33,13 +33,13 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
  */
 function check(): number {
   const reader = folderReader(ROOT);
-  const before = KEPT.map(({ path, skip }) => snapshot(path, skip, reader));
+  const before = KEPT.map((path) => snapshot(path, reader));
   const tests = spawnSync("npm", ["run", TESTS], {
     cwd: ROOT,
     stdio: "inherit",
   });
-  const changed = KEPT.flatMap(({ path, skip }, index) =>
-    changes(path, before[index] ?? {}, snapshot(path, skip, reader)),
+  const changed = KEPT.flatMap((path, index) =>
+    changes(path, before[index] ?? {}, snapshot(path, reader)),
   );
   for (const line of changed) {
     writeLine(`[folders-kept] ${line}`);

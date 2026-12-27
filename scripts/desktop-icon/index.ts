@@ -94,7 +94,7 @@ async function run(
 /**
  * Describes this computer to the module that makes the icon.
  *
- * @param programs - The app's data folder.
+ * @param programs - The folder that every copy of the app shares.
  * @returns The computer.
  */
 function thisComputer(programs: string): IconHost {
@@ -137,7 +137,7 @@ async function makeOwnIcon(installed: boolean): Promise<MadeIcon> {
   const picture = process.platform === "win32" ? "favicon.ico" : "desktop.png";
   return makeIcon(
     { ...start, picture: join(PICTURES, picture) },
-    thisComputer(appFolders(APP).data),
+    thisComputer(appFolders(APP).shared),
   );
 }
 

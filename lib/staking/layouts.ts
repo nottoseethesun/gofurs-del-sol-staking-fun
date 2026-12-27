@@ -36,9 +36,6 @@ export const STAKE_POOL_SIZE = 1120;
 /** A receipt account's size, in bytes. */
 export const RECEIPT_SIZE = 304;
 
-/** Where a receipt holds its owner's address. */
-export const RECEIPT_OWNER_OFFSET = 8;
-
 /** Where a receipt holds its stake pool's address. */
 export const RECEIPT_POOL_OFFSET = 72;
 

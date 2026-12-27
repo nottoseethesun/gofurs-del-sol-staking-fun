@@ -15,11 +15,9 @@
  *
  * @module
  */
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { waitForEnter } from "../../../lib/launcher/enter-key.ts";
 import { launch } from "../../../lib/launcher/launch.ts";
-import { terminalLog } from "../../../lib/log/places.ts";
+import { processHost } from "../../../lib/launcher/process-host.ts";
 
 launch(
   {
@@ -27,35 +25,5 @@ launch(
     entry: fileURLToPath(new URL("../server/index.ts", import.meta.url)),
     given: process.argv.slice(2),
   },
-  {
-    start: (args) => {
-      const server = spawn(process.execPath, [...args], { stdio: "inherit" });
-      return {
-        kill: (signal) => {
-          server.kill(signal);
-        },
-        onExit: (listener) => {
-          server.on("exit", listener);
-        },
-        onError: (listener) => {
-          server.on("error", listener);
-        },
-      };
-    },
-    on: (signal, listener) => {
-      process.on(signal, listener);
-    },
-    off: (signal, listener) => {
-      process.off(signal, listener);
-    },
-    interactive: process.stdin.isTTY === true,
-    windows: process.platform === "win32",
-    waitForEnter: () => {
-      waitForEnter(process.stdin, () => performance.now());
-    },
-    setExitCode: (code) => {
-      process.exitCode = code;
-    },
-    log: terminalLog(),
-  },
+  processHost(),
 );

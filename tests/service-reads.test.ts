@@ -23,11 +23,15 @@ import { keptChecker } from "../lib/staking/kept-schema.ts";
 import { createStakingService, walletAddress } from "../lib/staking/service.ts";
 import { UserError } from "../lib/user-error.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { holdable } from "./helpers/base-held-reads.ts";
 import { noLog } from "./helpers/base-log.ts";
+import { settleAll } from "./helpers/fake-clock.ts";
+import { fakeOrders } from "./helpers/fake-orders.ts";
 import {
   fakeCreatures,
   fakeHistory,
   fakeTracker,
+  oneList,
   pastReadsOf,
   serviceHarness,
   serviceSettings,
@@ -156,9 +160,9 @@ describe("walletAddress", () => {
     );
     await assert.rejects(service.history(wallet, false), NOT_A_WALLET);
     await assert.rejects(service.calendar(wallet, "ics", "UTC"), NOT_A_WALLET);
-    assert.throws(() => service.historyProgress(wallet), NOT_A_WALLET);
+    await assert.rejects(service.historyProgress(wallet), NOT_A_WALLET);
     await assert.rejects(service.handKept({ wallet }), NOT_A_WALLET);
-    assert.throws(() => service.kept(wallet), NOT_A_WALLET);
+    await assert.rejects(service.takeKept(wallet), NOT_A_WALLET);
     assert.deepEqual(world.chain.asked, []);
   });
 });
@@ -281,7 +285,7 @@ describe("how long a read is kept", () => {
     assert.deepEqual(askedSince(world, asked), []);
   });
 
-  test("the page's parts that ask together share one read", async () => {
+  test("the client's parts that ask together share one read", async () => {
     const { world, wallet } = await walletWorld();
     const { service } = serviceHarness(world);
     await service.overview(null, false);
@@ -301,14 +305,14 @@ describe("how long a read is kept", () => {
     /*- An hour, so that the computer's clock cannot run it out between
         the two requests. */
     const service = createStakingService({
-      chain: world.chain.client,
-      past: pastReadsOf(world.chain.client),
+      orders: fakeOrders(world.chain.client).orders,
+      lists: oneList(pastReadsOf(world.chain.client)),
+      poolHistoryOf: () => fakeHistory().history,
       settings: { ...serviceSettings(world), overviewCacheMs: 3_600_000 },
       creatures: fakeCreatures().creatures,
       tracker: fakeTracker().tracker,
       explain: failureExplainer(world.pool.program),
       prices: { known: () => ({}) },
-      history: fakeHistory().history,
       kept: keptChecker(),
       log: noLog(),
     });
@@ -340,6 +344,32 @@ describe("how long a read is kept", () => {
     assert.deepEqual(askedSince(world, asked), []);
     await service.overview(second, false);
     assert.deepEqual(askedSince(world, asked), ["accounts"]);
+  });
+});
+
+describe("a wallet's read under way", () => {
+  test("is shared by the wallet's next request, however many wallets are looked at meanwhile", async () => {
+    const { world, wallet } = await walletWorld();
+    const { client } = world.chain;
+    const accounts = holdable(client.accounts);
+    const { service } = serviceHarness(world, {
+      chain: { ...client, accounts: accounts.read },
+    });
+    /*- The pool's own accounts are read, and kept, with this one. */
+    await service.overview(null, false);
+    const slow = accounts.holdNext();
+    const first = service.overview(wallet, false);
+    await slow.taken;
+    /*- The reads of three wallets are kept here. */
+    for (const n of [51, 52, 53, 54]) {
+      await service.overview(dummyAddress(n), false);
+    }
+    const asked = world.chain.asked.length;
+    const second = service.overview(wallet, false);
+    await settleAll();
+    slow.release();
+    assert.deepEqual((await second).wallet, (await first).wallet);
+    assert.deepEqual(askedSince(world, asked), []);
   });
 });
 
@@ -378,12 +408,12 @@ describe("when the chain does not answer as before", () => {
     });
     assert.deepEqual(
       after.accounts
-        .filter(({ label }) => label.startsWith("Reward vault"))
+        .filter(({ label }) => label.startsWith("Reward Vault"))
         .map(({ label, address }) => [label, address]),
       [
-        ["Reward vault 1 (GOFURS)", world.tokenRewards.vault],
-        ["Reward vault 2 (SOL)", world.solRewards.vault],
-        ["Reward vault 3 (SOL)", added],
+        ["Reward Vault 1 (GOFURS)", world.tokenRewards.vault],
+        ["Reward Vault 2 (SOL)", world.solRewards.vault],
+        ["Reward Vault 3 (SOL)", added],
       ],
     );
     assert.deepEqual(logs, [

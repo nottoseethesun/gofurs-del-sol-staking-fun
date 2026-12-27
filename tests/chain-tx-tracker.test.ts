@@ -35,7 +35,7 @@ import { soon } from "./helpers/rpc-fakes.ts";
 
 /** What an id the tracker does not know is answered with. */
 const FORGOTTEN =
-  "The app no longer remembers this transaction. It may have been restarted. The list under Your stakes shows what the network holds.";
+  "The app no longer remembers this transaction. It may have been restarted. The list under Your Stakes shows what the network holds.";
 
 /** What a transaction that no longer waits for its signature opens with. */
 const NOT_WAITING = "This transaction is no longer waiting for a signature.";
@@ -101,7 +101,6 @@ describe("createTxTracker: a prepared transaction", () => {
       summary: summaryOf("stake"),
       feeLamports: "5015",
       unsigned: builtFor(bench.wallet.address).wire,
-      openedAt: CLOCK_START + 1_500,
       changedAt: CLOCK_START + 1_500,
     });
     assert.deepEqual(bench.chain.asked, []);
@@ -170,7 +169,7 @@ describe("createTxTracker: a prepared transaction", () => {
     const sending = await bench.send();
     assert.equal(
       IN_FLIGHT,
-      "This wallet has a transaction on its way. Wait for it to finish; its progress is shown under Your transaction.",
+      "This wallet has a transaction on its way. Wait for it to finish; its progress is shown under Your Transaction.",
     );
     assertRefused(() => bench.open(), 409, IN_FLIGHT);
     await bench.advance(250);
@@ -249,6 +248,23 @@ describe("createTxTracker: the signed bytes", () => {
     assert.deepEqual(bench.chain.sent, [wire]);
   });
 
+  test("are followed in the order of the rpc endpoints that came with them, with every order held to the slot the app has seen", async (t) => {
+    const bench = await trackerBench(t);
+    const view = bench.open();
+    const bytes = await bench.sign(view);
+    const { used, raised, underWay } = bench.orders;
+    assert.deepEqual([used, raised], [[], []]);
+    bench.tracker.signed(view.id, bytes, ["Two", "One"]);
+    assert.deepEqual(used, [["Two", "One"]]);
+    /*- Raised in the same step, before the follower was at work: an
+        endpoint that is behind would not know the blockhash. */
+    assert.deepEqual(raised, [0]);
+    assert.equal(underWay(), 1);
+    bench.tracker.signed(view.id, bytes, ["One", "Two"]);
+    assert.deepEqual(used, [["Two", "One"]]);
+    assert.deepEqual(raised, [0]);
+  });
+
   test("that are not the prepared transaction are refused, and nothing is checked or sent", async (t) => {
     const bench = await trackerBench(t);
     const view = bench.open();
@@ -287,6 +303,21 @@ describe("createTxTracker: the signed bytes", () => {
       "The wallet signed with another account than the one connected. Nothing was sent.",
     );
     assert.deepEqual(bench.tracker.latest(bench.wallet.address), view);
+  });
+
+  test("with a made-up signature are refused, and do not stand in the way of the wallet's own", async (t) => {
+    const bench = await trackerBench(t);
+    const view = bench.open();
+    const bytes = await bench.sign(view);
+    /*- The payer's signature is the first thing after its count. */
+    const madeUp = Uint8Array.from(bytes).fill(7, 1, 65);
+    assertRefused(
+      () => bench.tracker.signed(view.id, madeUp),
+      422,
+      "The signature on the transaction is not the wallet's. Nothing was sent.",
+    );
+    assert.deepEqual(bench.tracker.latest(bench.wallet.address), view);
+    assert.equal(bench.tracker.signed(view.id, bytes).state, "sending");
   });
 
   test("arriving a second time start no second follower, and get the same answer", async (t) => {

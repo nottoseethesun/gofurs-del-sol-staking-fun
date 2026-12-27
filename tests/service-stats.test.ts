@@ -21,7 +21,8 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { PoolActivity } from "../lib/staking/history.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
-import { CLOCK_START } from "./helpers/fake-clock.ts";
+import { holdable } from "./helpers/base-held-reads.ts";
+import { CLOCK_START, settleAll } from "./helpers/fake-clock.ts";
 import { serviceHarness, serviceSettings } from "./helpers/service-fakes.ts";
 import { statsWorld } from "./helpers/service-stats.ts";
 import {
@@ -171,6 +172,25 @@ describe("stats", () => {
     await service.stats(pool.first, false);
     assert.equal(history.catchUps, 1);
     await service.stats("", true);
+    assert.equal(history.catchUps, 2);
+  });
+
+  test("asked fresh while the figures are being read, the pool's past is brought up to date beside that read, and once more with the one that follows it", async () => {
+    const pool = await statsWorld();
+    const { client } = pool.world.chain;
+    const listed = holdable(client.programAccounts);
+    const { service, history } = serviceHarness(pool.world, {
+      chain: { ...client, programAccounts: listed.read },
+    });
+    const slow = listed.holdNext();
+    const first = service.stats("", false);
+    await slow.taken;
+    assert.equal(history.catchUps, 1);
+    const fresh = service.stats("", true);
+    await settleAll();
+    assert.equal(history.catchUps, 1, "the read that follows has not begun");
+    slow.release();
+    await Promise.all([first, fresh]);
     assert.equal(history.catchUps, 2);
   });
 

@@ -33,7 +33,6 @@ import {
   FIRST_SLOT,
   READ_SLOT,
   deciderFixture,
-  genesisHash,
   soon,
 } from "./helpers/rpc-fakes.ts";
 
@@ -353,12 +352,6 @@ describe("chain client: a program's accounts", () => {
 });
 
 describe("chain client: a blockhash, a trial run and the tip", () => {
-  test("the genesis hash is the endpoint's own", async () => {
-    const { rpc } = await answering({});
-    const client = chainClientFromRpc(rpc, () => 0n);
-    assert.equal(await soon(client.genesisHash()), genesisHash());
-  });
-
   test("a fresh blockhash comes with the last block it is good for", async () => {
     const { rpc } = await answering(ANSWERS);
     const client = chainClientFromRpc(rpc, () => 0n);

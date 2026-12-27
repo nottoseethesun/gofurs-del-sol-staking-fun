@@ -67,7 +67,9 @@ function refusal(override: unknown): string {
 describe("loadLogoSettings", () => {
   test("ships the address of the token's own logo, and what its file must keep within", () => {
     assert.deepEqual(load(shipped), {
-      url: `https://img-v1.raydium.io/icon/${dummyAddress(11)}.png`,
+      url:
+        `https://cdn.dexscreener.com/tokens/solana/${dummyAddress(11)}.png` +
+        "?size=lg&format=png",
       text: "$gofurs",
       maxBytes: 262_144,
       maxPixels: 1_024,

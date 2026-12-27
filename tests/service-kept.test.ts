@@ -15,6 +15,8 @@
  * - **Never a source.** A kept past that does not fit the network, the
  *   pool or the wallet is passed over with a line in the log, and the
  *   past is read from the network as it is with nothing kept.
+ * - **The host's to allow.** A run whose settings have the browsers keep
+ *   nothing takes nothing from one either.
  *
  * Each run is the service as the app's entry point builds it, with the
  * app's own keeper of the pool's past, over the chain held in memory
@@ -34,6 +36,7 @@ import {
   keptService,
   keptWorld,
   type KeptService,
+  type KeptServiceOptions,
   type KeptWorld,
 } from "./helpers/kept-world.ts";
 import { DAY, WORLD_TIME } from "./helpers/service-world.ts";
@@ -171,7 +174,7 @@ async function earlierRun(at: KeptWorld): Promise<Earlier> {
   const run = keptService(at.made.world);
   const view = await run.service.history(at.made.wallet, false);
   await run.service.stats("", false);
-  return { run, view, kept: run.service.kept(at.made.wallet) };
+  return { run, view, kept: await run.service.takeKept(at.made.wallet) };
 }
 
 /**
@@ -180,14 +183,17 @@ async function earlierRun(at: KeptWorld): Promise<Earlier> {
  *
  * @param at - The world.
  * @param kept - What the earlier run gave.
+ * @param options - What else the later run is made with.
  * @returns The run, and the wallet's stakes over time it answered.
  */
 async function laterRun(
   at: KeptWorld,
   kept: KeptView,
+  options: KeptServiceOptions = {},
 ): Promise<{ run: KeptService; taken: HistoryView | null }> {
   const run = keptService(at.made.world, {
     clock: fakeClock(CLOCK_START + DAY_MS),
+    ...options,
   });
   const { history } = await run.service.handKept(
     handedOver({
@@ -204,8 +210,14 @@ describe("what a run of the app gives a browser to keep", () => {
     const at = await keptWorld();
     const { world, wallet } = at.made;
     const run = keptService(world);
-    assert.deepEqual(run.service.kept(wallet), { pool: null, wallet: null });
-    assert.deepEqual(run.service.kept(null), { pool: null, wallet: null });
+    assert.deepEqual(await run.service.takeKept(wallet), {
+      pool: null,
+      wallet: null,
+    });
+    assert.deepEqual(await run.service.takeKept(null), {
+      pool: null,
+      wallet: null,
+    });
     assert.deepEqual(world.chain.asked, [], "the question reads nothing");
   });
 
@@ -214,7 +226,7 @@ describe("what a run of the app gives a browser to keep", () => {
     const { world, wallet } = at.made;
     const run = keptService(world);
     await run.service.history(wallet, false);
-    assert.deepEqual(run.service.kept(wallet), {
+    assert.deepEqual(await run.service.takeKept(wallet), {
       pool: null,
       wallet: walletOfFour(at, CLOCK_START),
     });
@@ -228,12 +240,12 @@ describe("what a run of the app gives a browser to keep", () => {
       wallet: walletOfFour(at, CLOCK_START),
     });
     assert.deepEqual(
-      run.service.kept(null),
+      await run.service.takeKept(null),
       { pool: poolOfFour(at, CLOCK_START), wallet: null },
       "with no wallet named, the pool's past alone",
     );
     assert.deepEqual(
-      run.service.kept(dummyAddress(51)),
+      await run.service.takeKept(dummyAddress(51)),
       { pool: poolOfFour(at, CLOCK_START), wallet: null },
       "nothing is held of a wallet that was not read",
     );
@@ -253,7 +265,7 @@ describe("what a run of the app gives a browser to keep", () => {
       day: "2027-01-05",
       transactions: 1,
     });
-    assert.deepEqual(run.service.kept(at.made.wallet), {
+    assert.deepEqual(await run.service.takeKept(at.made.wallet), {
       pool: poolOfFour(at, CLOCK_START),
       wallet: walletOfFour(at, CLOCK_START),
     });
@@ -274,7 +286,7 @@ describe("what a run of the app gives a browser to keep", () => {
     const edge = { slot: 1_500, signatures: [at.signed.claimedAgain] };
     const [zero, one] = walletOfFour(at, readAt).numbers;
     const [open] = zero?.stakes ?? [];
-    assert.deepEqual(run.service.kept(wallet), {
+    assert.deepEqual(await run.service.takeKept(wallet), {
       /*- The claim was on 2027-01-05, 290 days after the first day. */
       pool: {
         ...poolOfFour(at, readAt),
@@ -319,7 +331,8 @@ describe("a run that holds a wallet's past", () => {
       at.signed.claimedAgain,
     ]);
     assert.equal(view.stakes.find((stake) => stake.open)?.claims, 2);
-    assert.deepEqual(run.service.kept(wallet).wallet?.numbers[0]?.edge, {
+    const { wallet: kept } = await run.service.takeKept(wallet);
+    assert.deepEqual(kept?.numbers[0]?.edge, {
       slot: 900,
       signatures: [at.signed.claimedAgain],
     });
@@ -430,7 +443,7 @@ describe("a kept past handed to a run that holds nothing", () => {
     const at = await keptWorld();
     const earlier = await earlierRun(at);
     const { run } = await laterRun(at, earlier.kept);
-    assert.deepEqual(run.service.kept(at.made.wallet), earlier.kept);
+    assert.deepEqual(await run.service.takeKept(at.made.wallet), earlier.kept);
   });
 
   test("the pool's past alone is taken when no wallet is named", async () => {
@@ -441,7 +454,7 @@ describe("a kept past handed to a run that holds nothing", () => {
       await run.service.handKept(handedOver({ pool: earlier.kept.pool })),
       { history: null },
     );
-    assert.deepEqual(run.service.kept(at.made.wallet), {
+    assert.deepEqual(await run.service.takeKept(at.made.wallet), {
       pool: earlier.kept.pool,
       wallet: null,
     });
@@ -474,10 +487,29 @@ describe("a kept past handed to a run that read the past itself", () => {
       run.logs.filter((line) => line.includes("a browser kept")),
       [],
     );
-    assert.deepEqual(run.service.kept(wallet), {
+    assert.deepEqual(await run.service.takeKept(wallet), {
       pool: poolOfFour(at, CLOCK_START + DAY_MS),
       wallet: walletOfFour(at, CLOCK_START + DAY_MS),
     });
+  });
+});
+
+describe("a kept past handed to a run whose settings have the browsers keep nothing", () => {
+  test("is taken from no one, though it fits: the wallet is answered with nothing of it, and so is whoever comes next", async () => {
+    const at = await keptWorld();
+    const earlier = await earlierRun(at);
+    const { run, taken } = await laterRun(at, earlier.kept, { characters: 0 });
+    assert.equal(taken, null);
+    assert.deepEqual(await run.service.takeKept(at.made.wallet), {
+      pool: null,
+      wallet: null,
+    });
+    const next = await run.service.overview(null, false);
+    assert.equal(next.pool.openedAt, null);
+    assert.deepEqual(
+      run.logs.filter((line) => line.startsWith("[history]")),
+      [],
+    );
   });
 });
 
@@ -529,8 +561,11 @@ describe("a kept past that does not fit", () => {
     );
     assert.deepEqual(taken, { history: null });
     assert.deepEqual(run.trouble, [UNFIT_WALLET]);
-    assert.deepEqual(run.service.kept(other), { pool: null, wallet: null });
-    assert.deepEqual(run.service.kept(at.made.wallet), {
+    assert.deepEqual(await run.service.takeKept(other), {
+      pool: null,
+      wallet: null,
+    });
+    assert.deepEqual(await run.service.takeKept(at.made.wallet), {
       pool: null,
       wallet: null,
     });
@@ -570,7 +605,7 @@ describe("a kept past that does not fit", () => {
       ),
       refusal,
     );
-    assert.throws(() => run.service.kept(NO_ADDRESS), refusal);
+    await assert.rejects(run.service.takeKept(NO_ADDRESS), refusal);
     assert.equal(at.made.world.chain.asked.length, mark);
     assert.deepEqual(run.logs, []);
   });

@@ -22,7 +22,12 @@ const OPENING: KeptLine = {
     "another browser, open that address there.",
 };
 
-/** What the log says when it did not open, and why. */
+/**
+ * Writes what the log says when the browser did not open.
+ *
+ * @param why - Why it did not.
+ * @returns The line.
+ */
 function notOpened(why: string): KeptLine {
   return {
     level: "warn",
@@ -38,7 +43,11 @@ interface Opener {
   readonly end: (code: number | null, signal: NodeJS.Signals | null) => void;
 }
 
-/** Makes what opens the browser, still running. */
+/**
+ * Makes what opens the browser, still running.
+ *
+ * @returns The program that was started, and the test's way to end it.
+ */
 function opener(): Opener {
   let hear: Opener["end"] = () => undefined;
   return {

@@ -21,11 +21,11 @@ import type {
   StakeView,
   WalletView,
 } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
+import type { ClientInfo } from "./client-info.ts";
 import type { Confirm, ConfirmFact } from "./confirm.ts";
 import { MISSING, bothTimes, daysText, weightText } from "./format.ts";
-import { claimablePieces, hasRewards } from "./stake-row.ts";
 import type { StakeRequest } from "./stake-form.ts";
+import { claimablePieces, hasRewards } from "./stake-row.ts";
 import type { PreparePath } from "./tx-flow.ts";
 
 /** The page's latest read of the pool and the connected wallet. */
@@ -39,7 +39,7 @@ export interface ActionRead {
 /** What the actions use from the rest of the page. */
 export interface ActionsDeps {
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Asks the person to confirm. */
   readonly confirm: Confirm;
   /** The latest read; `null` when no wallet is connected or none is read. */
@@ -110,7 +110,7 @@ export function createActions(deps: ActionsDeps): Actions {
     const { pool, wallet } = read;
     const number = stake.nonce + 1;
     const rewards: ConfirmFact = {
-      label: kind === "claim" ? "You claim" : "Rewards paid with it",
+      label: kind === "claim" ? "You Claim" : "Rewards Paid With It",
       value: hasRewards(stake)
         ? claimablePieces(stake.claimable, pool)
         : ["Nothing"],
@@ -120,12 +120,12 @@ export function createActions(deps: ActionsDeps): Actions {
         ? [rewards]
         : [
             {
-              label: "You receive back",
+              label: "You Receive Back",
               value: [{ amount: stake.amount, token: pool.token }],
             },
             rewards,
             {
-              label: "You return",
+              label: "You Return",
               value: pool.flags.withdrawIgnoresStakeTokens
                 ? ["Nothing"]
                 : [{ amount: stake.stakeTokens, token: pool.stakeToken }],
@@ -136,8 +136,8 @@ export function createActions(deps: ActionsDeps): Actions {
     const go = await deps.confirm({
       title:
         kind === "claim"
-          ? `Claim the rewards of stake ${number}`
-          : `Unstake stake ${number}`,
+          ? `Claim the Rewards of Stake ${number}`
+          : `Unstake Stake ${number}`,
       facts: note === null ? facts : [...facts, note],
       warning: kind === "claim" ? null : early ? `${EARLY} ${ENDS}` : ENDS,
     });
@@ -158,15 +158,15 @@ export function createActions(deps: ActionsDeps): Actions {
     const { preview } = request;
     const nonce = read.wallet.freeNonce;
     const go = await deps.confirm({
-      title: "Confirm your stake",
+      title: "Confirm Your Stake",
       facts: [
         {
-          label: "You stake",
+          label: "You Stake",
           value: [{ amount: request.amount, token: pool.token }],
         },
         { label: "Lock-up", value: [daysText(request.lockupSeconds)] },
         {
-          label: "Unlocks about",
+          label: "Unlocks About",
           value: [preview === null ? MISSING : bothTimes(preview.unlocksAt)],
         },
         {
@@ -174,13 +174,16 @@ export function createActions(deps: ActionsDeps): Actions {
           value: [preview === null ? MISSING : weightText(preview.weight)],
         },
         {
-          label: "You receive",
+          label: "Staking Tokens",
           value:
             preview === null
               ? [MISSING]
-              : [{ amount: preview.stakeTokens, token: pool.stakeToken }],
+              : [
+                  { amount: preview.stakeTokens, token: pool.stakeToken },
+                  ": they mark the stake, and are no reward",
+                ],
         },
-        { label: "It becomes", value: [`stake ${nonce + 1} of this wallet`] },
+        { label: "It Becomes", value: [`stake ${nonce + 1} of this wallet`] },
       ],
       warning: LOCKED,
     });

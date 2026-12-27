@@ -2,9 +2,10 @@
   "_about": [
     "How the app learns what a token is worth in US dollars. It asks",
     "price services through the crypto-price-fetchers package, in the",
-    "background, and the page shows what is known.",
-    "`updateMinutes` is how often the prices are asked for, until the",
+    "background, and shows what is known.",
+    "`updateMinutes` is how often the prices are asked for, unless a",
     "person picks another of `updateChoices` in the app's Settings menu.",
+    "The pick is kept in that person's own browser.",
     "GeckoTerminal is asked without a key, for the newest candle of the",
     "token's pools. `poolsConsidered` is how many of the pools it lists",
     "first are looked at, and `poolsTried` how many of those, deepest",

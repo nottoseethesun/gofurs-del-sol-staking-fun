@@ -25,7 +25,7 @@ import type {
   RpcSettings,
 } from "../../lib/config/rpc-settings.ts";
 import type { AttemptFactory } from "../../lib/rpc/endpoint.ts";
-import type { QueueClock } from "../../lib/rpc/request-queue.ts";
+import type { QueueClock } from "../../lib/rpc/lanes.ts";
 import {
   createRpcDecider,
   type RpcDecider,
@@ -156,6 +156,7 @@ const FAILOVER: FailoverSettings = {
 /** The fixture's request settings, none of them the shipped value. */
 const REQUESTS: RequestSettings = {
   timeoutMs: 8_000,
+  maxAnswerBytes: 5_000_000,
   retryDelayMs: 250,
   pacingMarginPercent: 0,
   retryAfterFallbackSeconds: 4,
@@ -197,6 +198,24 @@ export function rpcError(
     id: payload.id,
     error: { code: BigInt(code), message, data },
   };
+}
+
+/**
+ * Answers one method with a JSON-RPC error, and every other as a
+ * healthy endpoint does.
+ *
+ * @param method - The method refused.
+ * @param code - The error's code.
+ * @param message - The error's message.
+ * @returns The handler.
+ */
+export function refusing(
+  method: string,
+  code: number,
+  message: string,
+): (payload: Payload) => unknown {
+  return (payload) =>
+    payload.method === method ? rpcError(payload, code, message) : undefined;
 }
 
 /**
@@ -260,6 +279,7 @@ export function settingsOver(
     historyEndpoints: [],
     limits: UNLIMITED,
     heavyMethods: new Set(["sendTransaction", "simulateTransaction"]),
+    urgentMethods: new Set(["getLatestBlockhash", "sendTransaction"]),
     failover: { ...FAILOVER, ...options.failover },
     requests: { ...REQUESTS, ...options.requests },
     health: { maxSlotLag: 50 },
@@ -359,6 +379,38 @@ export function fakeEndpoints(clock: QueueClock): FakeEndpoints {
 }
 
 /**
+ * Makes the way a test moves the clock until a request settles.
+ *
+ * What can run before the clock moves runs first. So each request is
+ * sent at the time it was given its turn. When the steps do not settle
+ * the request, the test fails, rather than hang.
+ *
+ * @param advance - Moves the clock.
+ * @returns The way, as {@link DeciderFixture.drive}.
+ */
+export function drivenBy(
+  advance: (ms: number) => Promise<void>,
+): DeciderFixture["drive"] {
+  return async <T>(pending: Promise<T>, stepMs = 250): Promise<T> => {
+    let done = false;
+    const tracked = pending.finally(() => {
+      done = true;
+    });
+    tracked.catch(() => undefined);
+    await settleAll();
+    for (let step = 0; step < DRIVE_STEPS && !done; step += 1) {
+      await advance(stepMs);
+    }
+    if (!done) {
+      throw new Error(
+        `still pending after ${DRIVE_STEPS * stepMs} ms of fake time`,
+      );
+    }
+    return tracked;
+  };
+}
+
+/**
  * A decider over fake endpoints, on a fake clock. Each endpoint's URL
  * carries a key.
  *
@@ -383,27 +435,28 @@ export function deciderFixture(options: DeciderOptions = {}): DeciderFixture {
     clock,
     attemptFor,
   });
-  /*- What can run before the clock moves runs first. So each request
-      is sent at the time it was given its turn. When the steps do not
-      settle the request, the test fails, rather than hang. */
-  const drive = async <T>(pending: Promise<T>, stepMs = 250): Promise<T> => {
-    let done = false;
-    const tracked = pending.finally(() => {
-      done = true;
-    });
-    tracked.catch(() => undefined);
-    await settleAll();
-    for (let step = 0; step < DRIVE_STEPS && !done; step += 1) {
-      await advance(stepMs);
-    }
-    if (!done) {
-      throw new Error(
-        `still pending after ${DRIVE_STEPS * stepMs} ms of fake time`,
-      );
-    }
-    return tracked;
+  return {
+    decider,
+    settings,
+    fake,
+    lines,
+    clock,
+    advance,
+    drive: drivenBy(advance),
   };
-  return { decider, settings, fake, lines, clock, advance, drive };
+}
+
+/**
+ * Starts a decider, and reads three balances. So one failure after
+ * them is under the rate, and selection stays where it is.
+ *
+ * @param fixture - The decider's fixture.
+ */
+export async function warmUp(fixture: DeciderFixture): Promise<void> {
+  await fixture.decider.start();
+  for (let n = 0; n < 3; n += 1) {
+    await fixture.decider.rpc.getBalance(anAccount()).send();
+  }
 }
 
 /**

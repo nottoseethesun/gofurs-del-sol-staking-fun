@@ -46,6 +46,11 @@ export const MAX_UNITS = 1_400_000;
 /** The budget asked for when a trial run does not say what it used. */
 const UNITS_WHEN_UNKNOWN = 300_000;
 
+/** What is said of a transaction whose trial run failed, with why. */
+const WOULD_FAIL =
+  "The app tried the transaction out on the network, and it would fail, " +
+  "so nothing was sent.";
+
 /** The network's fee for each signature, in lamports. */
 const SIGNATURE_FEE = 5_000n;
 
@@ -270,7 +275,7 @@ export async function buildTransaction(
           typeof value === "bigint" ? value.toString() : value,
       )}; ${run.logs.slice(-4).join(" | ")}`,
     );
-    throw new UserError(deps.explain(failure, program), 422);
+    throw new UserError(`${WOULD_FAIL} ${deps.explain(failure, program)}`, 422);
   }
   const units = unitLimitFor(run.units, deps.settings);
   return {

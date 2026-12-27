@@ -3,36 +3,41 @@
  * asks them: the ones `rpc.json` lists (`historyEndpoints`), and the
  * ones the person added.
  *
- * What the person set is saved as a list of names
- * (`lib/config/saved-settings.ts`), each with the address or the key
- * that goes with it. This module composes the two into the list the
- * app uses, and works out what is to be saved after each change. It
- * reads and writes nothing itself.
+ * What the person set is a list of names, each with the address or the
+ * key that goes with it. Their browser keeps it
+ * (`lib/config/own-settings.ts`). This module composes the two into the
+ * list the app uses, and works out what the browser is to keep after
+ * each change. It reads and writes nothing itself.
  *
  * - **The person's order comes first.** A provider of `rpc.json` that
- *   the saved list does not name follows in the file's own order. So
+ *   the person's list does not name follows in the file's own order. So
  *   one that a new version of the app brings is there at once, last. A
- *   saved name that `rpc.json` no longer lists stands for nothing. The
- *   list ends at the most providers it may hold. One of `rpc.json`'s
- *   that finds no room is left out until the person removes another.
+ *   name of the person's list that `rpc.json` no longer has stands for
+ *   nothing, and so does a name that comes a second time. The list ends
+ *   at the most providers it may hold. One of `rpc.json`'s that finds no
+ *   room is left out until the person removes another.
  * - **A service that needs a key is listed with or without one.** The
  *   app passes over it until the person gives the key.
  * - **A name stays.** One the person added is called by its host, with
- *   a number when the list has that name already. The name is saved
- *   with it, so it never changes with the order.
+ *   a number when the list has that name already. The name is kept with
+ *   it, so it never changes with the order.
  *
  * What a person types can hold a key. So no message repeats it.
  *
  * @module
  */
+import type { OwnProvider } from "../config/own-settings.ts";
 import {
+  LONGEST_ADDRESS,
   MAX_ENDPOINTS,
-  type EndpointConfig,
-  type HistoryEndpointConfig,
-  type RpcSettings,
+  isProviderKey,
+} from "../config/provider-shape.ts";
+import type {
+  EndpointConfig,
+  HistoryEndpointConfig,
+  RpcSettings,
 } from "../config/rpc-settings.ts";
-import type { SavedProvider } from "../config/saved-settings.ts";
-import { KEY_SLOT, isProviderKey } from "../config/schema.ts";
+import { KEY_SLOT } from "../config/schema.ts";
 import { UserError } from "../user-error.ts";
 
 /** Where a provider comes from, and whether it needs a key. */
@@ -54,21 +59,24 @@ export interface Provider {
   readonly keyPage: string | null;
   /** How it is asked; `null` while it lacks the key it needs. */
   readonly endpoint: EndpointConfig | null;
-  /** How it is saved. */
-  readonly saved: SavedProvider;
+  /** How the person's own list holds it. */
+  readonly own: OwnProvider;
 }
 
 /** What the list is made from: what `rpc.json` says of the past. */
 export type ProviderSettings = Pick<RpcSettings, "historyEndpoints" | "limits">;
 
-/** The longest address taken, in characters. */
-const LONGEST_ADDRESS = 2_048;
-
 /** The status of a refusal: what was asked for cannot be done. */
 const REFUSED = 422;
 
+/** The longest name of a host, in characters: what the web's names allow. */
+const LONGEST_HOST = 253;
+
 /** What an address looks like, for a message. */
 const EXAMPLE = "such as https://rpc.example.com/my-key";
+
+/** What is said of a text that cannot be a provider's address. */
+const WHOLE_ADDRESS = `Enter the provider's full https address, ${EXAMPLE}.`;
 
 /** What no one should type anywhere in the app. */
 const NEVER_A_SECRET =
@@ -98,7 +106,7 @@ function shippedProvider(
       kind: "open",
       keyPage,
       endpoint: asked(url),
-      saved: { name },
+      own: { name },
     };
   }
   return {
@@ -106,23 +114,25 @@ function shippedProvider(
     kind: "keyed",
     keyPage,
     endpoint: key === undefined ? null : asked(url.replace(KEY_SLOT, key)),
-    saved: key === undefined ? { name } : { name, key },
+    own: key === undefined ? { name } : { name, key },
   };
 }
 
 /**
  * Composes the list.
  *
- * @param saved - What the person set, in their order.
+ * @param own - What the person set, in their order.
  * @param settings - The providers `rpc.json` lists, and the limits of
  *   one that publishes none, which one the person added is held to.
  * @returns The providers, in the order they are asked.
  */
 export function composeProviders(
-  saved: ReadonlyArray<SavedProvider>,
+  own: ReadonlyArray<OwnProvider>,
   settings: ProviderSettings,
 ): ReadonlyArray<Provider> {
-  const set = saved.flatMap((entry): ReadonlyArray<Provider> => {
+  const names = own.map(({ name }) => name);
+  const once = own.filter(({ name }, at) => names.indexOf(name) === at);
+  const set = once.flatMap((entry): ReadonlyArray<Provider> => {
     const { name, url, key } = entry;
     if (url !== undefined) {
       return [
@@ -136,7 +146,7 @@ export function composeProviders(
             limits: settings.limits,
             unservedMethods: new Set(),
           },
-          saved: { name, url },
+          own: { name, url },
         },
       ];
     }
@@ -200,10 +210,7 @@ export function providerNamed(
 export function readAddress(text: string): URL {
   const typed = text.trim();
   if (typed === "" || typed.length > LONGEST_ADDRESS) {
-    throw new UserError(
-      `Enter the provider's full https address, ${EXAMPLE}.`,
-      REFUSED,
-    );
+    throw new UserError(WHOLE_ADDRESS, REFUSED);
   }
   if (!URL.canParse(typed)) {
     throw new UserError(
@@ -213,6 +220,13 @@ export function readAddress(text: string): URL {
     );
   }
   const address = new URL(typed);
+  /*- Written out, an address can be longer than it was typed. */
+  if (
+    address.href.length > LONGEST_ADDRESS ||
+    address.hostname.length > LONGEST_HOST
+  ) {
+    throw new UserError(WHOLE_ADDRESS, REFUSED);
+  }
   if (address.protocol !== "https:") {
     throw new UserError(
       "The address must begin with https, so that no one on the way can " +
@@ -288,18 +302,18 @@ export function readKey(text: string, service: HistoryEndpointConfig): string {
  *
  * @param providers - The list.
  * @param name - The provider's name.
- * @returns What is to be saved.
+ * @returns The person's list from then on.
  */
 export function withFirst(
   providers: ReadonlyArray<Provider>,
   name: string,
-): ReadonlyArray<SavedProvider> {
-  const { saved } = providerNamed(providers, name);
+): ReadonlyArray<OwnProvider> {
+  const { own } = providerNamed(providers, name);
   return [
-    saved,
+    own,
     ...providers
       .filter((provider) => provider.name !== name)
-      .map((provider) => provider.saved),
+      .map((provider) => provider.own),
   ];
 }
 
@@ -309,16 +323,16 @@ export function withFirst(
  * @param providers - The list.
  * @param name - The service's name.
  * @param key - The key; `null` to take the key it has away.
- * @returns What is to be saved.
+ * @returns The person's list from then on.
  */
 export function withKey(
   providers: ReadonlyArray<Provider>,
   name: string,
   key: string | null,
-): ReadonlyArray<SavedProvider> {
+): ReadonlyArray<OwnProvider> {
   return providers.map((provider) => {
     if (provider.name !== name) {
-      return provider.saved;
+      return provider.own;
     }
     return key === null ? { name } : { name, key };
   });
@@ -341,18 +355,18 @@ export function requireRoom(providers: ReadonlyArray<Provider>): void {
 }
 
 /**
- * Adds a provider in front.
+ * Makes the entry of a provider that the person adds.
  *
  * @param providers - The list.
  * @param address - The provider's address.
- * @returns The provider, as it is to be saved: its name is its host,
- *   with a number when the list has that name already.
+ * @returns The provider, as the person's list is to hold it: its name is
+ *   its host, with a number when the list has that name already.
  * @throws {UserError} When the list is full.
  */
 export function newProvider(
   providers: ReadonlyArray<Provider>,
   address: URL,
-): SavedProvider {
+): OwnProvider {
   requireRoom(providers);
   const taken = new Set(providers.map(({ name }) => name));
   let name = address.host;
@@ -368,19 +382,19 @@ export function newProvider(
  *
  * @param providers - The list.
  * @param name - The provider's name.
- * @returns What is to be saved.
+ * @returns The person's list from then on.
  * @throws {UserError} When the provider came with the app and has no
  *   key to take away.
  */
 export function without(
   providers: ReadonlyArray<Provider>,
   name: string,
-): ReadonlyArray<SavedProvider> {
+): ReadonlyArray<OwnProvider> {
   const { kind } = providerNamed(providers, name);
   if (kind === "open") {
     throw new UserError(
-      `${name} comes with the app and stays in the list. Use another one ` +
-        "first, and the app asks this one only when the others fail.",
+      `${name} comes with the app and stays in the list. Move it to the ` +
+        "end, and the app asks it only when the others fail.",
       REFUSED,
     );
   }
@@ -388,5 +402,5 @@ export function without(
     ? withKey(providers, name, null)
     : providers
         .filter((provider) => provider.name !== name)
-        .map((provider) => provider.saved);
+        .map((provider) => provider.own);
 }

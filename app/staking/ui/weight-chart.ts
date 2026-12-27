@@ -22,14 +22,13 @@ import type {
   ChartDataset,
   Plugin,
   ScriptableContext,
-  Tick,
   TooltipItem,
 } from "chart.js";
 import type { StatsView } from "../../../lib/staking/stats.ts";
 import { createFigure, type FigureInfo } from "./chart-figure.ts";
 import {
-  axisNumber,
   motion,
+  numberTick,
   tickLook,
   tooltipLook,
   type ChartTheme,
@@ -66,7 +65,7 @@ export interface WeightChart {
 }
 
 /** The figure's title. */
-const TITLE = "Weight by lock-up";
+const TITLE = "Weight by Lock-up";
 
 /** The sentence under the title. */
 const NOTE =
@@ -189,25 +188,6 @@ function markedText(marked: Plotted): string {
 }
 
 /**
- * Writes a number along the axis of lock-ups.
- *
- * @param value - The number of days.
- * @param _index - The tick's place, which is not used.
- * @param ticks - Every tick of the axis.
- * @returns The number, written as the whole axis writes its numbers.
- */
-function dayTick(
-  value: string | number,
-  _index: number,
-  ticks: ReadonlyArray<Tick>,
-): string {
-  return axisNumber(
-    Number(value),
-    Math.max(...ticks.map((tick) => tick.value)),
-  );
-}
-
-/**
  * Builds what draws a thin line down the chart at the point pointed
  * at, under the chart's own line.
  *
@@ -289,7 +269,7 @@ function configOf(
           border: { color: theme.grid },
           title: {
             display: true,
-            text: "Lock-up, in days",
+            text: "Lock-up, in Days",
             color: theme.text,
             font: ticks.font,
           },
@@ -297,7 +277,7 @@ function configOf(
             ...ticks,
             maxTicksLimit: 7,
             includeBounds: false,
-            callback: dayTick,
+            callback: numberTick,
           },
         },
         y: {

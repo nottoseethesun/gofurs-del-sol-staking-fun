@@ -33,7 +33,7 @@ import {
   type KeptStore,
 } from "../../app/staking/ui/kept-past.ts";
 import { messageOf } from "../../lib/error-message.ts";
-import type { KeptBody } from "../../lib/staking/api-paths.ts";
+import type { HandKeptBody } from "../../lib/staking/api-paths.ts";
 import { apiBodies } from "../../lib/staking/api-schema.ts";
 import {
   createPoolHistory,
@@ -48,6 +48,7 @@ import {
   keptChecker,
   type KeptChecker,
 } from "../../lib/staking/kept-schema.ts";
+import type { PoolSnapshot } from "../../lib/staking/pool-reader.ts";
 import { walletAddress } from "../../lib/staking/service.ts";
 import type { KeptView } from "../../lib/staking/view-types.ts";
 import {
@@ -114,7 +115,7 @@ interface App {
 interface Bench {
   readonly chain: MadeUpChain;
   readonly checker: KeptChecker;
-  readonly body: (sent: unknown) => KeptBody;
+  readonly body: (sent: unknown) => HandKeptBody;
   /** The time of the visit under way, in ms since 1970. */
   readonly clock: { now: number };
   /** Each transaction any run has read. */
@@ -147,6 +148,16 @@ const LIMITS = { wallets: 3, characters: 2_000_000 };
 const MOST_IN_A_SLOT = 20;
 
 /**
+ * Reads the pool as it is now, with the wallet's open stakes: the same
+ * at every visit.
+ *
+ * @returns What the read gives.
+ */
+async function poolRead(): Promise<PoolSnapshot> {
+  return modelSnapshot();
+}
+
+/**
  * Starts the app, holding nothing.
  *
  * @param bench - The chain, the checks and the clock.
@@ -154,7 +165,6 @@ const MOST_IN_A_SLOT = 20;
  */
 function start(bench: Bench): App {
   const { chain, checker, clock } = bench;
-  const snapshotOf = () => Promise.resolve(modelSnapshot());
   const now = (): number => clock.now;
   const log = noLog();
   const history = createPoolHistory({
@@ -168,7 +178,6 @@ function start(bench: Bench): App {
   });
   const pasts = createWalletPasts({
     chain: chain.client,
-    snapshotOf,
     slots: 8,
     walletsKept: 1,
     history: {
@@ -182,11 +191,11 @@ function start(bench: Bench): App {
   });
   const exchange = createKeptExchange({
     checker,
+    takes: true,
     of: { genesisHash: genesis(), stakePool: AT.stakePool },
     stakePool: AT.stakePool,
     history,
     walletPasts: pasts,
-    snapshotOf,
     spansOf: (_snapshot, wallet, past, readAt) => ({
       wallet,
       chainTime: 0,
@@ -412,6 +421,7 @@ async function visitOnce(
       wallet: AT.wallet,
       walletPast: copy.wallet,
     }),
+    poolRead,
   );
   const had = givenBy(app);
   compareKept(
@@ -428,7 +438,9 @@ async function visitOnce(
       compareList(had, chain, visit);
     }
   }
-  const read = await app.pasts.read(AT.wallet, true).catch(() => null);
+  const read = await app.pasts
+    .read(AT.wallet, true, poolRead)
+    .catch(() => null);
   const isTold = read === null || compareWallet(read, chain);
   compareAsked(had, app, chain, read !== null);
   const given = givenBy(app);
@@ -499,7 +511,7 @@ export async function visitsOf(
   const bench: Bench = {
     chain,
     checker: keptChecker(),
-    body: apiBodies().kept,
+    body: apiBodies().handKept,
     clock: { now: 1_800_000_000_000 },
     everRead: new Set(),
   };

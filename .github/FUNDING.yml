@@ -1,0 +1,10 @@
+# The Sponsor button on the project's page on GitHub.
+#
+# GitHub takes the addresses of web pages here, and no address of a
+# wallet. So the button leads to the README's section "Donations". That
+# section shows the project's address on Solana, the same one as the app's
+# own Donate, under Help (config/defaults/donation.json).
+# tests/donation.test.ts holds the link and the address to that.
+
+custom:
+  - "https://github.com/nottoseethesun/gofurs-del-sol-staking-fun#donations"

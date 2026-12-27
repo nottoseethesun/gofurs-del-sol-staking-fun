@@ -61,8 +61,8 @@ const OWNER_AND_AMOUNT = 40;
 /** How many points the weight curve is drawn through. */
 const CURVE_STEPS = 20;
 
-/** What the Stats section is read from. */
-export interface StatsData {
+/** What a read of the Stats section's figures brings. */
+export interface StatsRead {
   /** The pool, at the moment of the read. */
   readonly snapshot: PoolSnapshot;
   /** Every open stake's receipt. */
@@ -75,10 +75,14 @@ export interface StatsData {
   readonly stakerSizes: ReadonlyMap<Address, string>;
   /** How many stakers there are of each Sea Creature size. */
   readonly sizes: ReadonlyArray<SizeCount>;
-  /** When the read began, in milliseconds since 1970. */
-  readonly beganAt: number;
-  /** When it ended. */
+  /** When the read ended, in milliseconds since 1970. */
   readonly readAt: number;
+}
+
+/** What the Stats section is drawn from. */
+export interface StatsData extends StatsRead {
+  /** When the read was asked for, in milliseconds since 1970. */
+  readonly beganAt: number;
 }
 
 /** How many stakers are of one Sea Creature size. */
@@ -303,8 +307,7 @@ export async function readStats(
   options: Pick<StatsOptions, "labels">,
   creatures: SeaCreatures,
   now: () => number,
-): Promise<StatsData> {
-  const beganAt = now();
+): Promise<StatsRead> {
   const [snapshot, receiptRead, tokenRead] = await Promise.all([
     readSnapshot(chain, settings, shape, null),
     chain.programAccounts(settings.program, {
@@ -343,7 +346,6 @@ export async function readStats(
       labels: options.labels,
     }),
     sizes: sizeCounts(stakerSizes),
-    beganAt,
     readAt: now(),
   };
 }

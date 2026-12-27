@@ -1,8 +1,9 @@
 /**
  * Test helper: a made-up stake pool, made-up stakes, made-up prices,
  * and the page's own writers of amounts, for the tests of the two
- * timelines of stakes. Every address is a dummy one (`addresses.ts`). The staked
- * token has six decimal places, as GOFURS has, and SOL has nine.
+ * timelines of stakes. Every address is a dummy one (`addresses.ts`).
+ * The staked token has six decimal places, as GOFURS has, and SOL has
+ * nine.
  *
  * A time the page writes has two halves: UTC, and the time zone of the
  * machine the test runs on. A test names the UTC half in full. Of the
@@ -14,7 +15,8 @@
  * @module
  */
 import assert from "node:assert/strict";
-import type { AppInfo } from "../../app/staking/server/routes.ts";
+import type { Cell, Row } from "../../app/staking/ui/chart-figure.ts";
+import type { ClientInfo } from "../../app/staking/ui/client-info.ts";
 import { tokenMarks, type TokenMarks } from "../../app/staking/ui/marks.ts";
 import {
   amountWords,
@@ -79,7 +81,7 @@ export function solOf(number: string): string {
  *   `2026-12-25 15:42 UTC`.
  */
 export function assertBothZones(text: string, utc: string): void {
-  const [first, second, ...more] = text.split(" · ");
+  const [first, second, ...more] = text.split(`${TIED}· `);
   assert.equal(first, utc);
   assert.match(second ?? "", LOCAL_TIME);
   assert.deepEqual(more, []);
@@ -252,13 +254,12 @@ export function stakeOf(
 }
 
 /**
- * Makes what the server tells the page when it opens, as far as the
- * timelines read it: how the staked token is named, and the block
- * explorer's pages.
+ * Makes what the client knows from the start. The timelines read of it
+ * how the staked token is named, and the block explorer's pages.
  *
- * @returns The made-up page's facts.
+ * @returns The made-up client's facts.
  */
-export function appInfo(): AppInfo {
+export function appInfo(): ClientInfo {
   return {
     name: "Gofurs del Sol Staking Fun",
     version: "0.0.0",
@@ -272,12 +273,15 @@ export function appInfo(): AppInfo {
     tokenMark: STAKED_TEXT,
     tokenText: STAKED_TEXT,
     buy: { label: "Buy", url: "https://buy.example/" },
+    liquidityPool: { label: "Pool", url: "https://pool.example/" },
     wrappedSolMint: dummyAddress(2),
     refreshMs: 30_000,
     statsRefreshMs: 300_000,
     previewDelayMs: 300,
     lockupPresetDays: [30, 365],
     keptPast: { wallets: 2, characters: 10_000 },
+    prices: { updateMinutes: 20, updateChoices: [20, 40] },
+    donationAddress: dummyAddress(3),
   };
 }
 
@@ -289,7 +293,7 @@ export function appInfo(): AppInfo {
  * @returns The writer.
  */
 export function marksOf(pool: PoolView): TokenMarks {
-  const marks = tokenMarks(STAKED_TEXT, STAKED_TEXT);
+  const marks = tokenMarks(STAKED_TEXT);
   marks.setToken(pool.token);
   return marks;
 }
@@ -302,4 +306,17 @@ export function marksOf(pool: PoolView): TokenMarks {
  */
 export function wordsOf(pool: PoolView): AmountWords {
   return amountWords(marksOf(pool), pool, rewardPlaces(pool));
+}
+
+/**
+ * Reads a cell that holds text.
+ *
+ * @param row - The row.
+ * @param at - The cell's place in it.
+ * @returns The text.
+ */
+export function textAt(row: Row | undefined, at: number): string {
+  const cell: Cell | undefined = row?.cells[at];
+  assert.equal(typeof cell, "string");
+  return typeof cell === "string" ? cell : "";
 }

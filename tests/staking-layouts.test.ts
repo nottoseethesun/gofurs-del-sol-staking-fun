@@ -29,7 +29,6 @@ import {
   EMPTY_ADDRESS,
   MAX_REWARD_POOLS,
   RECEIPT_KIND,
-  RECEIPT_OWNER_OFFSET,
   RECEIPT_POOL_OFFSET,
   RECEIPT_SIZE,
   STAKE_POOL_KIND,
@@ -298,11 +297,10 @@ describe("the saved receipt, read from its bytes", () => {
     );
   });
 
-  test("the places exported for its owner and its pool hold them", () => {
+  test("the place exported for its pool holds it", () => {
     const fixture = poolFixture();
     const { data } = savedReceipt();
     const addresses = getAddressDecoder();
-    assert.equal(addresses.decode(data, RECEIPT_OWNER_OFFSET), fixture.staker);
     assert.equal(
       addresses.decode(data, RECEIPT_POOL_OFFSET),
       poolAccount(fixture, POOL_LABELS.pool).address,

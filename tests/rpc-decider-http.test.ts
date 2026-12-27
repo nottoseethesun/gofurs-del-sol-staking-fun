@@ -8,8 +8,9 @@
  * @module
  */
 import assert from "node:assert/strict";
-import { createServer, type IncomingMessage } from "node:http";
+import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { text } from "node:stream/consumers";
 import { describe, test } from "node:test";
 import { createRpcDecider } from "../lib/rpc/rpc-decider.ts";
 import { logInto, noLog } from "./helpers/base-log.ts";
@@ -29,20 +30,6 @@ const ANSWERS: ReadonlyMap<string, unknown> = new Map<string, unknown>([
 ]);
 
 /**
- * Reads a request's body.
- *
- * @param request - The request.
- * @returns Its text.
- */
-async function bodyOf(request: IncomingMessage): Promise<string> {
-  const chunks: Array<Buffer> = [];
-  for await (const chunk of request) {
-    chunks.push(chunk as Buffer);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
-/**
  * Runs a test against a healthy node of its own. The server is closed
  * when the test ends, passed or failed.
  *
@@ -54,7 +41,7 @@ async function withNode(
 ): Promise<void> {
   const asked: Array<string> = [];
   const server = createServer((request, response) => {
-    void bodyOf(request).then((body) => {
+    void text(request).then((body) => {
       const { id, method } = JSON.parse(body) as {
         readonly id: unknown;
         readonly method: string;

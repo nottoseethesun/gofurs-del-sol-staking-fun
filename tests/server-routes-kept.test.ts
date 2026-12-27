@@ -1,8 +1,8 @@
 /**
  * Tests of the two routes of the kept past
- * (`app/staking/server/routes.ts`): `POST /api/kept`, by which the page
- * hands over what its browser kept of the chain's past, and
- * `GET /api/kept`, by which it asks what is worth keeping now.
+ * (`app/staking/server/routes.ts`): the one by which the client hands
+ * over what its browser kept of the chain's past, and the one by which
+ * it asks what is worth keeping now.
  *
  * - The hand-over is the one longer body of the API. It is read up to
  *   a limit of its own, and one larger is refused as any oversized body
@@ -11,7 +11,7 @@
  *   it is an object, whatever it holds. The staking service checks each
  *   apart, and passes over one that does not fit.
  * - It changes what the app holds, so it is taken from the app's own
- *   page alone, like every change.
+ *   client alone, like every change.
  *
  * The service is a fake (`tests/helpers/server-fakes.ts`). The last
  * tests put the staking service itself behind the routes, over a chain
@@ -21,8 +21,8 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { MAX_JSON_BYTES } from "../lib/http/body.ts";
 import { API_PATHS } from "../lib/staking/api-paths.ts";
+import { WITH_OWN_BYTES } from "../lib/staking/api-schema.ts";
 import { UserError } from "../lib/user-error.ts";
 import {
   HOST,
@@ -30,15 +30,18 @@ import {
   errorOf,
   pageChange,
   pagePost,
-  pageRead,
 } from "./helpers/http-requests.ts";
 import { storedPool, storedWallet } from "./helpers/kept-samples.ts";
-import { apiWorld, sampleWallet } from "./helpers/server-fakes.ts";
+import {
+  apiWorld,
+  sampleOwnSettings,
+  sampleWallet,
+} from "./helpers/server-fakes.ts";
 import { serviceHarness } from "./helpers/service-fakes.ts";
 import { serviceWorld } from "./helpers/service-world.ts";
 
-/** What a change is told when it did not come from the app's page. */
-const NOT_THIS_PAGE = "That request did not come from this page.";
+/** What a change is told when it did not come from the app's client. */
+const NOT_THE_APP = "That request did not come from the app itself.";
 
 /** What the service says of text that is no wallet address. */
 const NOT_A_WALLET = "That is not a Solana wallet address.";
@@ -56,14 +59,15 @@ describe("handing over the kept past", () => {
       pool: storedPool(),
       wallet: sampleWallet(),
       walletPast: storedWallet(),
+      own: sampleOwnSettings(),
     };
-    const response = await world.handler(pageChange(API_PATHS.kept, body));
+    const response = await world.handler(pageChange(API_PATHS.handKept, body));
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), world.views.keptTaken);
     assert.deepEqual(world.calls, [{ name: "handKept", args: [body] }]);
   });
 
-  test("each of its three parts may be left out, or be null", async () => {
+  test("each part may be left out, and a kept past or a wallet may be null", async () => {
     const world = apiWorld();
     const bodies = [
       {},
@@ -72,7 +76,9 @@ describe("handing over the kept past", () => {
       { pool: null, wallet: null, walletPast: null },
     ];
     for (const body of bodies) {
-      const response = await world.handler(pageChange(API_PATHS.kept, body));
+      const response = await world.handler(
+        pageChange(API_PATHS.handKept, body),
+      );
       assert.equal(response.status, 200, JSON.stringify(body).slice(0, 60));
     }
     assert.deepEqual(
@@ -84,7 +90,7 @@ describe("handing over the kept past", () => {
   test("a kept past is passed on whatever it holds: the service checks it, and passes over one that does not fit", async () => {
     const world = apiWorld();
     const body = { pool: { stray: 1 }, walletPast: { numbers: "none" } };
-    const response = await world.handler(pageChange(API_PATHS.kept, body));
+    const response = await world.handler(pageChange(API_PATHS.handKept, body));
     assert.equal(response.status, 200);
     assert.deepEqual(world.calls, [{ name: "handKept", args: [body] }]);
   });
@@ -94,13 +100,13 @@ describe("handing over the kept past", () => {
       service: { handKept: async () => ({ history: null }) },
     });
     const response = await world.handler(
-      pageChange(API_PATHS.kept, { wallet: sampleWallet() }),
+      pageChange(API_PATHS.handKept, { wallet: sampleWallet() }),
     );
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { history: null });
   });
 
-  test("what the service refuses reaches the page as its sentence", async () => {
+  test("what the service refuses reaches the client as its sentence", async () => {
     const world = apiWorld({
       service: {
         handKept: async () => {
@@ -109,7 +115,7 @@ describe("handing over the kept past", () => {
       },
     });
     const response = await world.handler(
-      pageChange(API_PATHS.kept, { wallet: NO_ADDRESS }),
+      pageChange(API_PATHS.handKept, { wallet: NO_ADDRESS }),
     );
     assert.equal(response.status, 400);
     assert.equal(await errorOf(response), NOT_A_WALLET);
@@ -118,30 +124,31 @@ describe("handing over the kept past", () => {
 
 describe("the size of a hand-over", () => {
   test("a kept past longer than any other body may be is read whole, within the limit for a hand-over", async () => {
-    const world = apiWorld({ keptBodyBytes: 60_000 });
+    const world = apiWorld({ keptCharacters: 60_000 });
     const pool = {
       ...storedPool(),
-      counts: Array.from({ length: 20_000 }, () => 1),
+      counts: Array.from({ length: 29_000 }, () => 1),
     };
     const text = JSON.stringify({ pool });
-    assert.ok(text.length > MAX_JSON_BYTES);
-    const response = await world.handler(pagePost(API_PATHS.kept, text));
+    assert.ok(text.length > WITH_OWN_BYTES);
+    const response = await world.handler(pagePost(API_PATHS.handKept, text));
     assert.equal(response.status, 200);
     assert.deepEqual(world.calls, [{ name: "handKept", args: [{ pool }] }]);
   });
 
-  test("one byte more than the limit is refused with 413, as any oversized body is, and the same body at exactly the limit is taken", async () => {
-    const world = apiWorld({ keptBodyBytes: 300 });
+  test("one byte more than what a browser keeps, with the room for the rest of the body, is refused with 413, and the same body at exactly the limit is taken", async () => {
+    const world = apiWorld({ keptCharacters: 300 });
+    const most = 300 + WITH_OWN_BYTES;
     /*- JSON may end in white space, so a body that fits is padded with it. */
     const text = JSON.stringify({ wallet: sampleWallet() });
     const over = await world.handler(
-      pagePost(API_PATHS.kept, text.padEnd(301, " ")),
+      pagePost(API_PATHS.handKept, text.padEnd(most + 1, " ")),
     );
     assert.equal(over.status, 413);
     assert.equal(await errorOf(over), "That upload is too large.");
     assert.equal(world.calls.length, 0, "the service is asked nothing");
     const atMost = await world.handler(
-      pagePost(API_PATHS.kept, text.padEnd(300, " ")),
+      pagePost(API_PATHS.handKept, text.padEnd(most, " ")),
     );
     assert.equal(atMost.status, 200);
     assert.deepEqual(
@@ -151,7 +158,7 @@ describe("the size of a hand-over", () => {
   });
 
   test("the limit is for a hand-over alone: another request's body of that size is still refused", async () => {
-    const world = apiWorld({ keptBodyBytes: 60_000 });
+    const world = apiWorld({ keptCharacters: 60_000 });
     const stake = JSON.stringify({
       wallet: sampleWallet(),
       amount: "1500000",
@@ -159,7 +166,7 @@ describe("the size of a hand-over", () => {
       nonce: 3,
     });
     const response = await world.handler(
-      pagePost(API_PATHS.stake, stake.padEnd(MAX_JSON_BYTES + 1, " ")),
+      pagePost(API_PATHS.stake, stake.padEnd(WITH_OWN_BYTES + 1, " ")),
     );
     assert.equal(response.status, 413);
     assert.deepEqual(world.calls, []);
@@ -184,7 +191,9 @@ describe("a hand-over that does not fit", () => {
       [{ wallet: { address: sampleWallet() } }, '"wallet" must be string.'],
     ];
     for (const [body, sentence] of refused) {
-      const response = await world.handler(pageChange(API_PATHS.kept, body));
+      const response = await world.handler(
+        pageChange(API_PATHS.handKept, body),
+      );
       assert.equal(response.status, 400, sentence);
       assert.equal(await errorOf(response), sentence);
     }
@@ -195,7 +204,7 @@ describe("a hand-over that does not fit", () => {
     const world = apiWorld();
     for (const wallet of ["short", "<script>x</script>", "w".repeat(45)]) {
       const response = await world.handler(
-        pageChange(API_PATHS.kept, { wallet }),
+        pageChange(API_PATHS.handKept, { wallet }),
       );
       assert.equal(response.status, 400, wallet);
       const sentence = (await errorOf(response)) ?? "";
@@ -205,19 +214,10 @@ describe("a hand-over that does not fit", () => {
     assert.deepEqual(world.calls, []);
   });
 
-  test("that is JSON but no object is refused as no object, and text that is not JSON as such", async () => {
+  test("that is not JSON is refused as such", async () => {
     const world = apiWorld();
-    for (const text of ["[1,2]", "null", '"text"', "7", "true"]) {
-      const response = await world.handler(pagePost(API_PATHS.kept, text));
-      assert.equal(response.status, 400, text);
-      assert.equal(
-        await errorOf(response),
-        '"The request" must be object.',
-        text,
-      );
-    }
     for (const text of ["not json", "", "{'pool': null}", '{"pool":']) {
-      const response = await world.handler(pagePost(API_PATHS.kept, text));
+      const response = await world.handler(pagePost(API_PATHS.handKept, text));
       assert.equal(response.status, 400, text);
       assert.equal(await errorOf(response), "The request is not JSON.", text);
     }
@@ -225,10 +225,10 @@ describe("a hand-over that does not fit", () => {
   });
 });
 
-describe("a hand-over that is not the page's own", () => {
+describe("a hand-over that is not the client's own", () => {
   test("without the action header, without an origin, or from another origin, is refused with 403, and its body is not read", async () => {
     const world = apiWorld();
-    const address = `${ORIGIN}${API_PATHS.kept}`;
+    const address = `${ORIGIN}${API_PATHS.handKept}`;
     const body = JSON.stringify({ wallet: sampleWallet() });
     const strangers = [
       new Request(address, {
@@ -241,14 +241,14 @@ describe("a hand-over that is not the page's own", () => {
         headers: { host: HOST, "x-gofurs": "1" },
         body,
       }),
-      pagePost(API_PATHS.kept, body, { origin: "http://evil.example" }),
-      pagePost(API_PATHS.kept, body, { origin: "null" }),
-      pagePost(API_PATHS.kept, body, { "x-gofurs": "0" }),
+      pagePost(API_PATHS.handKept, body, { origin: "http://evil.example" }),
+      pagePost(API_PATHS.handKept, body, { origin: "null" }),
+      pagePost(API_PATHS.handKept, body, { "x-gofurs": "0" }),
     ];
     for (const stranger of strangers) {
       const response = await world.handler(stranger);
       assert.equal(response.status, 403);
-      assert.equal(await errorOf(response), NOT_THIS_PAGE);
+      assert.equal(await errorOf(response), NOT_THE_APP);
       assert.equal(stranger.bodyUsed, false);
     }
     assert.deepEqual(world.calls, []);
@@ -256,36 +256,32 @@ describe("a hand-over that is not the page's own", () => {
 });
 
 describe("asking what is worth keeping", () => {
-  test("is answered with what the service gives, for no wallet when the query names none", async () => {
+  test("is answered with what the service gives, for no wallet when the body names none", async () => {
     const world = apiWorld();
-    const response = await world.handler(pageRead(API_PATHS.kept));
+    const response = await world.handler(pageChange(API_PATHS.takeKept, {}));
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), world.views.kept);
-    const empty = await world.handler(pageRead(`${API_PATHS.kept}?wallet=`));
-    assert.equal(empty.status, 200);
-    assert.deepEqual(world.calls, [
-      { name: "kept", args: [null] },
-      { name: "kept", args: [null] },
-    ]);
+    assert.deepEqual(world.calls, [{ name: "takeKept", args: [null] }]);
   });
 
-  test("is answered for the wallet the query names", async () => {
+  test("is answered for the wallet the body names, and the list of providers that is set", async () => {
     const wallet = sampleWallet();
+    const own = sampleOwnSettings();
     const kept = { pool: storedPool(), wallet: storedWallet() };
-    const world = apiWorld({ service: { kept: () => kept } });
+    const world = apiWorld({ service: { takeKept: async () => kept } });
     const response = await world.handler(
-      pageRead(`${API_PATHS.kept}?wallet=${wallet}`),
+      pageChange(API_PATHS.takeKept, { wallet, own }),
     );
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), kept);
-    assert.deepEqual(world.calls, [{ name: "kept", args: [wallet] }]);
+    assert.deepEqual(world.calls, [{ name: "takeKept", args: [wallet, own] }]);
   });
 
   test("says so when nothing is worth keeping yet", async () => {
     const world = apiWorld({
-      service: { kept: () => ({ pool: null, wallet: null }) },
+      service: { takeKept: async () => ({ pool: null, wallet: null }) },
     });
-    const response = await world.handler(pageRead(API_PATHS.kept));
+    const response = await world.handler(pageChange(API_PATHS.takeKept, {}));
     assert.deepEqual(await response.json(), { pool: null, wallet: null });
   });
 });
@@ -294,15 +290,15 @@ describe("the two routes over the staking service itself", () => {
   test("a wallet that is no address is refused by both with the service's sentence", async () => {
     const { service } = serviceHarness(serviceWorld());
     const world = apiWorld({
-      service: { handKept: service.handKept, kept: service.kept },
+      service: { handKept: service.handKept, takeKept: service.takeKept },
     });
     const asked = await world.handler(
-      pageRead(`${API_PATHS.kept}?wallet=not-a-wallet`),
+      pageChange(API_PATHS.takeKept, { wallet: NO_ADDRESS }),
     );
     assert.equal(asked.status, 400);
     assert.equal(await errorOf(asked), NOT_A_WALLET);
     const handed = await world.handler(
-      pageChange(API_PATHS.kept, { wallet: NO_ADDRESS }),
+      pageChange(API_PATHS.handKept, { wallet: NO_ADDRESS }),
     );
     assert.equal(handed.status, 400);
     assert.equal(await errorOf(handed), NOT_A_WALLET);
@@ -313,14 +309,16 @@ describe("the two routes over the staking service itself", () => {
     const { service } = serviceHarness(world);
     const wallet = sampleWallet();
     const routes = apiWorld({
-      service: { handKept: service.handKept, kept: service.kept },
+      service: { handKept: service.handKept, takeKept: service.takeKept },
     });
     const kept = await routes.handler(
-      pageRead(`${API_PATHS.kept}?wallet=${wallet}`),
+      pageChange(API_PATHS.takeKept, { wallet }),
     );
     assert.equal(kept.status, 200);
     assert.deepEqual(await kept.json(), { pool: null, wallet: null });
-    const taken = await routes.handler(pageChange(API_PATHS.kept, { wallet }));
+    const taken = await routes.handler(
+      pageChange(API_PATHS.handKept, { wallet }),
+    );
     assert.equal(taken.status, 200);
     assert.deepEqual(await taken.json(), { history: null });
   });

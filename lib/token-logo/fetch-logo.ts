@@ -16,6 +16,7 @@
  * @module
  */
 import { reasonOf } from "../error-message.ts";
+import { readCapped } from "../http/read-capped.ts";
 import { logoProblem, type LogoLimits } from "./png.ts";
 
 /** Why the logo could not be fetched, as the end of a sentence. */
@@ -38,45 +39,6 @@ export type Fetcher = (
 ) => Promise<Response>;
 
 /**
- * Reads a response's body, and stops at the size limit.
- *
- * @param response - The response.
- * @param maxBytes - The most bytes to accept.
- * @returns The body's bytes.
- * @throws {LogoError} When the body is larger than the limit.
- */
-async function readCapped(
-  response: Response,
-  maxBytes: number,
-): Promise<Uint8Array> {
-  const reader = response.body?.getReader();
-  if (reader === undefined) {
-    throw new LogoError("the answer has no content");
-  }
-  const chunks: Array<Uint8Array> = [];
-  let length = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    length += value.length;
-    if (length > maxBytes) {
-      await reader.cancel();
-      throw new LogoError(`it is larger than ${maxBytes} bytes`);
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(length);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.length;
-  }
-  return bytes;
-}
-
-/**
  * Fetches the logo and checks it.
  *
  * @param settings - Where it is, and what it must keep within.
@@ -90,7 +52,7 @@ export async function fetchLogo(
   settings: LogoFetch,
   fetcher: Fetcher = fetch,
 ): Promise<Uint8Array> {
-  let bytes: Uint8Array;
+  let bytes: Uint8Array | null;
   try {
     const response = await fetcher(settings.url, {
       signal: AbortSignal.timeout(settings.timeoutMs),
@@ -102,7 +64,7 @@ export async function fetchLogo(
         `the address answered with status ${response.status}`,
       );
     }
-    bytes = await readCapped(response, settings.maxBytes);
+    bytes = await readCapped(response.body, settings.maxBytes);
   } catch (error) {
     if (error instanceof LogoError) {
       throw error;
@@ -112,6 +74,12 @@ export async function fetchLogo(
         ? `the address did not answer within ${settings.timeoutMs / 1_000} seconds`
         : `the address could not be reached (${reasonOf(error)})`,
     );
+  }
+  if (bytes === null) {
+    throw new LogoError(`it is larger than ${settings.maxBytes} bytes`);
+  }
+  if (bytes.length === 0) {
+    throw new LogoError("the answer has no content");
   }
   const problem = logoProblem(bytes, settings);
   if (problem !== null) {

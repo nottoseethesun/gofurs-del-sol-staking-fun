@@ -13,7 +13,7 @@
  */
 import type { SchemaObject } from "ajv/dist/2020.js";
 import { ConfigError, type ReadConfigText } from "./load.ts";
-import { listConfigTree, readConfigText } from "./read-config.ts";
+import { configReader, listConfigTree } from "./read-config.ts";
 import { rpcFileSchema } from "./rpc-settings.ts";
 import { loadChecked } from "./schema.ts";
 import {
@@ -25,6 +25,7 @@ import {
 } from "./settings.ts";
 import {
   calendarFileSchema,
+  donationFileSchema,
   historyFileSchema,
   pricesFileSchema,
   updatesFileSchema,
@@ -43,6 +44,7 @@ export const LAYERED_FILE_SCHEMAS: Readonly<
 > = {
   "calendar.json": calendarFileSchema,
   "chains.json": chainsFileSchema,
+  "donation.json": donationFileSchema,
   "explorers.json": explorersFileSchema,
   "history.json": historyFileSchema,
   "logging.json": loggingFileSchema,
@@ -123,8 +125,19 @@ export function checkConfigFiles(
 /**
  * Checks every JSON file under the repository's `config/`.
  *
+ * A folder that is named in place of `config/overrides/` is a person's
+ * own, and can hold more than settings. So each default is checked with
+ * its override from there, and no other file of the folder is reported.
+ *
+ * @param overrides - The folder the overrides come from, as a path;
+ *   `null` for `config/overrides/`.
  * @returns Each problem found, one line each; empty when there is none.
  */
-export function checkConfigTree(): ReadonlyArray<string> {
-  return checkConfigFiles(listConfigTree(), readConfigText);
+export function checkConfigTree(
+  overrides: string | null,
+): ReadonlyArray<string> {
+  const files = listConfigTree().filter(
+    (path) => overrides === null || !path.startsWith("overrides/"),
+  );
+  return checkConfigFiles(files, configReader(overrides));
 }

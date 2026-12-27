@@ -8,12 +8,14 @@
     "ignores: copy the network's `endpoints` there and put the keyed one",
     "first. `unservedMethods` names what an endpoint refuses, so such a",
     "request goes straight to one that serves it. The Stats section",
-    "needs an endpoint that serves getProgramAccounts.",
+    "needs an endpoint that serves getProgramAccounts. The person can",
+    "set another order in the app, under Settings, Network Connection:",
+    "their browser keeps it, and it takes precedence over this one.",
     "`historyEndpoints` answers the reads of the chain's past",
     "(getSignaturesForAddress and getTransaction). It is a list of its",
-    "own, since few endpoints keep the whole past, and the free ones",
-    "that need no key keep only its last days. One with `httpTemplate`",
-    "needs the person's own key, which goes where the template says",
+    "own, since few endpoints keep the whole past, and most of the free",
+    "ones that need no key keep only its last days. One with",
+    "`httpTemplate` needs the person's own key, which goes where it says",
     "{key}: until the key is set, the app passes over it. `keyPage` is",
     "the service's page on its keys. The person sets the keys, adds",
     "providers and changes their order in the app, under Settings,",
@@ -29,9 +31,14 @@
     "lists are paced apart: an endpoint in both may be asked at twice",
     "`rateLimits`, which the public endpoint allows (100 requests in ten",
     "seconds, 40 of one method).",
+    "`urgentMethods` go ahead of the others that wait for their turn at",
+    "an endpoint. They are those of a transaction, which can land for",
+    "about a minute only: it must not wait behind the reads of the pages",
+    "that are open.",
     "`failover` says when an endpoint is given up on: the share of",
     "failed requests, judged over a window, and how long the next one is",
-    "kept. `requests` paces and retries one request. `health.maxSlotLag`",
+    "kept. `requests` paces and retries one request, and says how long",
+    "it may take, and how large its answer may be. `health.maxSlotLag`",
     "is how far an endpoint may trail the newest slot seen."
   ],
   "heavyMethods": [
@@ -41,6 +48,14 @@
     "getSignaturesForAddress",
     "getTransaction"
   ],
+  "urgentMethods": [
+    "getLatestBlockhash",
+    "getRecentPrioritizationFees",
+    "simulateTransaction",
+    "sendTransaction",
+    "getSignatureStatuses",
+    "getEpochInfo"
+  ],
   "failover": {
     "ratePercentage": 50,
     "rateDurationMinutes": 5,
@@ -49,6 +64,7 @@
   },
   "requests": {
     "timeoutMs": 20000,
+    "maxAnswerBytes": 32000000,
     "retryDelayMs": 500,
     "pacingMarginPercent": 10,
     "retryAfterFallbackSeconds": 5,

@@ -5,7 +5,8 @@
  * nothing, a shutdown ends the follower without an outcome, a landed
  * transaction is watched until its block is final, and the follower
  * never rejects. The check before sending and the chain's three
- * answers are tested in `chain-follow.test.ts`.
+ * answers are tested in `chain-follow.test.ts`, and calls that go
+ * unanswered in `chain-follow-answers.test.ts`.
  *
  * The chain is one held in memory, and the clock one each test moves.
  * The bench reads the transaction's status every 100 milliseconds,

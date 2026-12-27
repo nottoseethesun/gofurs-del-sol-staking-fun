@@ -27,6 +27,9 @@
  * and the menu roles for `focusgroup`, and a place worked out from the
  * button's box where a menu cannot be anchored to it in CSS.
  *
+ * A window can be too low for all of a menu. Its items then scroll, and
+ * the keys bring the one with the focus into view.
+ *
  * @module
  */
 
@@ -37,7 +40,7 @@ interface Menu {
   readonly group: HTMLElement;
 }
 
-/** The gap between a button and its menu, in pixels. */
+/** The gap between a menu and its button, or the window's edge, in pixels. */
 const GAP = 6;
 
 /** How long a menu stays once one of a few was chosen, in ms. */
@@ -110,7 +113,8 @@ function findMenus(): ReadonlyArray<Menu> {
 
 /**
  * Puts a menu under its button, within the window: for a browser that
- * cannot anchor the one to the other in CSS.
+ * cannot anchor the one to the other in CSS. The buttons are in the
+ * header, which is at the top of the window. So the room is below them.
  *
  * @param menu - The menu, open.
  */
@@ -121,14 +125,11 @@ function place(menu: Menu): void {
     GAP,
     Math.min(button.right - box.width, window.innerWidth - box.width - GAP),
   );
-  const below = button.bottom + GAP;
-  const top =
-    below + box.height > window.innerHeight
-      ? Math.max(GAP, button.top - GAP - box.height)
-      : below;
+  const top = button.bottom + GAP;
   menu.popover.style.left = `${left}px`;
   menu.popover.style.top = `${top}px`;
   menu.popover.style.right = "auto";
+  menu.popover.style.maxHeight = `${window.innerHeight - top - GAP}px`;
 }
 
 /**
@@ -154,6 +155,7 @@ function move(menu: Menu, event: KeyboardEvent): void {
   event.preventDefault();
   event.stopPropagation();
   items[next]?.focus({ preventScroll: true });
+  items[next]?.scrollIntoView({ block: "nearest" });
 }
 
 /**

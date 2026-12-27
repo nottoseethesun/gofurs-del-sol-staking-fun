@@ -10,16 +10,14 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { MAX_ENDPOINTS, loadRpcSettings } from "../lib/config/rpc-settings.ts";
+import { LONGEST_NAME, MAX_ENDPOINTS } from "../lib/config/provider-shape.ts";
+import { loadRpcSettings } from "../lib/config/rpc-settings.ts";
 import {
   assertWholeBounds,
   refusalOf,
   type WholeBounds,
 } from "./helpers/base-config-refusal.ts";
-import { overriding, shipped } from "./helpers/config.ts";
-
-/** The network the shipped file describes. */
-const MAINNET = "solana-mainnet";
+import { MAINNET, rpcSettingsWith, shipped } from "./helpers/config.ts";
 
 /** The whole numbers every network shares, each with its bounds. */
 const SHARED_BOUNDS: ReadonlyArray<WholeBounds> = [
@@ -28,6 +26,7 @@ const SHARED_BOUNDS: ReadonlyArray<WholeBounds> = [
   ["failover.stickyMinutes", 1, 1_440],
   ["failover.allEndpointsDownPauseMinutes", 0, 2_880],
   ["requests.timeoutMs", 1_000, 120_000],
+  ["requests.maxAnswerBytes", 1_000_000, 1_000_000_000],
   ["requests.retryDelayMs", 0, 60_000],
   ["requests.pacingMarginPercent", 0, 90],
   ["requests.retryAfterFallbackSeconds", 1, 3_600],
@@ -45,23 +44,13 @@ const LIMIT_BOUNDS: ReadonlyArray<WholeBounds> = [
 ];
 
 /**
- * Loads the shipped network's settings with one override of `rpc.json`.
- *
- * @param override - The override.
- * @returns The settings.
- */
-function withOverride(override: unknown): ReturnType<typeof loadRpcSettings> {
-  return loadRpcSettings(MAINNET, overriding("rpc.json", override));
-}
-
-/**
  * Reads why `rpc.json` is refused with one override.
  *
  * @param override - The override.
  * @returns The refusal.
  */
 function refusal(override: unknown): string {
-  return refusalOf(() => withOverride(override));
+  return refusalOf(() => rpcSettingsWith(override));
 }
 
 /**
@@ -108,7 +97,13 @@ describe("loadRpcSettings refuses", () => {
   });
 
   test("a shared key, or a name every object has, asked for as a network", () => {
-    const names = ["heavyMethods", "failover", "requests", "health"];
+    const names = [
+      "heavyMethods",
+      "urgentMethods",
+      "failover",
+      "requests",
+      "health",
+    ];
     for (const name of [...names, "constructor", "toString"]) {
       assert.equal(
         refusalOf(() => loadRpcSettings(name, shipped)),
@@ -136,7 +131,7 @@ describe("loadRpcSettings refuses", () => {
   test("an empty list of endpoints, and a list of more than ten", () => {
     assert.equal(MAX_ENDPOINTS, 10);
     assert.equal(
-      withOverride({ [MAINNET]: { endpoints: manyEndpoints(10) } }).endpoints
+      rpcSettingsWith({ [MAINNET]: { endpoints: manyEndpoints(10) } }).endpoints
         .length,
       10,
     );
@@ -232,6 +227,10 @@ describe("loadRpcSettings refuses", () => {
       'config rpc.json: "heavyMethods[2]" repeats heavyMethods[0]: getBalance',
     );
     assert.equal(
+      refusal({ urgentMethods: ["getSlot", "getSlot"] }),
+      'config rpc.json: "urgentMethods[1]" repeats urgentMethods[0]: getSlot',
+    );
+    assert.equal(
       refusal({ heavyMethods: ["getBalance", ""] }),
       'config rpc.json: "heavyMethods[1]" must be a non-empty string',
     );
@@ -318,13 +317,29 @@ describe("loadRpcSettings refuses, among the providers of the chain's past", () 
   /** The list's key, as a refusal names it. */
   const LIST = 'config rpc.json: "solana-mainnet.historyEndpoints';
 
+  test("a name longer than a person's own list can hold", () => {
+    const named = (length: number): ReadonlyArray<unknown> => [
+      { ...open, name: "n".repeat(length) },
+      { ...keyed, name: "k".repeat(length) },
+    ];
+    assert.equal(
+      rpcSettingsWith({
+        [MAINNET]: { historyEndpoints: named(LONGEST_NAME) },
+      }).historyEndpoints.length,
+      2,
+    );
+    assert.ok(
+      historyRefusal(named(LONGEST_NAME + 1)).startsWith(`${LIST}[0].name"`),
+    );
+  });
+
   test("a list in which each one needs a key: the app would have no past to read", () => {
     assert.equal(
       historyRefusal([keyed]),
       `${LIST}" must hold an endpoint that needs no key`,
     );
     assert.equal(
-      withOverride({ [MAINNET]: { historyEndpoints: [keyed, open] } })
+      rpcSettingsWith({ [MAINNET]: { historyEndpoints: [keyed, open] } })
         .historyEndpoints.length,
       2,
     );

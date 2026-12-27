@@ -168,7 +168,7 @@ describe("the program file for macOS", () => {
       commandFile(ICON),
       [
         "#!/bin/sh",
-        "# Starts Made Up, and opens its page.",
+        "# Starts Made Up, and opens it in the browser.",
         "# The icon on the desktop leads here, and was made with this file.",
         "exec '/opt/my node/node' '/srv/the app/launcher.js' '--open'",
         "",

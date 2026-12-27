@@ -15,6 +15,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { APP_PACKAGE } from "../lib/app-name.ts";
 import {
   loadCalendarSettings,
   loadHistorySettings,
@@ -72,6 +73,7 @@ const HISTORY_FILE = {
   unusedNumbersToStop: 64,
   cacheMinutes: 1_440,
   transactionsKept: 100,
+  listsKept: 2,
   browser: { wallets: 3, characters: 50_000 },
 };
 
@@ -87,6 +89,7 @@ const HISTORY_BOUNDS: ReadonlyArray<WholeBounds> = [
   ["unusedNumbersToStop", 1, 64],
   ["cacheMinutes", 1, 1_440],
   ["transactionsKept", 100, 100_000],
+  ["listsKept", 1, 100],
   ["browser.wallets", 1, 1_000],
   ["browser.characters", 0, 4_000_000],
 ];
@@ -94,6 +97,7 @@ const HISTORY_BOUNDS: ReadonlyArray<WholeBounds> = [
 /** A whole `updates.json` of the tests' own. */
 const UPDATES_FILE = {
   latestRelease: "https://api.example/latest",
+  latestPackage: "https://registry.example/latest",
   releasePage: "https://example/releases/latest",
   cacheMinutes: 1_440,
   timeoutSeconds: 120,
@@ -224,10 +228,11 @@ describe("loadPriceSettings", () => {
 });
 
 describe("loadUpdateSettings", () => {
-  test("ships GitHub's answer on this project's latest release, kept for 5 minutes, and each time in milliseconds", () => {
+  test("ships GitHub's answer on this project's latest release, npm's on the package's latest version, 5 minutes for keeping one, and each time in milliseconds", () => {
     const project = "nottoseethesun/gofurs-del-sol-staking-fun";
     assert.deepEqual(loadUpdateSettings(shipped), {
       latestRelease: `https://api.github.com/repos/${project}/releases/latest`,
+      latestPackage: `https://registry.npmjs.org/${APP_PACKAGE}/latest`,
       releasePage: `https://github.com/${project}/releases/latest`,
       cacheMs: 300_000,
       timeoutMs: 10_000,
@@ -239,6 +244,7 @@ describe("loadUpdateSettings", () => {
       loadUpdateSettings(onlyFile("updates.json", UPDATES_FILE)),
       {
         latestRelease: "https://api.example/latest",
+        latestPackage: "https://registry.example/latest",
         releasePage: "https://example/releases/latest",
         cacheMs: 86_400_000,
         timeoutMs: 120_000,
@@ -256,6 +262,10 @@ describe("loadUpdateSettings", () => {
     assert.equal(
       refusal({ latestRelease: "http://api.example/latest" }),
       'config updates.json: "latestRelease" must be an https URL, without a slot: http://api.example/latest',
+    );
+    assert.equal(
+      refusal({ latestPackage: "registry.example/latest" }),
+      'config updates.json: "latestPackage" must be an https URL, without a slot: registry.example/latest',
     );
     assert.equal(
       refusal({ releasePage: "releases" }),
@@ -342,6 +352,7 @@ describe("loadHistorySettings", () => {
       emptyRun: 2,
       cacheMs: 600_000,
       transactionsKept: 5_000,
+      listsKept: 8,
       browser: { wallets: 20, characters: 2_000_000 },
     });
   });
@@ -356,6 +367,7 @@ describe("loadHistorySettings", () => {
         emptyRun: 64,
         cacheMs: 86_400_000,
         transactionsKept: 100,
+        listsKept: 2,
         browser: { wallets: 3, characters: 50_000 },
       },
     );

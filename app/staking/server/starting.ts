@@ -3,11 +3,10 @@
  * ready. That takes a few seconds, in which it finds an rpc endpoint
  * that answers and reads the pool.
  *
- * The page and its files are served as always. So a page opened or
- * loaded again meanwhile is the app's own, and shows its Disclosure.
- * Every request of the API is answered 503, with a sentence for the
- * page's status line. The page asks again by itself until the app is
- * ready.
+ * The client's files are served as always. So a tab that is opened or
+ * loaded again meanwhile shows the app, with its Disclosure. Every
+ * request of the API is answered 503, with a sentence for the client's
+ * status line. The client asks again by itself until the app is ready.
  *
  * Each such answer also names the app. A second start of the app reads
  * that name, and knows that a copy runs already
@@ -23,9 +22,9 @@ import {
 } from "../../../lib/http/page-handler.ts";
 import { json } from "../../../lib/http/respond.ts";
 
-/** What the page says while the app starts. */
+/** What the client says while the app starts. */
 export const STILL_STARTING =
-  "The app is still starting. The page goes on by itself once it is ready.";
+  "The app is still starting. It goes on by itself once it is ready.";
 
 /** Any path of the API. */
 const API = /^\/api\//;

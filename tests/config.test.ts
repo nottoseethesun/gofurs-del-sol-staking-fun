@@ -18,7 +18,6 @@ import {
   deepMerge,
   isJsonObject,
   loadConfigFile,
-  parseConfigObject,
   stripDocKeys,
   type Json,
 } from "../lib/config/load.ts";
@@ -140,62 +139,6 @@ describe("deepMerge", () => {
   });
 });
 
-describe("parseConfigObject", () => {
-  test("parses a file's object, without its comment keys", () => {
-    assert.deepEqual(
-      parseConfigObject(
-        "config/app.json",
-        '{"_about":"doc","a":{"_n":1,"b":2}}',
-      ),
-      { a: { b: 2 } },
-    );
-  });
-
-  test("freezes the result all the way down", () => {
-    const parsed = parseConfigObject(
-      "config/app.json",
-      '{"a":{"b":[{"c":1}]}}',
-    );
-    const parts = partsOf(parsed);
-    assert.equal(parts.length, 4);
-    for (const part of parts) {
-      assert.ok(Object.isFrozen(part), JSON.stringify(part));
-    }
-    assert.throws(() => {
-      Object.assign(parsed, { a: 2 });
-    }, TypeError);
-  });
-
-  test("refuses text that is not JSON, naming the file and where", () => {
-    assert.equal(
-      refusalOf(() => parseConfigObject("config/app.json", '{\n  "a": 1,\n}')),
-      "config/app.json is not JSON: look at line 3, column 1, or just " +
-        "before it",
-    );
-  });
-
-  test("a refusal does not quote the file, which can hold a key", () => {
-    for (const text of [
-      '{"url": "https://rpc.example/a-made-up-key',
-      '{"url": https://rpc.example/a-made-up-key}',
-    ]) {
-      const refusal = refusalOf(() => parseConfigObject("rpc.json", text));
-      assert.match(refusal, /^rpc\.json is not JSON: look at line 1, column /);
-      assert.equal(refusal.includes("made-up"), false, refusal);
-    }
-  });
-
-  test("refuses JSON that is no object, naming the file", () => {
-    for (const text of ["[1]", "5", '"text"', "null", "true"]) {
-      assert.equal(
-        refusalOf(() => parseConfigObject("config/app.json", text)),
-        "config/app.json must hold a JSON object",
-        text,
-      );
-    }
-  });
-});
-
 describe("loadConfigFile", () => {
   test("loads the default alone when there is no override", () => {
     const read = memory({ "defaults/a.json": '{"x":1,"y":{"z":2}}' });
@@ -277,6 +220,24 @@ describe("loadConfigFile", () => {
       "the override of a.json is not JSON: look at line 1, column 7, or " +
         "just before it",
     );
+  });
+
+  test("a refusal does not quote the file, which can hold a key", () => {
+    for (const text of [
+      '{"url": "https://rpc.example/a-made-up-key',
+      '{"url": https://rpc.example/a-made-up-key}',
+    ]) {
+      const read = memory({
+        "defaults/rpc.json": "{}",
+        "overrides/rpc.json": text,
+      });
+      const refusal = refusalOf(() => loadConfigFile("rpc.json", read));
+      assert.match(
+        refusal,
+        /^the override of rpc\.json is not JSON: look at line 1, column /,
+      );
+      assert.equal(refusal.includes("made-up"), false, refusal);
+    }
   });
 
   test("each layer must hold an object", () => {

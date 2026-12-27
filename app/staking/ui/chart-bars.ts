@@ -16,7 +16,13 @@
 import { formatShare } from "../../../lib/format-amount.ts";
 import type { MonthGroup, StatsView } from "../../../lib/staking/stats.ts";
 import type { Cell, Column } from "./chart-figure.ts";
-import { holderName, shorten, stakesText, type Words } from "./chart-words.ts";
+import {
+  NO_OPEN_STAKES,
+  holderName,
+  shorten,
+  stakesText,
+  type Words,
+} from "./chart-words.ts";
 import { countText } from "./format.ts";
 
 /** A name along an axis: one line, or one line under another. */
@@ -67,6 +73,12 @@ export interface BarSpec {
    * say; `null` where they do.
    */
   readonly axis: string | null;
+  /**
+   * How many bars show at a time in a chart that scrolls sideways, and
+   * what its note then says of it; `null` for a chart that shows all
+   * its bars.
+   */
+  readonly inView: { readonly bars: number; readonly note: string } | null;
   /** The table's columns. */
   readonly columns: ReadonlyArray<Column>;
   /**
@@ -78,9 +90,6 @@ export interface BarSpec {
    */
   readonly view: (stats: StatsView, words: Words) => BarView;
 }
-
-/** What a chart says when no stake is open. */
-const NO_STAKES = "No stakes are open.";
 
 /** The most characters of a staker's name along an axis. */
 const STAKER_NAME = 18;
@@ -94,6 +103,20 @@ const MONTH = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   timeZone: "UTC",
 });
+
+/**
+ * Writes the sentence under a chart's title.
+ *
+ * @param spec - The chart.
+ * @param count - How many bars it has.
+ * @returns The chart's note, and how to see the rest of a chart that has
+ *   more bars than show at a time.
+ */
+export function noteOf(spec: BarSpec, count: number): string {
+  return spec.inView !== null && count > spec.inView.bars
+    ? `${spec.note} ${spec.inView.note}`
+    : spec.note;
+}
 
 /** The columns of a chart by month. */
 const MONTH_COLUMNS: ReadonlyArray<Column> = [
@@ -148,8 +171,8 @@ function lockupBars(stats: StatsView, words: Words): BarView {
     const ofPool = formatShare(group.poolShare);
     return {
       name,
-      /*- Two short lines, so that five groups stand side by side on a
-          narrow screen. The axis says that they are days. */
+      /*- Two short lines, so that five groups stand side by side in a
+          chart half a page wide. The axis says that they are days. */
       tick: single ? to : [`${from} to`, to],
       value: words.size(group.tokens),
       lead: tokens,
@@ -171,7 +194,7 @@ function lockupBars(stats: StatsView, words: Words): BarView {
         ? ""
         : ` The most, ${most.lead}, are locked for ${most.name}: ` +
           `${most.more[0] ?? ""}.`),
-    empty: stats.openStakes === 0 ? NO_STAKES : null,
+    empty: stats.openStakes === 0 ? NO_OPEN_STAKES : null,
   };
 }
 
@@ -188,7 +211,7 @@ function monthBars(
 ): Array<Bar> {
   return groups.map((group): Bar => {
     const name =
-      group.month === null ? "Unlocked already" : monthName(group.month);
+      group.month === null ? "Unlocked Already" : monthName(group.month);
     const tokens = words.amount(group.tokens);
     return {
       name,
@@ -253,7 +276,7 @@ function unlockBars(stats: StatsView, words: Words): BarView {
         ? monthsText("They unlock", months)
         : ` ${already.lead} is unlocked already.` +
           monthsText("The rest unlocks", months)),
-    empty: stats.openStakes === 0 ? NO_STAKES : null,
+    empty: stats.openStakes === 0 ? NO_OPEN_STAKES : null,
   };
 }
 
@@ -272,7 +295,7 @@ function depositBars(stats: StatsView, words: Words): BarView {
       `Bar chart of the tokens of open stakes by the month the stakes ` +
       `were made.` +
       monthsText("They were made", bars),
-    empty: bars.length === 0 ? NO_STAKES : null,
+    empty: bars.length === 0 ? NO_OPEN_STAKES : null,
   };
 }
 
@@ -304,7 +327,7 @@ function sizeBars(stats: StatsView): BarView {
       (most === undefined
         ? ""
         : ` The size with the most is ${most.name}: ${most.lead}.`),
-    empty: bars.length === 0 ? NO_STAKES : null,
+    empty: bars.length === 0 ? NO_OPEN_STAKES : null,
   };
 }
 
@@ -347,7 +370,7 @@ function stakerBars(stats: StatsView, words: Words): BarView {
         ? ""
         : ` The largest, ${first.name}, has staked ${first.lead}: ` +
           `${first.more[1] ?? ""}.`),
-    empty: bars.length === 0 ? NO_STAKES : null,
+    empty: bars.length === 0 ? NO_OPEN_STAKES : null,
   };
 }
 
@@ -355,81 +378,89 @@ function stakerBars(stats: StatsView, words: Words): BarView {
 export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
   {
     key: "chart-lockups",
-    title: "Staked tokens by length of lock-up",
-    about: "About staked tokens by length of lock-up",
+    title: "Staked Tokens by Length of Lock-up",
+    about: "About Staked Tokens by Length of Lock-up",
     note:
       "How the staked tokens are spread, from the shortest lock-ups to " +
       "the longest.",
     sideways: false,
     counts: false,
-    axis: "Lock-up, in days",
+    axis: "Lock-up, in Days",
+    inView: null,
     columns: [
       { heading: "Lock-up", numeric: false },
       { heading: "Tokens", numeric: true },
-      { heading: "Share of staked tokens", numeric: true },
-      { heading: "Share of the pool's shares", numeric: true },
+      { heading: "Share of Staked Tokens", numeric: true },
+      { heading: "Share of the Pool's Shares", numeric: true },
       { heading: "Stakes", numeric: true },
     ],
     view: lockupBars,
   },
   {
     key: "chart-unlocks",
-    title: "When stakes unlock",
-    about: "About when stakes unlock",
+    title: "When Stakes Unlock",
+    about: "About When Stakes Unlock",
     note:
       "The staked tokens, by the month their lock-up ends. Months are " +
       "in UTC.",
     sideways: false,
     counts: false,
     axis: null,
+    inView: null,
     columns: MONTH_COLUMNS,
     view: unlockBars,
   },
   {
     key: "chart-deposits",
-    title: "Open stakes by the month they were made",
-    about: "About open stakes by the month they were made",
+    title: "Open Stakes by the Month They Were Made",
+    about: "About Open Stakes by the Month They Were Made",
     note:
       "The tokens of the stakes open today, by the month each was made. " +
       "Months are in UTC.",
     sideways: false,
     counts: false,
     axis: null,
+    inView: {
+      bars: 24,
+      note: "Two years show at a time: scroll sideways for more.",
+    },
     columns: MONTH_COLUMNS,
     view: depositBars,
   },
   {
     key: "chart-sizes",
-    title: "Stakers by Sea Creature size",
-    about: "About stakers by Sea Creature size",
+    title: "Stakers by Sea Creature Size",
+    about: "About Stakers by Sea Creature Size",
     note:
       "How many stakers are of each size, by their share of the staking " +
       "pool.",
     sideways: true,
     counts: true,
     axis: null,
+    inView: null,
     columns: [
       { heading: "Size", numeric: false },
       { heading: "Stakers", numeric: true },
-      { heading: "Share of all stakers", numeric: true },
+      { heading: "Share of All Stakers", numeric: true },
     ],
     view: sizeBars,
   },
   {
     key: "chart-top-stakers",
-    title: "The largest stakers",
-    about: "About the largest stakers",
+    title: "The Largest Stakers",
+    about: "About the Largest Stakers",
     note:
       "The stakers with the largest shares of the staking pool, the " +
       "largest first. A bar is the tokens a staker has staked.",
     sideways: true,
     counts: false,
     axis: null,
+    inView: null,
     columns: [
       { heading: "Staker", numeric: false },
-      { heading: "Tokens staked", numeric: true },
+      { heading: "Tokens Staked", numeric: true },
       { heading: "Stakes", numeric: true },
-      { heading: "Share of the pool's shares", numeric: true },
+      { heading: "Share of the Pool's Shares", numeric: true },
     ],
     view: stakerBars,
   },

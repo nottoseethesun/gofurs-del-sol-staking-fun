@@ -14,9 +14,15 @@
  * wallet that pays must be the wallet the transaction was prepared
  * for.
  *
+ * The signature is checked here too, against the wallet's address. The
+ * network checks it in any case. But a made-up one that the app took for
+ * the wallet's would stand in the way of the wallet's own.
+ *
  * @module
  */
+import { createPublicKey, verify } from "node:crypto";
 import {
+  getAddressEncoder,
   getBase58Decoder,
   getBase64Decoder,
   getCompiledTransactionMessageDecoder,
@@ -106,7 +112,7 @@ export function readSigned(
   if (bytes.length === 0 || bytes.length > MAX_TRANSACTION_BYTES) {
     throw refused("The wallet returned something that is not a transaction.");
   }
-  const { instructions, payer, signature, blockhash } = decoded(bytes);
+  const { instructions, payer, signature, message, blockhash } = decoded(bytes);
   if (payer !== wallet) {
     throw refused(
       "The wallet signed with another account than the one connected.",
@@ -114,6 +120,9 @@ export function readSigned(
   }
   if (signature === null) {
     throw refused("The wallet returned the transaction unsigned.");
+  }
+  if (!isSignedBy(wallet, signature, message)) {
+    throw refused("The signature on the transaction is not the wallet's.");
   }
   let from = 0;
   for (const instruction of planned) {
@@ -134,10 +143,34 @@ export function readSigned(
   }
   return {
     wire: getBase64Decoder().decode(bytes) as Base64EncodedWireTransaction,
-    signature,
+    signature: getBase58Decoder().decode(signature),
     blockhash,
     programs: programs.filter((program) => program !== undefined),
   };
+}
+
+/**
+ * Whether a signature over a message is a wallet's.
+ *
+ * @param wallet - The wallet: its address is its public key.
+ * @param signature - The signature's bytes.
+ * @param message - The message's bytes.
+ * @returns `true` when the wallet's key made it.
+ */
+function isSignedBy(
+  wallet: Address,
+  signature: Uint8Array,
+  message: Uint8Array,
+): boolean {
+  const key = createPublicKey({
+    format: "jwk",
+    key: {
+      kty: "OKP",
+      crv: "Ed25519",
+      x: Buffer.from(getAddressEncoder().encode(wallet)).toString("base64url"),
+    },
+  });
+  return verify(null, message, key, signature);
 }
 
 /**
@@ -145,14 +178,16 @@ export function readSigned(
  *
  * @param bytes - The bytes.
  * @returns Its instructions with their accounts named, the wallet that
- *   pays, that wallet's signature when present, and the blockhash.
+ *   pays, that wallet's signature when present, the message it is a
+ *   signature of, and the blockhash.
  * @throws {UserError} When the bytes are no transaction, or it names
  *   accounts through a lookup table, which the app cannot check.
  */
 function decoded(bytes: Uint8Array): {
   readonly instructions: ReadonlyArray<ReadInstruction>;
   readonly payer: Address | undefined;
-  readonly signature: string | null;
+  readonly signature: Uint8Array | null;
+  readonly message: Uint8Array;
   readonly blockhash: string;
 } {
   try {
@@ -184,7 +219,8 @@ function decoded(bytes: Uint8Array): {
       signature:
         signed === null || signed === undefined || signed.every((b) => b === 0)
           ? null
-          : getBase58Decoder().decode(signed),
+          : Uint8Array.from(signed),
+      message: Uint8Array.from(transaction.messageBytes),
       blockhash: message.lifetimeToken,
     };
   } catch (error) {

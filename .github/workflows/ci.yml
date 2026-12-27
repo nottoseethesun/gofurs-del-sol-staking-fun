@@ -10,12 +10,15 @@
 #                 Spin models. No workflow runs them: they need more
 #                 memory than a free runner has, so they run on the
 #                 developer's machine only.
-#   install-test  `npm run test-install`: installs the app as the README
-#                 says, once from npm and once from source, each time in
+#   install-test  `npm run test-install`, on Ubuntu: installs the app as
+#                 the README says, from npm and from source, each time in
 #                 a new LXD container of stock Ubuntu, and checks that it
 #                 works there (docs/test-details.md, "The Install Test").
-#                 It asks Ubuntu, NodeSource, npm, GitHub and the chain.
-#                 So it can also fail when one of them does not answer.
+#                 It asks the Snap Store for LXD, and then Ubuntu,
+#                 NodeSource, npm and the chain's rpc endpoints. So it can
+#                 also fail when one of them does not answer.
+#                 The other systems are tried by install-test.yml, which
+#                 is started by hand.
 #
 # CI does NOT re-list the individual tools. A second list would drift
 # from the npm scripts, and a tool would silently stop running in one of
@@ -89,9 +92,9 @@ jobs:
         run: npm run check:ci
 
   install-test:
-    name: Install test (LXD)
+    name: Install test (Ubuntu)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
 
@@ -120,5 +123,5 @@ jobs:
         with:
           channel: 6/stable
 
-      - name: npm run test-install
-        run: npm run test-install
+      - name: npm run test-install, on Ubuntu
+        run: npm run test-install -- --system ubuntu

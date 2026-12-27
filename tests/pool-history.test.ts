@@ -20,11 +20,13 @@ import {
   SIGNATURES_PER_READ,
   type SignatureInfo,
 } from "../lib/chain/chain-client.ts";
+import { PastListEndedError, RpcStoppedError } from "../lib/rpc/rpc-errors.ts";
 import { createPoolHistory, dayOf } from "../lib/staking/history.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { heldReads } from "./helpers/base-held-reads.ts";
 import { noLog } from "./helpers/base-log.ts";
 import type { FakeChain } from "./helpers/fake-chain.ts";
-import { CLOCK_START, settle } from "./helpers/fake-clock.ts";
+import { CLOCK_START, fakeClock, settle } from "./helpers/fake-clock.ts";
 import { RETRY_MS, poolKeeper } from "./helpers/past-pool.ts";
 import { listedAt, listedRun } from "./helpers/past-slots.ts";
 import { utcSeconds as utc } from "./helpers/service-world.ts";
@@ -50,16 +52,17 @@ function entry(
 }
 
 /**
- * Makes every list of the pool's past fail with one message.
+ * Makes every list of the pool's past fail.
  *
  * @param chain - The chain.
- * @param message - The failure's message; `null` to answer again.
+ * @param failure - The failure, or its message; `null` to answer again.
  */
-function failLists(chain: FakeChain, message: string | null): void {
+function failLists(chain: FakeChain, failure: Error | string | null): void {
+  const error = typeof failure === "string" ? new Error(failure) : failure;
   chain.state.failure =
-    message === null
+    error === null
       ? null
-      : (method) => (method === "signatures" ? new Error(message) : null);
+      : (method) => (method === "signatures" ? error : null);
 }
 
 describe("dayOf", () => {
@@ -366,14 +369,44 @@ describe("createPoolHistory: bringing the past up to date", () => {
     assert.equal(activity?.from, "2026-09-28");
   });
 
-  test("calls made while a reading is under way share it", async () => {
-    const { history, ranges } = poolKeeper([entry("a", utc(2026, 9, 28))]);
+  test("calls made while a reading is under way share the one that follows it, which tells what landed meanwhile", async () => {
+    const lists = heldReads<ReadonlyArray<SignatureInfo>>();
+    const { clock, advance } = fakeClock();
+    const history = createPoolHistory({
+      chain: {
+        signatures: lists.load,
+        tip: () => Promise.resolve({ slot: 1_000n, blockHeight: 0n }),
+      },
+      stakePool: dummyAddress(2),
+      firstTransaction: "a",
+      maxPages: 3,
+      retryMs: RETRY_MS,
+      log: noLog(),
+      now: clock.now,
+    });
     const first = history.catchUp();
-    const second = history.catchUp();
+    await settle();
+    /*- The list is made. Then "b" lands, and two requests ask. */
+    await advance(5_000);
+    const later = [history.catchUp(), history.catchUp()];
     assert.equal(history.openedAt(), null);
-    await Promise.all([first, second, history.settled()]);
-    assert.equal(ranges.length, 1);
-    assert.equal(history.openedAt(), utc(2026, 9, 28));
+    lists.end(0, [entry("a", utc(2026, 9, 28))]);
+    await first;
+    assert.deepEqual(history.activity()?.days, [
+      { day: "2026-09-28", transactions: 1 },
+    ]);
+    /*- As of when it began: what landed since can be missing. */
+    assert.equal(history.activity()?.readAt, CLOCK_START);
+    await settle();
+    assert.equal(lists.begun(), 2);
+    lists.end(1, [entry("b", utc(2026, 10, 7))]);
+    await Promise.all([...later, history.settled()]);
+    assert.equal(lists.begun(), 2);
+    assert.deepEqual(history.activity()?.days, [
+      { day: "2026-09-28", transactions: 1 },
+      { day: "2026-10-07", transactions: 1 },
+    ]);
+    assert.equal(history.activity()?.readAt, CLOCK_START + 5_000);
   });
 });
 
@@ -407,6 +440,18 @@ describe("createPoolHistory: a read that fails", () => {
     failLists(chain, "still down, differently");
     await history.catchUp();
     assert.equal(trouble.length, 3);
+  });
+
+  test("a read that a stop of the app or another list of providers ended is no trouble: the log warns of nothing", async () => {
+    for (const ended of [new RpcStoppedError(), new PastListEndedError()]) {
+      const { history, chain, logs } = poolKeeper([
+        entry("a", utc(2026, 9, 28)),
+      ]);
+      failLists(chain, ended);
+      await history.catchUp();
+      assert.deepEqual(logs, [], ended.name);
+      assert.equal(history.activity(), null);
+    }
   });
 
   test("a read that fails part of the way counts nothing, and the next one reads the whole list", async () => {

@@ -10,6 +10,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 import { withDeadline } from "../lib/http/deadline.ts";
 import { HttpError } from "../lib/http/respond.ts";
 
@@ -21,18 +22,6 @@ const SHORT_MS = 2;
 
 /** What the caller chose to tell the person when the work is late. */
 const SLOW = "The network is slow to answer. Try again in a moment.";
-
-/**
- * Waits a few milliseconds of real time.
- *
- * @param ms - How long.
- * @returns Once the time has passed.
- */
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-}
 
 /**
  * Checks that a request was answered as late: with a 503 and the

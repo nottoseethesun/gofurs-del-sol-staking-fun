@@ -1,20 +1,26 @@
 /**
- * The app's API, as the page and the server both know it: each path,
+ * The app's API, as the client and the server both know it: each path,
  * and the shape of each request's body.
  *
- * The page builds its requests from these (`app/staking/ui/`). The
+ * The client builds its requests from these (`app/staking/ui/`). The
  * server checks every body against its schema before it acts on it
- * (`api-schema.ts`). This module imports nothing, so the page's bundle
- * carries none of the server's code.
+ * (`api-schema.ts`). This module imports only types, so the client's
+ * bundle carries none of the server's code.
+ *
+ * What a person set in the app is kept in their browser alone. So a
+ * request whose answer goes by it brings it along ({@link OwnBody}), and
+ * is a POST, also where it only reads: the settings can hold a key, and
+ * a request's address can end up in a log on the way.
  *
  * @module
  */
+import type { OwnSettings } from "../config/own-settings.ts";
 
 /** Each path of the API. `{id}` stands for a transaction's id. */
 export const API_PATHS = {
-  /** GET: what the page needs once: names, the network, the explorer. */
+  /** GET: the running app: its name, its version, and the coin's mark. */
   app: "/api/app",
-  /** GET: the pool, and the wallet named by `?wallet=`. */
+  /** POST: the pool, and the wallet the body names. */
   overview: "/api/overview",
   /** POST: what a stake being considered would be. */
   preview: "/api/preview",
@@ -30,50 +36,39 @@ export const API_PATHS = {
   signed: "/api/tx/{id}/signed",
   /** POST: the person declined the transaction in the wallet. */
   declined: "/api/tx/{id}/declined",
-  /** GET: the Stats section's figures; `?wallet=` finds a holder. */
+  /** POST: the Stats section's figures; a wallet's address finds it. */
   stats: "/api/stats",
-  /**
-   * GET: a calendar file of a wallet's unlock dates. `?wallet=` names
-   * the wallet, `?format=` one of {@link CALENDAR_FORMATS}, and
-   * `?zone=` the browser's time zone.
-   */
+  /** POST: a calendar file of a wallet's unlock dates. */
   calendar: "/api/calendar",
-  /**
-   * GET: the stakes of the wallet named by `?wallet=`, past and
-   * present, for the timeline.
-   */
+  /** POST: a wallet's stakes, past and present, for the timeline. */
   history: "/api/history",
-  /** GET: how far the read of that wallet's past has got. */
+  /** POST: how far the read of a wallet's past has got. */
   historyProgress: "/api/history/progress",
   /**
-   * The chain's past as the page's browser keeps it
-   * (`lib/staking/kept-past.ts`). POST: hands back what was kept, and
-   * answers with the wallet's stakes over time as the app holds them.
-   * GET: what is worth keeping now; `?wallet=` names the wallet.
+   * POST: hands back what the browser kept of the chain's past
+   * (`lib/staking/kept-past.ts`), and answers with the wallet's stakes
+   * over time as the app holds them.
    */
-  kept: "/api/kept",
-  /** GET: the rpc endpoints, and which one is in use. */
+  handKept: "/api/kept/hand",
+  /** POST: what is worth keeping of the chain's past now. */
+  takeKept: "/api/kept/take",
+  /** POST: the rpc endpoints, in the order they are asked, and their state. */
   rpc: "/api/rpc-endpoints",
-  /** GET: the providers of the chain's past, in the order they are asked. */
+  /** POST: the providers of the chain's past, in the order they are asked. */
   providers: "/api/history-providers",
   /** POST: adds a provider by its address, in front. */
   addProvider: "/api/history-providers/add",
   /** POST: sets the person's key to a provider that needs one. */
   providerKey: "/api/history-providers/key",
-  /** POST: moves a provider to the front. */
-  firstProvider: "/api/history-providers/first",
+  /** POST: puts the providers into another order. */
+  orderProviders: "/api/history-providers/order",
   /** POST: takes out a provider the person added, or a provider's key. */
   removeProvider: "/api/history-providers/remove",
-  /**
-   * How often the prices in US dollars are asked for. GET: what stands
-   * now, and the choices. POST: picks another of them.
-   */
-  priceFrequency: "/api/price-frequency",
-  /** GET: whether a newer release of the app is out. */
+  /** GET: whether a newer version of the app is out, and how to get it. */
   updates: "/api/updates",
 } as const;
 
-/** The calendar formats the app writes, as `?format=` names them. */
+/** The calendar formats the app writes, as a request names them. */
 export const CALENDAR_FORMATS = ["ics", "google-csv", "outlook-csv"] as const;
 
 /** One of the calendar formats. */
@@ -93,8 +88,54 @@ export function txPath(
   return path.replace("{id}", encodeURIComponent(id));
 }
 
+/** What a request brings along when its answer goes by it. */
+export interface OwnBody {
+  /** What the person set in the app; left out when nothing is set. */
+  readonly own?: OwnSettings;
+}
+
+/** A read of the pool and a wallet. */
+export interface OverviewBody extends OwnBody {
+  /** The wallet, when one is connected. */
+  readonly wallet?: string;
+  /** Whether the server is to read the network again. */
+  readonly fresh?: boolean;
+}
+
+/** A read of the Stats section's figures. */
+export interface StatsBody extends OwnBody {
+  /** The address to find among the holders, as the person typed it. */
+  readonly wallet?: string;
+  /** Whether the server is to read the network again. */
+  readonly fresh?: boolean;
+}
+
+/** A read of a wallet's stakes over time. */
+export interface HistoryBody extends OwnBody {
+  /** The wallet. */
+  readonly wallet: string;
+  /** Whether the server is to read the network again. */
+  readonly fresh?: boolean;
+}
+
+/** A question about the read of a wallet's past. */
+export interface ProgressBody extends OwnBody {
+  /** The wallet. */
+  readonly wallet: string;
+}
+
+/** A calendar file to make. */
+export interface CalendarBody extends OwnBody {
+  /** The wallet whose stakes the file is of. */
+  readonly wallet: string;
+  /** The file's format. */
+  readonly format: CalendarFormat;
+  /** The browser's time zone, such as `Europe/Berlin`. */
+  readonly zone: string;
+}
+
 /** A stake being considered. */
-export interface PreviewBody {
+export interface PreviewBody extends OwnBody {
   /** The wallet, when one is connected. */
   readonly wallet?: string;
   /** The tokens to stake, in the token's smallest unit: digits only. */
@@ -104,7 +145,7 @@ export interface PreviewBody {
 }
 
 /** A new stake. */
-export interface StakeBody {
+export interface StakeBody extends OwnBody {
   /** The wallet. */
   readonly wallet: string;
   /** The tokens to stake, in the token's smallest unit: digits only. */
@@ -116,7 +157,7 @@ export interface StakeBody {
 }
 
 /** A claim or an unstake. */
-export interface StakeActionBody {
+export interface StakeActionBody extends OwnBody {
   /** The wallet. */
   readonly wallet: string;
   /** The stake's number among the wallet's stakes. */
@@ -126,43 +167,55 @@ export interface StakeActionBody {
 }
 
 /** A transaction, as the wallet signed it. */
-export interface SignedBody {
+export interface SignedBody extends OwnBody {
   /** The signed transaction, in base64. */
   readonly transaction: string;
 }
 
+/**
+ * A read of how the endpoints of a list stand: the app's rpc endpoints,
+ * or the providers of the chain's past.
+ */
+export type EndpointsBody = OwnBody;
+
 /** A provider of the chain's past to add. */
-export interface AddProviderBody {
+export interface AddProviderBody extends OwnBody {
   /** Its https address, as the person typed it. It can hold a key. */
   readonly address: string;
 }
 
 /** The person's key to a provider that needs one. */
-export interface ProviderKeyBody {
+export interface ProviderKeyBody extends OwnBody {
   /** The provider's name. */
   readonly name: string;
   /** The key, or an address with the key in it, as the person typed it. */
   readonly key: string;
 }
 
+/** Another order of the providers of the chain's past. */
+export interface ProviderOrderBody extends OwnBody {
+  /** Their names, in the new order. */
+  readonly names: ReadonlyArray<string>;
+}
+
 /** A provider in the list. */
-export interface ProviderBody {
+export interface ProviderBody extends OwnBody {
   /** Its name. */
   readonly name: string;
 }
 
-/** How often the prices in US dollars are to be asked for. */
-export interface PriceFrequencyBody {
-  /** The minutes from one asking to the next: one of the choices. */
-  readonly minutes: number;
-}
-
-/** What the page hands back of the chain's past, as its browser kept it. */
-export interface KeptBody {
+/** What the client hands back of the chain's past, as its browser kept it. */
+export interface HandKeptBody extends OwnBody {
   /** The pool's past, as it was kept. It is checked apart. */
   readonly pool?: Readonly<Record<string, unknown>>;
   /** The connected wallet, when there is one. */
   readonly wallet?: string;
   /** That wallet's past, as it was kept. It is checked apart. */
   readonly walletPast?: Readonly<Record<string, unknown>>;
+}
+
+/** A question for what is worth keeping of the chain's past. */
+export interface TakeKeptBody extends OwnBody {
+  /** The connected wallet, when there is one. */
+  readonly wallet?: string;
 }

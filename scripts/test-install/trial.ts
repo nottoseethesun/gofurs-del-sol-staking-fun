@@ -1,10 +1,12 @@
 /**
- * What each part of the install test is given: the new computer, what
- * the app must be there, how to tell of what it does, and the clock.
+ * What each part of the install test is given: the new computer and its
+ * system, what the app must be there, how to tell of what it does, and
+ * the clock.
  *
  * @module
  */
 import type { Computer } from "./computer.ts";
+import type { LinuxSystem } from "./systems.ts";
 
 /** What the installed app must be. */
 export interface ExpectedApp {
@@ -21,10 +23,12 @@ export interface ExpectedApp {
   readonly node: string;
 }
 
-/** The test of one way to install the app, while it runs. */
+/** The test of one install, while it runs. */
 export interface Trial {
   /** The new computer. */
   readonly computer: Computer;
+  /** Its system. */
+  readonly system: LinuxSystem;
   /** What the app must be there. */
   readonly expected: ExpectedApp;
   /**

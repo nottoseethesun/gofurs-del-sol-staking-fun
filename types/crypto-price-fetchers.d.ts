@@ -37,6 +37,9 @@ declare module "crypto-price-fetchers/lib/lxd-system-test" {
     readonly stdout: string;
   }
 
+  /** The image of Ubuntu that `launch` starts a container from. */
+  export const IMAGE: string;
+
   /** The ordinary account of Ubuntu's image: its number and its home. */
   export const GUEST_USER: { readonly id: string; readonly home: string };
 

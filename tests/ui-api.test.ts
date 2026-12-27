@@ -6,6 +6,7 @@
  * `ApiError` whose message is a sentence for the person at the page:
  * the server's own sentence when it sent one, and a plain one when
  * the app could not be reached or its answer could not be read. A
+ * tab and a server of different versions have a sentence of their own. A
  * call the page ended itself is not a failure, and is handed on as
  * the abort it is. Each call is one small step in the page's log, with
  * no word of what a person may have typed.
@@ -18,9 +19,12 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import { UNKNOWN_ADDRESS } from "../lib/http/unknown-address.ts";
 import {
   ApiError,
   NOT_ANSWERING,
+  OTHER_VERSION,
+  getBytes,
   getJson,
   isAbort,
   logFailed,
@@ -28,66 +32,17 @@ import {
   readJson,
 } from "../lib/ui/api.ts";
 import { pageLogged, type PageLine } from "./helpers/page-log.ts";
-
-/** One request the page sent. */
-interface Sent {
-  /** The path it went to. */
-  readonly path: string;
-  /** What `fetch` was told of the request. */
-  readonly init: RequestInit;
-}
-
-/** What stands in for the server: it answers a request, or fails. */
-type Server = (request: Sent) => Promise<Response>;
+import {
+  pageAnswering,
+  pageServed,
+  pageSilent,
+  pageUnreachable,
+  type PageServer,
+} from "./helpers/page-requests.ts";
 
 /** What the page says when an answer cannot be read. */
 const UNREADABLE =
-  /^The app sent an answer the page could not read \(status (\d+)\)\. Reload the page and try again\.$/;
-
-/**
- * Runs work while a stand-in answers the page's requests.
- *
- * @param server - Answers each request.
- * @param work - The work that sends requests; it is handed the list
- *   of the requests sent so far.
- * @returns What the work returned.
- */
-async function served<T>(
-  server: Server,
-  work: (sent: ReadonlyArray<Sent>) => Promise<T>,
-): Promise<T> {
-  const sent: Array<Sent> = [];
-  const stand: typeof fetch = (input, init = {}) => {
-    const request = { path: String(input), init };
-    sent.push(request);
-    return server(request);
-  };
-  /*-
-   *  TEST-ONLY global swap: the page's `lib/ui/api.ts` calls the
-   *  browser's `fetch` itself, as page code does, and takes none from
-   *  its caller, so there is no seam for it. Restored pristine in the
-   *  `finally` below, immediately after the work that needed it. The
-   *  `afterEach` of this file restores it once more, should a test
-   *  end on the way.
-   */
-  const swapped = mock.method(globalThis, "fetch", stand);
-  try {
-    return await work(sent);
-  } finally {
-    swapped.mock.restore();
-  }
-}
-
-/**
- * Makes a server that answers every request with JSON.
- *
- * @param status - The answer's status.
- * @param body - The value the answer holds.
- * @returns The server.
- */
-function answering(status: number, body: unknown): Server {
-  return () => Promise.resolve(new Response(JSON.stringify(body), { status }));
-}
+  /^The app's server sent an answer that could not be read \(status (\d+)\)\. Reload this tab and try again\.$/;
 
 /**
  * Makes a server that answers every request with a text as it is.
@@ -96,32 +51,8 @@ function answering(status: number, body: unknown): Server {
  * @param text - The answer's body.
  * @returns The server.
  */
-function saying(status: number, text: string): Server {
+function saying(status: number, text: string): PageServer {
   return () => Promise.resolve(new Response(text, { status }));
-}
-
-/**
- * Makes a server that cannot be reached.
- *
- * @returns The server: every request to it fails as `fetch` fails.
- */
-function unreachable(): Server {
-  return () => Promise.reject(new TypeError("fetch failed"));
-}
-
-/**
- * Makes a server that never answers, and ends a request when the page
- * ends it.
- *
- * @returns The server.
- */
-function silent(): Server {
-  return ({ init }) =>
-    new Promise<Response>((_resolve, reject) => {
-      init.signal?.addEventListener("abort", () => {
-        reject(init.signal?.reason);
-      });
-    });
 }
 
 /**
@@ -249,7 +180,7 @@ describe("readJson", () => {
       [200, "<!doctype html><title>Not the app</title>"],
       [200, ""],
       [200, '{"staked": '],
-      [502, "Bad Gateway"],
+      [500, "Internal Server Error"],
       [404, ""],
     ];
     for (const [status, text] of cases) {
@@ -257,6 +188,32 @@ describe("readJson", () => {
       assert.equal(UNREADABLE.exec(error.message)?.[1], String(status));
       assert.equal(error.status, status);
     }
+  });
+
+  test("says that the app is not answering when a web server in front of it says so in its own words", async () => {
+    for (const [status, text] of [
+      [502, ""],
+      [503, "Service Unavailable"],
+      [504, "<html><title>504 Gateway Time-out</title></html>"],
+    ] as const) {
+      const error = await apiErrorOf(readJson(new Response(text, { status })));
+      assert.equal(error.message, NOT_ANSWERING, String(status));
+      assert.equal(error.status, 0);
+      assert.ok(error.cause instanceof SyntaxError);
+    }
+  });
+
+  test("says that the tab and the server are of different versions when the server does not know the address", async () => {
+    const refusal = new Response(JSON.stringify({ error: UNKNOWN_ADDRESS }), {
+      status: 404,
+    });
+    const error = await apiErrorOf(readJson(refusal));
+    assert.equal(
+      error.message,
+      "This tab and the app's server are of different versions. If you run the app on this computer, stop it and start it again. Then reload this tab.",
+    );
+    assert.equal(error.message, OTHER_VERSION);
+    assert.equal(error.status, 404);
   });
 
   test("says that the answer could not be read when it breaks off on the way", async () => {
@@ -286,15 +243,18 @@ describe("readJson", () => {
 describe("getJson", () => {
   test("asks the path, with nothing more, and gives the answer's value", async () => {
     const answer = { network: "Test Network" };
-    await served(answering(200, answer), async (sent) => {
+    await pageServed(pageAnswering(answer), async (sent) => {
       assert.deepEqual(await getJson("/api/info"), answer);
-      assert.deepEqual(sent, [{ path: "/api/info", init: {} }]);
+      assert.deepEqual(
+        sent.map(({ line, init }) => ({ line, init })),
+        [{ line: "GET /api/info", init: {} }],
+      );
     });
   });
 
   test("hands the signal on, so that a newer read can end this one", async () => {
     const controller = new AbortController();
-    await served(answering(200, {}), async (sent) => {
+    await pageServed(pageAnswering({}), async (sent) => {
       await getJson("/api/pool", controller.signal);
       assert.equal(sent[0]?.init.signal, controller.signal);
       assert.deepEqual(Object.keys(sent[0]?.init ?? {}), ["signal"]);
@@ -302,7 +262,7 @@ describe("getJson", () => {
   });
 
   test("never carries the header of a change", async () => {
-    await served(answering(200, {}), async (sent) => {
+    await pageServed(pageAnswering({}), async (sent) => {
       await getJson("/api/pool");
       const headers = new Headers(sent[0]?.init.headers);
       assert.equal(headers.has("x-gofurs"), false);
@@ -312,7 +272,7 @@ describe("getJson", () => {
 
   test("gives the server's sentence and status when the server refuses", async () => {
     const refusal = { error: "That wallet address is not a Solana address." };
-    await served(answering(400, refusal), async () => {
+    await pageServed(pageAnswering(refusal, 400), async () => {
       const error = await apiErrorOf(getJson("/api/wallet/x"));
       assert.equal(error.message, refusal.error);
       assert.equal(error.status, 400);
@@ -320,11 +280,11 @@ describe("getJson", () => {
   });
 
   test("says that the app is not answering when it cannot be reached, with status 0", async () => {
-    await served(unreachable(), async () => {
+    await pageServed(pageUnreachable(), async () => {
       const error = await apiErrorOf(getJson("/api/pool"));
       assert.equal(
         error.message,
-        "The app on this computer is not answering. Check that the window it runs in is still open, and start the app again if it is not. Then try again.",
+        "The app's server is not answering. If you run it on this computer, check that the window it runs in is still open, and start the app again if it is not. Then try again.",
       );
       assert.equal(error.message, NOT_ANSWERING);
       assert.equal(error.status, 0);
@@ -334,7 +294,7 @@ describe("getJson", () => {
   });
 
   test("says that the answer could not be read when another program answers in the app's place", async () => {
-    await served(saying(200, "<html>Welcome</html>"), async () => {
+    await pageServed(saying(200, "<html>Welcome</html>"), async () => {
       const error = await apiErrorOf(getJson("/api/pool"));
       assert.equal(UNREADABLE.exec(error.message)?.[1], "200");
     });
@@ -342,7 +302,7 @@ describe("getJson", () => {
 
   test("hands on the abort, and no failure, when the page ends the read", async () => {
     const controller = new AbortController();
-    await served(silent(), async () => {
+    await pageServed(pageSilent(), async () => {
       const reading = getJson("/api/pool", controller.signal);
       controller.abort();
       const error = await failureOf(reading);
@@ -352,9 +312,57 @@ describe("getJson", () => {
   });
 });
 
+describe("getBytes", () => {
+  test("asks the path, with nothing more, and gives the file's bytes", async () => {
+    const file = Uint8Array.of(0x89, 0x50, 0, 255, 10);
+    const server: PageServer = () => Promise.resolve(new Response(file));
+    await pageServed(server, async (sent) => {
+      assert.deepEqual(await getBytes("/token-logo.png"), file);
+      assert.deepEqual(
+        sent.map(({ line, init }) => ({ line, init })),
+        [{ line: "GET /token-logo.png", init: {} }],
+      );
+    });
+    assert.deepEqual(logged(), [
+      ["debug", "[api] GET /token-logo.png, <ms>: 200"],
+    ]);
+  });
+
+  test("gives the server's sentence and status when the server has no such file", async () => {
+    const refusal = { error: "The app does not have that file." };
+    await pageServed(pageAnswering(refusal, 404), async () => {
+      const error = await apiErrorOf(getBytes("/token-logo.png"));
+      assert.equal(error.message, refusal.error);
+      assert.equal(error.status, 404);
+    });
+  });
+
+  test("says that the app is not answering when it cannot be reached", async () => {
+    await pageServed(pageUnreachable(), async () => {
+      const error = await apiErrorOf(getBytes("/token-logo.png"));
+      assert.equal(error.message, NOT_ANSWERING);
+      assert.equal(error.status, 0);
+    });
+  });
+
+  test("says that the answer could not be read when the file breaks off on the way", async () => {
+    const broken = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        controller.enqueue(Uint8Array.of(0x89, 0x50));
+        controller.error(new TypeError("terminated"));
+      },
+    });
+    const server: PageServer = () => Promise.resolve(new Response(broken));
+    await pageServed(server, async () => {
+      const error = await apiErrorOf(getBytes("/token-logo.png"));
+      assert.equal(UNREADABLE.exec(error.message)?.[1], "200");
+    });
+  });
+});
+
 describe("a call, in the page's log", () => {
   test("is one small step: its method, its path, how long it took, and the status", async () => {
-    await served(answering(200, {}), async () => {
+    await pageServed(pageAnswering({}), async () => {
       await getJson("/api/app");
       await postJson("/api/kept", { pool: null });
     });
@@ -365,14 +373,14 @@ describe("a call, in the page's log", () => {
   });
 
   test("is logged without its query, which a person may have typed", async () => {
-    await served(answering(200, {}), async () => {
+    await pageServed(pageAnswering({}), async () => {
       await getJson("/api/stats?wallet=a%20seed%20phrase&fresh=1");
     });
     assert.deepEqual(logged(), [["debug", "[api] GET /api/stats, <ms>: 200"]]);
   });
 
   test("never holds what was sent", async () => {
-    await served(answering(400, { error: "Refused." }), async () => {
+    await pageServed(pageAnswering({ error: "Refused." }, 400), async () => {
       await failureOf(postJson("/api/history-providers/key", { key: "typed" }));
     });
     assert.deepEqual(logged(), [
@@ -381,7 +389,7 @@ describe("a call, in the page's log", () => {
   });
 
   test("says why, when the app did not answer", async () => {
-    await served(unreachable(), async () => {
+    await pageServed(pageUnreachable(), async () => {
       await failureOf(getJson("/api/app"));
     });
     assert.deepEqual(logged(), [
@@ -394,7 +402,7 @@ describe("a call, in the page's log", () => {
 
   test("says so, when the page ended it", async () => {
     const controller = new AbortController();
-    await served(silent(), async () => {
+    await pageServed(pageSilent(), async () => {
       const reading = getJson("/api/overview", controller.signal);
       controller.abort();
       await failureOf(reading);
@@ -430,10 +438,10 @@ describe("logFailed", () => {
 describe("postJson", () => {
   test("sends the value as JSON, by POST, with the header the server demands of a change", async () => {
     const body = { wallet: "made-up-wallet", amount: "1500250000", days: 90 };
-    await served(answering(200, { id: "tx-1" }), async (sent) => {
+    await pageServed(pageAnswering({ id: "tx-1" }), async (sent) => {
       assert.deepEqual(await postJson("/api/stake", body), { id: "tx-1" });
       assert.equal(sent.length, 1);
-      assert.equal(sent[0]?.path, "/api/stake");
+      assert.equal(sent[0]?.line, "POST /api/stake");
       assert.equal(sent[0]?.init.method, "POST");
       assert.equal(sent[0]?.init.body, JSON.stringify(body));
       const headers = new Headers(sent[0]?.init.headers);
@@ -443,7 +451,7 @@ describe("postJson", () => {
   });
 
   test("carries the header on every change, whatever is sent", async () => {
-    await served(answering(200, {}), async (sent) => {
+    await pageServed(pageAnswering({}), async (sent) => {
       await postJson("/api/cancel", null);
       await postJson("/api/cancel", {});
       await postJson("/api/cancel", [], new AbortController().signal);
@@ -457,7 +465,7 @@ describe("postJson", () => {
 
   test("hands the signal on when it has one, and none when it has not", async () => {
     const controller = new AbortController();
-    await served(answering(200, {}), async (sent) => {
+    await pageServed(pageAnswering({}), async (sent) => {
       await postJson("/api/preview", {}, controller.signal);
       await postJson("/api/preview", {});
       assert.equal(sent[0]?.init.signal, controller.signal);
@@ -467,7 +475,7 @@ describe("postJson", () => {
 
   test("gives the server's sentence and status when the server refuses the change", async () => {
     const refusal = { error: "This wallet holds less than that." };
-    await served(answering(409, refusal), async () => {
+    await pageServed(pageAnswering(refusal, 409), async () => {
       const error = await apiErrorOf(postJson("/api/stake", {}));
       assert.equal(error.message, refusal.error);
       assert.equal(error.status, 409);
@@ -475,7 +483,7 @@ describe("postJson", () => {
   });
 
   test("says that the app is not answering when it cannot be reached, with status 0", async () => {
-    await served(unreachable(), async () => {
+    await pageServed(pageUnreachable(), async () => {
       const error = await apiErrorOf(postJson("/api/stake", {}));
       assert.equal(error.message, NOT_ANSWERING);
       assert.equal(error.status, 0);
@@ -484,7 +492,7 @@ describe("postJson", () => {
 
   test("hands on the abort, and no failure, when the page ends the call", async () => {
     const controller = new AbortController();
-    await served(silent(), async () => {
+    await pageServed(pageSilent(), async () => {
       const sending = postJson("/api/preview", {}, controller.signal);
       controller.abort();
       const error = await failureOf(sending);

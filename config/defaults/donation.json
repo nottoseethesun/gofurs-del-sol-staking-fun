@@ -1,0 +1,8 @@
+{
+  "_about": [
+    "What the app's Donate dialog shows, under Help, then Donate.",
+    "`address` is the Solana address that a person can send a gift to.",
+    "The app shows it and copies it, and sends nothing there."
+  ],
+  "address": "HEbWubMmhSNNSGRB8MJLTo81MDztN3BtsmFq2XrZ4iaK"
+}

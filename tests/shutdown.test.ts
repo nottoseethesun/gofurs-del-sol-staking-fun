@@ -2,9 +2,9 @@
  * Tests for graceful shutdown (`lib/shutdown.ts`). The first Ctrl+C, or
  * SIGTERM, starts a program's orderly shutdown, and so does its window
  * when it is closed. A second Ctrl+C or SIGTERM quits at once, and a
- * closed window never counts as either. Work that must not be cut short
- * finishes first. An app's shutdown runs its steps in order, and
- * answers the exit code. Signals that come together are one request.
+ * closed window never counts as either. An app's shutdown runs its steps
+ * in order, and answers the exit code. Signals that come together are one
+ * request.
  *
  * Signals go to a stand-in host, never to the test runner itself, and
  * an exit is recorded, never carried out. One test uses the process as
@@ -20,7 +20,6 @@ import {
   SAME_REQUEST_MS,
   STOP_SIGNALS,
   exitCodeFor,
-  finishFirst,
   shutDownInOrder,
   watchForShutdown,
   type ShutdownStep,
@@ -302,133 +301,6 @@ describe("watchForShutdown", () => {
       watch.dispose();
     }
     assert.deepEqual(processListeners(), before);
-  });
-});
-
-describe("finishFirst", () => {
-  test("the first Ctrl+C lets the work finish, then exits as Ctrl+C", async () => {
-    const { host, send, exits } = fakeSignalHost();
-    const lines: Array<string> = [];
-    let finished = false;
-    const code = await finishFirst(
-      async () => {
-        send("SIGINT");
-        await settle();
-        finished = true;
-        return 0;
-      },
-      logInto(lines),
-      "build",
-      host,
-    );
-    assert.equal(finished, true);
-    assert.equal(code, CTRL_C_EXIT);
-    assert.deepEqual(exits, []);
-    assert.deepEqual(lines, [
-      "[build] Ctrl+C: shutting down. Press Ctrl+C again to quit at once.",
-      "[build] finishing first, so nothing is left half-done",
-    ]);
-  });
-
-  test("work that succeeds after a SIGTERM exits as SIGTERM", async () => {
-    const { host, send } = fakeSignalHost();
-    const code = await finishFirst(
-      () => {
-        send("SIGTERM");
-        return Promise.resolve(0);
-      },
-      noLog(),
-      "build",
-      host,
-    );
-    assert.equal(code, SIGTERM_EXIT);
-  });
-
-  test("failed work keeps its own code, signal or not", async () => {
-    const { host, send } = fakeSignalHost();
-    const interrupted = await finishFirst(
-      () => {
-        send("SIGTERM");
-        return Promise.resolve(2);
-      },
-      noLog(),
-      "build",
-      host,
-    );
-    const alone = await finishFirst(
-      () => Promise.resolve(3),
-      noLog(),
-      "build",
-      host,
-    );
-    assert.equal(interrupted, 2);
-    assert.equal(alone, 3);
-  });
-
-  test("a second signal quits at once, though the work is not done", async () => {
-    const { host, send, pass, exits } = fakeSignalHost();
-    const lines: Array<string> = [];
-    await finishFirst(
-      () => {
-        send("SIGINT");
-        pass(SAME_REQUEST_MS);
-        send("SIGINT");
-        return Promise.resolve(0);
-      },
-      logInto(lines),
-      "build",
-      host,
-    );
-    assert.deepEqual(exits, [CTRL_C_EXIT]);
-    assert.equal(lines.at(-1), "[build] Ctrl+C again: quitting at once");
-  });
-
-  test("with no signal, it answers the work's code and says nothing", async () => {
-    const { host, exits } = fakeSignalHost();
-    const lines: Array<string> = [];
-    const code = await finishFirst(
-      () => Promise.resolve(0),
-      logInto(lines),
-      "build",
-      host,
-    );
-    assert.equal(code, 0);
-    assert.deepEqual(lines, []);
-    assert.deepEqual(exits, []);
-  });
-
-  test("it watches while the work runs, and stops once the work is done", async () => {
-    const { host, send, exits, listening } = fakeSignalHost();
-    const lines: Array<string> = [];
-    let during = -1;
-    await finishFirst(
-      () => {
-        during = listening();
-        return Promise.resolve(0);
-      },
-      logInto(lines),
-      "build",
-      host,
-    );
-    assert.equal(during, 4);
-    assert.equal(listening(), 0);
-    send("SIGINT");
-    assert.deepEqual(lines, []);
-    assert.deepEqual(exits, []);
-  });
-
-  test("work that throws stops the watch too, and its error comes through", async () => {
-    const { host, listening } = fakeSignalHost();
-    await assert.rejects(
-      finishFirst(
-        () => Promise.reject(new Error("the disk is full")),
-        noLog(),
-        "build",
-        host,
-      ),
-      /^Error: the disk is full$/,
-    );
-    assert.equal(listening(), 0);
   });
 });
 

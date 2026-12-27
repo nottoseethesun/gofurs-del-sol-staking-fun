@@ -60,7 +60,7 @@ function options(
  */
 async function read(pool: StatsWorld): Promise<StatsData> {
   const { world } = pool;
-  return readStats(
+  const data = await readStats(
     world.chain.client,
     world.pool,
     await readShape(world.chain.client, world.pool),
@@ -68,6 +68,7 @@ async function read(pool: StatsWorld): Promise<StatsData> {
     fakeCreatures().creatures,
     () => CLOCK_START,
   );
+  return { ...data, beganAt: CLOCK_START };
 }
 
 /**

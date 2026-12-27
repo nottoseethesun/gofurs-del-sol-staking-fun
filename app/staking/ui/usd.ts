@@ -15,7 +15,7 @@ import type {
   PriceView,
   TokenView,
 } from "../../../lib/staking/view-types.ts";
-import { MISSING, bothTimes } from "./format.ts";
+import { DOT, MISSING, bothTimes } from "./format.ts";
 
 /** The smallest value written in full: a cent. */
 const CENT = 0.01;
@@ -157,8 +157,8 @@ export function samePrices(one: Prices, other: Prices): boolean {
  *
  * @param tokens - The tokens to name, in order.
  * @param prices - The prices.
- * @returns Such as `1 GOFURS ≈ $0.00001234 (GeckoTerminal) · read …`,
- *   or a sentence saying that no price could be read.
+ * @returns Such as `1 GOFURS ≈ $0.00001234 (GeckoTerminal) · prices from …`,
+ *   or a sentence saying that no price has been read yet.
  */
 export function pricesText(
   tokens: ReadonlyArray<TokenView>,
@@ -177,9 +177,9 @@ export function pricesText(
   }
   if (oldest === null) {
     return (
-      "No price could be read, so no value in US dollars is shown. " +
+      "No price has been read yet, so no value in US dollars is shown. " +
       "Staking works the same without it."
     );
   }
-  return `${lines.join(" · ")} · prices from ${bothTimes(oldest)}`;
+  return [...lines, `prices from ${bothTimes(oldest)}`].join(DOT);
 }

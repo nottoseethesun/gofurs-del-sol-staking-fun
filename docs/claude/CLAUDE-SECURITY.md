@@ -19,7 +19,7 @@ described in [docs/security.md](../security.md).
   - [Client-side validation is not validation](#client-side-validation-is-not-validation)
   - [Compute-unit exhaustion](#compute-unit-exhaustion)
   - [Dependency CVEs (supply chain)](#dependency-cves-supply-chain)
-  - [The app (local web app)](#the-app-local-web-app)
+  - [The app](#the-app)
   - [The Rpc Decider (`lib/rpc/`)](#the-rpc-decider-librpc)
 - [How to Run Locally](#how-to-run-locally)
 - [How to Triage Findings](#how-to-triage-findings)
@@ -27,7 +27,7 @@ described in [docs/security.md](../security.md).
   - [Advisories with no fix available](#advisories-with-no-fix-available)
   - [An audit result has a date](#an-audit-result-has-a-date)
   - [The two security-lint rules](#the-two-security-lint-rules)
-  - [Per-line exceptions](#per-line-exceptions)
+  - [Exempt files](#exempt-files)
   - [secretlint false positives](#secretlint-false-positives)
 - [Fund Safety Architecture](#fund-safety-architecture)
   - [Transaction confirmation and retry](#transaction-confirmation-and-retry)
@@ -82,7 +82,7 @@ The security lint's own rule, `gofurs-del-sol/no-secret-logging`, guards
 the logs (`scripts/eslint-rules/no-secret-logging.ts`). It fails a log
 call handed a value whose name says it holds a secret. The rule reads
 names alone. So a key held as `key` passes. A log call the rule fails is
-reworked, never given a per-line exception.
+reworked, and no file is exempt from the rule.
 
 ### Unsafe entropy
 
@@ -141,10 +141,9 @@ starts the app may name a folder or a file on the command line, and no
 one else can: `--overrides <folder>`, `--data <folder>` and
 `--log-file [file]`.
 
-The `detect-non-literal-fs-filename` rule covers this, and it is **on**. Fifteen files are exempt:
+The `detect-non-literal-fs-filename` rule covers this, and it is **on**. Fourteen files are exempt:
 
 - `lib/config/read-config.ts` lists and reads the files in `config/`. Started with `--overrides <folder>`, the app reads its overrides from that folder instead.
-- `lib/storage/data-file.ts` reads and writes the app's own data file, `settings.json`, in the app's folder under the person's home, or in the one that `--data` names.
 - `lib/storage/run-record.ts` makes, reads and removes the record of the copy of the app that runs, `running.json`, in the account's folder for the app's data, or in the one that `--data` names.
 - `lib/log/log-file.ts` writes the app's two logs, in the app's folder of logs, or where `--log-file` says.
 - `lib/storage/build-file.ts` reads and writes the files the build makes. `scripts/build-page/index.ts`, the build, reads the page's HTML.
@@ -156,7 +155,7 @@ The `detect-non-literal-fs-filename` rule covers this, and it is **on**. Fifteen
 - Two test helpers. `tests/helpers/base-disk.ts` looks at the disk itself for the tests of modules that write files, in folders of their own under the system's temp directory. `tests/helpers/pool-fixture.ts` reads the saved pool, `tests/fixtures/mainnet-stake-pool.json`, at a location that is a constant of the module.
 - Two tests, `tests/build-file.test.ts` and `tests/repository-files.test.ts`. Each looks at the disk itself to see what the module it tests did there, in a folder of its own under the system's temp directory.
 
-See "Per-line exceptions".
+See "Exempt files".
 
 ### Integer precision
 
@@ -235,11 +234,13 @@ in what ships. It runs inside `npm run check`, locally and in CI.
 Development tooling is audited too, but does not gate — see "Advisories
 with no fix available" below.
 
-### The app (local web app)
+### The app
 
 `npm start` serves a page that prepares transactions for a person's
 wallet to sign. The app holds no key: the browser wallet signs, and the
-app's server sends what it signed. Each defense below lives in a module
+app's server sends what it signed. It has no account, no session and no
+cookie: what a person set in the app comes along in the body of a
+request, and is checked there. Each defense below lives in a module
 under `lib/`.
 
 - **Who may talk to the server.** The app's server listens on a loopback
@@ -254,20 +255,24 @@ under `lib/`.
   preflight the server never grants (`lib/http/guard.ts`). Bodies are
   size-limited before they are read (`lib/http/body.ts`).
 - **What the page may do.** Its Content Security Policy admits scripts,
-  styles, images and requests from its own origin only, and no framing
+  styles and requests from its own origin only, images from there or
+  held by the page itself (`data:`), and no framing
   (`lib/http/respond.ts`). Server text is placed with `textContent`,
   never as HTML, and ESLint bans the HTML-string sinks, which
-  `NO_HTML_SINKS` in `eslint.config.ts` names. The coin's logo
-  comes from outside: the build fetches it from the address in
+  `NO_HTML_SINKS` in `eslint.config.ts` names. The coin's logo comes
+  from outside: the build fetches it from the address in
   `config/defaults/token-logo.json`. It is taken as a PNG only, since an
   SVG can carry script. An image's type is read from its bytes, never
-  from its file name (`lib/token-logo/png.ts`).
+  from its file name (`lib/token-logo/png.ts`). The browser stores a
+  copy, and the page shows a logo only once the browser has decoded it
+  (`app/staking/ui/coin-logo.ts`).
 - **What gets sent.** The app sends nothing it did not ask for. Before a
   signed transaction is sent, each planned instruction must be in it as
   it was planned: the same program, the same accounts in the same order,
   the same data. The wallet that pays must be the wallet the transaction
-  was prepared for (`readSigned` in `lib/chain/signed.ts`). Every input
-  is checked again on the app's server, whatever the page checked.
+  was prepared for, and the signature must be that wallet's own
+  (`readSigned` in `lib/chain/signed.ts`). Every input is checked again
+  on the app's server, whatever the page checked.
 - **What the app trusts.** The app trusts the stake pool by its
   configured address, checked at startup.
   `config/defaults/staking.json` names the program, the pool and the
@@ -441,10 +446,10 @@ patterns are path traversal and object injection.
 gated on an invariant. The invariant is the durable part; the lint is
 just the tool that enforces it.
 
-| Generic class                                                                      | Rule                                                                                                      | Valid while this invariant holds                                                                                                                                                                                                                                                       |
-| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Path traversal** — a computed path reaching a filesystem call                    | `security/detect-non-literal-fs-filename` — **on**, a short list of files exempt, each in the table below | No outside input reaches a filesystem path. It does not hold: `lib/config/read-config.ts` turns outside input into a path, and only that module does. That input is the folder `--overrides` names, which the person who starts the app chooses. No request reaches a filesystem path. |
-| **Object injection** — an untrusted property key or index reaching a read or write | `security/detect-object-injection` — off                                                                  | No untrusted value is used as a property key; bracket access is on key sets this repo owns.                                                                                                                                                                                            |
+| Generic class                                                                      | Rule                                                                                                      | Valid while this invariant holds                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Path traversal** — a computed path reaching a filesystem call                    | `security/detect-non-literal-fs-filename` — **on**, a short list of files exempt, each in the table below | No outside input reaches a filesystem path. It does not hold: the person who starts the app may name a folder or a file on the command line. `--overrides` reaches a path in `lib/config/read-config.ts`, `--data` in `lib/storage/run-record.ts` and `lib/log/log-file.ts`, and `--log-file` in the latter. `--overrides` of the build reaches the first too. No request reaches a filesystem path. |
+| **Object injection** — an untrusted property key or index reaching a read or write | `security/detect-object-injection` — off                                                                  | No untrusted value is used as a property key; bracket access is on key sets this repo owns.                                                                                                                                                                                                                                                                                                          |
 
 The two rules fire on any computed path or non-literal key, safe ones
 included. No surrounding rule makes a computed path or a non-literal key
@@ -455,27 +460,25 @@ object-injection invariant holds, so that rule is off.
 When an invariant stops holding, turn that rule back on rather than
 relitigating the false-positive count.
 
-### Per-line exceptions
+### Exempt files
 
-Never exclude entire files from any lint pass. When a security lint
-flags an intentional pattern, use a per-line directive that gives its
-reason:
+Never exclude a file from a whole lint pass, and never switch a rule off
+by a comment: `tests/lint-config.test.ts` fails both. Where a security
+lint flags an intentional pattern, `eslint-security.config.ts` gets an
+entry that switches that one rule off for that one file, with the reason
+in a comment. Keep such a file small, so that the exemption covers
+little.
 
-```ts
-// eslint-disable-next-line <rule> -- Safe: <reason>
-```
+The table lists every exempt file, what in it the rule flags, the rule,
+and the reason. `tests/lint-config-security.test.ts` holds it to the
+configuration. Audit the list on every release.
 
-Keep a table below this paragraph. It lists every active per-line
-exception, its file:line, the rule, and the reason. Audit the list on
-every release.
-
-| File                                                            | Line                                                                                                                                                                         | Rule                                      | Reason                                                                                                                                                                                                                                                                                                                                                                                                       |
+| File                                                            | Where                                                                                                                                                                        | Rule                                      | Reason                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `lib/config/read-config.ts`                                     | the whole module, its `readFileSync` and `readdirSync` calls, exempted by a files-scoped override in `eslint-security.config.ts`                                             | `security/detect-non-literal-fs-filename` | Lists and reads the files in `config/`. The path is the fixed `config/` directory, then at most one of two layer names. The file name must match a bare `name.json`, so the path cannot leave `config/`. Started with `--overrides <folder>`, the app reads its overrides from that folder instead, by the same bare names. The person who starts the app names the folder; no request does                  |
 | `lib/storage/build-file.ts` and `scripts/build-page/index.ts`   | the whole modules, their `readFile`, `mkdir`, `writeFile`, `chmod`, `rename` and `rm` calls, exempted by a files-scoped override in `eslint-security.config.ts`              | `security/detect-non-literal-fs-filename` | The build's files, and the build that writes them. Each path is a constant place under `app/staking/dist/` or `app/staking/ui/`, or a file the page's own HTML names beside it. None comes from a request or a command-line argument                                                                                                                                                                         |
-| `lib/http/page-files.ts`                                        | the whole module, its `readFile` and `access` calls, exempted by a files-scoped override in `eslint-security.config.ts`                                                      | `security/detect-non-literal-fs-filename` | Reads the app's page files from the app's own map of constant locations, in `app/staking/server/app-files.ts`. A file is found by the name the page asks for. No location comes from a request                                                                                                                                                                                                               |
+| `lib/http/page-files.ts`                                        | the whole module, its `readFile` call, exempted by a files-scoped override in `eslint-security.config.ts`                                                                    | `security/detect-non-literal-fs-filename` | Reads the app's page files, once, as the app starts, from the app's own map of constant locations, in `app/staking/server/app-files.ts`. No location comes from a request                                                                                                                                                                                                                                    |
 | `lib/storage/repository-files.ts`                               | the whole module, its `lstatSync`, `readdirSync` and `readFileSync` calls, exempted by a files-scoped override in `eslint-security.config.ts`                                | `security/detect-non-literal-fs-filename` | The one reader of the repository's own files. It serves the gate's checks: `lint:unused-modules`, `audit:keys` and `test:folders-kept`. Every path it opens is one git lists, or one under a path a check names in its code. No path comes from a request or an argument                                                                                                                                     |
-| `lib/storage/data-file.ts`                                      | the whole module, its `readFile`, `mkdir`, `open`, `rename` and `rm` calls, exempted by a files-scoped override in `eslint-security.config.ts`                               | `security/detect-non-literal-fs-filename` | The app's own data file, `settings.json`: what a person set in the app. The folder is the app's own under the person's home, or the one the person names with `--data` when starting the app. The file's name is a constant. No path comes from a request                                                                                                                                                    |
 | `lib/storage/run-record.ts`                                     | the whole module, its `readFileSync`, `mkdirSync`, `writeFileSync` and `rmSync` calls, exempted by a files-scoped override in `eslint-security.config.ts`                    | `security/detect-non-literal-fs-filename` | The record of the copy of the app that runs, `running.json`: its process, its address and since when. The folder is the account's own for the app's data, or the one the person who starts the app names with `--data`. The file's name is a constant of the module. No path comes from a request. What the file says is held to the exact shape of a record, whose address can only be this computer's own. |
 | `lib/log/log-file.ts`                                           | the whole module, its `statSync`, `mkdirSync`, `renameSync`, `appendFileSync` and `rmSync` calls, exempted by a files-scoped override in `eslint-security.config.ts`         | `security/detect-non-literal-fs-filename` | The app's two logs. The folder is the app's own folder of logs, and the names are those in `config/defaults/logging.json`, each held to a bare file name. Started with `--log-file <file>`, the app writes its log there, and the error log beside it. The person who starts the app names the file; no request does                                                                                         |
 | `scripts/desktop-icon/index.ts`                                 | the whole module, its `stat`, `mkdir`, `access` and `realpath` calls, exempted by a files-scoped override in `eslint-security.config.ts`                                     | `security/detect-non-literal-fs-filename` | Makes the app's icon. It looks at the person's own desktop and applications folders, as the system names them, and at the place of the Node.js that runs it. No path comes from a request or a command-line argument                                                                                                                                                                                         |
@@ -523,15 +526,16 @@ happened to the first:
 
 In the app, `follow` in `lib/chain/follow.ts` keeps these rules for
 every transaction a wallet signs. It first runs the signed transaction
-without sending it, and sends nothing that would fail. It then sends the
-same signed bytes every `resendSeconds`. A status counts only once its
-block is confirmed. Its `err` then says **failed** or **landed**. With
-no status, the follower reads the chain's newest final block. Once that
-block is past the transaction's `lastValidBlockHeight`, a status read
-counts only from a node that has reached it, since a node that lags can
-be missing the block the transaction landed in. When `settleChecks` such
-reads find no status, the transaction is **expired**. A read that fails,
-or a clock running out, settles nothing.
+without sending it, and sends nothing that would fail, or that it could
+not check. It then sends the same signed bytes every `resendSeconds`. A
+status counts only once its block is confirmed. Its `err` then says
+**failed** or **landed**. With no status, the follower reads the chain's
+newest final block. Once that block is past the transaction's
+`lastValidBlockHeight`, a status read counts only from a node that has
+reached it, since a node that lags can be missing the block the
+transaction landed in. When `settleChecks` such reads find no status,
+the transaction is **expired**. A read that fails, or a clock running
+out, settles nothing.
 
 While neither is established, the follower gives up on nothing, so it
 raises no error of an unknown outcome. The transaction stays `sending`,

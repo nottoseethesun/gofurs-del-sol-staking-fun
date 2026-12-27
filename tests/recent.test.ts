@@ -4,7 +4,7 @@
  *
  * A thing is made once for its key and kept. Each use marks it as the
  * most recently used. Once more are kept than the limit allows, the
- * one used longest ago is let go.
+ * one used longest ago is let go, but for one that is at work.
  *
  * @module
  */
@@ -24,6 +24,8 @@ interface Kept {
   readonly all: Map<string, Thing>;
   /** The key of each thing made, in order. */
   readonly made: Array<string>;
+  /** The keys of the things that are at work, as a test says. */
+  readonly atWork: Set<string>;
   /** Finds or makes the thing of a key, with a limit of `most`. */
   readonly use: (key: string, most: number) => Thing;
 }
@@ -36,9 +38,11 @@ interface Kept {
 function kept(): Kept {
   const all = new Map<string, Thing>();
   const made: Array<string> = [];
+  const atWork = new Set<string>();
   return {
     all,
     made,
+    atWork,
     use: (key, most) =>
       recentOf(
         all,
@@ -48,6 +52,7 @@ function kept(): Kept {
           return { key };
         },
         most,
+        (thing) => atWork.has(thing.key),
       ),
   };
 }
@@ -114,6 +119,28 @@ describe("recentOf", () => {
     assert.equal(all.get("a"), first);
   });
 
+  test("a thing at work is not let go: the next that is idle goes in its place", () => {
+    const { use, all, atWork } = kept();
+    for (const key of ["a", "b", "c"]) {
+      use(key, 3);
+    }
+    atWork.add("a");
+    use("d", 3);
+    assert.deepEqual([...all.keys()], ["a", "c", "d"]);
+  });
+
+  test("with every thing at work, all are kept, and the limit holds again once they are done", () => {
+    const { use, all, atWork } = kept();
+    for (const key of ["a", "b", "c"]) {
+      atWork.add(key);
+      use(key, 2);
+    }
+    assert.deepEqual([...all.keys()], ["a", "b", "c"]);
+    atWork.clear();
+    use("d", 2);
+    assert.deepEqual([...all.keys()], ["c", "d"]);
+  });
+
   test("with a limit of one, each new thing takes the place of the last", () => {
     const { use, all } = kept();
     use("a", 1);
@@ -128,8 +155,13 @@ describe("recentOf", () => {
       made += 1;
       return 0;
     };
-    assert.equal(recentOf(all, "nothing staked", zero, 3), 0);
-    assert.equal(recentOf(all, "nothing staked", zero, 3), 0);
+    for (const time of ["first", "again"]) {
+      assert.equal(
+        recentOf(all, "nothing staked", zero, 3, () => false),
+        0,
+        time,
+      );
+    }
     assert.equal(made, 1);
   });
 });

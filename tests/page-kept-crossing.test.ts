@@ -114,6 +114,17 @@ describe("createPastKeeper: what a page leaves in the storage as it hears of a d
     assert.equal(made.keeper.facts().deleted, true);
   });
 
+  test("is what another page has stored anew, though it is the very past this page wrote", async () => {
+    const made = madeUpKeeping({ held: STORED });
+    await writes(made, 9);
+    const same = made.browser.held();
+    made.browser.emptyUnheard();
+    made.browser.put(same);
+    made.browser.hearEmptied();
+    assert.deepEqual(made.browser.held(), same);
+    assert.equal(made.browser.clears(), 0);
+  });
+
   test("is what another page has stored, where this page wrote nothing", () => {
     const made = madeUpKeeping({ held: STORED });
     made.keeper.allow();

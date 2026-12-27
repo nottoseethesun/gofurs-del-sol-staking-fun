@@ -4,8 +4,10 @@
  *
  * The server listens on 127.0.0.1, on a port the system picks (port
  * 0), and is started as the app starts its own: the port is taken
- * first (`reserve`), then the server is given its handler. It is
- * closed when the test's work ends, whether it passed or failed.
+ * first (`reserve`), then the server is given its handler. The one of
+ * {@link withServer} is closed when the test's work ends, whether it
+ * passed or failed. A test of closing a server starts it with
+ * {@link serving}, and closes it itself.
  *
  * `fetch` writes `Host` itself, tidies a path, and will not send some
  * methods. A test of what the server does with a foreign `Host`, a
@@ -22,7 +24,7 @@ import {
   reserve,
   type Handler,
 } from "../../lib/http/node-adapter.ts";
-import { logInto } from "./base-log.ts";
+import { logInto, noLog } from "./base-log.ts";
 import type { Log } from "../../lib/log/log.ts";
 
 /** A server of a test's own, listening. */
@@ -50,6 +52,19 @@ export function portOf(server: Server): number {
     throw new Error("the server listens on no port");
   }
   return address.port;
+}
+
+/**
+ * Serves a handler on a free port of this machine, for a test that
+ * closes the server itself.
+ *
+ * @param handler - The handler.
+ * @returns The server, listening. What it logs goes nowhere.
+ */
+export async function serving(handler: Handler): Promise<Server> {
+  const taken = await reserve({ host: "127.0.0.1", port: 0 }, noLog());
+  taken.serve(handler);
+  return taken.server;
 }
 
 /**

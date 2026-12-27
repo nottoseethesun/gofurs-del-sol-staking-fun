@@ -7,7 +7,7 @@
  * and whose rows are the days of the week, copied from the page's
  * templates. So a square is a cell that a keyboard can reach and a
  * screen reader can name, its color is the stylesheet's alone, and a
- * year of squares, which is wider than a phone, scrolls inside the
+ * year of squares, which is wider than a small window, scrolls inside the
  * figure. `activity-days.ts` works out which squares there are.
  *
  * The map shows a year at a time: the last twelve months at first, and
@@ -71,7 +71,7 @@ export interface ActivityMap {
 }
 
 /** The figure's title. */
-const TITLE = "Staking activity map";
+const TITLE = "Staking Activity Map";
 
 /** The key of the help topic the figure's circled "i" opens. */
 const HELP_KEY = "chart-activity";
@@ -223,8 +223,8 @@ function legendOf(bounds: ReadonlyArray<number>): Array<Element> {
     `gofurs-activity-step-${step}`,
   ];
   return [
-    legendLead("Transactions in a day:"),
-    legendItem(swatch(0), "none"),
+    legendLead("Transactions in a Day:"),
+    legendItem(swatch(0), "None"),
     ...bounds.map((_least, at) =>
       legendItem(swatch(at + 1), stepText(at + 1, bounds)),
     ),
@@ -243,7 +243,7 @@ function tableOf(view: ActivityView, span: Span): TableView {
     caption: `The days that had a transaction ${spanText(span)}, in UTC`,
     columns: [
       { heading: "Day", numeric: false },
-      { heading: "Day of the week", numeric: false },
+      { heading: "Day of the Week", numeric: false },
       { heading: "Transactions", numeric: true },
     ],
     rows: view.active.map((day) => ({
@@ -270,7 +270,7 @@ export function createActivityMap(deps: ActivityMapDeps): ActivityMap {
     title: TITLE,
     note: NOTE,
     info: {
-      label: "About the staking activity map",
+      label: "About the Staking Activity Map",
       open: () => deps.help(HELP_KEY),
     },
   });
@@ -426,7 +426,7 @@ export function createActivityMap(deps: ActivityMapDeps): ActivityMap {
       "gofurs-activity-range-template",
       HTMLButtonElement,
     );
-    button.textContent = value === "recent" ? "Last 12 months" : String(value);
+    button.textContent = value === "recent" ? "Last 12 Months" : String(value);
     button.addEventListener("click", () => {
       if (activity !== null && value !== span) {
         span = value;

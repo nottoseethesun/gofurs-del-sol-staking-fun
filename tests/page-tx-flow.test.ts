@@ -63,6 +63,18 @@ describe("preparing a transaction", () => {
       assert.equal(bench.flow.held(), null);
     }));
 
+  test("brings along the order of the rpc endpoints that holds as the button is clicked", () =>
+    flowBench(async (bench) => {
+      bench.rank(["Two", "One"]);
+      void bench.flow.prepare(API_PATHS.stake, STAKE_BODY);
+      await settleAll();
+      assert.deepEqual(bench.sent[0]?.body, {
+        ...STAKE_BODY,
+        own: { rpcOrder: ["Two", "One"] },
+      });
+      await bench.answer(PREPARE, flowTx());
+    }));
+
   test("takes the transaction up and asks for the overview again, before the wallet is asked", () =>
     flowBench(async (bench) => {
       await preparesStake(bench);
@@ -80,17 +92,33 @@ describe("preparing a transaction", () => {
     }));
 
   const REFUSED = "You can stake 60 days at the least.";
-  const failures: ReadonlyArray<readonly [string, number, string]> = [
-    ["a request the app refuses is a warning", 400, "warning"],
-    ["a request the app failed at is an error", 502, "error"],
+  const failures = [
+    {
+      name: "a request the app refuses is a warning, and has the overview read again",
+      status: 400,
+      kind: "warning",
+      after: ["the overview is asked again"],
+    },
+    {
+      name: "a request the app failed at is an error",
+      status: 502,
+      kind: "error",
+      after: [],
+    },
   ];
-  for (const [name, status, kind] of failures) {
-    test(`${name}, in the app's own words, and the next click is sent`, () =>
+  for (const { name, status, kind, after } of failures) {
+    test(`${name}: in the app's own words, in the card too, and the next click is sent`, () =>
       flowBench(async (bench) => {
         void bench.flow.prepare(API_PATHS.stake, STAKE_BODY);
         await bench.answer(PREPARE, { error: REFUSED }, status);
         assert.deepEqual(bench.notice("prepare"), { kind, message: REFUSED });
-        assert.deepEqual(bench.told, ["preparing", "not preparing"]);
+        assert.deepEqual(bench.told, [
+          "preparing",
+          "not preparing",
+          `none was prepared: ${REFUSED}`,
+          "focus on the card",
+          ...after,
+        ]);
         assert.equal(bench.flow.held(), null);
         assert.deepEqual(troubleIn(lines), [
           `[tx] WARN the app prepared none, at /api/stake: ${REFUSED}`,
@@ -109,7 +137,12 @@ describe("preparing a transaction", () => {
         kind: "warning",
         message: NOT_ANSWERING,
       });
-      assert.deepEqual(bench.told, ["preparing", "not preparing"]);
+      assert.deepEqual(bench.told, [
+        "preparing",
+        "not preparing",
+        `none was prepared: ${NOT_ANSWERING}`,
+        "focus on the card",
+      ]);
       assert.equal(bench.windows.length, 0);
     }));
 
@@ -166,7 +199,7 @@ describe("news of the transaction", () => {
       assert.equal(bench.card().view?.state, "sending");
       assert.equal(
         bench.flow.held(),
-        "A transaction is on its way. Its progress is under Your transaction.",
+        "A transaction is on its way. Its progress is under Your Transaction.",
       );
       await bench.pass(0);
       assert.deepEqual(bench.waiting(), [newsAfter(2)]);
@@ -199,13 +232,16 @@ describe("news of the transaction", () => {
     flowBench(async (bench) => {
       await preparesStake(bench);
       await bench.unreachable(newsAfter(1));
-      assert.equal(bench.card().local.silent, true);
+      assert.match(
+        bench.card().local.trouble ?? "",
+        /^The app's server is not answering, /,
+      );
       assert.match(troubleIn(lines).join("\n"), /^\[tx\] WARN no news of it: /);
       await bench.pass(2_999);
       assert.deepEqual(bench.waiting(), []);
       await bench.pass(1);
       await bench.answer(newsAfter(1), flowSending());
-      assert.equal(bench.card().local.silent, false);
+      assert.equal(bench.card().local.trouble, null);
       assert.equal(bench.card().view?.state, "sending");
     }));
 
@@ -242,7 +278,10 @@ describe("a transaction the network settled", () => {
     },
     {
       state: "failed",
-      notice: { kind: "error", message: "The pool takes no deposit." },
+      notice: {
+        kind: "error",
+        message: "It ran out of time. The pool takes no deposit.",
+      },
       trouble: 1,
     },
     {

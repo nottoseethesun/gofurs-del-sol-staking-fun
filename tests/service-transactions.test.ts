@@ -19,7 +19,8 @@
  * The followers' waits are held (`helpers/service-fakes.ts`), so a
  * transaction stays on its way until a test lets the chain settle it.
  * The chain is held in memory and runs no transaction. A test changes
- * what it holds by hand, as the transaction would have.
+ * what it holds by hand, as the transaction would have. The wallet's key
+ * is made while a test runs, and signs each transaction as prepared.
  *
  * @module
  */
@@ -29,13 +30,16 @@ import type { ChainClient } from "../lib/chain/chain-client.ts";
 import type { TxView } from "../lib/chain/tx-tracker.ts";
 import type { StakingService } from "../lib/staking/service.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { holdable, type HeldCall } from "./helpers/base-held-reads.ts";
+import {
+  signView,
+  testWallet,
+  type TestWallet,
+} from "./helpers/chain-signing.ts";
 import { CLOCK_START, fakeClock, settleAll } from "./helpers/fake-clock.ts";
 import {
-  gate,
   heldTracker,
   serviceHarness,
-  signedBytes,
-  type Gate,
   type HeldTracker,
 } from "./helpers/service-fakes.ts";
 import { depositCall, pastOf, putPast } from "./helpers/service-past.ts";
@@ -46,6 +50,8 @@ import { DAY, GOFURS, SOL, WORLD_TIME } from "./helpers/service-world.ts";
 interface Running {
   /** The hand-worked wallet's world. */
   readonly made: WalletWorld;
+  /** The wallet itself, which signs. */
+  readonly signer: TestWallet;
   /** The service under test. */
   readonly service: StakingService;
   /** The app's record of transactions, its followers held. */
@@ -56,15 +62,7 @@ interface Running {
    * Holds up the service's next read of the chain's accounts: it takes
    * the chain's answer, then waits until a test lets it go on.
    */
-  readonly holdNextRead: () => HeldRead;
-}
-
-/** A read of the chain that a test holds up. */
-interface HeldRead {
-  /** Settles once the read has taken the chain's answer. */
-  readonly taken: Promise<void>;
-  /** Lets the read go on, with the answer it took. */
-  readonly release: () => void;
+  readonly holdNextRead: () => HeldCall;
 }
 
 /** What a person reads while their wallet's transaction is on its way. */
@@ -72,7 +70,7 @@ const ON_ITS_WAY = {
   name: "UserError",
   status: 409,
   message:
-    "This wallet has a transaction on its way. Wait for it to finish; its progress is shown under Your transaction.",
+    "This wallet has a transaction on its way. Wait for it to finish; its progress is shown under Your Transaction.",
 };
 
 /**
@@ -82,25 +80,17 @@ const ON_ITS_WAY = {
  * @returns The service, the record, and what a test does to them.
  */
 async function running(): Promise<Running> {
-  const made = await walletWorld();
+  const signer = await testWallet();
+  const made = await walletWorld(signer.address);
   const { world } = made;
   const inner = world.chain.client;
   const clock = fakeClock();
   const held = heldTracker(inner, world.pool.program, clock);
   let during: (() => void) | null = null;
-  let slow: { readonly taken: Gate; readonly goOn: Gate } | null = null;
+  const accounts = holdable(inner.accounts);
   const chain: ChainClient = {
     ...inner,
-    accounts: async (addresses, signal) => {
-      const answer = await inner.accounts(addresses, signal);
-      const waitAt = slow;
-      slow = null;
-      if (waitAt !== null) {
-        waitAt.taken.open();
-        await waitAt.goOn.opened;
-      }
-      return answer;
-    },
+    accounts: accounts.read,
     simulate: async (wire, mode) => {
       const act = during;
       during = null;
@@ -115,17 +105,13 @@ async function running(): Promise<Running> {
   });
   return {
     made,
+    signer,
     service,
     held,
     whileBuilt: (act) => {
       during = act;
     },
-    holdNextRead: () => {
-      const taken = gate();
-      const goOn = gate();
-      slow = { taken, goOn };
-      return { taken: taken.opened, release: goOn.open };
-    },
+    holdNextRead: accounts.holdNext,
   };
 }
 
@@ -184,7 +170,7 @@ async function prepareClaim(run: Running): Promise<TxView> {
 async function sign(run: Running, prepared: TxView): Promise<string> {
   const view = run.held.tracker.signed(
     prepared.id,
-    signedBytes(prepared.unsigned),
+    await signView(run.signer, prepared),
   );
   await settleAll();
   assert.equal(view.state, "sending");
@@ -259,7 +245,7 @@ describe("preparing, on the app's own record of transactions", () => {
       prepared.status,
       "Waiting for your wallet: review the transaction there, then approve it.",
     );
-    assert.equal(prepared.openedAt, CLOCK_START);
+    assert.equal(prepared.changedAt, CLOCK_START);
     assert.equal(prepared.feeLamports, "5006");
     const waiting = await run.service.overview(wallet, false);
     assert.deepEqual(waiting.transaction, prepared);
@@ -275,8 +261,9 @@ describe("preparing, on the app's own record of transactions", () => {
     const run = await running();
     const { world, wallet } = run.made;
     const first = await prepareClaim(run);
+    const bytes = await signView(run.signer, first);
     run.whileBuilt(() => {
-      run.held.tracker.signed(first.id, signedBytes(first.unsigned));
+      run.held.tracker.signed(first.id, bytes);
     });
     await assert.rejects(prepareStake(run), ON_ITS_WAY);
     await settleAll();
@@ -296,6 +283,7 @@ describe("preparing, on the app's own record of transactions", () => {
     const run = await running();
     const { world, wallet } = run.made;
     const first = await prepareClaim(run);
+    const bytes = await signView(run.signer, first);
     const second = await prepareStake(run);
     assert.notEqual(second.id, first.id);
     const replaced = await run.held.tracker.wait(
@@ -311,10 +299,10 @@ describe("preparing, on the app's own record of transactions", () => {
     );
     const shown = await run.service.overview(wallet, false);
     assert.deepEqual(shown.transaction, second);
-    assert.throws(
-      () => run.held.tracker.signed(first.id, signedBytes(first.unsigned)),
-      { name: "UserError", status: 409 },
-    );
+    assert.throws(() => run.held.tracker.signed(first.id, bytes), {
+      name: "UserError",
+      status: 409,
+    });
     assert.deepEqual(world.chain.sent, []);
   });
 
@@ -437,7 +425,7 @@ describe("what a page is told once a transaction settles", () => {
     );
     assert.equal(
       after.transaction?.problem,
-      "The stake pool is not taking new stakes: its administrator has switched deposits off. (program error 6013)",
+      "The stake pool is not taking new stakes: its authority has switched deposits off. (program error 6013)",
     );
     assert.equal(after.wallet?.lamports, "4999994994");
     assert.equal(after.wallet?.stakes.length, 1);

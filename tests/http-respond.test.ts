@@ -42,13 +42,13 @@ function answerTo(error: unknown): {
 }
 
 describe("the page's Content Security Policy", () => {
-  test("admits scripts, styles, images and requests from the page's own origin alone", () => {
+  test("admits scripts, styles, images and requests from the page's own origin alone, and an image the page has in memory", () => {
     assert.equal(PAGE_CSP, PAGE_POLICY);
     assert.deepEqual(PAGE_CSP.split("; "), [
       "default-src 'none'",
       "script-src 'self'",
       "style-src 'self'",
-      "img-src 'self'",
+      "img-src 'self' data:",
       "connect-src 'self'",
       "form-action 'none'",
       "base-uri 'none'",
@@ -57,10 +57,15 @@ describe("the page's Content Security Policy", () => {
   });
 
   test("admits nothing inline, nothing evaluated and no other origin", () => {
-    for (const loose of ["unsafe-inline", "unsafe-eval", "*", "data:"]) {
+    for (const loose of ["unsafe-inline", "unsafe-eval", "*", "blob:"]) {
       assert.equal(PAGE_CSP.includes(loose), false, loose);
     }
     assert.doesNotMatch(PAGE_CSP, /https?:/);
+    assert.deepEqual(
+      PAGE_CSP.split("; ").filter((rule) => rule.includes("data:")),
+      ["img-src 'self' data:"],
+      "something other than an image may come from an address that holds it",
+    );
   });
 });
 

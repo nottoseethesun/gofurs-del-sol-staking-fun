@@ -1,6 +1,6 @@
 /**
  * Tests of the install test itself (`scripts/test-install/`): that each
- * way to install the app gets a new container of its own, which is
+ * install of the app gets a new container of its own, which is
  * deleted whatever happens; that the README's own commands are typed
  * there, in the right folders; that this copy of the app stands in for
  * the one npm and GitHub hand out; and that a stop is heeded.
@@ -13,13 +13,26 @@
  */
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { containerFor, WAYS } from "../scripts/test-install/cli.ts";
-import { testWays } from "../scripts/test-install/scenario.ts";
-import { ended, fakeComputer, subject } from "./helpers/install-fakes.ts";
+import type { ProgramEnd } from "crypto-price-fetchers/lib/lxd-system-test";
+import {
+  containerFor,
+  installsOf,
+  WAYS,
+  type Install,
+} from "../scripts/test-install/cli.ts";
+import { testInstalls } from "../scripts/test-install/scenario.ts";
+import { SYSTEM_NAMES, SYSTEMS } from "../scripts/test-install/systems.ts";
+import {
+  ended,
+  fakeComputer,
+  onUbuntu,
+  subject,
+} from "./helpers/install-fakes.ts";
 
-/** The two containers. */
-const NPM = containerFor("npm");
-const GIT = containerFor("git");
+/** Both ways, on Ubuntu, and the container of each. */
+const BOTH = installsOf(undefined, { system: "ubuntu" });
+const NPM = containerFor(onUbuntu("npm"));
+const GIT = containerFor(onUbuntu("git"));
 
 /** Where git finds this copy in its container. */
 const REPOSITORY = "/var/tmp/gofurs-del-sol-staking-fun";
@@ -44,9 +57,9 @@ function openings(name: string): readonly [string, string] {
 }
 
 describe("the install test", () => {
-  test("gives each way a new container of its own, and deletes both", async () => {
+  test("gives each install a new container of its own, and deletes both", async () => {
     const computer = fakeComputer();
-    assert.equal(await testWays(WAYS, {}, subject(), computer.tools), true);
+    assert.equal(await testInstalls(BOTH, {}, subject(), computer.tools), true);
     assert.deepEqual(
       computer.events.filter((event) => !event.startsWith("terminal")),
       [
@@ -68,7 +81,8 @@ describe("the install test", () => {
     );
     assert.equal(
       computer.lines.at(-1)?.line,
-      "[test-install] the app installs and works: npm, git",
+      "[test-install] the app installs and works: npm on Ubuntu 24.04, " +
+        "git on Ubuntu 24.04",
     );
     assert.deepEqual(
       computer.lines.filter(({ level }) => level !== "info"),
@@ -79,12 +93,15 @@ describe("the install test", () => {
   test("types the README's own commands to install from npm, each whole", async () => {
     const computer = fakeComputer();
     const { commands } = subject();
-    assert.equal(await testWays(["npm"], {}, subject(), computer.tools), true);
+    assert.equal(
+      await testInstalls([onUbuntu("npm")], {}, subject(), computer.tools),
+      true,
+    );
     const [open, again] = openings("Gofurs del Sol Staking Fun");
     assert.deepEqual(
       computer.typed.map(({ text }) => text),
       [
-        commands.prerequisites,
+        commands.prerequisites.debian,
         commands.check,
         'mkdir "$HOME/Desktop"',
         commands.npm.install,
@@ -107,13 +124,16 @@ describe("the install test", () => {
   test("types the README's own commands to install from source, and in the app's folder from there on", async () => {
     const computer = fakeComputer();
     const { commands } = subject();
-    assert.equal(await testWays(["git"], {}, subject(), computer.tools), true);
+    assert.equal(
+      await testInstalls([onUbuntu("git")], {}, subject(), computer.tools),
+      true,
+    );
     const app = "/home/ubuntu/gofurs-del-sol-staking-fun";
     const [open, again] = openings("Gofurs del Sol Staking Fun (checkout)");
     assert.deepEqual(
       computer.typed.map(({ folder, text }) => [folder, text]),
       [
-        ["/home/ubuntu", commands.prerequisites],
+        ["/home/ubuntu", commands.prerequisites.debian],
         ["/home/ubuntu", commands.check],
         [
           "/home/ubuntu",
@@ -135,7 +155,7 @@ describe("the install test", () => {
 
   test("leads npm to this copy, by a device of the container's and npm's own setting", async () => {
     const computer = fakeComputer();
-    await testWays(["npm"], {}, subject(), computer.tools);
+    await testInstalls([onUbuntu("npm")], {}, subject(), computer.tools);
     assert.deepEqual(computer.setUp.slice(0, 2), [
       `config device add ${NPM} registry proxy ` +
         "listen=tcp:127.0.0.1:4873 connect=tcp:127.0.0.1:50123 bind=instance",
@@ -147,8 +167,8 @@ describe("the install test", () => {
     const computer = fakeComputer();
     const { commands, expected } = subject();
     assert.equal(
-      await testWays(
-        WAYS,
+      await testInstalls(
+        BOTH,
         { published: true },
         { commands, expected: { ...expected, version: null } },
         computer.tools,
@@ -171,7 +191,7 @@ describe("the install test", () => {
 
   test("keeps the containers with --keep, and says how to open and to delete each", async () => {
     const computer = fakeComputer();
-    await testWays(WAYS, { keep: true }, subject(), computer.tools);
+    await testInstalls(BOTH, { keep: true }, subject(), computer.tools);
     const ends = computer.events.filter((event) =>
       /^(?:deleted|launched) /.test(event),
     );
@@ -195,22 +215,25 @@ describe("the install test", () => {
 
   test("fails when a container could not be deleted, and says how to do it by hand", async () => {
     const computer = fakeComputer({ removed: ended("no such disk", 1) });
-    assert.equal(await testWays(["npm"], {}, subject(), computer.tools), false);
+    assert.equal(
+      await testInstalls([onUbuntu("npm")], {}, subject(), computer.tools),
+      false,
+    );
     const errors = computer.lines.filter(({ level }) => level === "error");
     assert.equal(errors.length, 2);
     assert.match(
       errors[0]?.line ?? "",
-      /could not be deleted, so delete it by "lxc delete --force gofurs-del-sol-install-test-npm": no such disk$/,
+      /could not be deleted, so delete it by "lxc delete --force gofurs-del-sol-install-test-ubuntu-npm": no such disk$/,
     );
-    assert.equal(errors[1]?.line, "[test-install] FAILED: npm");
+    assert.equal(errors[1]?.line, "[test-install] FAILED: npm on Ubuntu 24.04");
   });
 
   test("tells of a container that another run left, before it makes its own", async () => {
     const told =
-      "[test-install] npm:   one of that name was there from another run, and is deleted";
+      "[test-install] npm on Ubuntu 24.04:   one of that name was there from another run, and is deleted";
     for (const leftBefore of [true, false]) {
       const computer = fakeComputer({ leftBefore });
-      await testWays(["npm"], {}, subject(), computer.tools);
+      await testInstalls([onUbuntu("npm")], {}, subject(), computer.tools);
       assert.equal(
         computer.lines.some(({ line }) => line === told),
         leftBefore,
@@ -228,7 +251,12 @@ describe("the install test", () => {
         setUpEnds: (command) =>
           command.startsWith(refused) ? ended("refused", 1) : undefined,
       });
-      const passed = await testWays(["npm"], {}, subject(), computer.tools);
+      const passed = await testInstalls(
+        [onUbuntu("npm")],
+        {},
+        subject(),
+        computer.tools,
+      );
       assert.equal(passed, false, refused);
       assert.deepEqual(
         computer.events.slice(-2),
@@ -236,6 +264,115 @@ describe("the install test", () => {
         refused,
       );
     }
+  });
+});
+
+describe("an install on a system of Red Hat's family", () => {
+  const { commands } = subject();
+  const onAlmaLinux = (way: "npm" | "git"): Install => ({
+    system: "almalinux",
+    way,
+  });
+
+  test("starts from that system's image, and types the README's steps for its family", async () => {
+    const computer = fakeComputer();
+    const installs = installsOf(undefined, { system: "almalinux" });
+    assert.equal(
+      await testInstalls(installs, {}, subject(), computer.tools),
+      true,
+    );
+    const { image } = SYSTEMS.almalinux;
+    assert.deepEqual(computer.images, [image, image]);
+    const typed = computer.typed.map(({ text }) => text);
+    assert.equal(
+      typed.filter((text) => text === commands.prerequisites.redhat).length,
+      2,
+    );
+    assert.deepEqual(
+      typed.filter((text) => text.includes("sudo apt ")),
+      [],
+    );
+  });
+
+  test("opens its icon in the terminal that its own desktop comes with, as every system does", async () => {
+    for (const system of SYSTEM_NAMES) {
+      const computer = fakeComputer();
+      await testInstalls(
+        [{ system, way: "npm" }],
+        {},
+        subject(),
+        computer.tools,
+      );
+      const placed = computer.setUp.filter((command) =>
+        command.includes('exec "$@" </dev/tty'),
+      );
+      assert.equal(placed.length, 1, system);
+      const file = `/usr/local/bin/${SYSTEMS[system].terminal}`;
+      assert.ok(placed[0]?.endsWith(` ${file}`), `${system} has ${file}`);
+    }
+  });
+
+  test("gets git by the README's command where the system lacks it, before the app is cloned, and only for that", async () => {
+    const noGit = (text: string): Partial<ProgramEnd> | undefined =>
+      text === "git --version" ? ended("", 127) : undefined;
+    for (const way of WAYS) {
+      const computer = fakeComputer({ answer: noGit });
+      const passed = await testInstalls(
+        [onAlmaLinux(way)],
+        {},
+        subject(),
+        computer.tools,
+      );
+      assert.equal(passed, true, way);
+      const typed = computer.typed.map(({ text }) => text);
+      const got = typed.indexOf(commands.git.itself.redhat);
+      if (way === "npm") {
+        assert.equal(got, -1, "an install from npm needs no git");
+      } else {
+        assert.ok(got > typed.indexOf(commands.check));
+        assert.ok(got < typed.indexOf(commands.git.install));
+      }
+    }
+  });
+
+  test("is told as one of that system, in every line of the log", async () => {
+    const computer = fakeComputer();
+    await testInstalls([onAlmaLinux("npm")], {}, subject(), computer.tools);
+    const lines = computer.lines.map(({ line }) => line);
+    assert.equal(
+      lines.pop(),
+      "[test-install] the app installs and works: npm on AlmaLinux 9",
+    );
+    assert.ok(lines.length > 0);
+    assert.deepEqual(
+      lines.filter(
+        (line) => !line.startsWith("[test-install] npm on AlmaLinux 9: "),
+      ),
+      [],
+    );
+    assert.deepEqual(
+      lines.filter((line) => /ubuntu/i.test(line)),
+      [],
+    );
+  });
+
+  test("fails without keeping one on another system from being tried", async () => {
+    const computer = fakeComputer({
+      answer: (text) =>
+        text === commands.prerequisites.redhat ? ended("", 1) : undefined,
+    });
+    const installs = [onAlmaLinux("npm"), onUbuntu("npm")];
+    assert.equal(
+      await testInstalls(installs, {}, subject(), computer.tools),
+      false,
+    );
+    const lines = computer.lines.map(({ line }) => line);
+    assert.equal(lines.at(-1), "[test-install] FAILED: npm on AlmaLinux 9");
+    assert.ok(
+      lines.some((line) =>
+        /^\[test-install\] npm on Ubuntu 24\.04: every check held/.test(line),
+      ),
+    );
   });
 });
 
@@ -249,7 +386,10 @@ describe("a stop of the install test", () => {
         return asked ? { status: 130 } : undefined;
       },
     });
-    assert.equal(await testWays(WAYS, {}, subject(), computer.tools), false);
+    assert.equal(
+      await testInstalls(BOTH, {}, subject(), computer.tools),
+      false,
+    );
     assert.match(computer.typed.at(-1)?.text ?? "", /^sudo npm install/);
     assert.deepEqual(computer.events.slice(-2), [
       "serving ended",
@@ -261,7 +401,7 @@ describe("a stop of the install test", () => {
     );
     assert.equal(
       computer.lines.at(-1)?.line,
-      "[test-install] npm: stopped before its end",
+      "[test-install] npm on Ubuntu 24.04: stopped before its end",
     );
   });
 
@@ -273,7 +413,7 @@ describe("a stop of the install test", () => {
         asked = true;
       },
     });
-    await testWays(["npm"], {}, subject(), computer.tools);
+    await testInstalls([onUbuntu("npm")], {}, subject(), computer.tools);
     assert.equal(asked, true);
     assert.deepEqual(
       computer.events.filter((event) => event.startsWith("launched")),
@@ -290,7 +430,7 @@ describe("a stop of the install test", () => {
         return undefined;
       },
     });
-    await testWays(["npm"], {}, subject(), computer.tools);
+    await testInstalls([onUbuntu("npm")], {}, subject(), computer.tools);
     assert.deepEqual(
       computer.setUp.filter((command) => command.startsWith("npm config")),
       [],
@@ -303,7 +443,10 @@ describe("a stop of the install test", () => {
 
   test("before the first step launches no container at all", async () => {
     const computer = fakeComputer({ stopAsked: () => true });
-    assert.equal(await testWays(WAYS, {}, subject(), computer.tools), false);
+    assert.equal(
+      await testInstalls(BOTH, {}, subject(), computer.tools),
+      false,
+    );
     assert.deepEqual(computer.events, []);
     assert.deepEqual(computer.lines, []);
   });

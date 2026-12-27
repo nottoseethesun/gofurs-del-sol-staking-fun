@@ -1,25 +1,29 @@
 /**
  * Settings → History Providers: which services the app reads the
  * chain's past from, in the order it asks them, and how a person
- * changes that list.
+ * changes that list. They rank the providers by dragging them up and
+ * down (`lib/ui/rank-list.ts`).
  *
- * The app's server keeps the list, checks each new provider and each
- * key, and decides which provider is in use
- * (`lib/rpc/history-providers.ts`). This module shows the list and
- * sends the person's changes. Every answer is the whole list as it now
- * stands, and is drawn as it comes. No answer holds a provider's
- * address or a key.
+ * The list is the person's own, and this browser keeps it
+ * (`local-settings.ts`). The app's server is sent it with each request.
+ * It checks each new provider and each key, works out the changed list,
+ * and says which provider is in use (`lib/rpc/history-providers.ts`).
+ * This module shows that, and takes the person's presses. How a change
+ * then goes, step by step, is in `provider-changes.ts`. What is shown
+ * never has a provider's address or a key in it.
  *
  * - **The list stays current while the dialog is open.** It is read
  *   again every few seconds, since a check may have ended or a standby
  *   taken over. A row is changed in its place and never drawn anew, so
  *   what a person is typing stays, and so does the focus.
- * - **One change at a time.** A check takes up to some seconds. Until
- *   it is over the buttons say that they are off (`aria-disabled`) and
- *   do nothing. They are not `disabled`, which would drop the focus.
+ * - **One change at a time.** Until a check is over, the buttons say that
+ *   they are off (`aria-disabled`), and a press only says that one change
+ *   is made at a time. They are not `disabled`, which would drop the
+ *   focus. No row can be moved meanwhile.
  * - **What came of a change is said where the person looks.** What is
- *   wrong with a key or an address is told at its field. All else is
- *   told in the dialog's foot, which is always in view. Once the dialog
+ *   wrong with a key or an address is told at its field, and in the
+ *   dialog's foot as well when the person is not at that field by then.
+ *   All else is told in the foot, which is always in view. Once the dialog
  *   is closed, it is told as a notice on the page.
  * - **What was typed does not stay.** A field is emptied once its
  *   change is made, and when the dialog closes: it can hold a key.
@@ -30,25 +34,28 @@ import type {
   HistoryProviderView,
   HistoryProvidersView,
 } from "../../../lib/rpc/history-providers.ts";
-import {
-  API_PATHS,
-  type AddProviderBody,
-  type ProviderBody,
-  type ProviderKeyBody,
-} from "../../../lib/staking/api-paths.ts";
-import { ApiError, getJson, postJson } from "../../../lib/ui/api.ts";
-import { byId, setVisible } from "../../../lib/ui/dom.ts";
-import { latest } from "../../../lib/ui/latest.ts";
-import { pageLog } from "../../../lib/ui/page-log.ts";
+import { API_PATHS } from "../../../lib/staking/api-paths.ts";
+import { byId, setVisible, within } from "../../../lib/ui/dom.ts";
+import { createRankList } from "../../../lib/ui/rank-list.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
-import { openDialog } from "./dialogs.ts";
-import { endpointWords, showDot, type DotWords } from "./endpoint-words.ts";
-import { providersLine } from "./log-lines.ts";
+import { openDialog, whileOpen } from "./dialogs.ts";
+import { createEndpointRow, namesOf } from "./endpoint-row.ts";
+import { GIVEN_UP, createGist } from "./endpoint-words.ts";
+import type { LocalSettings } from "./local-settings.ts";
 import type { Notices } from "./notices.ts";
+import {
+  createProviderChanges,
+  type ChangeField,
+  type ChangeWords,
+} from "./provider-changes.ts";
+import { askedOf, rowWords, type RowWords } from "./providers-words.ts";
+import { createSaidLine } from "./said-line.ts";
 
-/** What the dialog uses from the rest of the page. */
+/** What the dialog uses from the rest of the client. */
 export interface ProvidersDeps {
-  /** The page's notices. */
+  /** What the person set in this browser. */
+  readonly settings: Pick<LocalSettings, "along" | "clearings" | "replaceList">;
+  /** The client's notices. */
   readonly notices: Pick<Notices, "show">;
   /** Called once the list has changed: the past can be read anew. */
   readonly changed: () => void;
@@ -60,180 +67,64 @@ export interface ProvidersDialog {
   readonly read: () => void;
 }
 
-/** What a row shows of a provider. */
-export interface RowWords extends DotWords {
-  /** Its place in the list, in two words. */
-  readonly tag: string;
-  /** Whether it waits for the person's key. */
-  readonly asksKey: boolean;
-  /** Whether it can be put in front. */
-  readonly canLead: boolean;
-  /** What its last button takes away; `null` when nothing can be. */
-  readonly takesAway: "Remove" | "Remove key" | null;
-}
-
-/** A change of the list, as a press of a button asks for it. */
-interface Change {
-  /** Where it is sent, and what is sent. */
-  readonly path: string;
-  readonly body: AddProviderBody | ProviderKeyBody | ProviderBody;
-  /** What is said while it is made. */
-  readonly during: string;
-  /** What is said once it is made. */
-  readonly done: (view: HistoryProvidersView) => string;
-  /** Where what is wrong is told: a field, or the dialog's foot. */
-  readonly field: Field | null;
-}
-
-/** A field, with the line that says what is wrong with it. */
-interface Field {
-  readonly input: HTMLInputElement;
-  readonly error: HTMLElement;
-}
-
 /** A provider's row in the list. */
 interface Row {
   readonly item: HTMLLIElement;
   /** Its buttons, which are off while a change is made. */
   readonly buttons: ReadonlyArray<HTMLButtonElement>;
-  readonly key: Field;
+  readonly key: ChangeField;
   readonly draw: (provider: HistoryProviderView, words: RowWords) => void;
+  /** Whether one of its controls is shown, as it was last drawn. */
+  readonly shows: (control: Element) => boolean;
 }
-
-/** How often the list is read while the dialog is open, in ms. */
-const AGAIN_MS = 3_000;
 
 /** The notice that tells what came of a change once the dialog closed. */
 const NOTICE = "history-providers";
 
-/** What is said when the list could not be read. */
-const NOT_READ: DotWords = {
-  dot: "gofurs-dot-warning",
-  says:
-    "The app on this computer did not answer, so the history providers " +
-    "are not known.",
-};
-
-/** What is said when a change failed with no words of its own. */
-const NOT_CHANGED = "That did not work, and nothing was changed.";
-
 /**
- * Finds the provider asked first: the first that lacks nothing.
+ * Makes a field out of its input and the line that says what is wrong.
  *
- * @param view - The list.
- * @returns Its name; `null` when every provider lacks its key.
+ * @param dialog - The dialog it is in.
+ * @param input - The input.
+ * @param error - The line below it.
+ * @returns The field. What is wrong is taken away as soon as the person
+ *   types.
  */
-function leaderOf(view: HistoryProvidersView): string | null {
-  return (
-    view.providers.find(({ state }) => state !== "needs a key")?.name ?? null
-  );
-}
-
-/**
- * The gist of the list: which provider the history is read through.
- *
- * @param view - The list, as the server gives it.
- * @returns The dot's class, and a sentence.
- */
-export function providersGist(view: HistoryProvidersView): DotWords {
-  if (view.holdRemainingMs > 0) {
-    const minutes = Math.ceil(view.holdRemainingMs / 60_000);
-    return {
-      dot: "gofurs-dot-error",
-      says:
-        "No history provider answers. The app tries them again within " +
-        `${minutes === 1 ? "a minute" : `${minutes} minutes`}. Only the ` +
-        "history is missing meanwhile.",
-    };
-  }
-  const inUse = view.providers.find(({ state }) => state === "in use");
-  if (inUse === undefined) {
-    return view.providers.some(({ state }) => state === "unchecked")
-      ? { dot: "", says: "The history providers are being checked." }
-      : {
-          dot: "gofurs-dot-error",
-          says: "No history provider can be used now.",
-        };
-  }
-  if (inUse.why !== null) {
-    return {
-      dot: "gofurs-dot-warning",
-      says:
-        `The history is read through ${inUse.name}, which fails now. The ` +
-        "app keeps trying.",
-    };
-  }
-  const leader = leaderOf(view);
-  return leader === null || leader === inUse.name
-    ? {
-        dot: "gofurs-dot-good",
-        says: `The history is read through ${inUse.name}.`,
-      }
-    : {
-        dot: "gofurs-dot-warning",
-        says:
-          `The history is read through ${inUse.name}, which stands in ` +
-          `for ${leader}.`,
-      };
-}
-
-/**
- * Words a provider's row.
- *
- * @param provider - The provider.
- * @param view - The list it is in.
- * @returns What the row shows, and which of its buttons serve.
- */
-export function rowWords(
-  provider: HistoryProviderView,
-  view: HistoryProvidersView,
-): RowWords {
-  const asksKey = provider.state === "needs a key";
-  const leads = provider.name === leaderOf(view);
-  return {
-    ...endpointWords(provider),
-    tag: asksKey ? "no key yet" : leads ? "first choice" : "standby",
-    asksKey,
-    canLead: !asksKey && !leads && provider.state !== "other network",
-    takesAway:
-      provider.kind === "own"
-        ? "Remove"
-        : provider.kind === "keyed" && !asksKey
-          ? "Remove key"
-          : null,
+function fieldOf(
+  dialog: HTMLDialogElement,
+  input: HTMLInputElement,
+  error: HTMLElement,
+): ChangeField {
+  const show = (message: string): void => {
+    input.setAttribute("aria-invalid", String(message !== ""));
+    error.textContent = message;
   };
-}
-
-/**
- * Says what is wrong with a field, or that nothing is.
- *
- * @param field - The field.
- * @param message - What is wrong; empty when nothing is.
- */
-function showError(field: Field, message: string): void {
-  field.input.setAttribute("aria-invalid", String(message !== ""));
-  field.error.textContent = message;
-}
-
-/**
- * Brings the rows into the list's order. A row that stands where it
- * belongs is not touched, and one that moves keeps what is in it.
- *
- * @param list - The list.
- * @param items - The rows, in order.
- */
-function arrange(list: HTMLElement, items: ReadonlyArray<HTMLLIElement>): void {
-  for (const standing of [...list.children]) {
-    if (!items.some((item) => item === standing)) {
-      standing.remove();
-    }
-  }
-  for (const [at, item] of items.entries()) {
-    const standing = list.children[at] ?? null;
-    if (standing !== item) {
-      list.insertBefore(item, standing);
-    }
-  }
+  input.addEventListener("input", () => {
+    show("");
+  });
+  return {
+    text: () => input.value,
+    empty: () => {
+      input.value = "";
+      show("");
+    },
+    wrong: (message) => {
+      show(message);
+      /*- The focus is never taken from where the person is by now. */
+      const at = document.activeElement;
+      const isNear =
+        at === null ||
+        at === document.body ||
+        at === dialog ||
+        input.form?.contains(at) === true;
+      if (message !== "" && isNear) {
+        input.focus();
+        /*- The line is below the field, and can be out of view. */
+        error.scrollIntoView({ block: "nearest" });
+      }
+      return isNear;
+    },
+  };
 }
 
 /**
@@ -244,128 +135,73 @@ function arrange(list: HTMLElement, items: ReadonlyArray<HTMLLIElement>): void {
  */
 export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
   const dialog = byId("gofurs-providers", HTMLDialogElement);
-  const gist = byId("gofurs-providers-gist", HTMLParagraphElement);
   const list = byId("gofurs-providers-list", HTMLOListElement);
-  const said = byId("gofurs-providers-said", HTMLSpanElement);
+  const said = createSaidLine(byId("gofurs-providers-said", HTMLSpanElement));
   const spinner = byId("gofurs-providers-spinner", HTMLSpanElement);
-  const dot = byId("gofurs-providers-dot", HTMLSpanElement);
-  const dotText = byId("gofurs-providers-dot-text", HTMLSpanElement);
   const add = byId("gofurs-provider-add", HTMLButtonElement);
-  const address: Field = {
-    input: byId("gofurs-provider-address", HTMLInputElement),
-    error: byId("gofurs-provider-error", HTMLParagraphElement),
-  };
+  const address = fieldOf(
+    dialog,
+    byId("gofurs-provider-address", HTMLInputElement),
+    byId("gofurs-provider-error", HTMLParagraphElement),
+  );
   const rows = new Map<string, Row>();
+  /*- The rows' elements, in the order they were last drawn in. */
+  let drawn: ReadonlyArray<HTMLLIElement> = [];
   /*- Numbers the rows, for the ids that tie a field to its label. */
   let made = 0;
-  /*- Whether a change is being made. */
-  let busy = false;
-  /*- The one timer: it waits for the next read. */
-  let timer: number | null = null;
-
-  const disarm = (): void => {
-    if (timer !== null) {
-      window.clearTimeout(timer);
-      timer = null;
-    }
-  };
-
-  const arm = (): void => {
-    disarm();
-    if (dialog.open) {
-      timer = window.setTimeout(read, AGAIN_MS);
-    }
-  };
-
-  /** Says something in the dialog's foot. */
-  const say = (text: string, wrong = false): void => {
-    said.classList.toggle("gofurs-field-error", wrong);
-    said.textContent = text;
-  };
-
-  const showGist = (words: DotWords): void => {
-    showDot(dot, words);
-    dotText.textContent = ` (${words.says})`;
-    /*- A screen reader says the line each time it is written. */
-    if (gist.textContent !== words.says) {
-      gist.textContent = words.says;
-    }
-  };
-
-  const setBusy = (now: boolean): void => {
-    busy = now;
-    setVisible(spinner, now);
-    for (const button of [
-      add,
-      ...[...rows.values()].flatMap(({ buttons }) => buttons),
-    ]) {
-      button.setAttribute("aria-disabled", String(now));
-    }
-  };
-
-  /** Empties every field, and takes away what was wrong with it. */
-  const clearFields = (): void => {
-    for (const field of [
-      address,
-      ...[...rows.values()].map(({ key }) => key),
-    ]) {
-      field.input.value = "";
-      showError(field, "");
-    }
-  };
 
   const createRow = (name: string): Row => {
     made += 1;
-    const item = cloneTemplate("gofurs-provider-template", HTMLLIElement);
-    const form = part(item, "key-form", HTMLFormElement);
-    const label = part(item, "key-label", HTMLLabelElement);
-    const hint = part(item, "key-hint", HTMLParagraphElement);
-    const page = part(item, "key-page", HTMLAnchorElement);
-    const lead = part(item, "lead", HTMLButtonElement);
-    const drop = part(item, "drop", HTMLButtonElement);
-    const save = part(item, "key-save", HTMLButtonElement);
-    const key: Field = {
-      input: part(item, "key", HTMLInputElement),
-      error: part(item, "key-error", HTMLParagraphElement),
-    };
-    key.input.id = `gofurs-provider-key-${made}`;
-    label.htmlFor = key.input.id;
-    hint.id = `${key.input.id}-hint`;
-    key.error.id = `${key.input.id}-error`;
-    key.input.setAttribute("aria-describedby", `${hint.id} ${key.error.id}`);
-    part(item, "name", HTMLSpanElement).textContent = name;
-    label.textContent = `Your key to ${name}`;
-    page.textContent = `Get a key from ${name}`;
-    for (const what of ["lead-what", "drop-what", "key-what"]) {
+    const { item, say } = createEndpointRow(name);
+    const form = cloneTemplate("gofurs-provider-key-template", HTMLFormElement);
+    const actions = cloneTemplate(
+      "gofurs-provider-actions-template",
+      HTMLDivElement,
+    );
+    item.append(form, actions);
+    /*- The row takes the focus when what had it is gone. */
+    item.tabIndex = -1;
+    const label = part(form, "key-label", HTMLLabelElement);
+    const hint = part(form, "key-hint", HTMLParagraphElement);
+    const page = part(form, "key-page", HTMLAnchorElement);
+    const save = part(form, "key-save", HTMLButtonElement);
+    const input = part(form, "key", HTMLInputElement);
+    const error = part(form, "key-error", HTMLParagraphElement);
+    const drop = part(actions, "drop", HTMLButtonElement);
+    const dropWord = part(actions, "drop-word", HTMLSpanElement);
+    input.id = `gofurs-provider-key-${made}`;
+    label.htmlFor = input.id;
+    hint.id = `${input.id}-hint`;
+    error.id = `${input.id}-error`;
+    input.setAttribute("aria-describedby", `${hint.id} ${error.id}`);
+    label.textContent = `Your Key to ${name}`;
+    page.textContent = `Get a Key From ${name}`;
+    for (const what of ["drop-what", "key-what"]) {
       part(item, what, HTMLSpanElement).textContent = `: ${name}`;
     }
+    const key = fieldOf(dialog, input, error);
+    /*- What the row was last drawn with; nothing yet. */
+    let shown: Pick<RowWords, "asksKey" | "takesAway"> = {
+      asksKey: false,
+      takesAway: null,
+    };
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      change({
+      changes.change({
         path: API_PATHS.providerKey,
-        body: { name, key: key.input.value },
+        body: { name, key: key.text() },
+        isMove: false,
         during: `Checking your key with ${name}. This can take some seconds.`,
-        done: () => `${name} accepted your key, and it is saved.`,
+        done: () => `${name} accepted your key.`,
         field: key,
       });
     });
-    key.input.addEventListener("input", () => {
-      showError(key, "");
-    });
-    lead.addEventListener("click", () => {
-      change({
-        path: API_PATHS.firstProvider,
-        body: { name },
-        during: "Saving the new order.",
-        done: () => `${name} is now asked first.`,
-        field: null,
-      });
-    });
     drop.addEventListener("click", () => {
-      change({
+      changes.change({
         path: API_PATHS.removeProvider,
         body: { name },
+        isMove: false,
         during: `Removing ${name}.`,
         done: (view) =>
           view.providers.some((provider) => provider.name === name)
@@ -377,25 +213,22 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
 
     return {
       item,
-      buttons: [lead, drop, save],
+      buttons: [drop, save],
       key,
       draw: (provider, words) => {
-        showDot(part(item, "dot", HTMLSpanElement), words);
-        part(item, "tag", HTMLSpanElement).textContent = words.tag;
-        part(item, "state", HTMLParagraphElement).textContent = words.says;
+        shown = words;
+        say(words, words.tag);
         setVisible(form, words.asksKey);
         if (provider.keyPage !== null) {
           page.href = provider.keyPage;
         }
-        setVisible(lead, words.canLead);
-        setVisible(drop, words.takesAway !== null);
-        part(item, "drop-word", HTMLSpanElement).textContent =
-          words.takesAway ?? "";
-        setVisible(
-          part(item, "actions", HTMLDivElement),
-          words.canLead || words.takesAway !== null,
-        );
+        dropWord.textContent = words.takesAway ?? "";
+        setVisible(actions, words.takesAway !== null);
       },
+      shows: (control) =>
+        control === drop
+          ? shown.takesAway !== null
+          : !form.contains(control) || shown.asksKey,
     };
   };
 
@@ -403,149 +236,127 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
    * Puts the focus back in the list, once a change took away what had
    * it: on the row it was in, or on the one that has that row's place.
    */
-  const keepFocus = (had: HTMLElement, row: Element, at: number): void => {
-    if (had.isConnected && had.closest(".gofurs-hidden") === null) {
+  const keepFocus = (had: HTMLElement, at: number, row: Element): void => {
+    const now = [...rows.values()].find(({ item }) => item === row);
+    if (now?.shows(had) === true) {
       had.focus({ preventScroll: true });
       return;
     }
-    const next = row.isConnected
-      ? row
-      : (list.children[at] ?? list.lastElementChild);
-    if (next instanceof HTMLElement) {
-      next.focus();
-    }
+    (now?.item ?? drawn[at] ?? drawn.at(-1))?.focus();
   };
 
   const drawList = (view: HistoryProvidersView): void => {
     const had = document.activeElement;
-    const row = had?.closest("li") ?? null;
-    const at = row === null ? -1 : [...list.children].indexOf(row);
+    const at = drawn.findIndex((item) => item.contains(had));
+    const row = drawn[at];
     const names = new Set(view.providers.map(({ name }) => name));
     for (const name of [...rows.keys()]) {
       if (!names.has(name)) {
         rows.delete(name);
       }
     }
-    const items = view.providers.map((provider) => {
+    drawn = view.providers.map((provider) => {
       const shown = rows.get(provider.name) ?? createRow(provider.name);
       rows.set(provider.name, shown);
       shown.draw(provider, rowWords(provider, view));
       return shown.item;
     });
-    arrange(list, items);
-    if (had instanceof HTMLElement && row !== null && at !== -1) {
-      keepFocus(had, row, at);
+    rank.show(drawn);
+    if (had instanceof HTMLElement && row !== undefined) {
+      keepFocus(had, at, row);
     }
   };
 
-  const reader = latest<Change | null, HistoryProvidersView>({
-    tag: "rpc",
-    what: "the providers of the chain's past",
-    load: (asked, signal) =>
-      asked === null
-        ? getJson<HistoryProvidersView>(API_PATHS.providers, signal)
-        : postJson<HistoryProvidersView>(asked.path, asked.body, signal),
-    draw: (view, asked) => {
-      const write = asked === null ? pageLog.verbose : pageLog.info;
-      write(providersLine(view));
-      showGist(providersGist(view));
-      drawList(view);
-      if (asked !== null) {
-        setBusy(false);
-        if (asked.field !== null) {
-          asked.field.input.value = "";
+  const emptyFields = (): void => {
+    for (const field of [
+      address,
+      ...[...rows.values()].map(({ key }) => key),
+    ]) {
+      field.empty();
+    }
+  };
+
+  const tell = ({ text, isWrong, isMove }: ChangeWords): void => {
+    if (!dialog.open) {
+      said.say("");
+      emptyFields();
+      deps.notices.show(isWrong ? "error" : "good", text, NOTICE);
+    } else if (isMove && !isWrong) {
+      said.sayAfterMove(text);
+    } else {
+      said.say(text, isWrong);
+    }
+  };
+
+  const changes = createProviderChanges({
+    settings: deps.settings,
+    changed: deps.changed,
+    shown: {
+      isOpen: () => dialog.open,
+      gist: createGist({
+        line: byId("gofurs-providers-gist", HTMLParagraphElement),
+        dot: byId("gofurs-providers-dot", HTMLSpanElement),
+        dotText: byId("gofurs-providers-dot-text", HTMLSpanElement),
+      }),
+      list: drawList,
+      allow: (isAllowed) => {
+        setVisible(spinner, !isAllowed);
+        for (const button of [
+          add,
+          ...[...rows.values()].flatMap(({ buttons }) => buttons),
+        ]) {
+          button.setAttribute("aria-disabled", String(!isAllowed));
         }
-        told(asked.done(view), false);
-        deps.changed();
-      }
-      arm();
-    },
-    fail: (error, asked) => {
-      if (asked === null) {
-        showGist(NOT_READ);
-        arm();
-        return;
-      }
-      setBusy(false);
-      const message = error instanceof ApiError ? error.message : NOT_CHANGED;
-      if (asked.field !== null && dialog.open) {
-        say("");
-        showError(asked.field, message);
-        asked.field.input.focus();
-        /*- The line is below the field, and can be out of view. */
-        asked.field.error.scrollIntoView({ block: "nearest" });
-      } else {
-        told(message, true);
-      }
-      /*- The list may have changed elsewhere, as in another tab. */
-      read();
+        rank.allow(isAllowed);
+      },
+      say: said.say,
+      tell,
+      emptyFields,
+      again: whileOpen(dialog, () => {
+        changes.read();
+      }),
     },
   });
 
-  /** Tells what came of a change: in the dialog, or on the page. */
-  const told = (message: string, wrong: boolean): void => {
-    if (dialog.open) {
-      say(message, wrong);
-      return;
-    }
-    say("");
-    clearFields();
-    deps.notices.show(wrong ? "error" : "good", message, NOTICE);
-  };
-
-  const read = (): void => {
-    disarm();
-    /*- A change under way answers with the list as well. */
-    if (!busy) {
-      void reader.ask(null);
-    }
-  };
-
-  const change = (asked: Change): void => {
-    if (busy) {
-      return;
-    }
-    disarm();
-    setBusy(true);
-    if (asked.field !== null) {
-      showError(asked.field, "");
-    }
-    say(asked.during);
-    void reader.ask(asked);
-  };
+  const rank = createRankList({
+    list,
+    scroller: within(dialog, ".gofurs-dialog-body", HTMLDivElement),
+    moved: (moved, items) => {
+      const [name] = namesOf(rows, [moved]);
+      changes.move(name ?? "The provider", namesOf(rows, items));
+    },
+    givenUp: () => {
+      said.say(GIVEN_UP);
+    },
+  });
 
   byId("gofurs-provider-form", HTMLFormElement).addEventListener(
     "submit",
     (event) => {
       event.preventDefault();
-      change({
+      changes.change({
         path: API_PATHS.addProvider,
-        body: { address: address.input.value },
+        body: { address: address.text() },
+        isMove: false,
         during: "Checking the provider. This can take some seconds.",
         done: (view) =>
-          `${leaderOf(view) ?? "The provider"} passed its check, and is now ` +
-          "asked first.",
+          `${askedOf(view)[0] ?? "The provider"} passed its check, and is ` +
+          "now asked first.",
         field: address,
       });
     },
   );
-  address.input.addEventListener("input", () => {
-    showError(address, "");
-  });
   dialog.addEventListener("close", () => {
-    disarm();
-    if (!busy) {
-      say("");
-      clearFields();
-    }
+    rank.letGo();
+    changes.closed();
   });
   byId("gofurs-open-providers", HTMLButtonElement).addEventListener(
     "click",
     () => {
       openDialog(dialog);
-      read();
+      changes.read();
     },
   );
 
-  return { read };
+  return { read: changes.read };
 }

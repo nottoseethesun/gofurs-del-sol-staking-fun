@@ -99,13 +99,13 @@ function byFileThenRule(a: Exemption, b: Exemption): number {
 
 /**
  * Reads the exemptions the security rules' document lists, in the table
- * under "Per-line exceptions": each row's files, and its rule.
+ * under "Exempt files": each row's files, and its rule.
  *
  * @returns Each exemption, sorted.
  */
 function documented(): Array<Exemption> {
   const text = repositoryText("docs/claude/CLAUDE-SECURITY.md");
-  const section = text.split("\n### Per-line exceptions\n")[1] ?? "";
+  const section = text.split("\n### Exempt files\n")[1] ?? "";
   const table = section.split("\n### ")[0] ?? "";
   return table
     .split("\n")

@@ -16,7 +16,6 @@ import { describe, test } from "node:test";
 import { loadStakingSettings } from "../lib/config/staking-settings.ts";
 import { decodeStakePool, usedRewardPools } from "../lib/staking/layouts.ts";
 import { shipped } from "./helpers/config.ts";
-import { docsText } from "./helpers/docs-files.ts";
 import {
   CONTENTS_HEADING,
   docsContents,
@@ -29,6 +28,7 @@ import {
   poolAccount,
   poolFixture,
 } from "./helpers/pool-fixture.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The document. */
 const DOCUMENT = "docs/blockchain-contract-info.md";
@@ -57,7 +57,7 @@ function addressesOf(text: string, label: string): Array<string> {
 
 describe("the document on the blockchain contracts", () => {
   test("is between 1,000 and 5,000 words long", () => {
-    const words = docsWordCount(docsText(DOCUMENT));
+    const words = docsWordCount(repositoryText(DOCUMENT));
     assert.ok(
       words >= FEWEST_WORDS && words <= MOST_WORDS,
       `it has ${words} words`,
@@ -66,14 +66,15 @@ describe("the document on the blockchain contracts", () => {
 
   test("names the staking program by the address in the shipped settings", () => {
     const { program } = loadStakingSettings(shipped);
-    assert.deepEqual(addressesOf(docsText(DOCUMENT), "SPL Token Staking"), [
-      program,
-    ]);
+    assert.deepEqual(
+      addressesOf(repositoryText(DOCUMENT), "SPL Token Staking"),
+      [program],
+    );
   });
 
   test("names the stake pool by the address in the shipped settings", () => {
     const { stakePool } = loadStakingSettings(shipped);
-    assert.deepEqual(addressesOf(docsText(DOCUMENT), "Stake pool"), [
+    assert.deepEqual(addressesOf(repositoryText(DOCUMENT), "Stake pool"), [
       stakePool,
     ]);
   });
@@ -82,14 +83,16 @@ describe("the document on the blockchain contracts", () => {
     const { mint, tokens } = loadStakingSettings(shipped);
     const symbol = tokens.get(mint)?.symbol;
     assert.ok(symbol, "the shipped settings give the mint no symbol");
-    assert.deepEqual(addressesOf(docsText(DOCUMENT), `${symbol} mint`), [mint]);
+    assert.deepEqual(addressesOf(repositoryText(DOCUMENT), `${symbol} mint`), [
+      mint,
+    ]);
   });
 
   test("names the pool's vaults by the addresses in the pool's own account", () => {
     const pool = decodeStakePool(
       poolAccount(poolFixture(), POOL_LABELS.pool).data,
     );
-    const text = docsText(DOCUMENT);
+    const text = repositoryText(DOCUMENT);
     assert.deepEqual(addressesOf(text, "Stake vault"), [pool.vault]);
     assert.deepEqual(
       ["GOFURS reward vault", "SOL reward vault"].flatMap((label) =>
@@ -100,7 +103,7 @@ describe("the document on the blockchain contracts", () => {
   });
 
   test("says in its opening that it is not audited and may be wrong", () => {
-    const text = docsText(DOCUMENT);
+    const text = repositoryText(DOCUMENT);
     const first = docsHeadings(text).find((one) => one.level === 2);
     assert.ok(first, "the document has no section");
     const opening = text
@@ -112,7 +115,7 @@ describe("the document on the blockchain contracts", () => {
   });
 
   test("has a table of contents that lists every section", () => {
-    const text = docsText(DOCUMENT);
+    const text = repositoryText(DOCUMENT);
     const listed = (docsContents(text) ?? []).map((entry) => entry.anchor);
     const unlisted = docsHeadings(text)
       .filter((one) => one.level === 2 && !listed.includes(one.anchor))

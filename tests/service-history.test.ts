@@ -31,8 +31,9 @@ import type { Address } from "@solana/kit";
 import type { ChainClient } from "../lib/chain/chain-client.ts";
 import type { PastTransaction } from "../lib/chain/past-transaction.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { gate } from "./helpers/base-held-reads.ts";
 import { CLOCK_START } from "./helpers/fake-clock.ts";
-import { gate, pastReadsOf, serviceHarness } from "./helpers/service-fakes.ts";
+import { pastReadsOf, serviceHarness } from "./helpers/service-fakes.ts";
 import {
   claimCall,
   depositCall,
@@ -360,20 +361,23 @@ describe("historyProgress", () => {
       },
     };
     const { service } = serviceHarness(world, { chain });
-    assert.deepEqual(service.historyProgress(wallet), NOT_READING);
+    assert.deepEqual(await service.historyProgress(wallet), NOT_READING);
     const reading = service.history(wallet, false);
     await reached.opened;
-    assert.deepEqual(service.historyProgress(wallet), {
+    assert.deepEqual(await service.historyProgress(wallet), {
       reading: true,
       numbers: 1,
       transactions: 2,
     });
     /*- Another wallet's past is not being read. */
-    assert.deepEqual(service.historyProgress(dummyAddress(51)), NOT_READING);
+    assert.deepEqual(
+      await service.historyProgress(dummyAddress(51)),
+      NOT_READING,
+    );
     goOn.open();
     const view = await reading;
     assert.equal(view.complete, true);
-    assert.deepEqual(service.historyProgress(wallet), NOT_READING);
+    assert.deepEqual(await service.historyProgress(wallet), NOT_READING);
   });
 
   test("a read of the past that fails leaves no progress behind, and is not kept", async () => {
@@ -385,7 +389,7 @@ describe("historyProgress", () => {
     await assert.rejects(service.history(wallet, false), {
       message: "the endpoint is down",
     });
-    assert.deepEqual(service.historyProgress(wallet), NOT_READING);
+    assert.deepEqual(await service.historyProgress(wallet), NOT_READING);
     world.chain.state.failure = null;
     const view = await service.history(wallet, false);
     assert.equal(view.complete, true);
@@ -402,7 +406,7 @@ describe("calendar", () => {
       {
         name: "UserError",
         status: 400,
-        message: "The calendar file needs a time zone this computer knows.",
+        message: "The calendar file needs a time zone the app knows.",
       },
     );
     assert.deepEqual(made.world.chain.asked, []);
@@ -433,11 +437,11 @@ describe("calendar", () => {
       '"Unlock: 10 GOFURS stake (stake 1)","10/06/2029","08:00 AM","10/06/2029","08:15 AM","False","True","10/06/2029","02:00 AM"',
       "Blockchain: Solana (a test network)",
       "Token: Gofurs for tests (GOFURS)",
-      `Token contract address: ${world.pool.mint}`,
+      `Token Contract Address: ${world.pool.mint}`,
       "Unlocks: 2029-10-06 08:00 UTC",
-      "Staking tokens to return: 20 sGOFURS",
-      `Stake receipt: ${made.receipt}`,
-      "Staking transaction: made-stake-0",
+      "Staking Tokens to Return: 20 sGOFURS",
+      `Stake Receipt: ${made.receipt}`,
+      "Staking Transaction: made-stake-0",
       `Wallet: ${wallet}`,
       "Written by Staking under test on 2026-10-07 12:00 UTC. A reminder is set 6 hours before.",
     ];
@@ -493,7 +497,7 @@ describe("calendar", () => {
     const file = await service.calendar(wallet, "outlook-csv", "UTC");
     assert.equal(file.stakes, 1);
     assert.equal(file.withoutTransaction, 1);
-    assert.ok(file.content.includes("Staking transaction: ---"));
+    assert.ok(file.content.includes("Staking Transaction: ---"));
     assert.ok(file.content.includes("Unlocks: 2029-10-06 08:00 UTC"));
     assert.deepEqual(trouble, [
       `[staking] could not read the transactions that made the stakes of ${wallet}: the endpoint is down`,
@@ -506,7 +510,7 @@ describe("calendar", () => {
     const file = await service.calendar(wallet, "outlook-csv", "UTC");
     assert.equal(file.stakes, 1);
     assert.equal(file.withoutTransaction, 1);
-    assert.ok(file.content.includes("Staking transaction: ---"));
+    assert.ok(file.content.includes("Staking Transaction: ---"));
     assert.deepEqual(trouble, []);
   });
 });

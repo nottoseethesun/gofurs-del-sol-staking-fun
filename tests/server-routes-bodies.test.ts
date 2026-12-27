@@ -12,8 +12,14 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { MAX_JSON_BYTES } from "../lib/http/body.ts";
+import { ownSettingsOf, type OwnSettings } from "../lib/config/own-settings.ts";
+import {
+  LONGEST_ADDRESS,
+  LONGEST_NAME,
+  MAX_ENDPOINTS,
+} from "../lib/config/provider-shape.ts";
 import { API_PATHS, txPath } from "../lib/staking/api-paths.ts";
+import { WITH_OWN_BYTES } from "../lib/staking/api-schema.ts";
 import {
   HOST,
   ORIGIN,
@@ -21,7 +27,11 @@ import {
   pageChange,
   pagePost,
 } from "./helpers/http-requests.ts";
-import { apiWorld, sampleWallet } from "./helpers/server-fakes.ts";
+import {
+  apiWorld,
+  sampleOwnSettings,
+  sampleWallet,
+} from "./helpers/server-fakes.ts";
 
 /** The path a signed transaction is sent to. */
 const SIGNED = txPath(API_PATHS.signed, "tx-9");
@@ -51,6 +61,28 @@ function stakeBody(changes: Readonly<Record<string, unknown>> = {}): unknown {
  */
 function actionBody(changes: Readonly<Record<string, unknown>> = {}): unknown {
   return { wallet: sampleWallet(), nonce: 3, unwrap: false, ...changes };
+}
+
+/**
+ * Writes the most a person can set: a full order of the rpc endpoints,
+ * and a full list of providers, each with the longest name and the
+ * longest address there may be.
+ *
+ * @returns What their browser keeps.
+ */
+function mostSettings(): OwnSettings {
+  const start = "https://rpc.mine.example/";
+  const names = Array.from({ length: MAX_ENDPOINTS }, (_, at) =>
+    `${at}`.padEnd(LONGEST_NAME, "n"),
+  );
+  return {
+    usdPriceMinutes: 1_440,
+    rpcOrder: names,
+    historyProviders: names.map((name, at) => ({
+      name,
+      url: `${start}${at}`.padEnd(LONGEST_ADDRESS, "a"),
+    })),
+  };
 }
 
 /**
@@ -155,6 +187,101 @@ describe("a body that fits", () => {
     assert.deepEqual(world.calls, [
       { name: "signed", args: ["tx-9", new Uint8Array(1_275)] },
     ]);
+  });
+});
+
+describe("a body that brings along what a person set", () => {
+  test("hands it on with a stake being considered, a stake, a claim and an unstake, and of it only the order of the rpc endpoints with a signed transaction", async () => {
+    const world = apiWorld();
+    const own = sampleOwnSettings();
+    const amount = { amount: "1500000", lockupSeconds: 7_776_000 };
+    const asked: ReadonlyArray<readonly [string, unknown]> = [
+      [API_PATHS.preview, { ...amount, own }],
+      [API_PATHS.stake, stakeBody({ own })],
+      [API_PATHS.claim, actionBody({ own })],
+      [API_PATHS.unstake, actionBody({ own })],
+      [SIGNED, { transaction: "AQID", own }],
+    ];
+    for (const [path, body] of asked) {
+      const response = await world.handler(pageChange(path, body));
+      assert.equal(response.status, 200, path);
+    }
+    assert.deepEqual(
+      world.calls.map(({ name, args }) => [name, args.at(-1)]),
+      [
+        ["preview", own],
+        ["prepareStake", own],
+        ["prepareClaim", own],
+        ["prepareUnstake", own],
+        ["signed", ["second", "first"]],
+      ],
+    );
+    /*- A claim's ask is of the stake alone. */
+    assert.deepEqual(world.calls[2]?.args[0], actionBody());
+  });
+
+  test("has room for the most a person can set, beside all else it says", async () => {
+    const world = apiWorld();
+    const own = mostSettings();
+    assert.deepEqual(ownSettingsOf(own), own, "the client would keep it");
+    const response = await world.handler(
+      pageChange(API_PATHS.stats, { wallet: "x".repeat(4_096), own }),
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(world.calls, [
+      { name: "stats", args: ["x".repeat(4_096), false, own] },
+    ]);
+  });
+
+  test("is refused when what it brings is not what the app's own client keeps, and no part of it is repeated", async () => {
+    const world = apiWorld();
+    const secret = "a-made-up-key";
+    const refused: ReadonlyArray<readonly [unknown, string]> = [
+      [null, '"own" must be object.'],
+      [[], '"own" must be object.'],
+      [{ usdPriceMinutes: 0 }, '"own/usdPriceMinutes" must be >= 1.'],
+      [{ usdPriceMinutes: 2.5 }, '"own/usdPriceMinutes" must be integer.'],
+      [
+        { theme: "light" },
+        'The request has a field it does not take: "theme".',
+      ],
+      [{ rpcOrder: "One" }, '"own/rpcOrder" must be array.'],
+      [{ rpcOrder: [7] }, '"own/rpcOrder/0" must be string.'],
+      [
+        { rpcOrder: [secret, secret] },
+        '"own/rpcOrder" must NOT have duplicate items (items ## 1 and 0 ' +
+          "are identical).",
+      ],
+      [
+        { historyProviders: [{ url: "https://rpc.mine.example/" }] },
+        'The request needs "name".',
+      ],
+      [
+        { historyProviders: [{ name: "One", key: `${secret} ` }] },
+        '"own/historyProviders/0/key" must be a key to an rpc service.',
+      ],
+      [
+        {
+          historyProviders: [
+            {
+              name: "One",
+              url: "https://rpc.mine.example/",
+              key: secret,
+            },
+          ],
+        },
+        '"own/historyProviders/0" must NOT be valid.',
+      ],
+    ];
+    for (const [own, sentence] of refused) {
+      const response = await world.handler(
+        pageChange(API_PATHS.overview, { own }),
+      );
+      assert.equal(response.status, 400, sentence);
+      assert.equal(await errorOf(response), sentence);
+    }
+    assert.deepEqual(world.calls, []);
+    assert.equal(world.lines.join().includes(secret), false);
   });
 });
 
@@ -337,13 +464,13 @@ describe("a body that does not fit", () => {
     /*- JSON may end in white space, so a body that fits is padded with it. */
     const text = JSON.stringify(stakeBody());
     const over = await world.handler(
-      pagePost(API_PATHS.stake, text.padEnd(MAX_JSON_BYTES + 1, " ")),
+      pagePost(API_PATHS.stake, text.padEnd(WITH_OWN_BYTES + 1, " ")),
     );
     assert.equal(over.status, 413);
     assert.equal(await errorOf(over), "That upload is too large.");
     assert.equal(world.calls.length, 0, "the service is asked nothing");
     const atMost = await world.handler(
-      pagePost(API_PATHS.stake, text.padEnd(MAX_JSON_BYTES, " ")),
+      pagePost(API_PATHS.stake, text.padEnd(WITH_OWN_BYTES, " ")),
     );
     assert.equal(atMost.status, 200);
     assert.deepEqual(

@@ -248,9 +248,9 @@ describe("shownOf, of a wallet's stakes", () => {
     assert.deepEqual(
       shown.drawn.stakes.map((facts) => facts.name),
       [
-        "Stake 1, staked 2026-09-01",
-        "Stake 2, staked 2026-10-01",
-        "Stake 3, staked 2026-12-05",
+        "Stake 1, Staked 2026-09-01",
+        "Stake 2, Staked 2026-10-01",
+        "Stake 3, Staked 2026-12-05",
       ],
     );
     assert.equal(shown.words.staked(1_234_567n), `${STAKED_TEXT}${TIED}1.23`);
@@ -372,7 +372,7 @@ describe("frameOf, of a wallet", () => {
 
   test("the other token's axis is named for what the pins stand for, and reaches the highest pin", () => {
     assert.deepEqual(frameOf(shownFor()).other, {
-      title: "SOL earned",
+      title: "SOL Earned",
       top: 0.003,
     });
   });
@@ -380,7 +380,7 @@ describe("frameOf, of a wallet", () => {
   test("while no stake's past is read, the other token's axis says the pins are what may be claimed now", () => {
     const shown = shownFor([unread(UNLOCKED), unread(LOCKED)]);
     assert.deepEqual(frameOf(shown).other, {
-      title: "SOL to claim now",
+      title: "SOL to Claim Now",
       top: 0.001,
     });
   });
@@ -396,9 +396,9 @@ describe("buttonsOf", () => {
     assert.deepEqual(
       buttonsOf(shownFor().drawn).map(({ name, ended }) => [name, ended]),
       [
-        ["Stake 1, staked 2026-09-01", true],
-        ["Stake 2, staked 2026-10-01", false],
-        ["Stake 3, staked 2026-12-05", false],
+        ["Stake 1, Staked 2026-09-01", true],
+        ["Stake 2, Staked 2026-10-01", false],
+        ["Stake 3, Staked 2026-12-05", false],
       ],
     );
     assert.deepEqual(buttonsOf(shownFor([]).drawn), []);

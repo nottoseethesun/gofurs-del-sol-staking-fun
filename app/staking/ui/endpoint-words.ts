@@ -1,15 +1,18 @@
 /**
- * How the page words where an rpc endpoint stands: the color of its
- * dot, and a sentence.
+ * How the page words and shows where an rpc endpoint stands: the color
+ * of its dot, a sentence, and its rank.
  *
  * Two dialogs list endpoints: Network Connection, for the pool as it
  * is now, and History Providers, for the chain's past. An endpoint can
- * stand in the same ways in both (`lib/rpc/selection.ts`), so the words
- * are here once.
+ * stand in the same ways in both (`lib/rpc/selection.ts`), and a person
+ * ranks both lists. So the words for it are here once, and the row that
+ * shows them is in `endpoint-row.ts`.
  *
  * @module
  */
 import type { HistoryProviderView } from "../../../lib/rpc/history-providers.ts";
+import { ApiError } from "../../../lib/ui/api.ts";
+import { liveLine } from "../../../lib/ui/dom.ts";
 
 /** Where an endpoint can stand. */
 export type EndpointState = HistoryProviderView["state"];
@@ -21,6 +24,33 @@ export interface DotWords {
   /** A sentence. */
   readonly says: string;
 }
+
+/** Where the page says how a list's endpoints stand as a whole. */
+export interface GistPlaces {
+  /** The line in the dialog. */
+  readonly line: Element;
+  /** The dot on the menu item that opens the dialog. */
+  readonly dot: Element;
+  /** The words beside that dot, for a screen reader. */
+  readonly dotText: Element;
+}
+
+/** What is said once a person has given up a drag. */
+export const GIVEN_UP = "The order stays as it was.";
+
+/** The places of a list, in words: a list holds ten at most. */
+const PLACES = [
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+  "tenth",
+] as const;
 
 /** What is said of each state. */
 const STATES: Readonly<Record<EndpointState, DotWords>> = {
@@ -71,6 +101,45 @@ export function endpointWords(endpoint: {
 }
 
 /**
+ * Words how a list stands that could not be read.
+ *
+ * @param what - What is not known then, with its verb, such as `The
+ *   history providers are`.
+ * @param error - Why. The words of an answer of the server's, or of none
+ *   at all, are for the person. Any other error is a fault of the page's
+ *   own, which its log has.
+ * @returns The dot's class, and what is not known, and why.
+ */
+export function unreadWords(what: string, error: unknown): DotWords {
+  const why =
+    error instanceof ApiError
+      ? error.message
+      : "Something went wrong in this tab. Reload it to try again.";
+  return { dot: "gofurs-dot-warning", says: `${what} not known. ${why}` };
+}
+
+/**
+ * Words a place in a list.
+ *
+ * @param place - The place; 1 is the first.
+ * @returns Such as `first`; past the tenth, such as `number 11`.
+ */
+export function placeWord(place: number): string {
+  return PLACES[place - 1] ?? `number ${place}`;
+}
+
+/**
+ * Words the rank of an endpoint, for the tag on its row.
+ *
+ * @param place - Its place among those that can be asked.
+ * @returns Such as `First Choice`.
+ */
+export function choiceTag(place: number): string {
+  const word = placeWord(place);
+  return `${word.charAt(0).toUpperCase()}${word.slice(1)} Choice`;
+}
+
+/**
  * Shows a dot.
  *
  * @param dot - The dot's element.
@@ -78,4 +147,20 @@ export function endpointWords(endpoint: {
  */
 export function showDot(dot: Element, words: DotWords): void {
   dot.className = `gofurs-dot ${words.dot}`.trim();
+}
+
+/**
+ * Builds what shows how a list's endpoints stand as a whole: in the
+ * dialog, and on the menu item that opens it.
+ *
+ * @param places - Where it is shown.
+ * @returns Shows it.
+ */
+export function createGist(places: GistPlaces): (words: DotWords) => void {
+  const say = liveLine(places.line);
+  return (words) => {
+    showDot(places.dot, words);
+    places.dotText.textContent = ` (${words.says})`;
+    say(words.says);
+  };
 }

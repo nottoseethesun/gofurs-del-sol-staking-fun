@@ -24,7 +24,7 @@ export type WalletUnread =
 /** What the parts of the page say in the place of a wallet's figures. */
 export interface UnreadWords {
   /**
-   * In the card "Your stakes"; empty with no wallet connected, when the
+   * In the card "Your Stakes"; empty with no wallet connected, when the
    * card's own markup says what connecting one shows.
    */
   readonly card: string;
@@ -45,7 +45,7 @@ export const UNREAD_WORDS: Readonly<Record<WalletUnread, UnreadWords>> = {
   none: {
     card: "",
     amount: "Connect a wallet to see how much you can stake.",
-    button: "Connect a wallet to stake",
+    button: "Connect a Wallet to Stake",
     stake: "",
     size: "connect a wallet to see it",
     timeline: "Connect a wallet to see its stakes over time.",
@@ -61,15 +61,15 @@ export const UNREAD_WORDS: Readonly<Record<WalletUnread, UnreadWords>> = {
   failed: {
     card:
       "This wallet is connected, and could not be read from the network " +
-      "just now. The page tries again by itself.",
+      "just now. The app tries again by itself.",
     amount: "How much this wallet can stake could not be read just now.",
     button: "Stake",
     stake:
-      "Staking waits until this wallet is read. The page tries again by " +
+      "Staking waits until this wallet is read. The app tries again by " +
       "itself.",
     size: "the wallet could not be read",
     timeline:
-      "This wallet's stakes could not be read just now. The page tries " +
+      "This wallet's stakes could not be read just now. The app tries " +
       "again by itself.",
   },
 };

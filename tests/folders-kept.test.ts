@@ -2,11 +2,11 @@
  * Tests of the check that the tests leave `config/` as they found it
  * (`scripts/folders-kept/`, `npm run test:folders-kept`). They cover
  * what a snapshot reads of a path, and how two snapshots differ, in
- * words: a file made, removed or written, a folder whose entries
- * changed, and what the skip rule leaves out. Most disks here are held
- * in memory, where each time is exact. Some tests read a temp folder of
- * their own, as the check reads the repository. They also cover the
- * command's kept paths, help and exit codes.
+ * words: a file made, removed or written, and a folder whose entries
+ * changed. Most disks here are held in memory, where each time is
+ * exact. Some tests read a temp folder of their own, as the check reads
+ * the repository. They also cover the command's kept paths, help and
+ * exit codes.
  *
  * @module
  */
@@ -86,7 +86,7 @@ const ENTRY_CHANGED = ": an entry was made or removed in it";
 
 describe("a snapshot of a path", () => {
   test("holds each file's size and time, and each folder's own time, at every depth", () => {
-    assert.deepEqual(snapshot("config", [], memoryDisk(DISK).reader), {
+    assert.deepEqual(snapshot("config", memoryDisk(DISK).reader), {
       ".": "folder, 1",
       "README.md": "file, 10 bytes, 2",
       defaults: "folder, 3",
@@ -97,38 +97,14 @@ describe("a snapshot of a path", () => {
     });
   });
 
-  test("leaves out an entry skipped by its path within, and all it holds", () => {
-    const { reader, listed } = memoryDisk(DISK);
-    assert.deepEqual(
-      Object.keys(snapshot("config", ["overrides"], reader)).sort(),
-      [
-        ".",
-        "README.md",
-        "defaults",
-        "defaults/rpc.json",
-        "defaults/server.json",
-      ],
-    );
-    assert.ok(!listed.includes("config/overrides"));
-  });
-
-  test("skips by the whole path within, not by a name at any depth", () => {
-    const { reader } = memoryDisk(DISK);
-    const nested = snapshot("config", ["defaults/rpc.json"], reader);
-    assert.ok(!Object.hasOwn(nested, "defaults/rpc.json"));
-    assert.ok(Object.hasOwn(nested, "overrides/rpc.json"));
-    const byName = snapshot("config", ["rpc.json"], reader);
-    assert.equal(Object.keys(byName).length, 7);
-  });
-
   test("of a file is its own one entry", () => {
-    assert.deepEqual(snapshot(".env", [], memoryDisk(DISK).reader), {
+    assert.deepEqual(snapshot(".env", memoryDisk(DISK).reader), {
       ".": "file, 20 bytes, 8",
     });
   });
 
   test("of a path that is not there holds nothing", () => {
-    assert.deepEqual(snapshot("app-data", [], memoryDisk(DISK).reader), {});
+    assert.deepEqual(snapshot("not-there", memoryDisk(DISK).reader), {});
   });
 
   test("reads a link as itself, and never follows it", () => {
@@ -136,7 +112,7 @@ describe("a snapshot of a path", () => {
       config: { kind: "folder", size: 0, mtimeMs: 1, names: ["overrides"] },
       "config/overrides": { kind: "link", size: 7, mtimeMs: 2 },
     });
-    assert.deepEqual(snapshot("config", [], reader), {
+    assert.deepEqual(snapshot("config", reader), {
       ".": "folder, 1",
       overrides: "link, 7 bytes, 2",
     });
@@ -148,19 +124,19 @@ describe("a snapshot of a path", () => {
       config: { kind: "folder", size: 0, mtimeMs: 1, names: ["socket"] },
       "config/socket": { kind: "other", size: 0, mtimeMs: 3 },
     });
-    assert.equal(snapshot("config", [], reader).socket, "other, 0 bytes, 3");
+    assert.equal(snapshot("config", reader).socket, "other, 0 bytes, 3");
   });
 
   test("leaves out an entry that went while the folder was read", () => {
     const { reader } = memoryDisk({
       config: { kind: "folder", size: 0, mtimeMs: 1, names: ["gone.json"] },
     });
-    assert.deepEqual(snapshot("config", [], reader), { ".": "folder, 1" });
+    assert.deepEqual(snapshot("config", reader), { ".": "folder, 1" });
   });
 });
 
 describe("the changes between two snapshots", () => {
-  const before = snapshot("config", [], memoryDisk(DISK).reader);
+  const before = snapshot("config", memoryDisk(DISK).reader);
 
   test("are none when nothing changed", () => {
     assert.deepEqual(changes("config", before, before), []);
@@ -241,7 +217,7 @@ describe("a folder on the disk", () => {
       await folder.write("kept/defaults/server.json", '{ "port": 1 }');
       await folder.write("kept/README.md", "kept");
       const reader = folderReader(folder.path);
-      const before = snapshot("kept", [], reader);
+      const before = snapshot("kept", reader);
       assert.deepEqual(Object.keys(before).sort(), [
         ".",
         "README.md",
@@ -250,10 +226,7 @@ describe("a folder on the disk", () => {
       ]);
       assert.match(before["README.md"] ?? "", /^file, 4 bytes, [\d.]+$/);
       assert.match(before.defaults ?? "", /^folder, [\d.]+$/);
-      assert.deepEqual(
-        changes("kept", before, snapshot("kept", [], reader)),
-        [],
-      );
+      assert.deepEqual(changes("kept", before, snapshot("kept", reader)), []);
     } finally {
       await folder.dispose();
     }
@@ -266,11 +239,11 @@ describe("a folder on the disk", () => {
       await folder.write("kept/b.json", "two");
       await folder.write("kept/inner/c.json", "three");
       const reader = folderReader(folder.path);
-      const before = snapshot("kept", [], reader);
+      const before = snapshot("kept", reader);
       await folder.write("kept/inner/new.json", "made");
       await folder.remove("kept/b.json");
       await folder.write("kept/a.json", "one, and more");
-      const after = snapshot("kept", [], reader);
+      const after = snapshot("kept", reader);
       assert.deepEqual(ofFiles(changes("kept", before, after)), [
         "kept/a.json was written",
         "kept/b.json was removed",
@@ -282,46 +255,20 @@ describe("a folder on the disk", () => {
     }
   });
 
-  test("names nothing under an entry that is skipped, and everything under it when it is not", async () => {
-    const folder = await tempFolder("folders-kept");
-    try {
-      await folder.write("kept/a.json", "one");
-      await folder.write("kept/scratch/x.json", "two");
-      const reader = folderReader(folder.path);
-      const skipped = snapshot("kept", ["scratch"], reader);
-      const whole = snapshot("kept", [], reader);
-      await folder.write("kept/scratch/new.json", "made");
-      await folder.write("kept/scratch/x.json", "two, and more");
-      assert.deepEqual(
-        changes("kept", skipped, snapshot("kept", ["scratch"], reader)),
-        [],
-      );
-      assert.deepEqual(
-        ofFiles(changes("kept", whole, snapshot("kept", [], reader))),
-        [
-          "kept/scratch/new.json was created",
-          "kept/scratch/x.json was written",
-        ],
-      );
-    } finally {
-      await folder.dispose();
-    }
-  });
-
   test("that is made, or removed, is named with all it holds", async () => {
     const folder = await tempFolder("folders-kept");
     try {
       const reader = folderReader(folder.path);
-      const none = snapshot("kept", [], reader);
+      const none = snapshot("kept", reader);
       assert.deepEqual(none, {});
       await folder.write("kept/a.json", "one");
-      const made = snapshot("kept", [], reader);
+      const made = snapshot("kept", reader);
       assert.deepEqual(changes("kept", none, made), [
         "kept was created",
         "kept/a.json was created",
       ]);
       await folder.remove("kept");
-      assert.deepEqual(changes("kept", made, snapshot("kept", [], reader)), [
+      assert.deepEqual(changes("kept", made, snapshot("kept", reader)), [
         "kept was removed",
         "kept/a.json was removed",
       ]);
@@ -332,8 +279,8 @@ describe("a folder on the disk", () => {
 });
 
 describe("the command of npm run test:folders-kept", () => {
-  test("keeps config/, with nothing in it left out", () => {
-    assert.deepEqual(KEPT, [{ path: "config", skip: [] }]);
+  test("keeps config/", () => {
+    assert.deepEqual(KEPT, ["config"]);
     assert.ok(folderNames("config").includes("defaults"));
   });
 

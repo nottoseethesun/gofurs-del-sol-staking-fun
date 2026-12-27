@@ -41,7 +41,7 @@ export interface ModelRun {
 
 /** A model, the configurations it is checked in, and its mutants. */
 export interface Model {
-  /** Its name, as `--model` takes it: its file's name in `spec/`, without `.pml`. */
+  /** Its name, as `--model` takes it: its file's in `spec/`, less `.pml`. */
   readonly name: string;
   /** Its configurations, its defaults first. */
   readonly runs: ReadonlyArray<ModelRun>;
@@ -116,6 +116,18 @@ export const MODELS: ReadonlyArray<Model> = [
       },
     ],
     mutants: MUTANTS["stored-history"],
+  },
+  {
+    name: "settings",
+    runs: [
+      {
+        name: "current design",
+        flags: [],
+        memoryMb: 1_000,
+        knownFailures: [],
+      },
+    ],
+    mutants: MUTANTS.settings,
   },
   {
     name: "rpc-failover",

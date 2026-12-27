@@ -156,7 +156,7 @@ const SLOT_SECONDS = 7_200n;
 /** The largest number the row of numbers goes through: a prime. */
 const ROW = 2_147_483_647;
 
-/** Of how many transactions one lacks its record, at a visit that lacks some. */
+/** One transaction in how many has no record, at a visit that lacks some. */
 const LACKING = 4;
 
 /** What takes one number of the row to the next. */

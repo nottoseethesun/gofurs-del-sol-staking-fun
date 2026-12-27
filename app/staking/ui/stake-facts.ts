@@ -30,9 +30,9 @@ import type {
   PoolView,
   StakeSpanView,
 } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
 import type { TableView } from "./chart-figure.ts";
 import { stakesText } from "./chart-words.ts";
+import type { ClientInfo } from "./client-info.ts";
 import { MISSING, bothTimes, elide, utcAndLocal } from "./format.ts";
 import { addressPage } from "./links.ts";
 import {
@@ -62,7 +62,7 @@ export interface StakeFacts {
   /** The stake, as the server sent it. */
   readonly stake: StakeSpanView;
   /**
-   * Its name, such as `Stake 2, staked 2024-12-07`: its number, of
+   * Its name, such as `Stake 2, Staked 2024-12-07`: its number, of
    * which the first is 1, and the day it was made, in UTC. No two
    * stakes of a draw share a name.
    */
@@ -102,13 +102,13 @@ export type PaidKnown = "all" | "some" | "none";
 
 /** How each state is written. */
 export const STATE_WORDS: Readonly<Record<StakeState, string>> = {
-  locked: "Open, locked",
-  unlocked: "Open, unlocked",
+  locked: "Open, Locked",
+  unlocked: "Open, Unlocked",
   unstaked: "Unstaked",
 };
 
 /** What stands for the day a stake that is still open was unstaked. */
-export const NOT_UNSTAKED = "Not unstaked";
+export const NOT_UNSTAKED = "Not Unstaked";
 
 /**
  * Tells where a stake stands.
@@ -185,7 +185,7 @@ function namesOf(stakes: ReadonlyArray<StakeSpanView>): Array<string> {
   const nameOf = (
     stake: StakeSpanView,
     write: (at: number) => string,
-  ): string => `Stake ${stake.nonce + 1}, staked ${write(stake.depositedAt)}`;
+  ): string => `Stake ${stake.nonce + 1}, Staked ${write(stake.depositedAt)}`;
   /*- Longer ways to write when a stake was made, each for the names
       that the way before it left shared. */
   const longer = [
@@ -290,18 +290,18 @@ export function paidKnown(drawn: DrawnStakes): PaidKnown {
  * Says what the top part of a bar, and a pin, stand for.
  *
  * @param drawn - The stakes of a draw.
- * @returns `earned`; or `to claim now` while no stake's payments are
+ * @returns `Earned`; or `to Claim Now` while no stake's payments are
  *   known, since that is then all the chart can show.
  */
 export function earnedWord(drawn: DrawnStakes): string {
-  return paidKnown(drawn) === "none" ? "to claim now" : "earned";
+  return paidKnown(drawn) === "none" ? "to Claim Now" : "Earned";
 }
 
 /**
  * Writes a time on two lines, since both of its zones do not fit on
  * one line of a tooltip.
  *
- * @param label - What the time is, such as `Staked on`.
+ * @param label - What the time is, such as `Staked On`.
  * @param at - The time, in milliseconds since 1970; `null` when it is
  *   not known.
  * @returns The label with the time in UTC, then the time in local
@@ -325,12 +325,12 @@ export function timeLines(label: string, at: number | null): Array<string> {
 function endLines(facts: StakeFacts): Array<string> {
   const { stake } = facts;
   if (facts.state === "locked") {
-    return timeLines("Unlocks on", stake.unlocksAt);
+    return timeLines("Unlocks On", stake.unlocksAt);
   }
   if (facts.state === "unlocked") {
-    return timeLines("Unlocked on", stake.unlocksAt);
+    return timeLines("Unlocked On", stake.unlocksAt);
   }
-  return timeLines("Unstaked on", stake.endedAt);
+  return timeLines("Unstaked On", stake.endedAt);
 }
 
 /**
@@ -348,7 +348,7 @@ function valuedOf(facts: StakeFacts, drawn: DrawnStakes): Valued {
   return {
     staked: { amount: stake.amount, token: pool.token },
     earned: drawnRewards(pool, places, earned, other),
-    verb: stake.open && stake.paid === null ? "To claim now" : "Earned",
+    verb: stake.open && stake.paid === null ? "To Claim Now" : "Earned",
   };
 }
 
@@ -395,7 +395,7 @@ export function tipOf(
         : [`${verb} ${earnedText(facts.other, words.other)}`]),
     ],
     worth: worthLines(valued, drawn.prices),
-    more: [...timeLines("Staked on", stake.depositedAt), ...endLines(facts)],
+    more: [...timeLines("Staked On", stake.depositedAt), ...endLines(facts)],
   };
 }
 
@@ -413,9 +413,9 @@ const TABLE_NOTES: Readonly<Record<PaidKnown, string>> = {
 
 /** What the column of the earnings' values is headed with. */
 const EARNED_IN_USD: Readonly<Record<PaidKnown, string>> = {
-  all: "Earned, in USD",
-  some: "Earned, in USD",
-  none: "To claim now, in USD",
+  all: "Earned, in $usd",
+  some: "Earned, in $usd",
+  none: "To Claim Now, in $usd",
 };
 
 /**
@@ -430,7 +430,7 @@ const EARNED_IN_USD: Readonly<Record<PaidKnown, string>> = {
 export function tableOf(
   drawn: DrawnStakes,
   words: AmountWords,
-  info: AppInfo,
+  info: ClientInfo,
   title: string,
 ): TableView {
   const { places, prices } = drawn;
@@ -450,7 +450,7 @@ export function tableOf(
       { heading: "Stake", numeric: false },
       { heading: "State", numeric: false },
       { heading: "Staked", numeric: true },
-      { heading: "Staked, in USD", numeric: true, usd: true },
+      { heading: "Staked, in $usd", numeric: true, usd: true },
       ...(places.same === null
         ? []
         : [{ heading: `${info.tokenText} ${word}`, numeric: true }]),
@@ -460,9 +460,9 @@ export function tableOf(
       ...(paysNone
         ? []
         : [{ heading: EARNED_IN_USD[known], numeric: true, usd: true }]),
-      { heading: "Staked on", numeric: false },
-      { heading: "Lock-up ends on", numeric: false },
-      { heading: "Unstaked on", numeric: false },
+      { heading: "Staked On", numeric: false },
+      { heading: "Lock-up Ends On", numeric: false },
+      { heading: "Unstaked On", numeric: false },
       { heading: "Receipt", numeric: false },
     ],
     rows: drawn.stakes.map((facts) => {

@@ -5,8 +5,10 @@
  *
  * Node reads no TypeScript inside an installed package by itself. So
  * the server's process is started with tsx loaded first. This module
- * holds the decisions; `app/staking/launcher/index.ts` gives it the
- * real process.
+ * holds the decisions; `process-host.ts` gives it the real process.
+ *
+ * `npm run build-and-start` starts the server the same way, once the
+ * build has run to its end ({@link runToEnd}).
  *
  * The desktop icon starts the same command, with {@link OPEN_OPTION},
  * in a window of its own. Such a window closes as soon as its program
@@ -24,7 +26,7 @@ import type { Log } from "../log/log.ts";
 import { STOP_SIGNALS, exitCodeFor } from "../shutdown.ts";
 import { OPEN_OPTION } from "./open-option.ts";
 
-/** The server's process, as far as the launcher uses it. */
+/** A process that was started, as far as the launcher uses it. */
 export interface Started {
   /** Sends the process a signal. */
   readonly kill: (signal: NodeJS.Signals) => void;
@@ -67,9 +69,9 @@ export interface LaunchPlan {
    * install is damaged.
    */
   readonly loader: () => string;
-  /** The server's entry point, as a path. */
+  /** The program's entry point, as a path. */
   readonly entry: string;
-  /** The options the person gave the command. */
+  /** The options the person gave it. */
   readonly given: ReadonlyArray<string>;
 }
 
@@ -94,11 +96,11 @@ export function nodeArguments(plan: LaunchPlan): Array<string> {
 }
 
 /**
- * The launcher's exit code for how the server ended.
+ * The launcher's exit code for how a program that it started ended.
  *
- * @param code - The server's exit code; `null` when a signal ended it.
- * @param signal - That signal; `null` when the server exited by itself.
- * @returns The server's own code, or 128 plus the signal's number.
+ * @param code - The program's exit code; `null` when a signal ended it.
+ * @param signal - That signal; `null` when the program exited by itself.
+ * @returns The program's own code, or 128 plus the signal's number.
  */
 export function exitCodeOf(
   code: number | null,
@@ -135,6 +137,27 @@ export function holdsWindow(
     exit !== 0 &&
     !stopped.includes(exit)
   );
+}
+
+/**
+ * Runs a program that ends by itself, and waits for its end.
+ *
+ * @param plan - What to run.
+ * @param host - What starts it.
+ * @returns Its exit code, as {@link exitCodeOf} gives it.
+ * @throws When it could not be started.
+ */
+export async function runToEnd(
+  plan: LaunchPlan,
+  host: Pick<LaunchHost, "start">,
+): Promise<number> {
+  const started = host.start(nodeArguments(plan));
+  return new Promise((resolve, reject) => {
+    started.onExit((code, signal) => {
+      resolve(exitCodeOf(code, signal));
+    });
+    started.onError(reject);
+  });
 }
 
 /**

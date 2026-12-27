@@ -20,7 +20,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { includesOf, regionOf } from "../scripts/build-page/assemble.ts";
-import { docsSiteAddress, docsText } from "./helpers/docs-files.ts";
+import { docsSiteAddress } from "./helpers/docs-files.ts";
 import {
   docsHeadings,
   docsLinks,
@@ -37,10 +37,12 @@ import {
   partUnder,
   readMarkup,
   textOf,
+  theElement,
   withId,
   type Markup,
   type MarkupElement,
 } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The manual's file, as the pages link to it. */
 const MANUAL = "user-manual.html";
@@ -91,6 +93,8 @@ const ACCOUNTS: ReadonlyArray<string> = [
 
 /** The help topics that explain them, by their keys. */
 const TOPICS: ReadonlyArray<string> = [
+  "chart-lockups",
+  "chart-top-stakers",
   "chart-weight-curve",
   "claim",
   "earned",
@@ -100,8 +104,10 @@ const TOPICS: ReadonlyArray<string> = [
   "preview",
   "projected",
   "rewards",
+  "sea-creature",
   "shares",
   "stake",
+  "stakes",
   "staking-token",
   "stats",
   "weight",
@@ -114,7 +120,7 @@ const TOPICS: ReadonlyArray<string> = [
  * @returns Its elements.
  */
 function page(file: string): Markup {
-  return readMarkup(docsText(`${PAGE_FOLDER}/${file}`));
+  return readMarkup(repositoryText(`${PAGE_FOLDER}/${file}`));
 }
 
 /**
@@ -144,9 +150,7 @@ function noticeOf(manual: Markup): {
   heading: MarkupElement;
   sentence: string;
 } {
-  const [heading, ...more] = withId(manual, NOTICE);
-  assert.ok(heading, `the manual has no id "${NOTICE}"`);
-  assert.equal(more.length, 0, `the manual has the id "${NOTICE}" twice`);
+  const heading = theElement(manual, NOTICE);
   const bold = partUnder(manual, heading).find(
     (element) => element.name === "strong",
   );
@@ -226,7 +230,7 @@ describe("the notice on how far to rely on the account of staking", () => {
   });
 
   test("is marked as a region of the manual, once: one callout paragraph, with no link in it", () => {
-    const text = docsText(`${PAGE_FOLDER}/${MANUAL}`);
+    const text = repositoryText(`${PAGE_FOLDER}/${MANUAL}`);
     /*- `regionOf` throws unless the region is marked exactly once. */
     const region = regionOf(text, REGION, MANUAL);
     const [paragraph, ...more] = readMarkup(region).roots;
@@ -246,7 +250,7 @@ describe("the notice on how far to rely on the account of staking", () => {
     const manual = page(MANUAL);
     const { heading, sentence } = noticeOf(manual);
     const region = regionOf(
-      docsText(`${PAGE_FOLDER}/${MANUAL}`),
+      repositoryText(`${PAGE_FOLDER}/${MANUAL}`),
       REGION,
       MANUAL,
     );
@@ -265,8 +269,7 @@ describe("the copy of the notice in the app's page", () => {
       ({ file, region }) => file === MANUAL && region === REGION,
     );
     assert.equal(named.length, 1);
-    const [written] = withId(readMarkup(pageSourceText()), TEMPLATE);
-    assert.ok(written, `the page has no id "${TEMPLATE}"`);
+    const written = theElement(readMarkup(pageSourceText()), TEMPLATE);
     assert.equal(written.name, "template");
     assert.deepEqual(descendantsOf(written), [], "the template holds more");
     assert.equal(textOf(written), "", "the template holds a text");
@@ -274,9 +277,7 @@ describe("the copy of the notice in the app's page", () => {
 
   test("puts the notice's sentence into that template when the page is built", () => {
     const { sentence } = noticeOf(page(MANUAL));
-    const [template, ...more] = withId(readMarkup(pageBuiltText()), TEMPLATE);
-    assert.ok(template, `the built page has no id "${TEMPLATE}"`);
-    assert.deepEqual(more, []);
+    const template = theElement(readMarkup(pageBuiltText()), TEMPLATE);
     const bold = descendantsOf(template)
       .filter((element) => element.name === "strong")
       .map(textOf);
@@ -381,7 +382,7 @@ describe("a reference to the notice", () => {
   });
 
   test("is in the README's account of the User Manual, to the published manual", () => {
-    const readme = docsText("README.md");
+    const readme = repositoryText("README.md");
     const section = docsHeadings(readme).find(
       (heading) => heading.level === 2 && heading.text === "User Manual",
     );

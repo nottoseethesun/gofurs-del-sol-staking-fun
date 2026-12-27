@@ -15,7 +15,6 @@ import {
   AddressInUseError,
   closeServer,
   reserve,
-  serve,
 } from "../lib/http/node-adapter.ts";
 import { json } from "../lib/http/respond.ts";
 import { UserError } from "../lib/user-error.ts";
@@ -80,14 +79,10 @@ describe("a port", () => {
       () => async () => json(200, { first: true }),
       async ({ listen, origin }) => {
         let served = false;
-        const second = serve(
-          async () => {
-            served = true;
-            return json(200, { second: true });
-          },
-          listen,
-          noLog(),
-        );
+        const second = reserve(listen, noLog(), async () => {
+          served = true;
+          return json(200, { second: true });
+        });
         await assert.rejects(second, (error) => {
           assert.ok(error instanceof AddressInUseError, String(error));
           assert.ok(error instanceof UserError);

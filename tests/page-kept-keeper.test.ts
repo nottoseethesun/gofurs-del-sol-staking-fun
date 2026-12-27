@@ -21,6 +21,7 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import type { OwnSettings } from "../lib/config/own-settings.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { settleAll } from "./helpers/fake-clock.ts";
 import {
@@ -37,6 +38,7 @@ import {
   pageHeld,
   pageServed,
   pageUnreachable,
+  type PageRequest,
   type PageServer,
 } from "./helpers/page-requests.ts";
 
@@ -48,6 +50,22 @@ import {
  */
 function walletsWritten(browser: MadeUpStore): Array<ReadonlyArray<unknown>> {
   return browser.writes.map(({ wallets }) => wallets);
+}
+
+/**
+ * Lists what the keeping asked the app for, each time in the body of a
+ * request for what is worth keeping, and never in an address, which a
+ * server on the way may log.
+ *
+ * @param sent - The requests.
+ * @returns What each carried, in order.
+ * @throws When any of them went elsewhere.
+ */
+function asked(sent: ReadonlyArray<PageRequest>): Array<unknown> {
+  return sent.map(({ line, body }) => {
+    assert.equal(line, "POST /api/kept/take");
+    return body;
+  });
 }
 
 beforeEach(() => {
@@ -93,10 +111,7 @@ describe("createPastKeeper: keep", () => {
     await pageServed(pageAnswering(keptView(keptPool(9))), async (sent) => {
       keeper.keep(null, 9);
       await settleAll();
-      assert.deepEqual(
-        sent.map(({ line, body }) => [line, body]),
-        [["GET /api/kept", undefined]],
-      );
+      assert.deepEqual(asked(sent), [{}]);
     });
     assert.equal(browser.writes.length, 1);
     assert.deepEqual(browser.held(), { pool: keptPool(9), wallets: [] });
@@ -111,10 +126,7 @@ describe("createPastKeeper: keep", () => {
     await pageServed(app, async (sent) => {
       keeper.keep(wallet, 6);
       await settleAll();
-      assert.deepEqual(
-        sent.map(({ line }) => line),
-        [`GET /api/kept?wallet=${wallet}`],
-      );
+      assert.deepEqual(asked(sent), [{ wallet }]);
     });
     assert.equal(browser.writes.length, 1);
     assert.deepEqual(browser.held(), {
@@ -124,16 +136,22 @@ describe("createPastKeeper: keep", () => {
     assert.deepEqual(told, ["kept"]);
   });
 
-  test("names the wallet in the address it asks as one value, whatever the wallet's text holds", async () => {
-    const { keeper } = madeUpKeeping();
+  test("sends along what the person set, so that the app gives what it read through the person's own list", async () => {
+    const own: OwnSettings = {
+      usdPriceMinutes: 5,
+      historyProviders: [{ name: "A provider", key: "a-made-up-key" }],
+    };
+    const { keeper } = madeUpKeeping(
+      {},
+      { settings: { along: () => ({ own }) } },
+    );
+    const wallet = dummyAddress(1);
     keeper.allow();
     await pageServed(pageAnswering(keptView(null)), async (sent) => {
-      keeper.keep("made up&wallet=other", 6);
+      keeper.keep(null, 9);
+      keeper.keep(wallet, 6);
       await settleAll();
-      assert.deepEqual(
-        sent.map(({ line }) => line),
-        ["GET /api/kept?wallet=made%20up%26wallet%3Dother"],
-      );
+      assert.deepEqual(asked(sent), [{ own }, { wallet, own }]);
     });
   });
 
@@ -212,14 +230,11 @@ describe("createPastKeeper: keep", () => {
       keeper.keep(dummyAddress(1), 6);
       keeper.keep(dummyAddress(2), 5);
       await settleAll();
-      assert.deepEqual(
-        sent.map(({ line }) => line),
-        [
-          "GET /api/kept",
-          `GET /api/kept?wallet=${dummyAddress(1)}`,
-          `GET /api/kept?wallet=${dummyAddress(2)}`,
-        ],
-      );
+      assert.deepEqual(asked(sent), [
+        {},
+        { wallet: dummyAddress(1) },
+        { wallet: dummyAddress(2) },
+      ]);
     });
   });
 

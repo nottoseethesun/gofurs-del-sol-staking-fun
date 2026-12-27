@@ -33,33 +33,30 @@ import {
   PointElement,
   Tooltip,
 } from "chart.js";
-import type {
-  ChartConfiguration,
-  ChartDataset,
-  Tick,
-  TooltipItem,
-} from "chart.js";
+import type { ChartConfiguration, ChartDataset, TooltipItem } from "chart.js";
 import { MatrixController, MatrixElement } from "chartjs-chart-matrix";
 import Annotation from "chartjs-plugin-annotation";
 import type { StatsView } from "../../../lib/staking/stats.ts";
 import type { TokenView } from "../../../lib/staking/view-types.ts";
-import type { AppInfo } from "../server/routes.ts";
 import {
   BAR_CHARTS,
+  noteOf,
   type Bar,
   type BarSpec,
   type BarView,
   type Label,
 } from "./chart-bars.ts";
 import { createFigure } from "./chart-figure.ts";
+import { createChartScroll, type ChartScroll } from "./chart-scroll.ts";
 import {
-  axisNumber,
   motion,
+  numberTick,
   tickLook,
   tooltipLook,
   type ChartTheme,
 } from "./chart-theme.ts";
 import { wordsFor } from "./chart-words.ts";
+import type { ClientInfo } from "./client-info.ts";
 import type { TokenMarks } from "./marks.ts";
 import { createWeightChart } from "./weight-chart.ts";
 
@@ -68,7 +65,7 @@ export interface ChartsDeps {
   /** Where the charts' figures go. */
   readonly host: Element;
   /** What the server told the page when it opened. */
-  readonly info: AppInfo;
+  readonly info: ClientInfo;
   /** Writes amounts of tokens. */
   readonly marks: TokenMarks;
   /** Opens the help topic of a key. */
@@ -125,31 +122,14 @@ export function setUpCharts(): void {
 }
 
 /**
- * Writes a number along an axis of values.
- *
- * @param value - The number.
- * @param _index - The tick's place, which is not used.
- * @param ticks - Every tick of the axis.
- * @returns The number, written as the whole axis writes its numbers.
- */
-function valueTick(
-  value: string | number,
-  _index: number,
-  ticks: ReadonlyArray<Tick>,
-): string {
-  return axisNumber(
-    Number(value),
-    Math.max(...ticks.map((tick) => tick.value)),
-  );
-}
-
-/**
  * Builds a bar chart's configuration.
  *
  * @param spec - What is fixed about the chart.
  * @param theme - The charts' colors and font.
  * @param dataset - The bars.
  * @param barAt - Finds the bar drawn at a place.
+ * @param scroll - What lets the chart scroll; `null` for one that does
+ *   not.
  * @returns The configuration for Chart.js.
  */
 function configOf(
@@ -157,6 +137,7 @@ function configOf(
   theme: ChartTheme,
   dataset: ChartDataset<"bar", Array<number>>,
   barAt: (at: number | undefined) => Bar | undefined,
+  scroll: ChartScroll | null,
 ): ChartConfiguration<"bar", Array<number>, Label> {
   const ticks = tickLook(theme);
   const names = {
@@ -172,9 +153,10 @@ function configOf(
     ticks: {
       ...ticks,
       maxRotation: 0,
-      autoSkip: !spec.sideways,
+      autoSkip: !spec.sideways && scroll === null,
       autoSkipPadding: 8,
     },
+    ...(scroll === null ? {} : { afterBuildTicks: scroll.nameBars }),
   };
   const values = {
     type: "linear" as const,
@@ -185,12 +167,13 @@ function configOf(
       ...ticks,
       maxTicksLimit: spec.sideways ? 5 : 6,
       ...(spec.counts ? { precision: 0 } : {}),
-      callback: valueTick,
+      callback: numberTick,
     },
   };
   return {
     type: "bar",
     data: { labels: [], datasets: [dataset] },
+    plugins: scroll === null ? [] : [scroll.plugin],
     options: {
       indexAxis: spec.sideways ? "y" : "x",
       responsive: true,
@@ -205,6 +188,7 @@ function configOf(
       plugins: {
         tooltip: {
           ...tooltipLook(theme),
+          ...(scroll === null ? {} : { xAlign: scroll.pointerEnd }),
           callbacks: {
             title: (items: Array<TooltipItem<"bar">>) =>
               barAt(items[0]?.dataIndex)?.name ?? "",
@@ -235,6 +219,10 @@ function barChart(deps: ChartsDeps, spec: BarSpec): BarChart {
     note: spec.note,
     info: { label: spec.about, open: () => deps.help(spec.key) },
   });
+  const scroll =
+    spec.inView === null
+      ? null
+      : createChartScroll(figure, spec.title, spec.inView.bars, theme.surface);
   let bars: ReadonlyArray<Bar> = [];
   /*- Chart.js works a color out of another for a bar that is pointed
       at, and cannot read a `color-mix()`. So both of that bar's colors
@@ -250,8 +238,12 @@ function barChart(deps: ChartsDeps, spec: BarSpec): BarChart {
   };
   const chart = new Chart<"bar", Array<number>, Label>(
     figure.canvas,
-    configOf(spec, theme, dataset, (at) =>
-      at === undefined ? undefined : bars[at],
+    configOf(
+      spec,
+      theme,
+      dataset,
+      (at) => (at === undefined ? undefined : bars[at]),
+      scroll,
     ),
   );
   return {
@@ -259,7 +251,13 @@ function barChart(deps: ChartsDeps, spec: BarSpec): BarChart {
       bars = view.empty === null ? view.bars : [];
       chart.data.labels = bars.map((bar) => bar.tick);
       dataset.data = bars.map((bar) => bar.value);
+      scroll?.setBars(bars.length);
       chart.update();
+      /*- The width of a chart that scrolls follows from what was just
+          laid out. Chart.js would see the new width by itself, but holds
+          one that comes as the bars stop moving until the next draw. */
+      chart.resize();
+      figure.setNote(noteOf(spec, bars.length));
       figure.setSummary(view.empty ?? view.summary);
       figure.setEmpty(view.empty);
       figure.setTable({
@@ -289,7 +287,7 @@ export function createCharts(deps: ChartsDeps): Charts {
     chart: barChart(deps, spec),
   }));
   const weight = createWeightChart(deps.host, deps.theme, {
-    label: "About weight by lock-up",
+    label: "About Weight by Lock-up",
     open: () => deps.help("chart-weight-curve"),
   });
   return {

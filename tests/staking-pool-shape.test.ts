@@ -138,17 +138,17 @@ describe("the real pool's shape", () => {
     const shape = await readShape(poolChain().client, poolSettings());
     const [first, second] = shape.rewards;
     assert.ok(first !== undefined && second !== undefined);
-    assert.equal(`${shape.token.symbol} token`, POOL_LABELS.token);
+    assert.equal(`${shape.token.symbol} Token`, POOL_LABELS.token);
     assert.equal(
-      `${shape.stakeToken.symbol} staking token`,
+      `${shape.stakeToken.symbol} Staking Token`,
       POOL_LABELS.stakeToken,
     );
     assert.equal(
-      `Reward vault 1 (${first.token.symbol})`,
+      `Reward Vault 1 (${first.token.symbol})`,
       POOL_LABELS.tokenRewards,
     );
     assert.equal(
-      `Reward vault 2 (${second.token.symbol})`,
+      `Reward Vault 2 (${second.token.symbol})`,
       POOL_LABELS.solRewards,
     );
   });

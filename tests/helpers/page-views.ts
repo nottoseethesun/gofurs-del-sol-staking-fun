@@ -1,7 +1,7 @@
 /**
- * Test helper: the answers the server gives the page, made up for the
- * tests of the page's own logic: what the page was told when it
- * opened, a pool, a wallet, a stake, a stake of the past, and a
+ * Test helper: the answers the server gives the client, made up for the
+ * tests of the client's own logic: what the client knows from the
+ * start, a pool, a wallet, a stake, a stake of the past, and a
  * transaction.
  *
  * Every address is a dummy one (`addresses.ts`), and every figure is a
@@ -10,7 +10,7 @@
  *
  * @module
  */
-import type { AppInfo } from "../../app/staking/server/routes.ts";
+import type { ClientInfo } from "../../app/staking/ui/client-info.ts";
 import type { TxView } from "../../lib/chain/tx-tracker.ts";
 import type { TxSummary } from "../../lib/staking/plan.ts";
 import type {
@@ -48,13 +48,14 @@ export function pageToken(
 }
 
 /**
- * Makes up what the server tells the page when it opens.
+ * Makes up what the client knows from the start.
  *
  * @param changes - The fields a test sets itself.
- * @returns The answer: a network, an explorer and limits of what the
- *   browser keeps that are not the shipped ones.
+ * @returns The app and its settings: a network, an explorer, choices of
+ *   how often the prices are updated and limits of what the browser
+ *   keeps that are not the shipped ones.
  */
-export function pageInfo(changes: Partial<AppInfo> = {}): AppInfo {
+export function pageInfo(changes: Partial<ClientInfo> = {}): ClientInfo {
   return {
     name: "Test Staking",
     version: "0.0.0",
@@ -68,12 +69,15 @@ export function pageInfo(changes: Partial<AppInfo> = {}): AppInfo {
     tokenMark: "$gofurs",
     tokenText: "$gofurs",
     buy: { label: "Buy", url: "https://market.test/buy" },
+    liquidityPool: { label: "The Pool", url: "https://market.test/pool" },
     wrappedSolMint: dummyAddress(3),
     refreshMs: 15_000,
     statsRefreshMs: 60_000,
     previewDelayMs: 250,
     lockupPresetDays: [90, 180, 365],
     keptPast: { wallets: 3, characters: 50_000 },
+    prices: { updateMinutes: 15, updateChoices: [15, 45, 120] },
+    donationAddress: dummyAddress(4),
     ...changes,
   };
 }
@@ -238,8 +242,26 @@ export function pageTx(
     summary,
     feeLamports: "5000",
     unsigned: null,
-    openedAt: PAGE_DEPOSITED,
     changedAt: PAGE_DEPOSITED,
+    ...changes,
+  };
+}
+
+/**
+ * Makes up what a transaction does.
+ *
+ * @param changes - The fields a test sets itself.
+ * @returns A claim for the wallet's first stake, which pays nothing.
+ */
+export function txSummary(changes: Partial<TxSummary>): TxSummary {
+  return {
+    kind: "claim",
+    nonce: 0,
+    tokens: null,
+    stakeTokens: null,
+    rewards: [],
+    lockupSeconds: null,
+    unwraps: false,
     ...changes,
   };
 }

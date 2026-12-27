@@ -111,27 +111,27 @@ describe("drawnStakes, naming the stakes", () => {
       stakeOf(4, on(2026, 11, 15)),
     ]);
     assert.deepEqual(names, [
-      "Stake 1, staked 2024-11-25",
-      "Stake 2, staked 2024-12-15",
-      "Stake 3, staked 2025-01-24",
-      "Stake 2, staked 2025-04-04",
-      "Stake 3, staked 2025-05-14",
-      "Stake 1, staked 2025-06-23",
-      "Stake 2, staked 2025-08-12",
-      "Stake 4, staked 2025-10-01",
-      "Stake 3, staked 2025-12-10",
-      "Stake 4, staked 2026-07-28",
-      "Stake 5, staked 2026-11-15",
+      "Stake 1, Staked 2024-11-25",
+      "Stake 2, Staked 2024-12-15",
+      "Stake 3, Staked 2025-01-24",
+      "Stake 2, Staked 2025-04-04",
+      "Stake 3, Staked 2025-05-14",
+      "Stake 1, Staked 2025-06-23",
+      "Stake 2, Staked 2025-08-12",
+      "Stake 4, Staked 2025-10-01",
+      "Stake 3, Staked 2025-12-10",
+      "Stake 4, Staked 2026-07-28",
+      "Stake 5, Staked 2026-11-15",
     ]);
     assert.equal(new Set(names).size, 11);
   });
 
   test("a name's number is one more than the stake's number on the chain, which starts at 0", () => {
     assert.deepEqual(namesOf([stakeOf(0, on(2026, 3, 5))]), [
-      "Stake 1, staked 2026-03-05",
+      "Stake 1, Staked 2026-03-05",
     ]);
     assert.deepEqual(namesOf([stakeOf(9, on(2026, 3, 5))]), [
-      "Stake 10, staked 2026-03-05",
+      "Stake 10, Staked 2026-03-05",
     ]);
   });
 
@@ -142,8 +142,8 @@ describe("drawnStakes, naming the stakes", () => {
       stakeOf(1, Date.UTC(2026, 2, 6, 0, 30)),
     ]);
     assert.deepEqual(names, [
-      "Stake 1, staked 2026-03-05",
-      "Stake 2, staked 2026-03-06",
+      "Stake 1, Staked 2026-03-05",
+      "Stake 2, Staked 2026-03-06",
     ]);
   });
 
@@ -155,10 +155,10 @@ describe("drawnStakes, naming the stakes", () => {
       stakeOf(0, Date.UTC(2026, 8, 17, 9, 0)),
     ]);
     assert.deepEqual(names, [
-      "Stake 1, staked 2026-09-16 15:42 UTC",
-      "Stake 2, staked 2026-09-16",
-      "Stake 1, staked 2026-09-16 20:42 UTC",
-      "Stake 1, staked 2026-09-17",
+      "Stake 1, Staked 2026-09-16 15:42 UTC",
+      "Stake 2, Staked 2026-09-16",
+      "Stake 1, Staked 2026-09-16 20:42 UTC",
+      "Stake 1, Staked 2026-09-17",
     ]);
   });
 
@@ -169,9 +169,9 @@ describe("drawnStakes, naming the stakes", () => {
       stakeOf(0, Date.UTC(2026, 8, 16, 20, 42, 20)),
     ]);
     assert.deepEqual(names, [
-      "Stake 1, staked 2026-09-16 15:42 UTC",
-      "Stake 1, staked 2026-09-16 20:42:00 UTC",
-      "Stake 1, staked 2026-09-16 20:42:20 UTC",
+      "Stake 1, Staked 2026-09-16 15:42 UTC",
+      "Stake 1, Staked 2026-09-16 20:42:00 UTC",
+      "Stake 1, Staked 2026-09-16 20:42:20 UTC",
     ]);
   });
 
@@ -185,9 +185,9 @@ describe("drawnStakes, naming the stakes", () => {
     assert.deepEqual(
       drawn.stakes.map((facts) => facts.name),
       [
-        "Stake 2, staked 2025-04-04",
-        "Stake 1, staked 2024-11-25",
-        "Stake 2, staked 2024-12-15",
+        "Stake 2, Staked 2025-04-04",
+        "Stake 1, Staked 2024-11-25",
+        "Stake 2, Staked 2024-12-15",
       ],
     );
     drawn.stakes.forEach((facts, at) => {
@@ -197,7 +197,7 @@ describe("drawnStakes, naming the stakes", () => {
 
   test("a stake whose time is no time has the sign of a missing value for its day", () => {
     assert.deepEqual(namesOf([stakeOf(0, Number.NaN)]), [
-      "Stake 1, staked ---",
+      "Stake 1, Staked ---",
     ]);
   });
 });
@@ -494,24 +494,24 @@ describe("paidKnown and earnedWord", () => {
       PRICES,
     );
     assert.equal(paidKnown(drawn), "all");
-    assert.equal(earnedWord(drawn), "earned");
+    assert.equal(earnedWord(drawn), "Earned");
   });
 
   test("when no stake's past is read, none is known, and the figures are what the stakes may claim now", () => {
     const drawn = drawnStakes(POOL, [unread], NOW, PRICES);
     assert.equal(paidKnown(drawn), "none");
-    assert.equal(earnedWord(drawn), "to claim now");
+    assert.equal(earnedWord(drawn), "to Claim Now");
   });
 
   test("when some stakes' past is read, some is known, and the figures are still called earned", () => {
     const drawn = drawnStakes(POOL, [read, unread], NOW, PRICES);
     assert.equal(paidKnown(drawn), "some");
-    assert.equal(earnedWord(drawn), "earned");
+    assert.equal(earnedWord(drawn), "Earned");
   });
 
   test("of no stakes all is known", () => {
     const drawn = drawnStakes(POOL, [], NOW, PRICES);
     assert.equal(paidKnown(drawn), "all");
-    assert.equal(earnedWord(drawn), "earned");
+    assert.equal(earnedWord(drawn), "Earned");
   });
 });

@@ -175,7 +175,7 @@ The TypeScript compiler checks types too, but it cannot replace these explicit c
 
 ## Test Isolation
 
-- **Tests must NEVER write production files** — not the operator's overrides under `config/`. Nor the app's data and logs, in `app-data/` and `logs/` or in the account's own folders. A test that would touch one points the code at a temp folder instead, and never snapshots and restores the file ([CLAUDE-TESTING.md § Production File Protection](CLAUDE-TESTING.md#production-file-protection)).
+- **Tests must NEVER write production files** — not the operator's overrides under `config/`. Nor the app's data and logs, in `logs/` or in the account's own folders. A test that would touch one points the code at a temp folder instead, and never snapshots and restores the file ([CLAUDE-TESTING.md § Production File Protection](CLAUDE-TESTING.md#production-file-protection)).
 - **Every path a module reaches is a parameter, so only a test that names a path itself can reach the operator's files.** A config loader takes its reader (`ReadConfigText`, in `lib/config/load.ts`), and a test gives it one with this machine's overrides held out.
 - **Audit ALL test files when adding new persistent state** — any new on-disk artifact. Examples: a local cache, a file the build writes. When one appears, grep all test files. Verify no test reaches it but through a path the test names itself. A single unprotected test file can destroy an operator's configuration.
 - **In-memory singletons must be restored too, not just files** — restoring a file on disk does nothing for a value another module is already holding. A module-level `let` or a memoized handle outlives every test in the process. Such a handle is an RPC client, or a cached config object. So the `after` hook must reset it to match what the file was restored to. Otherwise the next save writes stale test data back over the real thing. Prefer passing state in as a parameter so there is no singleton to restore; where a test must set one, reset it in that same test.
@@ -209,7 +209,7 @@ A failure that leaves no line is a defect of its own.
 - **Write a token's symbol beside its amount or address.** A line with a bare number or a bare mint leaves the reader to look it up.
 - **Log signatures and pubkeys with a space after `=`** — write `signature= %s` and `pubkey= %s` so the value is a separate word that can be double-click-copied in the terminal. Applies to every TX signature, account address, and program ID a developer might need to copy.
 - **Never log a secret**, nor what a person typed, nor a transaction's bytes. An endpoint appears by its name, never its address. A request appears by its method and path, never its query: a person can paste a secret into any field. [CLAUDE-SECURITY.md § Private key exposure](CLAUDE-SECURITY.md#private-key-exposure) has the lint rule that watches for it.
-- **The app never reads its own logs.** What it must know later goes in its data folder.
+- **The app never reads its own logs.** What the server must know later goes in its data folder, and what is one person's stays in that person's browser.
 - **Never remove a log line because the work it helped with is done.** It helps with the next fault too. A line too frequent for every day is logged as `verbose`.
 - **The error log holds errors only**, never a warning, and each that nothing in the app was ready for with its stack. A start that succeeds empties it, once the app serves its page. A start that fails adds its reason, and takes nothing away. So whatever stands in it went wrong since the app last started well.
 
@@ -234,8 +234,8 @@ These rules bind every command-line tool — the app's own command, a `scripts/`
 ## UI & Display
 
 - **No skeuomorphic icons** — avoid emoji icons that mimic real-world objects. Use minimal inline SVG or Unicode geometric symbols. Icons should be abstract and consistent. A Sea Creature size is not an icon. It is shown as `crypto-price-fetchers` names it, such as "🐬 Dabbing Dolphin": the emoji is part of the size's name.
-- All date / time displays show both UTC and local time with timezone code.
-- **A page's server is the source of truth for every data value.** A change a person asks for goes to the server first. The page shows it only once a server answer carries it. That means no optimistic display. It means no flag that makes the page skip a server answer. It also means no browser copy of a server value. The chain's final past is the one thing a browser keeps. The page never shows it from there: it hands it back to the server, which checks it and answers with the past ([CLAUDE.md § The Page](../../CLAUDE.md#the-page)).
+- All date / time displays show both UTC and local time with timezone code. The two lines that say when figures were read, in _Your Stakes_ and in _Stats_, are the exception: local time alone, with its code.
+- **A page's server is the source of truth for every data value.** A change a person asks for goes to the server first. The page shows it only once a server answer carries it. That means no optimistic display. One thing is shown before: a row that a person drags to another place, in a list of their own that they rank, stays where they put it while the change is made, and goes back when it fails. It means no flag that makes the page skip a server answer. It also means no browser copy of a server value, but for two. The first is the chain's final past. The page never shows it from there: it hands it back to the server, which checks it and answers with the past. The second is the coin's logo, a picture alone ([CLAUDE.md § The Page](../../CLAUDE.md#the-page)).
 - **Never read rendered DOM to decide a page's state** — no `classList.contains(...)`. Read no computed style or `data-` attribute to choose what happens next. The DOM is an output of state, never an input to it; reading it back couples logic to presentation and breaks the moment a class is renamed. Keep state in the page code's own variables, and let the DOM render from them.
 - CSS and markup rules live in [CLAUDE-CODE-STYLE.md § CSS](CLAUDE-CODE-STYLE.md#css) — they are not repeated here.
 - **Page code never draws HTML.** A page's structure is raw markup in an `.html` file, which html-validate checks. So is every repeating piece, such as a list's row or a menu's item. The markup is the page itself, or a `<template>` in it. The page code clones that template, and fills it with text (`lib/ui/template.ts`). No `createElement` trees for structure, and no markup strings. State updates target specific text nodes, never rewrite a parent's `innerHTML`. Page code older than this rule is changed to follow it when next touched.
@@ -243,7 +243,7 @@ These rules bind every command-line tool — the app's own command, a `scripts/`
 ## HTTP Caching
 
 - **Never cache, whatever is served** — every answer carries `Cache-Control: no-cache, no-store, must-revalidate`, which `secured` in `lib/http/respond.ts` sets. `no-cache` alone means "cache but revalidate" — `no-store` is required to actually prevent caching.
-- **Why nothing is cached:** the server and the browser are on one computer, so a kept copy saves no time worth having. A build replaces the page's files in place, under the same names. A kept copy would then be an old page, shown as if it were the new one.
+- **Why nothing is cached:** a build replaces the page's files in place, under the same names. A kept copy would then be an old page, shown as if it were the new one, and it would ask a server of another version.
 
 ## Documentation
 

@@ -11,7 +11,7 @@
  * types and the web-standard `Request` and `Response`. A request's URL
  * is built from the address the server listens on. It is never built
  * from the request's own `Host`. The handler checks `Host` separately
- * (`guard.ts`). The handler is also told the client's address.
+ * (`guard.ts`).
  *
  * Node accepts some requests a `Request` cannot represent, such as a
  * TRACE: the constructor throws. Such a request is answered 400 and
@@ -36,21 +36,8 @@ import { UserError } from "../user-error.ts";
 import { authorityOf } from "./authority.ts";
 import { UNEXPECTED, json } from "./respond.ts";
 
-/** Who sent a request, as the connection says. */
-export interface ClientInfo {
-  /** The client's IP address, as the socket has it; `""` when unknown. */
-  readonly address: string;
-}
-
-/**
- * A handler: from each request, and who sent it, to its response. The
- * server always says who sent it. A test that calls a handler directly
- * may leave that out.
- */
-export type Handler = (
-  request: Request,
-  client?: ClientInfo,
-) => Promise<Response>;
+/** A handler: from each request to its response. */
+export type Handler = (request: Request) => Promise<Response>;
 
 /**
  * Adapts Node's request to a `Request`.
@@ -205,7 +192,7 @@ export async function reserve(
       answerBy(res, 400, NOT_READ);
       return;
     }
-    handler(request, { address: req.socket.remoteAddress ?? "" })
+    handler(request)
       .then((response) => write(response, res))
       .catch((error: unknown) => {
         log.error(
@@ -240,26 +227,6 @@ export async function reserve(
 }
 
 /**
- * Serves a handler, and resolves once the server is listening.
- *
- * @param handler - The handler.
- * @param listen - The address and port, from config.
- * @param log - Where a request that could not be answered is logged.
- * @returns The listening server.
- * @throws {UserError} When it cannot listen, as on an address in use,
- *   naming the address.
- */
-export async function serve(
-  handler: Handler,
-  listen: ServerSettings,
-  log: Log,
-): Promise<Server> {
-  const reserved = await reserve(listen, log);
-  reserved.serve(handler);
-  return reserved.server;
-}
-
-/**
  * Starts closing a server gracefully, and hands back the wait for its
  * end. The two are apart so that a shutdown can stop the server
  * listening first, then end what holds its requests open, and only
@@ -268,7 +235,7 @@ export async function serve(
  * The server stops listening at once, and closes each connection that
  * has no request in flight. A request already being answered is
  * answered first. Its connection closes with that answer, for a server
- * that {@link reserve} or {@link serve} made.
+ * that {@link reserve} made.
  *
  * @param server - The server, listening.
  * @returns The wait: it resolves once every connection is closed, and

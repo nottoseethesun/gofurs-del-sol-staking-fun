@@ -1,19 +1,21 @@
 /**
  * Entry point for `npm run test-install`. It installs the app as the
  * README says, from npm and from source, each time in a brand-new LXD
- * container of stock Ubuntu, and checks that it works there. An optional
- * test: it needs LXD, the internet and a few minutes, and is no part of
- * the gate.
+ * container of a stock Linux system, and checks that it works there. An
+ * optional test: it needs LXD, the internet and a few minutes, and is no
+ * part of the gate.
  *
  * What is tested, and in which order, is in `scenario.ts` and `ways.ts`.
- * The command, its help and its exit codes are in `cli.ts`. This file
- * supplies what those modules reach: LXD, through the steps that
- * `crypto-price-fetchers` offers for such a test, this copy's package,
- * the README, and the clock.
+ * The systems are in `systems.ts`. The command, its help and its exit
+ * codes are in `cli.ts`. This file supplies what those modules reach:
+ * LXD, through the steps that `crypto-price-fetchers` offers for such a
+ * test, this copy's package, the README, and the clock.
  *
  * The package is made by `npm pack`, in a folder of its own under the
- * system's temp directory. It is served to the container from this
- * computer's own address, and the folder is deleted.
+ * system's temp directory. For it, npm first builds this copy anew, as
+ * for a release, into its `app/staking/dist/`. The package is served to
+ * the container from this computer's own address, and the folder is
+ * deleted.
  *
  * Ctrl+C begins no new step, and deletes the container as usual. A
  * second Ctrl+C quits at once, and leaves the container.
@@ -46,14 +48,15 @@ import { exitCodeFor, watchForShutdown } from "../../lib/shutdown.ts";
 import {
   buildCommand,
   EXIT,
-  WAYS,
+  installsOf,
   type TestInstallOptions,
   type Way,
 } from "./cli.ts";
 import type { Terminal } from "./computer.ts";
+import { launchSystem } from "./launch.ts";
 import { readmeCommands } from "./readme.ts";
 import { standInRegistry } from "./registry.ts";
-import { testWays, type ServedPackage, type Subject } from "./scenario.ts";
+import { testInstalls, type ServedPackage, type Subject } from "./scenario.ts";
 
 /** The repository's root folder. */
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -200,14 +203,19 @@ await buildCommand()
       "test-install",
     );
     try {
-      const passed = await testWays(
-        way === undefined ? WAYS : [way],
+      const passed = await testInstalls(
+        installsOf(way, options),
         options,
         await subject(options.published === true),
         {
           lxc: async (args, limitMs) => run("lxc", args, { limitMs }),
           openTerminal,
-          launch: async (container) => launch(container, PREPARE_MS),
+          launch: async (container, system) =>
+            launchSystem(container, system, {
+              launchUbuntu: async (name) => launch(name, PREPARE_MS),
+              mustLxc: async (step, args) =>
+                mustRun(step, "lxc", args, { limitMs: PREPARE_MS }),
+            }),
           remove,
           copyRepository: async (container, folder) =>
             copyRepo(container, {

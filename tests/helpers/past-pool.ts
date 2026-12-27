@@ -27,7 +27,7 @@ import { fakeClock, type FakeClock } from "./fake-clock.ts";
 /** How long after a failed read it is tried again: not the shipped time. */
 export const RETRY_MS = 30_000;
 
-/** The most pages a keeper reads, unless a test says: not the shipped number. */
+/** The most pages a keeper reads, unless a test says. The app's is another. */
 const MAX_PAGES = 3;
 
 /** A keeper of the pool's past over a chain held in memory. */

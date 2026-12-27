@@ -22,11 +22,7 @@ import { loadServerSettings } from "../lib/config/settings.ts";
 import { loadStakingSettings } from "../lib/config/staking-settings.ts";
 import { decodeStakePool, usedRewardPools } from "../lib/staking/layouts.ts";
 import { shipped } from "./helpers/config.ts";
-import {
-  docsPathKind,
-  docsRepositoryAddress,
-  docsText,
-} from "./helpers/docs-files.ts";
+import { docsPathKind, docsRepositoryAddress } from "./helpers/docs-files.ts";
 import { docsHeadings } from "./helpers/docs-markdown.ts";
 import {
   classesOf,
@@ -34,6 +30,7 @@ import {
   partUnder,
   readMarkup,
   textOf,
+  theElement,
   withId,
   type Markup,
   type MarkupElement,
@@ -43,6 +40,7 @@ import {
   poolAccount,
   poolFixture,
 } from "./helpers/pool-fixture.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The manual. */
 const MANUAL = "app/staking/ui/user-manual.html";
@@ -98,7 +96,7 @@ const SENDING = "send-to-reward-vaults";
  * @returns Its elements.
  */
 function manual(): Markup {
-  return readMarkup(docsText(MANUAL));
+  return readMarkup(repositoryText(MANUAL));
 }
 
 /**
@@ -109,9 +107,7 @@ function manual(): Markup {
  * @returns The heading.
  */
 function headingWith(markup: Markup, id: string): MarkupElement {
-  const [found, ...more] = withId(markup, id);
-  assert.ok(found, `the manual has no id "${id}"`);
-  assert.equal(more.length, 0, `the manual has the id "${id}" twice`);
+  const found = theElement(markup, id);
   assert.match(found.name, HEADING, `"${id}" is not on a heading`);
   return found;
 }
@@ -380,7 +376,7 @@ function rewardVaults(): Array<Array<string>> {
     assert.ok(token, `the settings name no token ${mint}`);
     /*- SOL is the network's own coin. What a vault takes is the token. */
     const takes = token.symbol === "SOL" ? token.name : token.symbol;
-    return [`Reward vault ${at + 1}`, takes, place.rewardVault];
+    return [`Reward Vault ${at + 1}`, takes, place.rewardVault];
   });
 }
 
@@ -405,7 +401,7 @@ describe("the User Manual's part on sending tokens to the reward vaults", () => 
       )
       .map((cells) => cells.map(textOf));
     assert.deepEqual(rows, [
-      ["Reward vault", "Takes", "Address"],
+      ["Reward Vault", "Takes", "Address"],
       ...rewardVaults(),
     ]);
     assert.deepEqual(
@@ -486,7 +482,9 @@ describe("the User Manual's links to the rest of the project", () => {
   test("a link to a part of the README on GitHub names a heading the README has", () => {
     const readme = `${docsRepositoryAddress()}#`;
     const anchors = new Set(
-      docsHeadings(docsText("README.md")).map((heading) => heading.anchor),
+      docsHeadings(repositoryText("README.md")).map(
+        (heading) => heading.anchor,
+      ),
     );
     const links = manual().elements.filter((element) =>
       hrefOf(element).startsWith(readme),

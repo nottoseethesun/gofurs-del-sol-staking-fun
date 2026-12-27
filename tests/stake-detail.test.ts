@@ -85,7 +85,7 @@ describe("detailOf, of a stake whose every fact is known", () => {
   const shown = detail(PAST);
 
   test("the panel is headed with the stake's name and its state", () => {
-    assert.equal(shown.title, "Stake 1, staked 2024-11-25");
+    assert.equal(shown.title, "Stake 1, Staked 2024-11-25");
     assert.equal(shown.state, "unstaked");
   });
 
@@ -106,7 +106,7 @@ describe("detailOf, of a stake whose every fact is known", () => {
   });
 
   test("the end of a lock-up that is over is called the day it unlocked", () => {
-    assert.equal(shown.unlocksLabel, "Unlocked on");
+    assert.equal(shown.unlocksLabel, "Unlocked On");
   });
 
   test("the receipt and the transactions are given as they are, for the page to link", () => {
@@ -138,22 +138,22 @@ describe("detailOf, of a stake whose every fact is known", () => {
 describe("detailOf, of an open stake", () => {
   test("a locked stake says when it unlocks, and that it is not unstaked", () => {
     const shown = detail(LOCKED);
-    assert.equal(shown.title, "Stake 3, staked 2026-12-10");
+    assert.equal(shown.title, "Stake 3, Staked 2026-12-10");
     assert.equal(shown.state, "locked");
-    assert.equal(shown.unlocksLabel, "Unlocks on");
+    assert.equal(shown.unlocksLabel, "Unlocks On");
     assertBothZones(shown.unlocks, "2027-01-09 20:15 UTC");
-    assert.equal(shown.ended, "Not unstaked");
+    assert.equal(shown.ended, "Not Unstaked");
     assert.equal(shown.withdraw, null);
-    assert.equal(shown.noWithdraw, "Not unstaked");
+    assert.equal(shown.noWithdraw, "Not Unstaked");
   });
 
   test("an open stake whose lock-up is over says when it unlocked", () => {
     const shown = detail(stakeOf(1, Date.UTC(2026, 5, 1, 8)));
     assert.equal(shown.state, "unlocked");
-    assert.equal(shown.unlocksLabel, "Unlocked on");
+    assert.equal(shown.unlocksLabel, "Unlocked On");
     assertBothZones(shown.unlocks, "2026-07-01 08:00 UTC");
-    assert.equal(shown.ended, "Not unstaked");
-    assert.equal(shown.noWithdraw, "Not unstaked");
+    assert.equal(shown.ended, "Not Unstaked");
+    assert.equal(shown.noWithdraw, "Not Unstaked");
   });
 
   test("what it was paid and what it may claim now are added in each token", () => {
@@ -276,8 +276,8 @@ describe("detailOf, of what the amounts are worth", () => {
   test("the panel names each price it uses, and when they are from", () => {
     const { prices } = detail(PAST).worth;
     const read =
-      `1 GOFURS ≈ $2.00 (${PRICE_SOURCE}) · 1 SOL ≈ $100.00 ` +
-      `(${PRICE_SOURCE}) · prices from `;
+      `1 GOFURS ≈ $2.00 (${PRICE_SOURCE})\u00a0· 1 SOL ≈ $100.00 ` +
+      `(${PRICE_SOURCE})\u00a0· prices from `;
     assert.ok(prices.startsWith(`${LEAD}${read}`), prices);
     assert.ok(prices.endsWith("."), prices);
     assertBothZones(
@@ -307,7 +307,7 @@ describe("detailOf, of what the amounts are worth", () => {
     assert.deepEqual(worth.rewards, [
       { paid: "---", claimable: "≈ $0.00", earned: "---" },
     ]);
-    assert.match(worth.prices, /· no price for CENT ·/);
+    assert.match(worth.prices, /· no price for CENT\u00a0·/);
   });
 
   test("with no price read, the panel says so in place of the prices", () => {
@@ -315,7 +315,7 @@ describe("detailOf, of what the amounts are worth", () => {
     assert.equal(worth.amount, "---");
     assert.equal(
       worth.prices,
-      "No price could be read, so no value in US dollars is shown. " +
+      "No price has been read yet, so no value in US dollars is shown. " +
         "Staking works the same without it.",
     );
   });

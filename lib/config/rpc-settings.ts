@@ -4,8 +4,9 @@
  * (`lib/rpc/rpc-decider.ts`).
  *
  * The file has two kinds of key. The shared ones say how every network
- * is asked: which methods are heavy, when an endpoint is given up on,
- * how a request is paced and retried, and how far an endpoint may trail.
+ * is asked: which methods are heavy, which go ahead of the others, when
+ * an endpoint is given up on, how a request is paced and retried, and
+ * how far an endpoint may trail.
  * Every other key is a network, named as `chains.json` names it. A
  * network lists its endpoints in failover order, and the limits they
  * publish.
@@ -19,7 +20,8 @@
  * `historyEndpoints`: few endpoints keep the whole past. An entry with
  * `httpTemplate` is a service that needs the person's own key, which
  * goes where the template says `{key}`. The person sets the key, and the
- * list's order, in the app's Settings. The file never holds a key.
+ * list's order, in the app's Settings (`own-settings.ts`). The file never
+ * holds a key.
  *
  * An endpoint's url can carry an api key. Such a url belongs in
  * `config/overrides/rpc.json`, which git ignores, never in the default.
@@ -28,6 +30,7 @@
  */
 import type { SchemaObject } from "ajv/dist/2020.js";
 import type { ReadConfigText } from "./load.ts";
+import { LONGEST_NAME, MAX_ENDPOINTS } from "./provider-shape.ts";
 import {
   ENDPOINT_URL,
   HTTPS_URL,
@@ -101,13 +104,18 @@ export interface FailoverSettings {
 export interface RequestSettings {
   /** The longest one attempt may take. */
   readonly timeoutMs: number;
+  /** The largest answer that is read, in bytes. */
+  readonly maxAnswerBytes: number;
   /** The wait before asking again the endpoint that just failed. */
   readonly retryDelayMs: number;
   /** How far under each published limit requests are paced, in percent. */
   readonly pacingMarginPercent: number;
   /** The wait after a 429 that names none, in seconds. */
   readonly retryAfterFallbackSeconds: number;
-  /** The longest an endpoint's growing wait after 429s may get. */
+  /**
+   * The longest an endpoint's growing wait after 429s may get. One that
+   * asks for a longer wait is out of service until the wait is over.
+   */
   readonly maxRateLimitPenaltyMs: number;
 }
 
@@ -132,13 +140,12 @@ export interface RpcSettings {
   readonly limits: RateLimits;
   /** The methods counted against the heavy cap. */
   readonly heavyMethods: ReadonlySet<string>;
+  /** The methods whose requests go ahead of the others that wait. */
+  readonly urgentMethods: ReadonlySet<string>;
   readonly failover: FailoverSettings;
   readonly requests: RequestSettings;
   readonly health: HealthSettings;
 }
-
-/** The most endpoints one network may list. */
-export const MAX_ENDPOINTS = 10;
 
 /**
  * One cap's schema.
@@ -178,6 +185,13 @@ const METHODS: SchemaObject = {
 };
 
 /**
+ * The name of an endpoint, or of a provider of the chain's past. What a
+ * person set, which their browser keeps, names it too, and holds no
+ * longer name.
+ */
+const ENDPOINT_NAME: SchemaObject = { ...NAME, maxLength: LONGEST_NAME };
+
+/**
  * One endpoint in a network's list.
  *
  * @returns The schema.
@@ -185,7 +199,7 @@ const METHODS: SchemaObject = {
 function endpointSchema(): SchemaObject {
   return strictObject(
     {
-      name: NAME,
+      name: ENDPOINT_NAME,
       http: ENDPOINT_URL,
       rateLimits: rateLimitsSchema(),
       unservedMethods: METHODS,
@@ -208,7 +222,7 @@ function historyEndpointSchema(): SchemaObject {
     if: { properties: { httpTemplate: {} }, required: ["httpTemplate"] },
     then: strictObject(
       {
-        name: NAME,
+        name: ENDPOINT_NAME,
         httpTemplate: KEY_URL_TEMPLATE,
         keyPage: HTTPS_URL,
         rateLimits: rateLimitsSchema(),
@@ -216,7 +230,11 @@ function historyEndpointSchema(): SchemaObject {
       ["rateLimits"],
     ),
     else: strictObject(
-      { name: NAME, http: ENDPOINT_URL, rateLimits: rateLimitsSchema() },
+      {
+        name: ENDPOINT_NAME,
+        http: ENDPOINT_URL,
+        rateLimits: rateLimitsSchema(),
+      },
       ["rateLimits"],
     ),
   };
@@ -243,7 +261,13 @@ function networkRpcSchema(): SchemaObject {
 }
 
 /** The keys every network shares. Every other key is a network. */
-const SHARED_KEYS = ["heavyMethods", "failover", "requests", "health"] as const;
+const SHARED_KEYS = [
+  "heavyMethods",
+  "urgentMethods",
+  "failover",
+  "requests",
+  "health",
+] as const;
 
 /**
  * `rpc.json`'s schema.
@@ -255,6 +279,7 @@ export function rpcFileSchema(): SchemaObject {
     type: "object",
     properties: {
       heavyMethods: METHODS,
+      urgentMethods: METHODS,
       failover: strictObject({
         ratePercentage: whole(1, 100),
         rateDurationMinutes: whole(1, 60),
@@ -263,6 +288,7 @@ export function rpcFileSchema(): SchemaObject {
       }),
       requests: strictObject({
         timeoutMs: whole(1_000, 120_000),
+        maxAnswerBytes: whole(1_000_000, 1_000_000_000),
         retryDelayMs: whole(0, 60_000),
         pacingMarginPercent: whole(0, 90),
         retryAfterFallbackSeconds: whole(1, 3_600),
@@ -310,6 +336,7 @@ interface NetworkRpcFile {
 /** The shared keys, as the file gives them. */
 interface SharedRpcFile {
   readonly heavyMethods: ReadonlyArray<string>;
+  readonly urgentMethods: ReadonlyArray<string>;
   readonly failover: FailoverSettings;
   readonly requests: RequestSettings;
   readonly health: HealthSettings;
@@ -433,6 +460,7 @@ export function loadRpcSettings(
     historyEndpoints: historyEndpointsOf(entry, network, limits),
     limits,
     heavyMethods: new Set(root.heavyMethods),
+    urgentMethods: new Set(root.urgentMethods),
     failover: root.failover,
     requests: root.requests,
     health: root.health,

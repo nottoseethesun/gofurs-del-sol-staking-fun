@@ -20,7 +20,6 @@ import {
   docsPathKind,
   docsRepositoryAddress,
   docsSiteAddress,
-  docsText,
 } from "./helpers/docs-files.ts";
 import {
   CONTENTS_HEADING,
@@ -30,6 +29,7 @@ import {
   type DocsLink,
 } from "./helpers/docs-markdown.ts";
 import { readMarkup } from "./helpers/page-markup.ts";
+import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The folder the pages of the published site are written in. */
 const UI = "app/staking/ui";
@@ -87,7 +87,7 @@ function entry(depth: number, text: string, anchor: string): string {
 function localLinks(
   file: string,
 ): Array<{ link: DocsLink; path: string; anchor: string }> {
-  return docsLinks(docsText(file))
+  return docsLinks(repositoryText(file))
     .filter((link) => !ELSEWHERE.test(link.target))
     .map((link) => {
       const [target = "", anchor = ""] = link.target.split("#", 2);
@@ -110,7 +110,7 @@ function localLinks(
  * @returns Every id the page holds.
  */
 function idsOf(page: string): Set<string> {
-  const markup = readMarkup(docsText(`${UI}/${page}`));
+  const markup = readMarkup(repositoryText(`${UI}/${page}`));
   return new Set(
     markup.elements.flatMap((element) => element.attributes.get("id") ?? []),
   );
@@ -133,7 +133,7 @@ describe("the repository's Markdown documents", () => {
 
   test("a document with more than one section has a table of contents", () => {
     const lacking = documents().filter((file) => {
-      const text = docsText(file);
+      const text = repositoryText(file);
       const sections = docsHeadings(text).filter(
         (heading) => heading.level === 2 && heading.text !== CONTENTS_HEADING,
       );
@@ -151,7 +151,7 @@ describe("a user-facing document's table of contents", () => {
   test("lists each ## and ### heading as a link to its anchor, nested as the headings are", () => {
     const checked: Array<string> = [];
     for (const file of documents().filter(isUserFacing)) {
-      const text = docsText(file);
+      const text = repositoryText(file);
       const contents = docsContents(text);
       if (contents === null) {
         continue;
@@ -176,7 +176,7 @@ describe("a user-facing document's table of contents", () => {
 
   test("lists nothing that is not a heading of the document", () => {
     for (const file of documents().filter(isUserFacing)) {
-      const text = docsText(file);
+      const text = repositoryText(file);
       const headings = new Set(
         docsHeadings(text)
           .filter((heading) => heading.level >= 2)
@@ -209,7 +209,9 @@ describe("a Markdown document's links", () => {
     const anchorsOf = (path: string): Set<string> => {
       const known =
         anchors.get(path) ??
-        new Set(docsHeadings(docsText(path)).map((heading) => heading.anchor));
+        new Set(
+          docsHeadings(repositoryText(path)).map((heading) => heading.anchor),
+        );
       anchors.set(path, known);
       return known;
     };
@@ -232,7 +234,7 @@ describe("a Markdown document's links", () => {
     const found: Array<string> = [];
     const broken: Array<string> = [];
     for (const file of documents()) {
-      for (const link of docsLinks(docsText(file))) {
+      for (const link of docsLinks(repositoryText(file))) {
         if (!link.target.startsWith(site)) {
           continue;
         }
@@ -258,7 +260,7 @@ describe("a Markdown document's links", () => {
   test("a link to a file of the project on GitHub names one that is there", () => {
     const files = `${docsRepositoryAddress()}/blob/`;
     const missing = documents().flatMap((file) =>
-      docsLinks(docsText(file))
+      docsLinks(repositoryText(file))
         .filter((link) => link.target.startsWith(files))
         .filter((link) => {
           const rest = link.target.slice(files.length).split(/[#?]/, 1)[0];

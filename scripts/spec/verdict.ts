@@ -78,7 +78,10 @@ export const EXPECTED_WARNING =
 /** The warning a search that stopped early gives, which its verdict covers. */
 const STOPPED_WARNING = "Warning: Search not completed";
 
-/** A temporal operator: eventually, always, until, weak until, release, next. */
+/**
+ * A temporal operator: eventually, always, until, weak until, release
+ * or next.
+ */
 const TEMPORAL = /<>|\[\]|\b[UWVX]\b/;
 
 /** The name of the claim that joins those expected to hold. */

@@ -10,6 +10,9 @@
  * way. `server-pages.test.ts` serves the same map from a folder of its
  * own.
  *
+ * The client's HTML is served with the settings of this run of the app
+ * in it, whatever the build put there.
+ *
  * @module
  */
 import assert from "node:assert/strict";
@@ -20,8 +23,11 @@ import {
   appFiles,
   readSavedLogo,
 } from "../app/staking/server/app-files.ts";
+import { isLogoAddress } from "../app/staking/ui/coin-logo.ts";
+import { loadClientSettings } from "../lib/config/client-settings.ts";
 import { isMissing } from "../lib/storage/build-file.ts";
-import { isLogoAddress } from "../lib/token-logo/saved-logo.ts";
+import { overriding, shipped } from "./helpers/config.ts";
+import { settingsIn } from "./helpers/page-built.ts";
 
 /** Each address the app serves, with its file and its type. */
 const EXPECTED: ReadonlyArray<readonly [string, string, string]> = [
@@ -79,7 +85,7 @@ describe("the addresses the app serves", () => {
 
 describe("the page's files", () => {
   test("the User Manual and the Disclosure are read as whole pages of their own", async () => {
-    const files = appFiles();
+    const files = appFiles(loadClientSettings(shipped));
     for (const name of ["user-manual.html", "disclosure.html"] as const) {
       const text = textOf(await files.read(name));
       assert.match(text, /^<!doctype html>/i, name);
@@ -88,7 +94,7 @@ describe("the page's files", () => {
   });
 
   test("the stylesheet and the icon's files are read from the app's own folder", async () => {
-    const files = appFiles();
+    const files = appFiles(loadClientSettings(shipped));
     for (const name of [
       "styles.css",
       "favicon.ico",
@@ -100,7 +106,7 @@ describe("the page's files", () => {
   });
 
   test("the page counts as built exactly when its script can be read", async () => {
-    const files = appFiles();
+    const files = appFiles(loadClientSettings(shipped));
     if (await files.isBuilt()) {
       assert.ok((await files.read("app.js")).length > 0);
     } else {
@@ -108,9 +114,27 @@ describe("the page's files", () => {
     }
   });
 
+  test("the client's HTML holds the settings this run of the app loaded, with nothing else in it changed", async () => {
+    const custom = overriding("page.json", { refreshSeconds: 45 });
+    const files = appFiles(loadClientSettings(custom));
+    if (!(await files.isBuilt())) {
+      return;
+    }
+    const html = textOf(await files.read("index.html"));
+    assert.deepEqual(settingsIn(html), loadClientSettings(custom));
+    assert.equal(loadClientSettings(custom).refreshMs, 45_000);
+    const other = appFiles(loadClientSettings(shipped));
+    const usual = textOf(await other.read("index.html"));
+    assert.deepEqual(settingsIn(usual), loadClientSettings(shipped));
+    assert.equal(
+      html.replace(/"refreshMs":\d+/, ""),
+      usual.replace(/"refreshMs":\d+/, ""),
+    );
+  });
+
   test("the saved logo reads as the file's bytes, or as none when the build saved none", async () => {
     const saved = await readSavedLogo();
-    const files = appFiles();
+    const files = appFiles(loadClientSettings(shipped));
     if (saved === null) {
       await assert.rejects(files.read("token-logo.png"), (error) =>
         isMissing(error),

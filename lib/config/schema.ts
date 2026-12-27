@@ -33,6 +33,7 @@ import {
   type Json,
   type ReadConfigText,
 } from "./load.ts";
+import { isEndpointUrl, isHttpsUrl } from "./provider-shape.ts";
 
 /** Addresses a server may bind to without being reachable from outside. */
 export const BIND_HOSTS: ReadonlySet<string> = new Set([
@@ -49,16 +50,6 @@ export const SIGNATURE_SLOT = "{signature}";
 
 /** Where a person's key goes in the url of an rpc service that needs one. */
 export const KEY_SLOT = "{key}";
-
-/**
- * Tells whether a string is an https url.
- *
- * @param value - The string.
- * @returns Whether it parses, as https.
- */
-function isHttpsUrl(value: string): boolean {
-  return URL.canParse(value) && new URL(value).protocol === "https:";
-}
 
 /**
  * Tells whether a string is an https url that holds one slot, once.
@@ -84,21 +75,6 @@ interface Format {
   readonly secret?: boolean;
 }
 
-/** What a key to an rpc service looks like. */
-const PROVIDER_KEY_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
-
-/**
- * Tells whether a text looks like a key to an rpc service: 8 to 64
- * letters, digits, dashes and underscores. A seed phrase does not, and
- * neither does a wallet's secret key, which is longer.
- *
- * @param text - The text.
- * @returns Whether it may be such a key.
- */
-export function isProviderKey(text: string): boolean {
-  return PROVIDER_KEY_PATTERN.test(text);
-}
-
 /** Each format config uses. */
 const FORMATS: Readonly<Record<string, Format>> = {
   "solana-address": {
@@ -114,13 +90,8 @@ const FORMATS: Readonly<Record<string, Format>> = {
     words: "an https URL, without a slot",
   },
   "endpoint-url": {
-    check: (value) => isHttpsUrl(value) && !value.includes("{"),
+    check: isEndpointUrl,
     words: "an https URL, without a slot",
-    secret: true,
-  },
-  "provider-key": {
-    check: isProviderKey,
-    words: "a key of 8 to 64 letters, digits, dashes and underscores",
     secret: true,
   },
   "address-url-template": {
@@ -159,12 +130,6 @@ export const HTTPS_URL: SchemaObject = { type: "string", format: "https-url" };
 export const ENDPOINT_URL: SchemaObject = {
   type: "string",
   format: "endpoint-url",
-};
-
-/** A person's key to an rpc service. No message shows it. */
-export const PROVIDER_KEY: SchemaObject = {
-  type: "string",
-  format: "provider-key",
 };
 
 /** An explorer's page for an address: an https url with `{address}`. */
@@ -481,7 +446,7 @@ function detailOf(
  * path's length once absolute. It reads as the schema's own refusals
  * do.
  *
- * @param file - The file's name, such as `database.json`.
+ * @param file - The file's name, such as `staking.json`.
  * @param path - The key, dotted.
  * @param text - What is wrong with it.
  * @returns An error naming the file and the key.
