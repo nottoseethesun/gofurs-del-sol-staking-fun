@@ -62,6 +62,7 @@ import type { LocalSettings } from "./local-settings.ts";
 import { statsLine } from "./log-lines.ts";
 import type { Piece, TokenMarks } from "./marks.ts";
 import { createPoolTimeline } from "./pool-timeline.ts";
+import { sizeMark } from "./size-mark.ts";
 import { createStakerList } from "./staker-list.ts";
 import { samePrices, type Prices } from "./usd.ts";
 import { createWalletSearch } from "./wallet-search.ts";
@@ -257,8 +258,8 @@ function createTiles(marks: TokenMarks): Tiles {
       holders.textContent = countText(view.holders);
     },
     wallet: (wallet, why) => {
-      sizeSupply.textContent = sizeText(wallet?.ofSupply ?? null);
-      sizePool.textContent = sizeText(wallet?.ofPool ?? null);
+      sizeSupply.replaceChildren(sizeMark(sizeText(wallet?.ofSupply ?? null)));
+      sizePool.replaceChildren(sizeMark(sizeText(wallet?.ofPool ?? null)));
       sizeSupplyNote.textContent =
         wallet === null
           ? UNREAD_WORDS[why].size

@@ -74,7 +74,7 @@ function anchorOf(heading: string): string {
 }
 
 describe("the Help menu", () => {
-  test("ends with Check for Updates and, last, About", () => {
+  test("ends with Check for Updates, the Disclosure and, last, About", () => {
     const opener = PAGE.elements.find(
       (element) =>
         element.name === "button" &&
@@ -87,7 +87,11 @@ describe("the Help menu", () => {
     )
       .filter(({ name }) => name === "a" || name === "button")
       .map(textOf);
-    assert.deepEqual(items.slice(-2), ["Check for Updates", "About"]);
+    assert.deepEqual(items.slice(-3), [
+      "Check for Updates",
+      "Disclosure",
+      "About",
+    ]);
   });
 });
 

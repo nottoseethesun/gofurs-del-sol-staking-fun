@@ -2,12 +2,12 @@
  * The notice Safari shows when the page opens, before the page keeps
  * anything in the browser.
  *
- * The page keeps up to three values in the browser's local storage: what
+ * The page keeps up to four values in the browser's local storage: what
  * the person sets (`local-settings.ts`), the final part of the chain's
- * past, for faster loading (`kept-past.ts`), and the coin's logo
- * (`coin-logo.ts`). In Safari alone it first says so, in a dialog that
- * only its button closes. A person who does not want that closes the
- * browser tab instead, and nothing was stored.
+ * past, for faster loading (`kept-past.ts`), and the logos of the two
+ * tokens (`token-logos.ts`). In Safari alone it first says so, in a
+ * dialog that only its button closes. A person who does not want that
+ * closes the browser tab instead, and nothing was stored.
  *
  * The button is why the notice is Safari's alone. Safari deletes what
  * a site has stored once seven days of use have passed without a

@@ -12,9 +12,9 @@
  * such start must end by itself, and say where the app runs, both where
  * it was typed and in the app's log.
  *
- * The coin's logo is not required. Its host may refuse a computer, and
- * the app then writes the token's symbol in its place. The test says
- * which of the two it found.
+ * The tokens' logos are not required. The host of one may refuse a
+ * computer, and the app does without it. The test says of each logo
+ * whether it was fetched.
  *
  * @module
  */
@@ -203,17 +203,21 @@ async function ready(trial: Trial, app: Running): Promise<string> {
  *
  * @param trial - The test's parts.
  * @param said - Its answer, as JSON.
- * @returns What stands in front of an amount: the address of the coin's
- *   saved logo, or the token's symbol.
+ * @returns Each logo's name, and the address of the saved one; `null`
+ *   where the build saved none.
  * @throws {InstallFault} When it is another app, or another version.
  */
-function checkIdentity(trial: Trial, said: string): string {
+function checkIdentity(
+  trial: Trial,
+  said: string,
+): ReadonlyMap<string, unknown> {
   const { name, version } = trial.expected;
   const app: unknown = JSON.parse(said);
   if (
     typeof app !== "object" ||
     app === null ||
-    !("name" in app && "version" in app && "tokenMark" in app) ||
+    !("name" in app && "version" in app) ||
+    !("coinLogo" in app && "stakingLogo" in app) ||
     app.name !== name ||
     (version !== null && app.version !== version)
   ) {
@@ -222,17 +226,23 @@ function checkIdentity(trial: Trial, said: string): string {
     );
   }
   trial.found(`${name} ${String(app.version)} answers`);
-  return String(app.tokenMark);
+  return new Map([
+    ["the coin's logo", app.coinLogo],
+    ["the staking token's logo", app.stakingLogo],
+  ]);
 }
 
 /**
  * Checks the page, each file it names, and the pool's figures.
  *
  * @param trial - The test's parts.
- * @param mark - What stands in front of an amount.
+ * @param logos - Each logo's name, and its address or `null`.
  * @throws {InstallFault} When one of them is not served.
  */
-async function checkPages(trial: Trial, mark: string): Promise<void> {
+async function checkPages(
+  trial: Trial,
+  logos: ReadonlyMap<string, unknown>,
+): Promise<void> {
   const { name } = trial.expected;
   const page = await mustAnswer(trial, "/");
   if (!page.includes(`<title>${name}</title>`)) {
@@ -247,11 +257,13 @@ async function checkPages(trial: Trial, mark: string): Promise<void> {
   trial.found(
     `the page is served, and so is each of the ${files.size} files it names`,
   );
-  if (mark.startsWith("/")) {
-    await mustAnswer(trial, mark);
-    trial.found("the coin's logo was fetched, and is served");
-  } else {
-    trial.found(`the coin's logo was not fetched: amounts show ${mark}`);
+  for (const [logo, address] of logos) {
+    if (address === null) {
+      trial.found(`${logo} was not fetched`);
+    } else {
+      await mustAnswer(trial, String(address));
+      trial.found(`${logo} was fetched, and is served`);
+    }
   }
   await mustAnswer(trial, API_PATHS.overview, asThePage(trial));
   trial.found("the pool's figures came from the chain");
@@ -375,8 +387,8 @@ export async function tryApp(trial: Trial, start: AppStart): Promise<void> {
   const app = watched(trial.computer.open(start.what, start.text, start.how));
   let told: ReadonlyArray<string>;
   try {
-    const mark = checkIdentity(trial, await ready(trial, app));
-    await checkPages(trial, mark);
+    const logos = checkIdentity(trial, await ready(trial, app));
+    await checkPages(trial, logos);
     told = await start.meanwhile();
     await stop(trial, app);
     trial.found("Ctrl+C stopped it in order");

@@ -86,7 +86,7 @@ async function answerTo(
         headers: secured(headers),
       });
     } catch (error) {
-      /*- A file the build may leave out, such as the coin's logo. */
+      /*- A file the build may leave out, such as a token's logo. */
       if (!isMissing(error)) {
         throw error;
       }

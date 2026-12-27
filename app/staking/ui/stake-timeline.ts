@@ -42,6 +42,7 @@ import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import { createFigure } from "./chart-figure.ts";
 import { tooltipLook, type ChartTheme } from "./chart-theme.ts";
 import type { ClientInfo } from "./client-info.ts";
+import { unitText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
 import { createStakeDetail, detailOf } from "./stake-detail.ts";
 import {
@@ -219,16 +220,16 @@ export function noteOf(drawn: DrawnStakes): string {
 function keyItems(shown: Shown, staked: string): Array<Element> {
   const { drawn } = shown;
   const verb = earnedWord(drawn);
-  const symbol = drawn.places.otherToken?.symbol;
+  const { otherToken } = drawn.places;
   return timelineKey({
     staked: `${staked} Staked`,
     earned: drawn.places.same === null ? null : `${staked} ${verb}`,
     other:
-      symbol === undefined || shown.pins.length === 0
+      otherToken === null || shown.pins.length === 0
         ? null
         : {
             swatch: "gofurs-legend-swatch-pin",
-            label: `${symbol} ${verb} (Right-Hand Scale)`,
+            label: `${unitText(otherToken)} ${verb} (Right-Hand Scale)`,
           },
     planned: shown.pieces.some((piece) => piece.planned)
       ? "Days Still to Come"
@@ -293,7 +294,7 @@ export function shownOf(data: StakeTimelineData, marks: TokenMarks): Shown {
 export function frameOf(shown: Shown): Frame {
   const { spans, pins, drawn } = shown;
   const tallest = pins[0];
-  const symbol = drawn.places.otherToken?.symbol ?? "";
+  const { otherToken } = drawn.places;
   return {
     range: timeRange(
       Math.min(drawn.now, ...spans.map((span) => span.from)),
@@ -301,9 +302,12 @@ export function frameOf(shown: Shown): Frame {
     ),
     top: highestTop(spans, shown.pieces),
     other:
-      tallest === undefined
+      otherToken === null || tallest === undefined
         ? null
-        : { title: `${symbol} ${earnedWord(drawn)}`, top: tallest.height },
+        : {
+            title: `${unitText(otherToken)} ${earnedWord(drawn)}`,
+            top: tallest.height,
+          },
   };
 }
 

@@ -7,7 +7,8 @@
  * They also hold the stylesheet to what uses it: a custom property
  * the stylesheet reads with `var()`, or the page's code reads for the
  * charts' colors, is one the stylesheet sets. And they hold it to the
- * project's one theme, a dark one, and to the app's one least width.
+ * project's one theme, a dark one, to the colors of its titles and of its
+ * scrollbars, and to the app's one least width.
  *
  * Every stylesheet in the pages' folder is held to the rules, so a new
  * one is too. The files are read as text and never changed. No
@@ -80,6 +81,20 @@ function propertiesSet(): Set<string> {
       .map((declaration) => declaration.property)
       .filter((property) => property.startsWith("--")),
   );
+}
+
+/**
+ * Finds what a rule of the stylesheets sets, outside any at-rule.
+ *
+ * @param rule - The rule's selectors.
+ * @param property - The property.
+ * @returns Its value; `undefined` when the rule sets none.
+ */
+function setIn(rule: string, property: string): string | undefined {
+  return declarations().find(
+    ({ property: set, within }) =>
+      set === property && within.length === 1 && within[0] === rule,
+  )?.value;
 }
 
 /**
@@ -182,20 +197,42 @@ describe("a menu's place", () => {
   });
 });
 
-describe("a title", () => {
-  /**
-   * Finds what a rule of the stylesheets sets.
-   *
-   * @param rule - The rule's selectors.
-   * @param property - The property.
-   * @returns Its value; `undefined` when the rule sets none.
-   */
-  const setIn = (rule: string, property: string): string | undefined =>
-    declarations().find(
-      ({ property: set, within }) =>
-        set === property && within.length === 1 && within[0] === rule,
-    )?.value;
+describe("a scrollbar", () => {
+  /** What a browser goes by that lets no page draw a scrollbar. */
+  const NOT_DRAWN = "@supports not selector(::-webkit-scrollbar)";
 
+  /** The part of a scrollbar that a person drags. */
+  const THUMB = "::-webkit-scrollbar-thumb";
+
+  test("is the light Solana purple, and the lightest one while it is in use", () => {
+    assert.equal(setIn(THUMB, "background"), "var(--gofurs-scrollbar)");
+    assert.equal(
+      setIn(`${THUMB}:hover, ${THUMB}:active`, "background"),
+      "var(--gofurs-scrollbar-active)",
+    );
+    assert.equal(
+      setIn(":root", "--gofurs-scrollbar"),
+      "var(--gofurs-light-solana-purple)",
+    );
+    assert.equal(
+      setIn(":root", "--gofurs-scrollbar-active"),
+      "var(--gofurs-lightest-solana-purple)",
+    );
+  });
+
+  test("is given one color only where the page cannot draw it: Chrome would draw it no more", () => {
+    const given = declarations().filter(({ property }) =>
+      ["scrollbar-color", "scrollbar-width"].includes(property),
+    );
+    const elsewhere = given
+      .filter(({ within }) => within[0] !== NOT_DRAWN)
+      .map((one) => `${where(one)} ${one.property}: ${one.value}`);
+    assert.deepEqual(elsewhere, []);
+    assert.ok(given.length > 0, "Firefox is given no color");
+  });
+});
+
+describe("a title", () => {
   test("of a card, of a dialog and of a part of one is tawny brown, and so is the app's name", () => {
     const heading = "var(--gofurs-heading)";
     assert.equal(setIn("h1, h2, h3, h4, h5", "color"), heading);

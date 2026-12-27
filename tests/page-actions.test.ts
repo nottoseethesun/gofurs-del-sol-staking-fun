@@ -124,7 +124,7 @@ async function acting(
 function factsIn({ asked }: Outcome): Array<[string, string]> {
   assert.equal(asked.length, 1);
   const marks = tokenMarks("$gofurs");
-  marks.setToken(pagePool().token);
+  marks.setPool(pagePool());
   return (asked[0]?.facts ?? []).map(({ label, value }) => [
     label,
     marks.text(...value),

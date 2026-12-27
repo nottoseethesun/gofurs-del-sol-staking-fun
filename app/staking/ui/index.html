@@ -194,6 +194,13 @@
             <button
               type="button"
               class="gofurs-menu-item"
+              id="gofurs-open-disclosure"
+            >
+              Disclosure
+            </button>
+            <button
+              type="button"
+              class="gofurs-menu-item"
               id="gofurs-open-about"
             >
               About
@@ -276,13 +283,6 @@
               id="gofurs-open-local-settings"
             >
               Clear Local Settings
-            </button>
-            <button
-              type="button"
-              class="gofurs-menu-item"
-              id="gofurs-open-disclosure"
-            >
-              Disclosure
             </button>
             <!-- How often the prices are asked for: one choice of a few,
                  made by the client from what the app's settings offer. -->
@@ -1200,7 +1200,7 @@
       </p>
     </footer>
 
-    <!-- ═══ Disclosure: shown at every start, and from Settings ═══ -->
+    <!-- ═══ Disclosure: shown at every start, and from Help ═══ -->
     <dialog
       class="gofurs-dialog gofurs-dialog-wide"
       id="gofurs-disclosure"
@@ -1288,12 +1288,12 @@
       <div class="gofurs-dialog-body">
         <p id="gofurs-storage-notice-history">
           For faster loading, this web app will store historical blockchain data
-          and the coin's logo in this browser's local storage. It will also
+          and the tokens' logos in this browser's local storage. It will also
           store there what you set in its Settings menu.
         </p>
         <!-- In its place, of an app that is set to store no history. -->
         <p class="gofurs-hidden" id="gofurs-storage-notice-no-history">
-          This web app will store the coin's logo, and what you set in its
+          This web app will store the tokens' logos, and what you set in its
           Settings menu, in this browser's local storage.
         </p>
         <p>
@@ -1856,7 +1856,7 @@
             target="_blank"
             rel="noopener noreferrer"
             >Apache License, Version 2.0</a
-          >, offered as it is. See Settings, then Disclosure.
+          >, offered as it is. See Help, then Disclosure.
         </p>
         <p>
           <a
@@ -2003,11 +2003,8 @@
       </div>
     </template>
 
-    <!-- An amount of the staked token: the coin's logo when the build
-         saved one, and the token's symbol as text when it did not. The
-         page keeps one of the two and removes the other. -->
-    <!-- The style sheet shows the logo where the page has one, and the text
-         where it has none. -->
+    <!-- An amount of the staked token. The style sheet shows the logo
+         where the page has one, and the text where it has none. -->
     <template id="gofurs-amount-template">
       <span class="gofurs-amount">
         <span
@@ -2018,6 +2015,28 @@
         ></span>
         <span class="gofurs-coin-text" data-part="mark"></span>
         <span data-part="number"></span>
+      </span>
+    </template>
+
+    <!-- An amount of the staking token, with the token's logo where the page
+         has it. The number has the token's ticker after it. -->
+    <template id="gofurs-staking-amount-template">
+      <span class="gofurs-amount">
+        <span class="gofurs-staking-coin" aria-hidden="true"></span>
+        <span data-part="number"></span>
+      </span>
+    </template>
+
+    <!-- A Sea Creature size: its symbol, which says no more than the name
+         after it. -->
+    <template id="gofurs-size-template">
+      <span class="gofurs-size">
+        <span
+          class="gofurs-size-symbol"
+          data-part="symbol"
+          aria-hidden="true"
+        ></span>
+        <span data-part="name"></span>
       </span>
     </template>
 
@@ -2455,7 +2474,8 @@
     <!-- The list of the largest stakers: a table that scrolls inside a
          place of its own. In a narrow place the stylesheet turns each
          row into a card, and writes each figure after its column's
-         name, which the cell carries in data-label. -->
+         name, which the cell carries in data-label. The heading of the
+         tokens has the token's logo beside it, or its text. -->
     <template id="gofurs-staker-list-template">
       <div class="gofurs-figure">
         <div class="gofurs-card-head">
@@ -2490,7 +2510,18 @@
                 <th scope="col" class="gofurs-staker-wallet">Wallet</th>
                 <th scope="col">Sea Creature Size</th>
                 <th scope="col" class="gofurs-number">Share of the Pool</th>
-                <th scope="col" class="gofurs-number">Staked</th>
+                <th scope="col" class="gofurs-number" data-part="staked">
+                  <span class="gofurs-amount">
+                    Staked
+                    <span
+                      class="gofurs-coin"
+                      data-part="logo"
+                      role="img"
+                      aria-label="---"
+                    ></span>
+                    <span class="gofurs-coin-text" data-part="mark"></span>
+                  </span>
+                </th>
                 <th scope="col" class="gofurs-number">Stakes</th>
               </tr>
             </thead>

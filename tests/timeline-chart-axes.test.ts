@@ -202,7 +202,7 @@ describe("fitAxes", () => {
   const frame: Frame = {
     range: { min: 1_000, max: 9_000 },
     top: 4,
-    other: { title: "SOL Earned", top: 2 },
+    other: { title: "$sol Earned", top: 2 },
   };
 
   test("the axes span the draw's days and reach its highest bar", () => {
@@ -219,7 +219,7 @@ describe("fitAxes", () => {
     fitAxes(axes, frame);
     const right = axes[OTHER_AXIS];
     assert.equal(right?.display, true);
-    assert.equal(right?.title?.text, "SOL Earned");
+    assert.equal(right?.title?.text, "$sol Earned");
     assert.ok(Math.abs(Number(right?.suggestedMax) - 2.3) < 1e-9);
     assert.equal(right?.min, 0);
   });

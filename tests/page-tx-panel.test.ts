@@ -64,7 +64,10 @@ function sol(amount: string): PlannedAmount {
  */
 function lineOf(changes: Partial<TxSummary>): string {
   const marks = tokenMarks("$gofurs");
-  marks.setToken({ symbol: "GOFURS", decimals: 6 });
+  marks.setPool({
+    token: { symbol: "GOFURS", decimals: 6 },
+    stakeToken: { symbol: "sGOFURS", decimals: 6 },
+  });
   return marks.text(...whatItDoes(pageTx(txSummary(changes))));
 }
 

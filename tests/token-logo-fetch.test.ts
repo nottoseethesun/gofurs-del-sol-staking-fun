@@ -1,5 +1,5 @@
 /**
- * Tests of the fetch of the coin's logo
+ * Tests of the fetch of a token's logo
  * (`lib/token-logo/fetch-logo.ts`): the configured address is asked
  * for a PNG under a time limit, reading stops at the size limit, and
  * only a PNG image of a sensible size is accepted. Whatever goes

@@ -37,7 +37,7 @@ import { createFigure, type TableView } from "./chart-figure.ts";
 import { tooltipLook, type ChartTheme } from "./chart-theme.ts";
 import { NO_OPEN_STAKES, stakesText } from "./chart-words.ts";
 import type { ClientInfo } from "./client-info.ts";
-import { bothTimes, countText } from "./format.ts";
+import { bothTimes, countText, unitText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
 import { timeLines } from "./stake-facts.ts";
 import {
@@ -271,12 +271,15 @@ export function frameOf(
 ): Frame {
   const first = shown.stretches[0]?.from ?? shown.now;
   const last = shown.stretches.at(-1)?.to ?? shown.now;
-  const symbol = shown.places.otherToken?.symbol ?? "";
+  const { otherToken } = shown.places;
   const most = steps.reduce((top, step) => Math.max(top, Number(step.y)), 0);
   return {
     range: timeRange(Math.min(first, shown.now), Math.max(last, shown.now)),
     top: bars.reduce((top, bar) => Math.max(top, bar.staked + bar.earned), 0),
-    other: most > 0 ? { title: `${symbol} to Claim Now`, top: most } : null,
+    other:
+      otherToken !== null && most > 0
+        ? { title: `${unitText(otherToken)} to Claim Now`, top: most }
+        : null,
   };
 }
 
@@ -334,7 +337,8 @@ export function tipOf(stretch: Stretch, shown: Shown): TimelineTip {
  * Lists the pool's open stakes as a table: a row for today, and one
  * for the start of each month the chart spans. Today's row counts
  * every open stake, whether its lock-up is over or not. A table of no
- * stake has no row.
+ * stake has no row. The headings name the tokens, and the cells hold
+ * numbers alone.
  *
  * @param shown - What the chart shows.
  * @param staked - How the staked token is named in text.
@@ -345,7 +349,6 @@ export function tableOf(shown: Shown, staked: string): TableView {
   const paysNone = places.same === null && places.other === null;
   const first = shown.stretches[0]?.from ?? now;
   const last = shown.stretches.at(-1)?.to ?? now;
-  const symbol = places.otherToken?.symbol ?? "";
   const today: Stretch | undefined =
     shown.count === 0
       ? undefined
@@ -363,14 +366,19 @@ export function tableOf(shown: Shown, staked: string): TableView {
     columns: [
       { heading: "Moment", numeric: false },
       { heading: "Stakes", numeric: true },
-      { heading: "Staked", numeric: true },
+      { heading: `Staked (${staked})`, numeric: true },
       { heading: "Staked, in $usd", numeric: true, usd: true },
       ...(places.same === null
         ? []
         : [{ heading: `${staked} to Claim Now`, numeric: true }]),
-      ...(places.other === null
+      ...(places.otherToken === null
         ? []
-        : [{ heading: `${symbol} to Claim Now`, numeric: true }]),
+        : [
+            {
+              heading: `${unitText(places.otherToken)} to Claim Now`,
+              numeric: true,
+            },
+          ]),
       ...(paysNone
         ? []
         : [{ heading: "To Claim Now, in $usd", numeric: true, usd: true }]),
@@ -381,14 +389,14 @@ export function tableOf(shown: Shown, staked: string): TableView {
         cells: [
           at === now ? `Today: ${bothTimes(at)}` : bothTimes(at),
           countText(stretch.stakes),
-          words.staked(sumOf(stretch, STAKED)),
+          words.stakedNumber(sumOf(stretch, STAKED)),
           worthText([held], prices),
           ...(places.same === null
             ? []
-            : [words.staked(sumOf(stretch, CLAIM))]),
+            : [words.stakedNumber(sumOf(stretch, CLAIM))]),
           ...(places.other === null
             ? []
-            : [words.other(sumOf(stretch, OTHER_CLAIM))]),
+            : [words.otherNumber(sumOf(stretch, OTHER_CLAIM))]),
           ...(paysNone ? [] : [earnedWorth({ earned }, prices)]),
         ],
         marked: at === now,
@@ -469,7 +477,6 @@ function locksOfMany(
  * @returns The key's items.
  */
 function keyItems(shown: Shown, frame: Frame, staked: string): Array<Element> {
-  const symbol = shown.places.otherToken?.symbol ?? "";
   return timelineKey({
     staked: `${staked} Staked`,
     earned: shown.places.same === null ? null : `${staked} to Claim Now`,
@@ -478,7 +485,7 @@ function keyItems(shown: Shown, frame: Frame, staked: string): Array<Element> {
         ? null
         : {
             swatch: "gofurs-legend-swatch-step",
-            label: `${symbol} to Claim Now (Right-Hand Scale)`,
+            label: `${frame.other.title} (Right-Hand Scale)`,
           },
     planned: shown.stretches.some((stretch) => stretch.from >= shown.now)
       ? "Days Still to Come"

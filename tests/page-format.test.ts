@@ -30,6 +30,7 @@ import {
   solText,
   spanText,
   tokenText,
+  unitText,
   utcAndLocal,
   weightText,
 } from "../app/staking/ui/format.ts";
@@ -233,6 +234,13 @@ describe("tokenText", () => {
     assert.equal(tokenText("1234567890", GOFURS, 2), "1,234.56 GOFURS");
     assert.equal(tokenText("1999999", GOFURS, 2), "1.99 GOFURS");
     assert.equal(tokenText("1999999", GOFURS, 0), "1 GOFURS");
+  });
+});
+
+describe("unitText", () => {
+  test("names a token as a label does: its ticker in small letters, after a dollar sign", () => {
+    assert.equal(unitText({ symbol: "SOL" }), "$sol");
+    assert.equal(unitText({ symbol: "sGOFURS" }), "$sgofurs");
   });
 });
 

@@ -4,9 +4,9 @@
  * request.
  *
  * The client's HTML and its script are built (`npm run build`) into
- * `app/staking/dist/`. The build saves the coin's logo there too, when
- * it can fetch it; the file may be missing, and a request for it then
- * gets a 404. The User Manual and the Disclosure are whole
+ * `app/staking/dist/`. The build saves the logos of the two tokens there
+ * too, when it can fetch them. Such a file may be missing, and a request
+ * for it then gets a 404. The User Manual and the Disclosure are whole
  * documents of their own. They are served as they are written, and
  * published the same way on the project's website
  * (`scripts/build-pages-site/`). Each file is read once, as the app
@@ -39,10 +39,17 @@ const UI_FILES = {
     import.meta.url,
   ),
   "token-logo.png": new URL("../dist/token-logo.png", import.meta.url),
+  "staking-token-logo.png": new URL(
+    "../dist/staking-token-logo.png",
+    import.meta.url,
+  ),
 } as const;
 
 /** The address the page asks for the coin's saved logo by. */
 export const TOKEN_LOGO_ADDRESS = "/token-logo.png";
+
+/** The address it asks for the staking token's saved logo by. */
+export const STAKING_LOGO_ADDRESS = "/staking-token-logo.png";
 
 /** One of the page's files, by name. */
 export type UiFile = keyof typeof UI_FILES;
@@ -69,6 +76,7 @@ export const SERVED: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
     { file: "apple-touch-icon.png", type: "image/png" },
   ],
   [TOKEN_LOGO_ADDRESS, { file: "token-logo.png", type: "image/png" }],
+  [STAKING_LOGO_ADDRESS, { file: "staking-token-logo.png", type: "image/png" }],
 ]);
 
 /**
@@ -94,10 +102,13 @@ export function appFiles(client: ClientSettings): PageFiles<UiFile> {
 }
 
 /**
- * Reads the coin's saved logo.
+ * Reads a token's saved logo.
  *
+ * @param file - The coin's logo, or the staking token's.
  * @returns Its bytes, or `null` when the build saved none.
  */
-export async function readSavedLogo(): Promise<Uint8Array | null> {
-  return readIfPresent(UI_FILES["token-logo.png"]);
+export async function readSavedLogo(
+  file: "token-logo.png" | "staking-token-logo.png",
+): Promise<Uint8Array | null> {
+  return readIfPresent(UI_FILES[file]);
 }

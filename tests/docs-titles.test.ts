@@ -86,6 +86,7 @@ describe("a title", () => {
   test("leaves a name, a unit, the ending of a file's name and an address as they are written", () => {
     assert.deepEqual(wordsAtFault("Your sGOFURS (Unwrapped)"), []);
     assert.deepEqual(wordsAtFault("To Claim Now, in $usd"), []);
+    assert.deepEqual(wordsAtFault("Tokens ($gofurs)"), []);
     assert.deepEqual(wordsAtFault("$gofurs earned"), ["earned"]);
     assert.deepEqual(wordsAtFault("iCalendar (.ics)"), []);
     assert.deepEqual(wordsAtFault("https://"), []);

@@ -86,7 +86,8 @@ const PAGE =
 export const SAYS = {
   name: APP_NAME,
   version: "1.2.3",
-  tokenMark: "/token-logo.png",
+  coinLogo: "/token-logo.png",
+  stakingLogo: "/staking-token-logo.png",
 };
 
 /**
@@ -106,6 +107,7 @@ const SERVED: Readonly<Record<string, string>> = {
   "/api/overview": "{}",
   "/styles.css": "body {}",
   "/token-logo.png": "PNG",
+  "/staking-token-logo.png": "PNG",
   "/user-manual.html": "<title>User Manual</title>",
 };
 

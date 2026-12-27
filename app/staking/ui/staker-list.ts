@@ -14,6 +14,10 @@
  * turns each row into a card. A card writes each figure after the name
  * of its column, which the cell carries in `data-label`.
  *
+ * The heading "Staked" has the staked token's logo beside it, so a row
+ * holds the number alone. A card has no headings, and its name of that
+ * column has the token's text in brackets.
+ *
  * Each wallet is a link to its page on the block explorer the server
  * names. The link shows the address in a short form, and the whole
  * address is the link's title, as on the page's other links to a
@@ -39,6 +43,7 @@ import { NO_OPEN_STAKES, wordsFor, type Words } from "./chart-words.ts";
 import type { ClientInfo } from "./client-info.ts";
 import { MISSING, countText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
+import { sizeMark } from "./size-mark.ts";
 
 /** What the list uses from the rest of the page. */
 export interface StakerListDeps {
@@ -105,9 +110,6 @@ const NOT_LISTED = "Your wallet is not in this list.";
 
 /** The class of the connected wallet's row. */
 const OWN_ROW = "gofurs-staker-own";
-
-/** The most decimal places the list writes of an amount. */
-const PLACES = 2;
 
 /**
  * Writes the list's title.
@@ -184,18 +186,13 @@ function textOf(staker: ListedStaker): RowText {
  * Builds a staker's row.
  *
  * @param text - What the row says.
- * @param token - The staked token.
- * @param words - Writes a wallet's link to the block explorer.
- * @param marks - Writes amounts of tokens.
+ * @param words - Writes the amounts, and a wallet's link to the block
+ *   explorer.
+ * @param staked - The name of the column of the staked tokens, in a card.
  * @returns The row, not yet in the page.
  * @throws When the page's template lacks a part of the row.
  */
-function lineOf(
-  text: RowText,
-  token: TokenView,
-  words: Words,
-  marks: TokenMarks,
-): Line {
+function lineOf(text: RowText, words: Words, staked: string): Line {
   const row = cloneTemplate("gofurs-staker-row-template", HTMLTableRowElement);
   const cell = (name: string): HTMLTableCellElement =>
     part(row, name, HTMLTableCellElement);
@@ -212,9 +209,10 @@ function lineOf(
   link.href = to.href;
   link.title = to.title;
   link.textContent = to.text;
-  cell("size").textContent = text.size;
+  cell("size").replaceChildren(sizeMark(text.size));
   cell("share").textContent = text.share;
-  marks.put(cell("staked"), { amount: text.tokens, token, places: PLACES });
+  cell("staked").dataset.label = staked;
+  cell("staked").textContent = words.number(text.tokens);
   cell("stakes").textContent = text.stakes;
   return { owner: text.owner, rank: text.rank, row, link, mark };
 }
@@ -263,11 +261,12 @@ export function createStakerList(deps: StakerListDeps): StakerList {
 
   const build = (texts: ReadonlyArray<RowText>, token: TokenView): void => {
     const words = wordsFor(deps.info, deps.marks, token);
+    const staked = `Staked (${deps.info.tokenText})`;
     /*- Taking the rows out of the page takes the focus from them, so
         the wallet it was on is noted first. */
     const held = focused;
     lines = texts.map((text) => {
-      const line = lineOf(text, token, words, deps.marks);
+      const line = lineOf(text, words, staked);
       line.link.addEventListener("focus", () => {
         focused = line.owner;
       });
@@ -304,6 +303,7 @@ export function createStakerList(deps: StakerListDeps): StakerList {
     deps.help(HELP_KEY);
   });
   title.textContent = TITLE;
+  deps.marks.head(part(root, "staked", HTMLTableCellElement));
   deps.host.append(root);
 
   return {

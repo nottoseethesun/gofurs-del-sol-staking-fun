@@ -1,9 +1,8 @@
 /**
- * What the Settings menu opens: the contract addresses, and the
- * Disclosure again. It also holds the Buy button, which asks before it
- * leaves the app. The menu's other four dialogs have modules of their
- * own (`rpc-dialog.ts`, `providers-dialog.ts`, `kept-dialog.ts`,
- * `local-settings-dialog.ts`).
+ * What the Settings menu opens: the contract addresses. It also holds
+ * the Buy button, which asks before it leaves the app. The menu's other
+ * four dialogs have modules of their own (`rpc-dialog.ts`,
+ * `providers-dialog.ts`, `kept-dialog.ts`, `local-settings-dialog.ts`).
  *
  * - **Contract Addresses** lists every account the app reads or names
  *   in a transaction, as the server gives them with each read of the
@@ -20,7 +19,6 @@ import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import type { ClientInfo } from "./client-info.ts";
 import type { Copier } from "./copy.ts";
 import { openDialog } from "./dialogs.ts";
-import type { Disclosure } from "./disclosure.ts";
 import { DOT } from "./format.ts";
 import type { Help } from "./help.ts";
 import { showAddress } from "./links.ts";
@@ -33,8 +31,6 @@ export interface SettingsDeps {
   readonly copy: Copier;
   /** The explanations behind each circled "i". */
   readonly help: Help;
-  /** The Disclosure. */
-  readonly disclosure: Disclosure;
 }
 
 /** The Settings dialogs. */
@@ -88,10 +84,6 @@ export function createSettingsDialogs(deps: SettingsDeps): SettingsDialogs {
     () => {
       openDialog(addresses);
     },
-  );
-  byId("gofurs-open-disclosure", HTMLButtonElement).addEventListener(
-    "click",
-    deps.disclosure.show,
   );
   byId("gofurs-footer-line", HTMLParagraphElement).textContent =
     `${info.name} ${info.version}${DOT}${info.network}`;

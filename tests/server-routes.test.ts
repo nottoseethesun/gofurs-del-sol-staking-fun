@@ -200,15 +200,16 @@ describe("the API's paths", () => {
 });
 
 describe("the running app", () => {
-  test("says its name, its version and the coin's mark, and none of its settings", async () => {
+  test("says its name, its version and where it has the logos, and none of its settings", async () => {
     const world = apiWorld();
     const response = await world.handler(pageRead(API_PATHS.app));
     assert.equal(response.status, 200);
     const info: unknown = await response.json();
     assert.deepEqual(info, sampleInfo());
     assert.deepEqual(Object.keys(info).sort(), [
+      "coinLogo",
       "name",
-      "tokenMark",
+      "stakingLogo",
       "version",
     ]);
     assert.deepEqual(world.calls, [], "nothing is read from the network");

@@ -24,8 +24,11 @@ import {
   repositoryRoot,
 } from "./helpers/scripts-repository.ts";
 
-/** Where the build saves the coin's logo, which is never redistributed. */
-const LOGO = "app/staking/dist/token-logo.png";
+/** Where the build saves the tokens' logos, which are never redistributed. */
+const LOGOS = [
+  "app/staking/dist/token-logo.png",
+  "app/staking/dist/staking-token-logo.png",
+];
 
 /** Paths that stay out of git, by what they are. */
 const KEPT_OUT: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -75,7 +78,7 @@ const KEPT_OUT: Readonly<Record<string, ReadonlyArray<string>>> = {
     "app/staking/dist/index.html",
     "app/staking/dist/main.js",
     "app/staking/dist/launcher.js",
-    LOGO,
+    ...LOGOS,
   ],
   "the GitHub Pages site, as built": [
     "_site/index.html",
@@ -250,17 +253,20 @@ describe(".gitignore", () => {
   });
 });
 
-describe("the coin's logo", () => {
-  test("is kept out of git, where the build saves it", () => {
-    assert.deepEqual([...ignoredOf([LOGO])], [LOGO]);
+describe("the tokens' logos", () => {
+  test("are kept out of git, where the build saves them", () => {
+    assert.deepEqual([...ignoredOf(LOGOS)], LOGOS);
   });
 
-  test("is in no path package.json ships, though the built page is", () => {
+  test("are in no path package.json ships, though the built page is", () => {
     const entries = shippedEntries();
-    assert.deepEqual(
-      entries.filter((entry) => ships(entry, LOGO)),
-      [],
-    );
+    for (const logo of LOGOS) {
+      assert.deepEqual(
+        entries.filter((entry) => ships(entry, logo)),
+        [],
+        logo,
+      );
+    }
     for (const built of ["index.html", "main.js", "launcher.js"]) {
       const path = `app/staking/dist/${built}`;
       assert.ok(

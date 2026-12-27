@@ -21,8 +21,8 @@ The client connects a browser wallet, which holds the person's keys and
 signs. The server reads the chain and sends each signed transaction. The
 app never takes, holds or stores a private key. What a person sets in the
 app is kept in their own browser. So are a copy of the chain's final
-past, which spares a read at the next visit, and one of the coin's logo.
-On disk the server keeps its logs, and a note that it runs.
+past, which spares a read at the next visit, and one of each token's
+logo. On disk the server keeps its logs, and a note that it runs.
 
 How the code is built is in [docs/engineering.md](engineering.md). The
 defenses are in [docs/security.md](security.md). What runs where, and
@@ -95,7 +95,7 @@ the staking program, belongs to another party and runs on the chain.
                                Solana's main network: the staking
                                program, the stake pool, the tokens
 
- the build ---- once, at build time -------------> the logo's host
+ the build ---- once, at build time -------------> the logos' hosts
  Check for Updates ---- when a person opens it --> npm, or GitHub
 ```
 
@@ -150,22 +150,22 @@ the token's liquidity pool. Under Settings a person sets the order of the
 rpc endpoints, the providers of the chain's past and how often prices are
 updated. There they also delete what the browser stores: what they set,
 and the past. Under Help they find the User Manual, the way to give
-feedback, the address for donations, a check for a newer version, and
-what the app is. The page opens behind its Disclosure. Until the person
-acknowledges it, the page reads nothing from the server and asks no
-wallet for anything. In Safari a second notice follows, about what the
-page stores in the browser ([The Kept Past](#the-kept-past)).
+feedback, the address for donations, a check for a newer version, the
+Disclosure, and what the app is. The page opens behind its Disclosure.
+Until the person acknowledges it, the page reads nothing from the server
+and asks no wallet for anything. In Safari a second notice follows, about
+what the page stores in the browser ([The Kept Past](#the-kept-past)).
 
 What the page shows of the chain is an answer of the server, and after
-each action it reads the state back from the server. The page keeps three
+each action it reads the state back from the server. The page keeps four
 things of its own, all in the browser's local storage: what the person
 set in the Settings menu
 ([How the Settings Reach a Client](#how-the-settings-reach-a-client)); a
 copy of the final part of the chain's past, which it hands back to the
-server at the next visit; and a copy of the coin's logo, for when the
-server has none to give. The same folder holds two pages that are served
-as written: the User Manual (`user-manual.html`) and the Disclosure
-(`disclosure.html`).
+server at the next visit; and a copy of the logo of each of the two
+tokens, for when the server has none to give. The same folder holds two
+pages that are served as written: the User Manual (`user-manual.html`)
+and the Disclosure (`disclosure.html`).
 
 ### The Shared Modules
 
@@ -184,7 +184,7 @@ folder is one concern:
 | `lib/rpc/`          | The Rpc Decider: the one way the project reaches the chain.                                                                                                                                                          |
 | `lib/staking/`      | The staking program as the app knows it: account layouts, arithmetic, instructions, plans, reads, views, stats, the past, calendar files and the API.                                                                |
 | `lib/storage/`      | Where the app writes and who may read it, the note of the copy that runs, the files the build writes, and the repository's files as the gate's checks read them.                                                     |
-| `lib/token-logo/`   | The coin's logo: its fetch, the check that it is a PNG image, and the look for the saved file.                                                                                                                       |
+| `lib/token-logo/`   | The tokens' logos: their fetch, the check that each is a PNG image, and the look for the saved files.                                                                                                                |
 | `lib/ui/`           | Page code that is not this page's alone: the one way to the server, to the browser's storage and to its console, typed lookups of elements, latest-wins reads and templates.                                         |
 | `lib/updates/`      | The question whether a newer version of the app is out, and the commands that install it.                                                                                                                            |
 | `lib/` itself       | Modules of one job each, such as kept reads (`cached.ts`), shutdown (`shutdown.ts`) and token amounts as text (`format-amount.ts`).                                                                                  |
@@ -261,9 +261,9 @@ the client's settings into it
 Three parts of the page are each written once, in the Disclosure and the
 User Manual, and the build copies them into the app's page: the
 Disclosure's text, the manual's help topics, and the manual's accuracy
-notice, "A Best Effort, Not an Audit". Last, it fetches the coin's logo
-and saves it beside the page. A logo that cannot be fetched does not fail
-the build.
+notice, "A Best Effort, Not an Audit". Last, it fetches the logos of the
+coin and of the staking token, and saves them beside the page. A logo
+that cannot be fetched does not fail the build.
 [The Build and the Package](engineering.md#the-build-and-the-package) has
 the options and the detail.
 
@@ -391,7 +391,7 @@ wallet.
 | The providers of the past                         | The server, through an Rpc Decider for each list of them that is in use  | While the app runs                    | The chain's past: lists of an account's transactions, and the transactions             |
 | npm, or GitHub                                    | The server                                                               | When a person opens Check for Updates | The latest version of the app                                                          |
 | GeckoTerminal                                     | The server, through `crypto-price-fetchers`                              | While the app runs                    | The prices of GOFURS and of SOL in US dollars                                          |
-| The logo's host                                   | The build                                                                | At build time only                    | The coin's logo, a PNG image                                                           |
+| The logos' hosts                                  | The build                                                                | At build time only                    | The logos of the coin and of the staking token, each a PNG image                       |
 | The block explorer, and the links about the token | Nobody in the app: the page only links to them                           | When the person follows a link        | Showing an account or a transaction; buying the token; a page about its liquidity pool |
 | The browser wallet                                | The page, through the Wallet Standard                                    | When the person connects, and signs   | The wallet's address, and the signature of each transaction                            |
 
@@ -421,10 +421,11 @@ wallet.
   owner's projects: it holds the price services' clients, and it names
   the Sea Creature sizes, from "Silent Shell" to "Wide Ocean", that the
   page gives a holding by its share of a whole.
-- **The logo's host** is DEX Screener, as shipped
-  (`config/defaults/token-logo.json`). The running app serves the saved
-  file, and never fetches an image from anyone. Each browser keeps a copy
-  of it.
+- **The logos' hosts** are DEX Screener, for the coin's, and wsrv.nl, for
+  the staking token's, as shipped (`config/defaults/token-logo.json`).
+  wsrv.nl is a public service that sends an image in another size. The
+  running app serves the saved files, and never fetches an image from
+  anyone. Each browser keeps a copy of them.
 - **The block explorer** is Solscan, as shipped
   (`config/defaults/explorers.json`). **The buy link** leads to Raydium,
   as shipped (`buy` in `config/defaults/staking.json`). The page asks
@@ -593,20 +594,21 @@ hyphens.
 
 ### The Files the Server Serves
 
-Besides the API, the server answers nine addresses with files: the page
-at `/`, its script `/app.js`, `/styles.css`, `/user-manual.html`,
-`/disclosure.html`, `/token-logo.png`, and the page's icon in three
-forms: `/favicon.svg`, `/favicon.ico` and `/apple-touch-icon.png`. The
-map is fixed in `app/staking/server/app-files.ts`, so no path comes from
-a request. The server reads each file once, as it starts. So a running
-app keeps the page it started with, whatever a build writes meanwhile,
-and shows a new one after a restart. [The App](engineering.md#the-app)
-lists the file behind each address.
+Besides the API, the server answers ten addresses with files: the page at
+`/`, its script `/app.js`, `/styles.css`, `/user-manual.html`,
+`/disclosure.html`, `/token-logo.png`, `/staking-token-logo.png`, and the
+page's icon in three forms: `/favicon.svg`, `/favicon.ico` and
+`/apple-touch-icon.png`. The map is fixed in
+`app/staking/server/app-files.ts`, so no path comes from a request. The
+server reads each file once, as it starts. So a running app keeps the
+page it started with, whatever a build writes meanwhile, and shows a new
+one after a restart. [The App](engineering.md#the-app) lists the file
+behind each address.
 
 The three pages carry a Content Security Policy, a header that tells the
 browser what a page may load. This one admits scripts, styles, images and
 requests from the page's own origin only, and images that the page itself
-holds, as it does the stored logo. Every response forbids framing,
+holds, as it does the stored logos. Every response forbids framing,
 content sniffing and caching.
 
 ## Data Flow
@@ -782,7 +784,7 @@ one.
 | The private key                                     | In the wallet. The app never sees it                                                                                                                                                                                              |
 | Which wallet is connected                           | In the page, for one visit. The person picks a wallet at every visit                                                                                                                                                              |
 | The initial settings                                | In JSON files: `config/defaults/`, and the overrides of whoever runs the app. Those the client uses are in its HTML                                                                                                               |
-| The coin's logo                                     | In `app/staking/dist/token-logo.png`, which the build writes, and a copy in the browser's local storage                                                                                                                           |
+| The tokens' logos                                   | In `app/staking/dist/`, as `token-logo.png` and `staking-token-logo.png`, which the build writes, and copies in the browser's local storage                                                                                       |
 
 The app has no database. What the server knows of the chain is in its
 memory, and is gone when it stops. So is each person's order of the

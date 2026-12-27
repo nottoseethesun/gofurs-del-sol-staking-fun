@@ -43,11 +43,11 @@ import {
   countText,
   shareText,
   sizeText,
-  tokenText,
   weightText,
 } from "./format.ts";
 import type { LocalSettings } from "./local-settings.ts";
 import type { TokenMarks } from "./marks.ts";
+import { sizeMark } from "./size-mark.ts";
 import {
   amountAsTyped,
   daysRange,
@@ -245,27 +245,30 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
       BigInt(view.shares),
       pool.token.decimals,
     );
-    at("preview-stake-tokens").textContent = tokenText(
-      view.stakeTokens,
-      pool.stakeToken,
-    );
+    marks.put(at("preview-stake-tokens"), {
+      amount: view.stakeTokens,
+      token: pool.stakeToken,
+    });
     at("preview-unlocks").textContent = bothTimes(view.unlocksAt);
-    at("preview-of-supply").textContent =
-      sizeText(view.stakeOfSupply) +
+    at("preview-of-supply").replaceChildren(
+      sizeMark(sizeText(view.stakeOfSupply)),
+      DOT + shareText(view.stakeOfSupply, "of the circulating supply"),
+    );
+    at("preview-of-pool").replaceChildren(
+      sizeMark(sizeText(view.stakeOfPool)),
       DOT +
-      shareText(view.stakeOfSupply, "of the circulating supply");
-    at("preview-of-pool").textContent =
-      sizeText(view.stakeOfPool) +
-      DOT +
-      shareText(view.stakeOfPool, "of the pool's shares, with this stake");
+        shareText(view.stakeOfPool, "of the pool's shares, with this stake"),
+    );
     setVisible(at("preview-wallet-row"), view.walletOfPool !== null);
-    at("preview-wallet").textContent =
-      sizeText(view.walletOfPool) +
-      DOT +
-      shareText(view.walletOfPool, "of the pool's shares");
-    at("preview-wallet-now").textContent =
-      `now: ${sizeText(view.walletOfPoolNow)}${DOT}` +
-      shareText(view.walletOfPoolNow, "of the pool's shares");
+    at("preview-wallet").replaceChildren(
+      sizeMark(sizeText(view.walletOfPool)),
+      DOT + shareText(view.walletOfPool, "of the pool's shares"),
+    );
+    at("preview-wallet-now").replaceChildren(
+      "now: ",
+      sizeMark(sizeText(view.walletOfPoolNow)),
+      DOT + shareText(view.walletOfPoolNow, "of the pool's shares"),
+    );
     setVisible(previewFacts, true);
     previewFacts.classList.remove("gofurs-dimmed");
   };

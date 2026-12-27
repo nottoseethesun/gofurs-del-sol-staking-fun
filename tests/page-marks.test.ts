@@ -26,13 +26,16 @@ const STAKING_TOKEN = { symbol: "sGOFURS", decimals: 6 };
 /** SOL: nine decimal places. */
 const SOL = { symbol: "SOL", decimals: 9 };
 
+/** The pool of the tests, as far as its amounts go. */
+const POOL = { token: GOFURS, stakeToken: STAKING_TOKEN };
+
 /** The space between a number and its token, which never breaks. */
 const TIED = "\u00a0";
 
 describe("tokenMarks, writing text", () => {
   test("puts the mark's text in front of an amount of the staked token", () => {
     const marks = tokenMarks("$gofurs");
-    marks.setToken(GOFURS);
+    marks.setPool(POOL);
     assert.equal(
       marks.text({ amount: "1500000", token: GOFURS }),
       `$gofurs${TIED}1.5`,
@@ -45,7 +48,7 @@ describe("tokenMarks, writing text", () => {
 
   test("puts its ticker after an amount of any other token", () => {
     const marks = tokenMarks("$gofurs");
-    marks.setToken(GOFURS);
+    marks.setPool(POOL);
     assert.equal(
       marks.text({ amount: "500000000", token: SOL }),
       `0.5${TIED}SOL`,
@@ -58,7 +61,7 @@ describe("tokenMarks, writing text", () => {
 
   test("tells the staked token by its ticker and its decimal places together", () => {
     const marks = tokenMarks("$gofurs");
-    marks.setToken(GOFURS);
+    marks.setPool(POOL);
     const namesake = { symbol: "GOFURS", decimals: 9 };
     assert.equal(
       marks.text({ amount: "1500000000", token: namesake }),
@@ -66,7 +69,7 @@ describe("tokenMarks, writing text", () => {
     );
   });
 
-  test("writes every token with its ticker until the staked token is named", () => {
+  test("writes every token with its ticker until the pool is named", () => {
     const marks = tokenMarks("$gofurs");
     assert.equal(
       marks.text({ amount: "1500000", token: GOFURS }),
@@ -74,10 +77,10 @@ describe("tokenMarks, writing text", () => {
     );
   });
 
-  test("follows the staked token when another is named", () => {
+  test("follows the staked token when another pool is named", () => {
     const marks = tokenMarks("$other");
-    marks.setToken(GOFURS);
-    marks.setToken(SOL);
+    marks.setPool(POOL);
+    marks.setPool({ token: SOL, stakeToken: STAKING_TOKEN });
     assert.equal(
       marks.text({ amount: "1500000", token: GOFURS }, " and ", {
         amount: "500000000",
@@ -89,7 +92,7 @@ describe("tokenMarks, writing text", () => {
 
   test("writes a line's words as they are, between its amounts", () => {
     const marks = tokenMarks("$gofurs");
-    marks.setToken(GOFURS);
+    marks.setPool(POOL);
     assert.equal(
       marks.text(
         "Stake ",
@@ -106,7 +109,7 @@ describe("tokenMarks, writing text", () => {
 
   test("writes all of an amount's digits unless told how many places to keep", () => {
     const marks = tokenMarks("$gofurs");
-    marks.setToken(GOFURS);
+    marks.setPool(POOL);
     assert.equal(
       marks.text({ amount: "1234567891", token: GOFURS }),
       `$gofurs${TIED}1,234.567891`,

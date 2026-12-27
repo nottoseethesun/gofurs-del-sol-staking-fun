@@ -58,20 +58,18 @@ export interface TestApp extends Listening {
  * @param options - What the test sets of the fakes behind the API.
  * @param use - The test's work. Every request it sends must be
  *   answered before it returns.
- * @param logo - The coin's logo that the build saved; none when left out.
+ * @param logos - The logos that the build saved, by file; none when left
+ *   out.
  * @returns What the work returned.
  */
 export async function withApp<T>(
   options: ApiWorldOptions,
   use: (app: TestApp) => Promise<T>,
-  logo?: Uint8Array,
+  logos: Readonly<Record<string, Uint8Array>> = {},
 ): Promise<T> {
   return withTempFolder("server-app", async (folder) => {
-    for (const [name, text] of Object.entries(SMALL_PAGE)) {
-      await folder.write(name, text);
-    }
-    if (logo !== undefined) {
-      await folder.write("token-logo.png", logo);
+    for (const [name, content] of Object.entries({ ...SMALL_PAGE, ...logos })) {
+      await folder.write(name, content);
     }
     const places: Record<string, URL> = {};
     for (const served of SERVED.values()) {

@@ -260,8 +260,8 @@ hand.
 The test is no part of the gate. It needs LXD, and it asks the makers of the
 three systems, NodeSource, npm and the rpc endpoints, and with `--published`
 GitHub too. So it can also fail when one of them does not answer. The app it
-installs also asks the logo's host and the price service, and the test passes
-without either. The message then names the step, such as
+installs also asks the logos' hosts and the price service, and the test passes
+without them. The message then names the step, such as
 `typing the README's steps for Node.js and npm`.
 
 On GitHub the test on Ubuntu is a job of `.github/workflows/ci.yml`, which runs
@@ -302,7 +302,7 @@ hand, by a person, and by no command:
 | The page as a browser draws it   | The layout from 750 CSS pixels wide upward, the dialogs, the menus, the charts and the help topics, in the current Chrome, Edge, Brave, Firefox and Safari                                                                                          |
 | The wallet                       | The list of the wallets that the browser announces, connecting, the wallet's own window, a signature, a "no", and a change of wallet or of account while a transaction is being prepared (`app/staking/ui/wallets.ts`, `app/staking/ui/tx-flow.ts`) |
 | A transaction on the chain       | A stake, a claim and an unstake, from the click to the final block. The tests follow each one on a chain held in memory only                                                                                                                        |
-| The outside services as they are | The rpc endpoints, GeckoTerminal, the host of the coin's logo, and the answers of npm and of GitHub to the question for a newer version. The two providers of the chain's past that need a key, Helius and Alchemy, each with a real key            |
+| The outside services as they are | The rpc endpoints, GeckoTerminal, the hosts of the tokens' logos, and the answers of npm and of GitHub to the question for a newer version. The two providers of the chain's past that need a key, Helius and Alchemy, each with a real key         |
 | The icon on macOS and Windows    | That an install from npm puts it on the desktop, and that a double-click opens the app's window and then its page, whether or not the app runs already                                                                                              |
 | A window that is closed          | That closing the app's window stops the app in order: its log then ends with `[staking] shut down`                                                                                                                                                  |
 | Two tabs                         | That a setting made in one tab, a clearing of the settings and a deletion of the stored history hold in the other too                                                                                                                               |

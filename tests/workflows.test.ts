@@ -412,7 +412,7 @@ describe("what a workflow installs and runs", () => {
     );
   });
 
-  test("runs no script that fetches the coin's logo", () => {
+  test("runs no script that fetches a token's logo", () => {
     const fetching = Object.entries(npmScripts())
       .filter(
         ([, line]) =>

@@ -31,6 +31,7 @@ import {
   bothTimes,
   countText,
   daysText,
+  unitText,
   weightText,
 } from "./format.ts";
 import { showAddress, showTransaction } from "./links.ts";
@@ -156,7 +157,7 @@ function rewardsOf(
       heading:
         token.mint === pool.token.mint
           ? `Rewards in ${staked}`
-          : `Rewards in ${token.symbol}`,
+          : `Rewards in ${unitText(token)}`,
       paid: amount(paid),
       claimable: amount(claimable),
       earned:

@@ -3,11 +3,11 @@
  * keeps data in the browser (`eslint.config.ts` forbids it).
  *
  * A browser gives a site a small store that outlives the page: its
- * local storage, text kept under a key. The page keeps three values in
+ * local storage, text kept under a key. The page keeps four values in
  * it, each as JSON under a key of its own: what the person set in the app
  * (`app/staking/ui/local-settings.ts`), the final part of the chain's
- * past (`app/staking/ui/kept-past.ts`), and the coin's logo
- * (`app/staking/ui/coin-logo.ts`).
+ * past (`app/staking/ui/kept-past.ts`), and the logos of the two tokens
+ * (`app/staking/ui/token-logos.ts`).
  *
  * - **The storage is handed in.** The page's entry point asks the
  *   browser for it ({@link localStorageOrNull}) and passes it on, so

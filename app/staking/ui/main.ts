@@ -35,7 +35,6 @@ import {
 import type { OverviewView } from "../../../lib/staking/service.ts";
 import {
   ApiError,
-  getBytes,
   getJson,
   logFailed,
   NOT_ANSWERING,
@@ -65,13 +64,6 @@ import { setUpCalendar } from "./calendar-download.ts";
 import { readTheme } from "./chart-theme.ts";
 import { setUpCharts } from "./charts.ts";
 import { clientSettings, type ClientInfo } from "./client-info.ts";
-import {
-  decodePicture,
-  hideCoinLogo,
-  LOGO_KEY,
-  readCoinLogo,
-  showCoinLogo,
-} from "./coin-logo.ts";
 import { createConfirm } from "./confirm.ts";
 import { createCopier } from "./copy.ts";
 import { setUpDialogs } from "./dialogs.ts";
@@ -104,6 +96,7 @@ import { createStakeTimeline } from "./stake-timeline.ts";
 import { createStakesPanel, type WalletRead } from "./stakes-panel.ts";
 import { createStatsPanel } from "./stats-panel.ts";
 import { storageNoticeAcknowledged } from "./storage-notice.ts";
+import { showLogos } from "./token-logos.ts";
 import { createTxFlow, type TxFlow } from "./tx-flow.ts";
 import { createTxPanel } from "./tx-panel.ts";
 import { whyUnread } from "./wallet-unread.ts";
@@ -193,7 +186,7 @@ function run(ready: Ready): void {
   const again = byId("gofurs-refresh", HTMLButtonElement);
   const marks = tokenMarks(info.tokenText);
   const copy = createCopier();
-  const settings = createSettingsDialogs({ info, copy, help, disclosure });
+  const settings = createSettingsDialogs({ info, copy, help });
   const pool = createPoolPanel(marks);
   const stats = createStatsPanel({
     info,
@@ -240,7 +233,7 @@ function run(ready: Ready): void {
       }
     },
   });
-  setUpHelpDialogs(info, copy);
+  setUpHelpDialogs(info, copy, disclosure);
   /*- The read last drawn; none yet. */
   let last: OverviewView | null = null;
   /*- Whether the latest read of the connected wallet failed. */
@@ -338,7 +331,7 @@ function run(ready: Ready): void {
 
   const drawRead = (): void => {
     if (last !== null) {
-      marks.setToken(last.pool.token);
+      marks.setPool(last.pool);
       pool.draw(last.pool, last.prices);
       stats.setPool(last.pool, last.prices);
       settings.setAccounts(last.accounts);
@@ -554,14 +547,7 @@ async function main(): Promise<void> {
   await storingAllowed(info, storage, words);
   keeper.allow();
   leadTo(byId("gofurs-liquidity-pool", HTMLAnchorElement), info.liquidityPool);
-  void readCoinLogo({
-    mark: info.tokenMark,
-    load: getBytes,
-    store: browserStore(storage, LOGO_KEY),
-    decode: decodePicture,
-    show: showCoinLogo,
-    hide: hideCoinLogo,
-  });
+  void showLogos(info, storage);
   run({ info, notices, help, disclosure, local, keeper });
 }
 

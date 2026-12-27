@@ -108,11 +108,12 @@ import { keptChecker } from "../../../lib/staking/kept-schema.ts";
 import { txDescriber } from "../../../lib/staking/log-lines.ts";
 import { createStakingService } from "../../../lib/staking/service.ts";
 import { appFolders, isInstalled } from "../../../lib/storage/app-folders.ts";
-import { tokenMarkGetter } from "../../../lib/token-logo/saved-logo.ts";
+import { savedLogoAddress } from "../../../lib/token-logo/saved-logo.ts";
 import { createReleaseCheck } from "../../../lib/updates/release-check.ts";
 import { UserError } from "../../../lib/user-error.ts";
 import {
   SERVED,
+  STAKING_LOGO_ADDRESS,
   TOKEN_LOGO_ADDRESS,
   appFiles,
   readSavedLogo,
@@ -258,12 +259,21 @@ async function start(
     log,
   });
   const lists = openPastLists(settings, orders.slotSeen, log);
-  /*- The one look for the coin's saved logo. Its answer stands until
-      the app stops. */
-  const tokenMark = await tokenMarkGetter({
-    read: readSavedLogo,
+  /*- The one look for each saved logo. Its answer stands until the app
+      stops. */
+  const coinLogo = await savedLogoAddress({
+    name: "the coin's logo",
+    read: async () => readSavedLogo("token-logo.png"),
     address: TOKEN_LOGO_ADDRESS,
-    text: logo.text,
+    instead: logo.text,
+    limits: logo,
+    log,
+  });
+  const stakingLogo = await savedLogoAddress({
+    name: "the staking token's logo",
+    read: async () => readSavedLogo("staking-token-logo.png"),
+    address: STAKING_LOGO_ADDRESS,
+    instead: "none",
     limits: logo,
     log,
   });
@@ -367,7 +377,7 @@ async function start(
         ...pages,
         routes: [
           ...apiRoutes({
-            info: { name: APP_NAME, version, tokenMark: tokenMark() },
+            info: { name: APP_NAME, version, coinLogo, stakingLogo },
             service,
             tracker,
             updates: createReleaseCheck({

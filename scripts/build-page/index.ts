@@ -3,19 +3,19 @@
  * runs when it installs the app, and the one it runs before it packs
  * the app. It wires the command (`cli.ts`) to the check of every JSON
  * file under `config/` (`lib/config/file-schemas.ts`), to esbuild, to
- * the client's assembly (`assemble.ts`) and to the fetch of the coin's
- * logo (`lib/token-logo/fetch-logo.ts`).
+ * the client's assembly (`assemble.ts`) and to the fetch of the logos of
+ * the coin and of the staking token (`lib/token-logo/fetch-logo.ts`).
  *
  * The client's script, `app/staking/ui/main.ts`, is bundled with the
  * code it imports into one ES module. The client's HTML is assembled
  * from `index.html` and the parts it names, and holds the settings that
  * the files under `config/` give the client
- * (`lib/config/client-settings.ts`). The coin's logo is fetched and
- * checked. Before a pack, the installed command,
- * `app/staking/launcher/index.ts`, is bundled too. Each goes into
- * `app/staking/dist/`, written beside its place and then renamed into
- * it (`lib/storage/build-file.ts`). So an app that serves the client
- * meanwhile reads the old file or the new one, never half of one.
+ * (`lib/config/client-settings.ts`). Each logo is fetched and checked.
+ * Before a pack, the installed command, `app/staking/launcher/index.ts`,
+ * is bundled too. Each goes into `app/staking/dist/`, written beside its
+ * place and then renamed into it (`lib/storage/build-file.ts`). So an app
+ * that starts meanwhile reads the old file or the new one, never half of
+ * one.
  *
  * Paths are from this file, so the build is the same from any working
  * directory. It runs to completion, and a rerun writes each file
@@ -35,7 +35,11 @@ import { withSettings } from "../../lib/config/settings-block.ts";
 import { loadStakingSettings } from "../../lib/config/staking-settings.ts";
 import { writeLine } from "../../lib/log/log-line.ts";
 import { readIfPresent, writeBuilt } from "../../lib/storage/build-file.ts";
-import { LogoError, fetchLogo } from "../../lib/token-logo/fetch-logo.ts";
+import {
+  LogoError,
+  fetchLogo,
+  type LogoFetch,
+} from "../../lib/token-logo/fetch-logo.ts";
 import { pngSize } from "../../lib/token-logo/png.ts";
 import { includesOf, withIncludes } from "./assemble.ts";
 import { ConfigBrokenError, buildCommand } from "./cli.ts";
@@ -141,17 +145,24 @@ async function buildLauncher(): Promise<void> {
   writeLine(`[build] ${shown(command)} ${kilobytes(bundle.contents.length)}`);
 }
 
+/** One token's logo, for the build to fetch. */
+interface LogoToSave extends LogoFetch {
+  /** What the log calls it. */
+  readonly name: string;
+  /** The file it is saved as. */
+  readonly file: string;
+  /** What the app does without it, in a sentence. */
+  readonly without: string;
+}
+
 /**
- * Fetches the coin's logo and saves it beside the page. A failure is
- * said in the log, and a logo saved earlier is kept.
+ * Fetches a token's logo and saves it beside the page. A failure is said
+ * in the log, and a logo saved earlier is kept.
  *
- * @param overrides - The folder of the overrides; `null` for the usual
- *   one.
+ * @param settings - The logo, and what it must keep within.
  */
-async function saveLogo(overrides: string | null): Promise<void> {
-  const read = configReader(overrides);
-  const settings = loadLogoSettings(loadStakingSettings(read).mint, read);
-  const saved = new URL("token-logo.png", DIST);
+async function saveLogo(settings: LogoToSave): Promise<void> {
+  const saved = new URL(settings.file, DIST);
   try {
     const bytes = await fetchLogo(settings);
     await writeBuilt(saved, bytes);
@@ -167,15 +178,36 @@ async function saveLogo(overrides: string | null): Promise<void> {
     }
     const kept = (await readIfPresent(saved)) !== null;
     writeLine(
-      `[build] the coin's logo was not fetched from ${settings.url}: ` +
+      `[build] ${settings.name} was not fetched from ${settings.url}: ` +
         `${error.message}. ` +
-        (kept
-          ? "The logo saved earlier is kept."
-          : `The page writes ${settings.text} in front of each amount ` +
-            "instead.") +
+        (kept ? "The logo saved earlier is kept." : settings.without) +
         " npm run build tries again.",
     );
   }
+}
+
+/**
+ * Fetches the logos of the coin and of the staking token, and saves them.
+ *
+ * @param overrides - The folder of the overrides; `null` for the usual
+ *   one.
+ */
+async function saveLogos(overrides: string | null): Promise<void> {
+  const read = configReader(overrides);
+  const settings = loadLogoSettings(loadStakingSettings(read).mint, read);
+  await saveLogo({
+    ...settings,
+    name: "the coin's logo",
+    file: "token-logo.png",
+    without: `The app writes ${settings.text} in front of each amount instead.`,
+  });
+  await saveLogo({
+    ...settings,
+    url: settings.stakingTokenUrl,
+    name: "the staking token's logo",
+    file: "staking-token-logo.png",
+    without: "The app then shows the amounts of that token without a logo.",
+  });
 }
 
 try {
@@ -183,7 +215,7 @@ try {
     checkConfig: checkConfigTree,
     buildPage,
     buildLauncher,
-    saveLogo,
+    saveLogos,
     log: writeLine,
   }).parseAsync(process.argv);
 } catch (error) {

@@ -11,6 +11,7 @@
  *
  * @module
  */
+import { formatAmount } from "../../../lib/format-amount.ts";
 import type { TokenView } from "../../../lib/staking/view-types.ts";
 import type { LinkCell } from "./chart-figure.ts";
 import type { ClientInfo } from "./client-info.ts";
@@ -33,6 +34,14 @@ export interface Words {
    * @returns Such as `$gofurs 1,234.5`.
    */
   readonly amount: (tokens: string) => string;
+  /**
+   * Writes an amount's number alone, for a column whose heading names
+   * the staked token.
+   *
+   * @param tokens - The amount, in the token's smallest unit.
+   * @returns Such as `1,234.5`.
+   */
+  readonly number: (tokens: string) => string;
   /**
    * Turns an amount into a number of whole tokens, for drawing.
    *
@@ -76,6 +85,7 @@ export function wordsFor(
   const page = (owner: string): string => addressPage(info, owner);
   return {
     amount: (tokens) => marks.text({ amount: tokens, token, places: PLACES }),
+    number: (tokens) => formatAmount(BigInt(tokens), token.decimals, PLACES),
     size: (tokens) => Number(BigInt(tokens)) / whole,
     page,
     link: (owner, label) => ({

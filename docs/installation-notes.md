@@ -50,9 +50,9 @@ runtime the app runs on. `npm install --global` does three things:
    `gofurs-del-sol-staking-fun`. It is the package's file
    `app/staking/dist/launcher.js`, as `bin` in `package.json` says.
 3. **The build step.** When npm is allowed to, it runs the package's
-   build. The build writes three files inside the installed package, in
-   `app/staking/dist/`: `main.js`, `index.html` and `token-logo.png`.
-   Then it makes [the icon](#the-icon).
+   build. The build writes four files inside the installed package, in
+   `app/staking/dist/`: `main.js`, `index.html`, `token-logo.png` and
+   `staking-token-logo.png`. Then it makes [the icon](#the-icon).
 
 The install registers no service that starts with the computer.
 
@@ -128,8 +128,8 @@ Their browser keeps it
 The package's `postinstall` script runs two tools: the build,
 `scripts/build-page/index.ts`, then the maker of the icon,
 `scripts/desktop-icon/index.ts --install`. The build bundles the page and
-fetches the coin's logo from the address in
-`config/defaults/token-logo.json`.
+fetches the logos of the coin and of the staking token from the addresses
+in `config/defaults/token-logo.json`.
 
 npm 12 and newer run no package's build step unless told that they may.
 The option `--allow-scripts=gofurs-del-sol-staking-fun` tells npm so,
@@ -143,20 +143,21 @@ What happens in each case:
 
 | Case                                      | What npm does                                                | What the app does                                                                                |
 | ----------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| npm 12 or newer, with the option          | Runs the build                                               | Has its icon, and shows the coin's logo in its top row and in front of each amount               |
+| npm 12 or newer, with the option          | Runs the build                                               | Has its icon, and shows the coin's logo in its top row, and a token's in front of its amounts    |
 | npm 12 or newer, without the option       | Installs the app, and runs no build                          | Runs: the page comes built in the package. It has no icon and no logo, so amounts show `$gofurs` |
-| npm 11, as some builds of Node.js 26 have | Runs the build either way                                    | Has its icon, and shows the coin's logo                                                          |
-| Any npm, when the logo cannot be fetched  | Finishes the install: the build says why, and still succeeds | Runs without a logo, so amounts show `$gofurs`                                                   |
+| npm 11, as some builds of Node.js 26 have | Runs the build either way                                    | The same as in the first case                                                                    |
+| Any npm, when a logo cannot be fetched    | Finishes the install: the build says why, and still succeeds | Runs without it. Without the coin's, amounts show `$gofurs`                                      |
 
 npm can warn that `esbuild`, the bundler the build uses, has an install
 script "not yet covered by allowScripts". The app needs nothing from that
 script.
 
 An app without a saved logo says so once, when it starts:
-`[staking] no coin logo is saved: a browser that stores no copy of it shows $gofurs. npm run build fetches it.`
-To fetch the logo afterward, run the install command again with the
-option, or `npm run build` in a checkout. The app looks for the logo once,
-when it starts, so start it again after that.
+`[staking] the coin's logo is not saved: a browser that stores no copy of it shows $gofurs. npm run build fetches it.`
+A second such line is about the staking token's logo. To fetch the logos
+afterward, run the install command again with the option, or
+`npm run build` in a checkout. The app looks for them once, when it
+starts, so start it again after that.
 
 `$gofurs` is `text` in `config/defaults/token-logo.json`. In a checkout,
 `allowScripts` in `package.json` records one more decision: the install
@@ -218,15 +219,15 @@ npm start
 ```
 
 - **`npm install`** installs the dependencies and then runs the build,
-  with the logo. It also points git at the project's hooks in
+  with the logos. It also points git at the project's hooks in
   `.githooks/` (the `prepare` script).
 - **`npm run build-and-start`** builds the app and then starts it. It is
   the one to use after a change to the code. It takes the options of both,
   as in `npm run build-and-start -- --port 5050`.
 - **`npm run build`** is the build by itself, for a change to the page's
-  code or to fetch the logo again. A running app goes on with the page it
+  code or to fetch the logos again. A running app goes on with the page it
   started with, so start it again after a build. A changed setting needs
-  no build, and holds from the next start. The one exception is the logo's
+  no build, and holds from the next start. The one exception is a logo's
   address in `token-logo.json`, which only the build reads.
 - **`npm start`** runs `node --import tsx app/staking/server/index.ts`.
   The installed command's launcher is not used. Options go after `--`,
@@ -271,37 +272,37 @@ override a default.
 | Update    | `npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest` | `git pull`, then `npm install` |
 | Uninstall | `npm uninstall --global gofurs-del-sol-staking-fun`                                                 | Delete the project's folder    |
 
-An update from npm replaces the app and builds it anew. So it fetches
-the logo again, and makes the icon again. It leaves alone what is yours:
-the setting overrides, and
+An update from npm replaces the app and builds it anew. So it fetches the
+logos again, and makes the icon again. It leaves alone what is yours: the
+setting overrides, and
 [what the app writes](#what-the-app-writes-while-it-runs). An uninstall
 removes the package and the command. The icon, those files and the folder
 of overrides are yours to delete.
 
-The page keeps three things in the browser's local storage: what you set
-in its **Settings** menu, a copy of the final part of the chain's past,
-for faster loading, and a copy of the coin's logo. An update that stores
-one of them in another form passes over the older one. What you set is
-then set again, and the past is read from the network once more. An
-uninstall leaves all three in the browser. The browser's own settings
-remove them, under the data of the site `127.0.0.1`. Before you uninstall,
-you can also remove the first two in the app, under _Settings_, _Clear
-Local Settings_ and _Settings_, _Stored History_.
+The page keeps four things in the browser's local storage: what you set in
+its **Settings** menu, a copy of the final part of the chain's past, for
+faster loading, and a copy of the logo of each of the two tokens. An
+update that stores one of them in another form passes over the older one.
+What you set is then set again, and the past is read from the network once
+more. An uninstall leaves all four in the browser. The browser's own
+settings remove them, under the data of the site `127.0.0.1`. Before you
+uninstall, you can also remove the first two in the app, under _Settings_,
+_Clear Local Settings_ and _Settings_, _Stored History_.
 
 `gofurs-del-sol-staking-fun --version` prints the version that is
 installed.
 
 ## What Needs the Internet
 
-| Step                               | What it reaches                                      | Without it                                                                                         |
-| ---------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Installing or updating             | npm, for the packages; the logo's host, for the logo | No install. Without the logo's host alone, the app runs without a logo, and amounts show `$gofurs` |
-| `npm run build`                    | The logo's host                                      | The build succeeds, and keeps a logo saved earlier                                                 |
-| `npm run build:page`               | Nothing                                              | It builds the page only                                                                            |
-| Starting and running the app       | An rpc endpoint for Solana                           | The app does not start. While it runs, the page says what it cannot read                           |
-| Showing amounts in US dollars      | GeckoTerminal                                        | The page shows no dollars, or the last prices with their time. Everything else works               |
-| _Help_, _Check for Updates_        | npm, or GitHub for a copy that runs from source      | The dialog says which of them could not be asked, and why. Everything else works                   |
-| Reading the User Manual in the app | Nothing: the app serves it                           | Not applicable                                                                                     |
+| Step                               | What it reaches                                        | Without it                                                                                             |
+| ---------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Installing or updating             | npm, for the packages; the logos' hosts, for the logos | No install. Without the logos' hosts alone, the app runs without the logos, and amounts show `$gofurs` |
+| `npm run build`                    | The logos' hosts                                       | The build succeeds, and keeps a logo saved earlier                                                     |
+| `npm run build:page`               | Nothing                                                | It builds the page only                                                                                |
+| Starting and running the app       | An rpc endpoint for Solana                             | The app does not start. While it runs, the page says what it cannot read                               |
+| Showing amounts in US dollars      | GeckoTerminal                                          | The page shows no dollars, or the last prices with their time. Everything else works                   |
+| _Help_, _Check for Updates_        | npm, or GitHub for a copy that runs from source        | The dialog says which of them could not be asked, and why. Everything else works                       |
+| Reading the User Manual in the app | Nothing: the app serves it                             | Not applicable                                                                                         |
 
 The page itself comes from the app's server, so opening it on the computer
 that runs the server needs no internet. [docs/infra.md](infra.md) names each

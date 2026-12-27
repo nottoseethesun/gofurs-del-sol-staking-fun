@@ -8,13 +8,12 @@ computer.
 
 The project has no server of its own on the internet. The app is one
 process on the computer of whoever runs it, and a client in each web
-browser that opens it. The process merely serves the same exact content
-to each client. It reaches these kinds of outside service while it runs:
-rpc endpoints, the providers of the chain's past, a price service, and
-npm or GitHub when a person asks for updates. The build reaches one more,
-once: the host of the coin's logo.
-GitHub also holds the project's code, checks it, and publishes its
-documents and its releases.
+browser that opens it. The process merely serves the same exact content to
+each client. It reaches these kinds of outside service while it runs: rpc
+endpoints, the providers of the chain's past, a price service, and npm or
+GitHub when a person asks for updates. The build reaches one more kind,
+once: the hosts of the tokens' logos. GitHub also holds the project's
+code, checks it, and publishes its documents and its releases.
 
 [docs/architecture.md](architecture.md) describes the parts of the app,
 and [docs/security.md](security.md) its defenses.
@@ -31,7 +30,7 @@ and [docs/security.md](security.md) its defenses.
 - [The Providers of the Chain's Past](#the-providers-of-the-chains-past)
 - [The Price Source](#the-price-source)
 - [The Question for Updates](#the-question-for-updates)
-- [The Logo's Host](#the-logos-host)
+- [The Logos' Hosts](#the-logos-hosts)
 - [What GitHub Does](#what-github-does)
 - [What Leaves the Computer](#what-leaves-the-computer)
 
@@ -63,14 +62,14 @@ first, says so in the log, and ends
   [The installation notes](installation-notes.md#what-the-app-writes-while-it-runs)
   say where each one is.
 - **What the browser keeps.** The app has no account of anyone, so what it
-  keeps for a person is in their own browser. The page stores three things
+  keeps for a person is in their own browser. The page stores four things
   in the browser's local storage: what the person set in the Settings menu
   ([How the Settings Reach a Client](architecture.md#how-the-settings-reach-a-client)),
   a copy of the final part of the chain's past, so that the next visit
   reads only what is new ([The Kept Past](architecture.md#the-kept-past)),
-  and a copy of the coin's logo. All three stay in the browser's own files
-  on the person's computer, under the app's address, until the person or
-  the browser deletes them.
+  and a copy of the logo of each of the two tokens. All four stay in the
+  browser's own files on the person's computer, under the app's address,
+  until the person or the browser deletes them.
 - **What it starts.** One worker thread, which names the Sea Creature
   sizes. Started by the icon, or with `--open`, it has the system open the
   app's page in the default browser. It leaves no other process behind, no
@@ -250,23 +249,33 @@ the version that runs. The app compares the version it is told with its own,
 and shows how to install a newer one. It never downloads or installs one. An
 answer is kept for `cacheMinutes`: 5 as shipped.
 
-## The Logo's Host
+## The Logos' Hosts
 
-The coin's logo is a PNG image that the build fetches from the address
-`url` in `config/defaults/token-logo.json`. As shipped that is
-`https://cdn.dexscreener.com/tokens/solana/{address}.png?size=lg&format=png`,
-with the token's mint in place of `{address}`: a picture of 256 by 256
-pixels from DEX Screener, an outside party's website of prices.
+The build fetches two PNG images, from the addresses in
+`config/defaults/token-logo.json`:
 
-Only the build asks that host: `npm run build`, and the build step of an
-install. It makes one request, and saves the image as
-`app/staking/dist/token-logo.png`. The running app serves the saved file
-and never fetches an image, and each browser stores a copy of it. The file
-is not in git and not in the npm package: each computer fetches its own
-copy. When the logo cannot be fetched, the build says why and still
-succeeds. A browser that stored a copy earlier shows that one. Any other
-shows no logo in the top row, and writes `$gofurs` (`text` in the same
-file) in front of each amount.
+- **The coin's logo** (`url`). As shipped the address is
+  `https://cdn.dexscreener.com/tokens/solana/{address}.png?size=lg&format=png`,
+  with the token's mint in place of `{address}`: a picture of 256 by 256
+  pixels from DEX Screener, an outside party's website of prices.
+- **The staking token's logo** (`stakingTokenUrl`). It is the picture that
+  the token's own metadata on the chain leads to. Its file has over a
+  megabyte. So the build asks [wsrv.nl](https://wsrv.nl/) for it, a public
+  service that sends an image in another size: 128 by 128 pixels, as
+  shipped. wsrv.nl gets the picture from its own host, which so learns
+  nothing of the computer that builds.
+
+Only the build asks those hosts: `npm run build`, and the build step of an
+install. It makes one request for each logo, and saves the images in
+`app/staking/dist/`, as `token-logo.png` and `staking-token-logo.png`. The
+running app serves the saved files and never fetches an image, and each
+browser stores a copy of them. The files are not in git and not in the npm
+package: each computer fetches its own. When a logo cannot be fetched, the
+build says why and still succeeds. A browser that stored a copy earlier
+shows that one. Any other shows no logo in the top row, and writes
+`$gofurs` (`text` in the same file) in front of each amount of the coin.
+An amount of the staking token has its ticker, `sGOFURS`, with the logo or
+without.
 
 ## What GitHub Does
 
@@ -283,14 +292,14 @@ each a file in `.github/workflows/`:
 | `publish.yml`        | When a GitHub release is published                                                                                               | Two jobs, one after the other. The first checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. The second stages the package on npm with provenance. The owner approves the staged release                 |
 
 - **Every workflow** installs with `npm ci --ignore-scripts`. So on the
-  runner itself no dependency's install script runs, and the coin's logo
-  is not fetched.
+  runner itself no dependency's install script runs, and no logo is
+  fetched.
 - **The install test** also installs the app as a person would, inside
   containers of its own on the runner. It asks the Snap Store for LXD, and
   in the containers the system's makers, NodeSource, npm and the rpc
   endpoints. So it can also fail when one of them does not answer. The
-  installed app asks the logo's host and the price service too, and works
-  without either. Ubuntu is tried for each pull request, and Red Hat's two
+  installed app asks the logos' hosts and the price service too, and works
+  without them. Ubuntu is tried for each pull request, and Red Hat's two
   systems on request
   ([The Operating Systems](architecture.md#the-operating-systems)).
 - **The Spin models,** the project's checks of concurrent work
@@ -331,7 +340,8 @@ address of what asks it.
 | The provider of the chain's past in use                                                                                                                                  | The IP address. The address of the stake pool, the accounts of a connected wallet's stakes, and the transactions read. The person's key, where the provider needs one   | When the Stats section or a wallet's past stakes are read, or a calendar file is made       |
 | GeckoTerminal                                                                                                                                                            | The IP address, and the addresses of the two tokens priced. No wallet's address                                                                                         | While the app runs: a round of requests when the kept prices are older than the time chosen |
 | npm, or GitHub for a copy from source                                                                                                                                    | The IP address                                                                                                                                                          | When the person opens **Check for Updates**                                                 |
-| The logo's host                                                                                                                                                          | The IP address, and the token's mint in the address asked for                                                                                                           | Once, at build time                                                                         |
+| The coin logo's host                                                                                                                                                     | The IP address, and the token's mint in the address asked for                                                                                                           | Once, at build time                                                                         |
+| wsrv.nl, for the staking token's logo                                                                                                                                    | The IP address, and the address of the picture                                                                                                                          | Once, at build time                                                                         |
 | The block explorer, the site of the Buy link, that of the logo's link, the page where a provider gives its keys, and GitHub, for **Feedback** and the links of **About** | What a browser sends to any site, and the address or the transaction that an explorer's link names                                                                      | Only when the person follows a link                                                         |
 
 - **A private key never leaves the wallet.** The app has none to send.

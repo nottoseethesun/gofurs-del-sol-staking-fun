@@ -43,11 +43,12 @@ export interface AppInfo {
   /** The app's version. */
   readonly version: string;
   /**
-   * What stands in front of an amount of the staked token: the address
-   * of the coin's saved logo, which begins with a slash, or the
-   * token's symbol as text (`lib/token-logo/saved-logo.ts`).
+   * The address of the coin's saved logo; `null` when none is saved
+   * (`lib/token-logo/saved-logo.ts`).
    */
-  readonly tokenMark: string;
+  readonly coinLogo: string | null;
+  /** The address of the staking token's saved logo; `null` likewise. */
+  readonly stakingLogo: string | null;
 }
 
 /** What the routes use. */

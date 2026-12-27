@@ -5,7 +5,7 @@
  * check of `config/` that comes before anything is built, the steps
  * each option runs, in order, the help, and that each npm script that
  * builds runs the steps its name promises. The steps are fakes: no test
- * builds a page, writes a file or fetches the logo.
+ * builds a page, writes a file or fetches a logo.
  *
  * @module
  */
@@ -109,7 +109,7 @@ async function built(
     },
     buildPage: step("page"),
     buildLauncher: step("launcher"),
-    saveLogo: step("logo"),
+    saveLogos: step("logos"),
     log: (line) => {
       lines.push(line);
     },
@@ -328,9 +328,9 @@ describe("the app's own page", () => {
 });
 
 describe("the build's command", () => {
-  test("checks config/, builds the page, then saves the coin's logo", async () => {
+  test("checks config/, builds the page, then saves the tokens' logos", async () => {
     const { steps, lines, run } = await built([]);
-    assert.deepEqual(steps, ["config", "page", "logo"]);
+    assert.deepEqual(steps, ["config", "page", "logos"]);
     assert.deepEqual(lines, [
       "[build] config/: every JSON file passes its JSON Schema",
     ]);
@@ -341,16 +341,16 @@ describe("the build's command", () => {
     assert.deepEqual((await built(["--no-logo"])).steps, ["config", "page"]);
   });
 
-  test("--launcher builds the installed command after the page, before the logo", async () => {
+  test("--launcher builds the installed command after the page, before the logos", async () => {
     assert.deepEqual((await built(["--launcher"])).steps, [
       "config",
       "page",
       "launcher",
-      "logo",
+      "logos",
     ]);
   });
 
-  test("--no-logo --launcher builds the page and the installed command, and no logo", async () => {
+  test("--no-logo --launcher builds the page and the installed command, and no logos", async () => {
     for (const args of [
       ["--no-logo", "--launcher"],
       ["--launcher", "--no-logo"],
@@ -363,9 +363,9 @@ describe("the build's command", () => {
     }
   });
 
-  test("--overrides has the check, the page and the logo go by that folder, and by config/overrides/ without it", async () => {
+  test("--overrides has the check, the page and the logos go by that folder, and by config/overrides/ without it", async () => {
     const named = await built(["--overrides", "/home/me/settings"]);
-    assert.deepEqual(named.steps, ["config", "page", "logo"]);
+    assert.deepEqual(named.steps, ["config", "page", "logos"]);
     assert.deepEqual(named.folders, Array(3).fill("/home/me/settings"));
     assert.deepEqual((await built([])).folders, [null, null, null]);
   });
@@ -386,8 +386,8 @@ describe("the build's command", () => {
         buildLauncher: async () => {
           steps.push("launcher");
         },
-        saveLogo: async () => {
-          steps.push("logo");
+        saveLogos: async () => {
+          steps.push("logos");
         },
         log: (line) => {
           lines.push(line);
@@ -411,7 +411,7 @@ describe("the build's command", () => {
     }
   });
 
-  test("a page that cannot be built stops the build: no command, no logo", async () => {
+  test("a page that cannot be built stops the build: no command, no logos", async () => {
     const steps: Array<string> = [];
     const command = buildCommand({
       checkConfig: () => [],
@@ -419,8 +419,8 @@ describe("the build's command", () => {
       buildLauncher: async () => {
         steps.push("launcher");
       },
-      saveLogo: async () => {
-        steps.push("logo");
+      saveLogos: async () => {
+        steps.push("logos");
       },
       log: () => {},
     });
@@ -452,13 +452,13 @@ describe("the build's command", () => {
     assert.match(run.stdout, /^Usage: build-page \[options\]/);
   });
 
-  test("its help gives each option, the npm scripts, the logo's fallback and the exit codes", async () => {
+  test("its help gives each option, the npm scripts, a logo's fallback and the exit codes", async () => {
     const help = onOneLine((await built(["--help"])).run.stdout);
     for (const phrase of [
-      "--no-logo do not fetch the coin's logo; needs no internet",
+      "--no-logo do not fetch the tokens' logos; needs no internet",
       "--launcher also build the command that npm installs",
       "--overrides <folder> read setting overrides from this folder",
-      "npm run build the client, and the coin's logo",
+      "npm run build the client, and the tokens' logos",
       "npm run build:page the client only; needs no internet",
       "npm run build-and-start the build, and then the app",
       "With --overrides, the overrides come from the folder it names, and config/overrides/ is not read. Name the folder that the app is started with.",
@@ -466,9 +466,10 @@ describe("the build's command", () => {
       "npm also runs the build when it installs the app.",
       "A file that breaks one is named, with its key, and nothing is built.",
       "The HTML also gets the settings the client starts with, as config/ says them. The address of an rpc endpoint is never one of them.",
+      "The logos of the coin and of the staking token are fetched from the addresses in config/defaults/token-logo.json, and saved in app/staking/dist/ as token-logo.png and staking-token-logo.png.",
+      "When one cannot be fetched, the build says why and still succeeds. A logo saved earlier is kept.",
+      "The server reads config/, the client and the logos once, when it starts. So a running app goes on with what it started with: start it again after a build.",
       "It gives the client the settings it started with, whatever the build put there.",
-      "The coin's logo is fetched from the address in config/defaults/token-logo.json and saved as app/staking/dist/token-logo.png.",
-      "When it cannot be fetched, the build says why and still succeeds.",
       "Exit codes: 0 built, 1 bad arguments, a file under config/ that breaks its JSON Schema, or the client could not be built.",
     ]) {
       assert.ok(help.includes(phrase), `the help says: ${phrase}`);
@@ -491,8 +492,8 @@ describe("the npm scripts that build", () => {
     return (await built(words.slice(entry + 1))).steps;
   }
 
-  test("npm run build builds the page, and fetches the coin's logo", async () => {
-    assert.deepEqual(await stepsOf("build"), ["config", "page", "logo"]);
+  test("npm run build builds the page, and fetches the tokens' logos", async () => {
+    assert.deepEqual(await stepsOf("build"), ["config", "page", "logos"]);
   });
 
   test("npm run build:page builds the page only", async () => {

@@ -94,7 +94,7 @@ function claimLine(
   pool: PoolView = POOL,
 ): string {
   const marks = tokenMarks("$gofurs");
-  marks.setToken(pool.token);
+  marks.setPool(pool);
   return marks.text(...claimablePieces(claimable, pool));
 }
 

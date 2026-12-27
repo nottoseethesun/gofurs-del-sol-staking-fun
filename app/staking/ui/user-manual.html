@@ -765,7 +765,7 @@
               <li>
                 <a href="#trouble-prices">A Dollar Value Is Missing or Old</a>
               </li>
-              <li><a href="#trouble-logo">The Coin's Logo Is Missing</a></li>
+              <li><a href="#trouble-logo">A Token's Logo Is Missing</a></li>
             </ul>
           </li>
           <li><a href="#glossary">Glossary</a></li>
@@ -836,10 +836,11 @@
       </p>
       <p>
         The install ends by building the app. It bundles the part that runs in
-        your browser, and it fetches the coin's logo, which the app shows at its
-        top and in front of each GOFURS amount. If the logo cannot be fetched,
-        the install still succeeds: the app then has no logo at its top, and
-        writes <code>$gofurs</code> in front of the amounts. Then it puts an
+        your browser, and it fetches the logos of GOFURS and of sGOFURS, the
+        staking token. The app shows the first at its top, and each in front of
+        its token's amounts. If they cannot be fetched, the install still
+        succeeds: the app then has no logo at its top, and writes
+        <code>$gofurs</code> in front of each GOFURS amount. Then it puts an
         icon on your desktop that starts the app. On Linux the icon is in the
         applications menu as well.
       </p>
@@ -859,8 +860,8 @@
         stays, and so do the logs, for you to delete:
         <a href="#trouble-logs">Where the App's Logs Are</a> names their folder.
         Your browser holds what you set in the Settings menu, the stored
-        history, and a copy of the coin's logo. The browser's own settings
-        remove all three, under the data of the app's address. Before you remove
+        history, and copies of the two tokens' logos. The browser's own settings
+        remove all of it, under the data of the app's address. Before you remove
         the app, you can also delete the first two in it, under
         <em>Settings</em>, with <em>Clear Local Settings</em> and
         <em>Stored History</em>.
@@ -887,8 +888,8 @@
         After you change the app's code, stop the app and run
         <code>npm run build-and-start</code>, which builds it again and starts
         it. <code>npm run build</code> builds it alone. Either one also fetches
-        the coin's logo again. A changed setting needs only a new start, except
-        for the address of the logo, which the build reads. An install from
+        the tokens' logos again. A changed setting needs only a new start,
+        except for the address of a logo, which the build reads. An install from
         source makes no icon by itself: <code>npm run desktop-icon</code> makes
         one, which starts the app from the project's folder.
       </p>
@@ -1083,7 +1084,7 @@
         </li>
       </ul>
       <p>
-        You can read it again at any time: <em>Settings</em>, then
+        You can read it again at any time: <em>Help</em>, then
         <em>Disclosure</em>, or the <em>Disclosure</em> link at the foot of the
         app. It is also a page of its own:
         <a href="disclosure.html">Disclosure</a>.
@@ -1309,8 +1310,10 @@
           <tr>
             <th scope="row"><code>token-logo.json</code></th>
             <td>
-              Where the coin's logo is fetched from when the app is built, and
-              the text the app writes without it: <code>$gofurs</code>.
+              Where the logos of GOFURS (<code>url</code>) and of sGOFURS
+              (<code>stakingTokenUrl</code>) are fetched from when the app is
+              built, and the text the app writes where it has no GOFURS logo:
+              <code>$gofurs</code>.
             </td>
           </tr>
           <tr>
@@ -1973,6 +1976,11 @@
           only that wallet can claim its rewards or unstake it.
         </li>
         <li>
+          The logo of sGOFURS looks much like that of GOFURS. So the app always
+          writes the ticker after an amount of sGOFURS, with the logo in front
+          or without.
+        </li>
+        <li>
           In the card <em>Your Stakes</em>, each stake shows how many sGOFURS
           unstaking it takes, as <em>Returned to Unstake</em>, and
           <em>Staking Tokens Held</em> shows how many the wallet holds.
@@ -2522,6 +2530,12 @@
           An amount of GOFURS has the coin's logo in front of it, or the text
           <code>$gofurs</code> when the app has no logo to show. An amount of
           any other token has its ticker after it, as in <code>1.5 SOL</code>.
+          An amount of sGOFURS has that token's logo in front as well.
+        </li>
+        <li>
+          In a table, the heading of a column names the unit, by the coin's logo
+          or as in <code>Staked ($gofurs)</code>, and the cells hold numbers
+          alone.
         </li>
         <li>
           A value in US dollars, in green, follows some amounts. It is an
@@ -3589,6 +3603,11 @@
           Asks whether a newer version of the app is out, and shows how to
           install it. See <a href="#help-updates">Check for Updates</a>.
         </dd>
+        <dt>Disclosure</dt>
+        <dd>
+          What the app is, what it is not, and which risks are yours: see
+          <a href="#the-disclosure">The Disclosure</a>.
+        </dd>
         <dt>About</dt>
         <dd>
           The app's version, what the app is in a few lines, its copyright and
@@ -3633,8 +3652,6 @@
           clears it. The app's initial settings then hold again. See
           <a href="#help-local-settings">Clear Local Settings</a>.
         </dd>
-        <dt>Disclosure</dt>
-        <dd>The Disclosure, to read again.</dd>
         <dt>USD Price Updates</dt>
         <dd>
           How often the prices in US dollars are updated: 5 Minutes, 10 Minutes
@@ -5216,10 +5233,10 @@
             >.
           </li>
           <li>
-            The browser also stores a copy of the coin's logo, so that the app
-            can show it when its server has none to give. It is no part of the
-            history, and says nothing about you. The browser's own settings
-            remove it, under the data of this site.
+            The browser also stores copies of the logos of GOFURS and of
+            sGOFURS, so that the app can show them when its server has none to
+            give. They are no part of the history, and say nothing about you.
+            The browser's own settings remove them, under the data of this site.
           </li>
           <li>
             If the browser has no room, or does not let the app store data, the
@@ -6216,13 +6233,13 @@
         Does the app store anything in my browser?
       </h4>
       <p>
-        Yes, three things. For faster loading, it stores a part of the network's
+        Yes, four things. For faster loading, it stores a part of the network's
         public past, and the past stakes of the wallets you connected. It stores
         what you set in the Settings menu, with any key to a history provider
-        that you gave it. And it stores a copy of the coin's logo. None of them
-        ever holds a wallet's private key or a seed phrase. You can delete the
-        first two in the Settings menu, and all three in the browser's own
-        settings. More:
+        that you gave it. And it stores a copy of the logo of GOFURS and one of
+        that of sGOFURS. None of them ever holds a wallet's private key or a
+        seed phrase. You can delete the first two in the Settings menu, and all
+        four in the browser's own settings. More:
         <a href="#help-stored-history">Stored History</a> and
         <a href="#help-local-settings">Clear Local Settings</a>.
       </p>
@@ -6492,9 +6509,10 @@
           logo at the top. The app tells them nothing about you or your wallet.
         </li>
         <li>
-          <strong>The coin logo's host</strong>, which is DEX Screener as
-          shipped (<code>token-logo.json</code>), sees your IP address when the
-          app is installed or built, and at no other time.
+          <strong>The hosts of the tokens' logos</strong>, which are DEX
+          Screener and wsrv.nl as shipped (<code>token-logo.json</code>), see
+          this computer's IP address when the app is installed or built, and at
+          no other time.
         </li>
         <li>
           <strong>A calendar service</strong> sees nothing from the app. A
@@ -7534,19 +7552,21 @@
         </li>
       </ul>
 
-      <h3 id="trouble-logo">The Coin's Logo Is Missing</h3>
+      <h3 id="trouble-logo">A Token's Logo Is Missing</h3>
       <p>
-        The app then has no logo at its top, and writes <code>$gofurs</code> in
-        front of each GOFURS amount. Nothing else is affected. At the start, the
-        app's log says: "no coin logo is saved: a browser that stores no copy of
-        it shows $gofurs. npm run build fetches it."
+        Without the logo of GOFURS, the app has none at its top, and writes
+        <code>$gofurs</code> in front of each GOFURS amount. Without that of
+        sGOFURS, an amount of it has its ticker alone. Nothing else is affected.
+        At the start, the app's log says of the first: "[staking] the coin's
+        logo is not saved: a browser that stores no copy of it shows $gofurs.
+        npm run build fetches it."
       </p>
       <p>
-        The logo is fetched when the app is installed or built, and that fetch
-        can fail without stopping the build. To fetch it again, with the
+        The logos are fetched when the app is installed or built, and that fetch
+        can fail without stopping the build. To fetch them again, with the
         computer online: from source, stop the app and run
         <code>npm run build-and-start</code>; installed from npm, install the
-        app again, and restart it. The app looks for the saved logo once, when
+        app again, and restart it. The app looks for the saved logos once, when
         it starts.
       </p>
       <p>
@@ -7555,10 +7575,10 @@
         one.
       </p>
       <p>
-        A browser that has shown the logo once stores a copy of it, and shows
-        that copy whenever the app's server has none. So one browser can show
-        the logo while another does not. When the app has another logo, that one
-        takes the place of the copy. To delete the copy, use the browser's own
+        A browser that has shown a logo once stores a copy of it, and shows that
+        copy whenever the app's server has none. So one browser can show a logo
+        while another does not. When the app has another picture, that one takes
+        the place of the copy. To delete the copies, use the browser's own
         settings, under the data of the app's address.
       </p>
 

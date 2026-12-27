@@ -1,10 +1,11 @@
 /**
- * The settings about the coin's logo: `config/defaults/token-logo.json`,
- * with this machine's override merged, checked and typed.
+ * The settings about the logos of the two tokens, the coin and the
+ * staking token: `config/defaults/token-logo.json`, with this machine's
+ * override merged, checked and typed.
  *
- * The file says where the build fetches the logo from, what the file
- * must keep within, and the text the page writes in front of an amount
- * when no logo is saved.
+ * The file says where the build fetches each logo from, what a logo must
+ * keep within, and the text the page writes in front of an amount of the
+ * coin when it has no logo.
  *
  * @module
  */
@@ -13,22 +14,25 @@ import type { ReadConfigText } from "./load.ts";
 import {
   ADDRESS_SLOT,
   ADDRESS_URL_TEMPLATE,
+  HTTPS_URL,
   loadChecked,
   strictObject,
   whole,
 } from "./schema.ts";
 
-/** The coin logo's settings. */
+/** The logos' settings. */
 export interface LogoSettings {
-  /** Where the logo is fetched from, with the token's mint filled in. */
+  /** Where the coin's logo is fetched from, with its mint filled in. */
   readonly url: string;
-  /** What the page writes in front of an amount without a logo. */
+  /** What the page writes in front of an amount without that logo. */
   readonly text: string;
-  /** The most bytes the logo's file may have. */
+  /** Where the staking token's logo is fetched from. */
+  readonly stakingTokenUrl: string;
+  /** The most bytes a logo's file may have. */
   readonly maxBytes: number;
   /** The most pixels its width, or its height, may have. */
   readonly maxPixels: number;
-  /** How long the fetch may take, in milliseconds. */
+  /** How long the fetch of one logo may take, in milliseconds. */
   readonly timeoutMs: number;
 }
 
@@ -44,9 +48,10 @@ export function tokenLogoFileSchema(): SchemaObject {
       type: "string",
       minLength: 1,
       maxLength: 16,
-      pattern: "^[^/\\s][^\\s]*$",
-      description: "text without spaces that does not begin with a slash",
+      pattern: "^\\S+$",
+      description: "text without spaces",
     },
+    stakingTokenUrl: HTTPS_URL,
     maxKilobytes: whole(1, 4_096),
     maxPixels: whole(16, 4_096),
     timeoutSeconds: whole(1, 120),
@@ -54,9 +59,9 @@ export function tokenLogoFileSchema(): SchemaObject {
 }
 
 /**
- * Loads the coin logo's settings.
+ * Loads the logos' settings.
  *
- * @param mint - The staked token's mint, which the address names.
+ * @param mint - The coin's mint, which the address of its logo names.
  * @param read - Reads a config file's text.
  * @returns The settings.
  * @throws {ConfigError} When `token-logo.json` breaks its schema.
@@ -68,6 +73,7 @@ export function loadLogoSettings(
   const file = loadChecked<{
     readonly url: string;
     readonly text: string;
+    readonly stakingTokenUrl: string;
     readonly maxKilobytes: number;
     readonly maxPixels: number;
     readonly timeoutSeconds: number;
@@ -75,6 +81,7 @@ export function loadLogoSettings(
   return {
     url: file.url.replace(ADDRESS_SLOT, mint),
     text: file.text,
+    stakingTokenUrl: file.stakingTokenUrl,
     maxBytes: file.maxKilobytes * 1_024,
     maxPixels: file.maxPixels,
     timeoutMs: file.timeoutSeconds * 1_000,

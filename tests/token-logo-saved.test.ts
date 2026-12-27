@@ -1,10 +1,9 @@
 /**
- * Tests of the token's mark (`lib/token-logo/saved-logo.ts`): what the
- * page puts in front of an amount of the staked token. The getter
- * answers with the address the saved logo is served at when a usable
- * logo is saved, and with the token's symbol as text when none is. It
- * is a string either way, and the page's own `isLogoAddress` tells the
- * two apart by the slash an address begins with.
+ * Tests of the look for a token's saved logo
+ * (`lib/token-logo/saved-logo.ts`), as the app takes it once for each
+ * logo, when it starts. The answer is the address the logo is served at
+ * when a usable one is saved, and none otherwise. The log then says why,
+ * and what a page without the logo shows.
  *
  * The saved logo is looked for in a temp folder of each test's own,
  * through the reader the app itself uses
@@ -15,9 +14,8 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { isLogoAddress } from "../app/staking/ui/coin-logo.ts";
 import { readIfPresent } from "../lib/storage/build-file.ts";
-import { tokenMarkGetter } from "../lib/token-logo/saved-logo.ts";
+import { savedLogoAddress } from "../lib/token-logo/saved-logo.ts";
 import { logInto } from "./helpers/base-log.ts";
 import { withTempFolder, type TempFolder } from "./helpers/http-temp-folder.ts";
 import { PNG_HEADER_BYTES, pngBytes } from "./helpers/server-png.ts";
@@ -31,129 +29,97 @@ const SAVED = "token-logo.png";
 /** The tests' limits: a file of 100 bytes, and 64 pixels each way. */
 const LIMITS = { maxBytes: 100, maxPixels: 64 };
 
-/** The token's mark, as built over a folder, and what building it did. */
-interface Built {
-  /** The getter. */
-  readonly mark: () => string;
+/** What the log says of a page that has no logo. */
+const WITHOUT = "a browser that stores no copy of it shows $gofurs";
+
+/** What a look for the saved logo came to. */
+interface Look {
+  /** The logo's address, or `null` for none. */
+  readonly address: string | null;
   /** Each line logged, oldest first. */
   readonly lines: ReadonlyArray<string>;
-  /** How many times the saved logo has been looked for. */
-  readonly reads: () => number;
 }
 
 /**
- * Builds the getter of the token's mark over a folder that may hold a
- * saved logo.
+ * Looks for a logo in a folder that may hold one.
  *
  * @param folder - The folder the logo is saved in, or is not.
- * @param text - What stands in for the logo; `$gofurs` when omitted.
- * @returns The getter, and what building it did.
+ * @returns What the look came to.
  */
-async function markOver(
-  folder: TempFolder,
-  text: string = "$gofurs",
-): Promise<Built> {
+async function lookIn(folder: TempFolder): Promise<Look> {
   const lines: Array<string> = [];
-  let reads = 0;
-  const mark = await tokenMarkGetter({
-    read: () => {
-      reads += 1;
-      return readIfPresent(folder.at(SAVED));
-    },
+  const address = await savedLogoAddress({
+    name: "the coin's logo",
+    read: () => readIfPresent(folder.at(SAVED)),
     address: ADDRESS,
-    text,
+    instead: "$gofurs",
     limits: LIMITS,
     log: logInto(lines),
   });
-  return { mark, lines, reads: () => reads };
+  return { address, lines };
 }
 
-describe("the token's mark", () => {
-  test("is the address the saved logo is served at, when a logo is saved", async () => {
+describe("the look for a token's saved logo", () => {
+  test("gives the address the logo is served at, when one is saved, and logs nothing", async () => {
     await withTempFolder("saved-logo", async (folder) => {
       await folder.write(SAVED, pngBytes(48, 32));
-      const { mark, lines } = await markOver(folder);
-      assert.equal(mark(), "/token-logo.png");
-      assert.equal(typeof mark(), "string");
-      assert.equal(isLogoAddress(mark()), true);
-      assert.deepEqual(lines, []);
+      assert.deepEqual(await lookIn(folder), { address: ADDRESS, lines: [] });
     });
   });
 
-  test("is the text $gofurs when no logo is saved, and the log says how to get one", async () => {
+  test("gives none when no logo is saved, and the log says how to get one", async () => {
     await withTempFolder("saved-logo", async (folder) => {
-      const { mark, lines } = await markOver(folder);
-      assert.equal(mark(), "$gofurs");
-      assert.equal(typeof mark(), "string");
-      assert.equal(isLogoAddress(mark()), false);
-      assert.deepEqual(lines, [
-        "[staking] no coin logo is saved: a browser that stores no copy of it shows $gofurs. npm run build fetches it.",
-      ]);
+      assert.deepEqual(await lookIn(folder), {
+        address: null,
+        lines: [
+          `[staking] the coin's logo is not saved: ${WITHOUT}. npm run build fetches it.`,
+        ],
+      });
     });
   });
 
-  test("is whatever text the settings give, when no logo is saved", async () => {
-    await withTempFolder("saved-logo", async (folder) => {
-      const { mark, lines } = await markOver(folder, "GOFURS");
-      assert.equal(mark(), "GOFURS");
-      assert.deepEqual(lines, [
-        "[staking] no coin logo is saved: a browser that stores no copy of it shows GOFURS. npm run build fetches it.",
-      ]);
-    });
-  });
-
-  test("is the text when the saved file is not a PNG image, and the log says so", async () => {
+  test("gives none when the saved file is not a PNG image, and the log says so", async () => {
     await withTempFolder("saved-logo", async (folder) => {
       await folder.write(SAVED, '<svg xmlns="http://www.w3.org/2000/svg"/>');
-      const { mark, lines } = await markOver(folder);
-      assert.equal(mark(), "$gofurs");
-      assert.deepEqual(lines, [
-        "[staking] the saved coin logo is not used, as it is not a PNG image: a browser that stores no copy of it shows $gofurs",
-      ]);
+      assert.deepEqual(await lookIn(folder), {
+        address: null,
+        lines: [
+          `[staking] the coin's logo is not used, as it is not a PNG image: ${WITHOUT}`,
+        ],
+      });
     });
   });
 
-  test("is the text when the saved logo is over the size limit, or the pixel limit", async () => {
+  test("gives none when the saved logo is over the size limit, or the pixel limit", async () => {
     await withTempFolder("saved-logo", async (folder) => {
       await folder.write(SAVED, pngBytes(48, 32, 101 - PNG_HEADER_BYTES));
-      const large = await markOver(folder);
-      assert.equal(large.mark(), "$gofurs");
-      assert.deepEqual(large.lines, [
-        "[staking] the saved coin logo is not used, as it is larger than 100 bytes: a browser that stores no copy of it shows $gofurs",
-      ]);
+      assert.deepEqual(await lookIn(folder), {
+        address: null,
+        lines: [
+          `[staking] the coin's logo is not used, as it is larger than 100 bytes: ${WITHOUT}`,
+        ],
+      });
       await folder.write(SAVED, pngBytes(65, 64));
-      const wide = await markOver(folder);
-      assert.equal(wide.mark(), "$gofurs");
-      assert.deepEqual(wide.lines, [
-        "[staking] the saved coin logo is not used, as it is 65 by 64 pixels, and the most allowed is 64 each way: a browser that stores no copy of it shows $gofurs",
-      ]);
+      assert.deepEqual(await lookIn(folder), {
+        address: null,
+        lines: [
+          `[staking] the coin's logo is not used, as it is 65 by 64 pixels, and the most allowed is 64 each way: ${WITHOUT}`,
+        ],
+      });
     });
   });
 
-  test("is the text when the saved logo cannot be read, and the log says why", async () => {
+  test("gives none when the saved logo cannot be read, and the log says why", async () => {
     await withTempFolder("saved-logo", async (folder) => {
       /*- A folder stands where the logo's file should be. */
       await folder.write(`${SAVED}/inside.txt`, "not a logo");
-      const { mark, lines } = await markOver(folder);
-      assert.equal(mark(), "$gofurs");
+      const { address, lines } = await lookIn(folder);
+      assert.equal(address, null);
       assert.equal(lines.length, 1);
       assert.match(
         lines[0] ?? "",
-        /^\[staking\] the saved coin logo cannot be read \(.+\): a browser that stores no copy of it shows \$gofurs$/,
+        /^\[staking\] the coin's logo cannot be read \(.+\): a browser that stores no copy of it shows \$gofurs$/,
       );
-    });
-  });
-
-  test("is settled once, when the getter is built: the logo is not looked for again", async () => {
-    await withTempFolder("saved-logo", async (folder) => {
-      const { mark, reads } = await markOver(folder);
-      assert.equal(mark(), "$gofurs");
-      await folder.write(SAVED, pngBytes(48, 32));
-      assert.equal(mark(), "$gofurs");
-      assert.equal(mark(), "$gofurs");
-      assert.equal(reads(), 1);
-      const { mark: next } = await markOver(folder);
-      assert.equal(next(), "/token-logo.png", "the next start finds it");
     });
   });
 });

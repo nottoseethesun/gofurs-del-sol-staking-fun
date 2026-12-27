@@ -22,6 +22,7 @@
  */
 import { setVisible } from "../../../lib/ui/dom.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
+import { sizeMark } from "./size-mark.ts";
 
 /** A cell that links to a wallet on the block explorer. */
 export interface LinkCell {
@@ -35,8 +36,14 @@ export interface LinkCell {
   readonly title: string;
 }
 
-/** What a cell of a table holds: text, or a link. */
-export type Cell = string | LinkCell;
+/** A cell that holds a Sea Creature size. */
+export interface SizeCell {
+  /** The size, as the server names it. */
+  readonly size: string;
+}
+
+/** What a cell of a table holds: text, a link, or a size. */
+export type Cell = string | LinkCell | SizeCell;
 
 /** A column of a table. */
 export interface Column {
@@ -121,12 +128,15 @@ export interface Figure {
  * Builds a cell's content.
  *
  * @param cell - What the cell holds.
- * @returns Text as it is, or a link to the explorer after the words
- *   that lead to it.
+ * @returns Text as it is, a size with its symbol, or a link to the
+ *   explorer after the words that lead to it.
  */
 function cellContent(cell: Cell): Array<string | Element> {
   if (typeof cell === "string") {
     return [cell];
+  }
+  if ("size" in cell) {
+    return [sizeMark(cell.size)];
   }
   const link = cloneTemplate("gofurs-holder-link-template", HTMLAnchorElement);
   link.href = cell.href;

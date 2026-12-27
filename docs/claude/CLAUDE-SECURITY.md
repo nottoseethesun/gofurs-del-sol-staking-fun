@@ -259,13 +259,13 @@ under `lib/`.
   held by the page itself (`data:`), and no framing
   (`lib/http/respond.ts`). Server text is placed with `textContent`,
   never as HTML, and ESLint bans the HTML-string sinks, which
-  `NO_HTML_SINKS` in `eslint.config.ts` names. The coin's logo comes
-  from outside: the build fetches it from the address in
-  `config/defaults/token-logo.json`. It is taken as a PNG only, since an
-  SVG can carry script. An image's type is read from its bytes, never
+  `NO_HTML_SINKS` in `eslint.config.ts` names. The logos of the two
+  tokens come from outside: the build fetches them from the addresses in
+  `config/defaults/token-logo.json`. Each is taken as a PNG only, since
+  an SVG can carry script. An image's type is read from its bytes, never
   from its file name (`lib/token-logo/png.ts`). The browser stores a
   copy, and the page shows a logo only once the browser has decoded it
-  (`app/staking/ui/coin-logo.ts`).
+  (`app/staking/ui/token-logos.ts`).
 - **What gets sent.** The app sends nothing it did not ask for. Before a
   signed transaction is sent, each planned instruction must be in it as
   it was planned: the same program, the same accounts in the same order,
