@@ -113,7 +113,9 @@ There are two ways to have it:
 
 ## Screenshots
 
-![The app before a wallet is connected, with the cards Your Stakes, Stake Gofurs del Sol, Your Transaction and The Staking Pool. An amount and a lock-up are entered, and the app shows what that stake would be.](assets/images/gallery/top-of-app_for-the-readme_0.jpg)
+![The top of the app with a wallet connected. A message says that the stake landed. The card Your Stakes shows what the wallet has staked, the tokens it holds, its two Sea Creature sizes, its rewards to claim and its SOL for fees. The wallet's address and amounts are blurred.](assets/images/gallery/top_wallet-connected_0.jpg)
+
+![Two of the wallet's stakes. The first one is shown in full: its tokens, its lock-up, the day it was staked and the day it unlocks, its weight, its share of the pool, and the buttons Claim Rewards and Unstake. The wallet's address and amounts are blurred.](assets/images/gallery/your-stakes_1.jpg)
 
 The [Gallery](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/gallery.html)
 shows the rest of the app: its figures, its charts, its heat maps and its

@@ -28,16 +28,20 @@ const UI = "app/staking/ui";
 
 /** The Gallery's screenshots, in the order it shows them. */
 const SCREENSHOTS: ReadonlyArray<string> = [
-  "top_wallet-not-connected_1.jpg",
-  "tx-and-staking-pool_2.jpg",
-  "stats-1_3.jpg",
-  "stats-2_4.jpg",
-  "stakers-1_5.jpg",
-  "stakers-2_6.jpg",
-  "stakers-3_7.jpg",
-  "stakers-4_8.jpg",
-  "stakers-5_9.jpg",
-  "stakers-6_10.jpg",
+  "top_wallet-connected_0.jpg",
+  "your-stakes_1.jpg",
+  "your-stakes-over-time_2.jpg",
+  "top_wallet-not-connected_3.jpg",
+  "what-a-stake-would-be_4.jpg",
+  "tx-and-staking-pool_5.jpg",
+  "stats-and-lock-ups_6.jpg",
+  "stakes-by-month_7.jpg",
+  "stakers-by-size_8.jpg",
+  "weight-and-activity_9.jpg",
+  "open-stakes-over-time_10.jpg",
+  "largest-holders_11.jpg",
+  "holders-share-of-pool_12.jpg",
+  "largest-stakers_13.jpg",
 ];
 
 /** The site's files. */

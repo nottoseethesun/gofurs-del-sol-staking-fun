@@ -2,8 +2,8 @@
  * Tests that the Gallery holds together: the page of screenshots on the
  * project's website (`scripts/build-pages-site/gallery.html`). Its header
  * is the User Manual's, its table of contents leads to each of its
- * headings, and it shows each screenshot of `assets/images/gallery/` but
- * the README's, in the order of the numbers that their names end in.
+ * headings, and it shows each screenshot of `assets/images/gallery/`, in
+ * the order of the numbers that their names end in: 0, 1, 2 and so on.
  *
  * Each screenshot has a description, and its file's width and height. So
  * the page keeps the room for a picture that is still to come, and a link
@@ -40,7 +40,7 @@ const MANUAL = "app/staking/ui/user-manual.html";
  * Reads the number that a screenshot's name ends in: its place.
  *
  * @param file - The screenshot's file.
- * @returns Its number; 0 for the README's.
+ * @returns Its number.
  */
 function placeOf(file: string): number {
   const place = /_(\d+)\.jpg$/.exec(file)?.[1];
@@ -103,16 +103,22 @@ describe("the Gallery", () => {
     );
   });
 
-  test("shows each screenshot of the folder but the README's, in the order of their numbers", () => {
+  test("shows each screenshot of the folder, in the order of their numbers, which begin at 0 and leave none out", () => {
     const shown = elementsNamed("img").map(
       (picture) => picture.attributes.get("src") ?? "",
     );
-    const kept = docsFilesIn(FOLDER, "")
-      .filter((file) => placeOf(file) > 0)
-      .sort((one, other) => placeOf(one) - placeOf(other))
-      .map((file) => `gallery/${posix.basename(file)}`);
+    const kept = docsFilesIn(FOLDER, "").sort(
+      (one, other) => placeOf(one) - placeOf(other),
+    );
     assert.ok(kept.length > 0, "the folder has no screenshot");
-    assert.deepEqual(shown, kept);
+    assert.deepEqual(
+      kept.map((file) => placeOf(file)),
+      [...kept.keys()],
+    );
+    assert.deepEqual(
+      shown,
+      kept.map((file) => `gallery/${posix.basename(file)}`),
+    );
   });
 
   test("describes each screenshot, and gives the width and the height of its file", () => {
