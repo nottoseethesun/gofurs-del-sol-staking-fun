@@ -1,5 +1,8 @@
 # Gofurs del Sol Staking Fun
 
+**To install this app, follow the steps under [Install](#install).** The short
+command that npm's page shows is not enough.
+
 ![Dusk on the Row
 It is evening in Monterey, and the canneries have shut down for the night. The light is on in Lee Chong's grocery. In the vacant lot next door, weeds have grown up through a scatter of rusted pipe, and among them a gopher stands half out of his burrow.
 The burrow is the safe choice, and he built it well. The soil is firm, so the walls hold. The chambers are as dry and square as a bank vault, and the seed is stacked in even rows. At the entrance, a weathered sign promises that if the burrow ever caves in, his seed will be replaced, count for count. No cat hunts here, and no one sets traps. On the storeroom wall he has scratched a tally for each season, and the tally has never fallen.
@@ -93,6 +96,8 @@ There are two ways to have it:
   - [From Source (e.g. `git clone ...`)](#from-source-eg-git-clone-)
   - [Hosting](#hosting)
 - [Run](#run)
+  - [Open the App by Its Launcher Icon](#open-the-app-by-its-launcher-icon)
+  - [Pin the App Icon to Your Desktop](#pin-the-app-icon-to-your-desktop)
   - [Commandline](#commandline)
 - [Update](#update)
   - [From npm (Recommended)](#from-npm-recommended-1)
@@ -165,7 +170,19 @@ maker's account on X for any notice of a hack. If there is one, wait.
 The app needs **Node.js 26 or newer**. npm comes with it. Follow the steps
 for your computer, then [check](#check) the result.
 
+#### macOS and Linux: Homebrew (Recommended)
+
+1. **Homebrew.** Go to [https://brew.sh/](https://brew.sh/), and follow the
+   install instructions there.
+2. **Node.js**, through Homebrew:
+
+   ```bash
+   brew install node
+   ```
+
 #### Linux: Debian and Ubuntu
+
+This way is not preferred, since it requires `sudo` for some operations.
 
 The `nodejs` that Debian and Ubuntu list themselves is older than the app
 needs. NodeSource keeps current ones for `apt`. In a terminal:
@@ -179,6 +196,8 @@ sudo apt install -y nodejs
 
 #### Linux: Fedora and Red Hat
 
+This way is not preferred either, for the same reason.
+
 NodeSource keeps current ones for `dnf` too. It serves Fedora, Red Hat
 Enterprise Linux, CentOS Stream, Rocky Linux and AlmaLinux. In a terminal:
 
@@ -188,44 +207,15 @@ curl -fsSL https://rpm.nodesource.com/setup_26.x | sudo bash -
 sudo dnf install -y nodejs
 ```
 
-#### macOS
-
-1. **Homebrew**, the package manager that installs Node.js. If
-   `brew --version` prints a version, you have it: go to step 2.
-   Otherwise, in Terminal:
-
-   ```bash
-   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-   ```
-
-   On a Mac with Apple silicon, then put it on `PATH`, as its installer
-   says:
-
-   ```bash
-   echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile
-   eval "$(/opt/homebrew/bin/brew shellenv)"
-   ```
-
-2. **Node.js**, through Homebrew:
-
-   ```bash
-   brew install node
-   ```
-
 #### Windows
 
 1. **Chocolatey**, the package manager that installs Node.js. Open
    Terminal (Admin): right-click the Start button, choose Terminal (Admin),
    then Yes. If `choco --version` prints a version, you have it: go to
-   step 2. Otherwise, paste this, the installer from
-   [chocolatey.org/install](https://chocolatey.org/install):
-
-   ```powershell
-   Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-   ```
-
-   Close that window, and open Terminal (Admin) again, so that it knows
-   `choco`.
+   step 2. Otherwise, go to
+   [https://chocolatey.org/install](https://chocolatey.org/install), and
+   follow the install instructions there. Then close that window, and open
+   Terminal (Admin) again, so that it knows `choco`.
 
 2. **Node.js**, through Chocolatey, in Terminal (Admin):
 
@@ -236,6 +226,15 @@ sudo dnf install -y nodejs
 3. Close that window. Open an ordinary Terminal for everything that
    follows: nothing else needs Admin.
 
+**On Windows, type `npm.cmd` for `npm`, and `gofurs-del-sol-staking-fun.cmd`
+for the app.** With the bare name, Windows PowerShell, which Terminal opens,
+runs a PowerShell script, and as Windows comes it runs none: it says
+`npm.ps1 cannot be loaded`. The commands for an install from npm show their
+Windows form too. Change the others the same way: `npm start` becomes
+`npm.cmd start`.
+[PowerShell Scripts on Windows](docs/infra.md#powershell-scripts-on-windows)
+says why, and how to type the bare names instead.
+
 #### Check
 
 In a new terminal window:
@@ -243,6 +242,13 @@ In a new terminal window:
 ```bash
 node --version
 npm --version
+```
+
+On Windows:
+
+```powershell
+node --version
+npm.cmd --version
 ```
 
 The first prints `v26` or higher, followed by more numbers. The second
@@ -270,10 +276,18 @@ the Internet, see [Hosting](#hosting).
 
 ### From npm (Recommended)
 
-In a terminal:
+On Mac and Linux (with the recommended install of Node.js from `brew`), in a
+terminal:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
+```
+
+On Windows, with `npm.cmd` in place of `npm`
+([why](docs/infra.md#powershell-scripts-on-windows)):
+
+```powershell
+npm.cmd install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
 ```
 
 On Linux, put `sudo` in front if Node.js came from `apt` or `dnf`, as in the
@@ -508,15 +522,11 @@ first. The security reference says
 
 ## Run
 
-**Open the app by its launcher icon**, which the install made:
+### Open the App by Its Launcher Icon
 
-1. Search for the app as you search for any app on your computer: type
-   `gofurs`, and open "Gofurs del Sol Staking Fun". If the search does not
-   find it, open the icon of that name on your desktop.
-2. Optionally, right-click on the launcher icon on your desktop, and pin it to
-   your favorites there. On some systems, such as stock Ubuntu, you may have
-   to pin it from the search (the Lens) instead: search for `gofurs` there,
-   and right-click on the icon that it finds.
+The install made the icon. Search for the app as you search for any app on
+your computer: type `gofurs`, and open "Gofurs del Sol Staking Fun". If the
+search does not find it, open the icon of that name on your desktop.
 
 A terminal window opens, in which the app's server runs, and the app opens in
 your default browser.
@@ -538,12 +548,46 @@ nothing was paid, and [the log](#where-the-logs-are) says so.
 Some Linux desktops open a new icon only once you have allowed it to
 start a program: right-click the icon, then choose _Allow Launching_.
 
+### Pin the App Icon to Your Desktop
+
+#### Linux
+
+Right-click on the launcher icon on your desktop, and pin it to your favorites
+there. On some systems, such as stock Ubuntu, you may have to pin it from the
+search (the Lens) instead: search for `gofurs` there, and right-click on the
+icon that it finds.
+
+#### Mac
+
+Drag the icon from your desktop to the right side of the Dock, where files go.
+[Apple's page on the Dock](https://support.apple.com/guide/mac-help/open-apps-from-the-dock-mh35859/mac)
+shows how.
+
+#### Windows
+
+To pin the app to Start:
+
+1. Open the Start menu, and type `gofurs`.
+2. Next to "Gofurs del Sol Staking Fun", click _Options_, then choose _Open
+   file location_.
+3. In the folder that opens, right-click the app's icon, and choose _Pin to
+   Start_.
+
+Right-clicking the icon on your desktop and choosing _Pin to Start_ does the
+same.
+
 ### Commandline
 
 The app starts from a terminal too. Installed from npm:
 
 ```bash
 gofurs-del-sol-staking-fun
+```
+
+On Windows:
+
+```powershell
+gofurs-del-sol-staking-fun.cmd
 ```
 
 Alternatively, if you are instead working from a git checkout (e.g., from
@@ -618,6 +662,12 @@ too:
 sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun@latest
 ```
 
+On Windows:
+
+```powershell
+npm.cmd install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun@latest
+```
+
 ### From a GitHub Release
 
 Download both files of the
@@ -662,7 +712,7 @@ stay on your computer, for you to delete:
 
 ### From npm (Recommended)
 
-In a terminal:
+On Mac and Linux, in a terminal:
 
 ```bash
 npm uninstall --global gofurs-del-sol-staking-fun
@@ -672,6 +722,12 @@ If you installed it with `sudo`, put it in front here too:
 
 ```bash
 sudo npm uninstall --global gofurs-del-sol-staking-fun
+```
+
+On Windows:
+
+```powershell
+npm.cmd uninstall --global gofurs-del-sol-staking-fun
 ```
 
 ### From a GitHub Release
@@ -723,8 +779,9 @@ that holds only what you change. The app reads it at its next start, and it
 then holds for every client. Where it goes depends on the install:
 
 - **Installed from npm:** in a folder of your own, named when you start
-  the app: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`. The
-  icon names no folder, so start the app from a terminal to use it.
+  the app: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`, or on
+  Windows `gofurs-del-sol-staking-fun.cmd --overrides $HOME\gofurs-settings`.
+  The icon names no folder, so start the app from a terminal to use it.
 - **From a GitHub release or from source:** in `config/overrides/`, which git
   ignores.
 
