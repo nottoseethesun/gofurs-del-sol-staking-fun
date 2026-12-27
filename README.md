@@ -242,8 +242,9 @@ sudo dnf install -y nodejs
 **On Windows, type `npm.cmd` for `npm`, and `gofurs-del-sol-staking-fun.cmd`
 for the app.** With the bare name, Windows PowerShell, which Terminal opens,
 runs a PowerShell script, and as Windows comes it runs none: it says
-`npm.ps1 cannot be loaded`. Each command in this README that starts npm or the
-app shows its Windows form too.
+`npm.ps1 cannot be loaded`. The commands for an install from npm show their
+Windows form too. Change the others the same way: `npm start` becomes
+`npm.cmd start`.
 [PowerShell Scripts on Windows](docs/infra.md#powershell-scripts-on-windows)
 says why, and how to type the bare names instead.
 
