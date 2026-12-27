@@ -134,12 +134,14 @@ describe("tableOf", () => {
   });
 
   test("a row's times are written in UTC and in local time", () => {
-    const [past, unlocked] = tableFor([PAST, UNLOCKED]).rows;
+    const [past, unlocked, locked] = tableFor([PAST, UNLOCKED, LOCKED]).rows;
     assertBothZones(textAt(past, 7), "2024-11-25 15:42 UTC");
     assertBothZones(textAt(past, 8), "2024-12-25 15:42 UTC");
     assertBothZones(textAt(past, 9), "2025-03-05 09:30 UTC");
     assertBothZones(textAt(unlocked, 7), "2026-06-01 08:00 UTC");
     assertBothZones(textAt(unlocked, 8), "2026-07-01 08:00 UTC");
+    /*- A lock-up that has not ended yet names the day it ends on. */
+    assertBothZones(textAt(locked, 8), "Saturday, 2027-01-09 20:15 UTC");
   });
 
   test("an open stake is said not to be unstaked, and an unstake not found leaves its time and what it paid missing", () => {

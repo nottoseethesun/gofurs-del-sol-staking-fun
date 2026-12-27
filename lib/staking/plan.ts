@@ -27,6 +27,7 @@ import {
 } from "@solana-program/token";
 import { formatAmount } from "../format-amount.ts";
 import { UserError } from "../user-error.ts";
+import { weekdayOf } from "../weekday.ts";
 import { receiptAddress } from "./addresses.ts";
 import { poolFlags } from "./flags.ts";
 import {
@@ -462,11 +463,13 @@ export function planClaim(
  * Writes a moment of the chain's clock.
  *
  * @param at - The moment, in seconds since 1970.
- * @returns The moment, such as `2029-10-06 08:00:00 UTC`.
+ * @returns The moment, such as `Saturday, 2029-10-06 08:00:00 UTC`.
  */
 function inUtc(at: bigint): string {
-  const iso = new Date(Number(at) * 1_000).toISOString();
-  return `${iso.slice(0, 19).replace("T", " ")} UTC`;
+  const ms = Number(at) * 1_000;
+  const iso = new Date(ms).toISOString();
+  const time = iso.slice(0, 19).replace("T", " ");
+  return `${weekdayOf(ms, "UTC")}, ${time} UTC`;
 }
 
 /**
@@ -486,7 +489,8 @@ function checkUnstake(snapshot: PoolSnapshot, stake: WalletReceipt): bigint {
   if (!flags.escapeHatch && snapshot.chainTime < unlocksAt) {
     throw new UserError(
       `This stake is still locked. It can be unstaked from ${inUtc(unlocksAt)}. ` +
-        "Your Stakes shows that moment in your local time too, under Unlocks.",
+        "Your Stakes shows that moment in your local time too, under " +
+        "Unlocks On.",
       CANNOT,
     );
   }

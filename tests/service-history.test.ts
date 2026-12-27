@@ -438,7 +438,7 @@ describe("calendar", () => {
       "Blockchain: Solana (a test network)",
       "Token: Gofurs for tests (GOFURS)",
       `Token Contract Address: ${world.pool.mint}`,
-      "Unlocks: 2029-10-06 08:00 UTC",
+      "Unlocks: Saturday, 2029-10-06 08:00 UTC",
       "Staking Tokens to Return: 20 sGOFURS",
       `Stake Receipt: ${made.receipt}`,
       "Staking Transaction: made-stake-0",
@@ -478,7 +478,8 @@ describe("calendar", () => {
     /*- Chicago is five hours behind UTC in early October. */
     assert.ok(
       google.content.includes(
-        "Unlocks: 2029-10-06 08:00 UTC / 2029-10-06 03:00 America/Chicago",
+        "Unlocks: Saturday, 2029-10-06 08:00 UTC / " +
+          "Saturday, 2029-10-06 03:00 America/Chicago",
       ),
     );
     assert.ok(
@@ -498,7 +499,7 @@ describe("calendar", () => {
     assert.equal(file.stakes, 1);
     assert.equal(file.withoutTransaction, 1);
     assert.ok(file.content.includes("Staking Transaction: ---"));
-    assert.ok(file.content.includes("Unlocks: 2029-10-06 08:00 UTC"));
+    assert.ok(file.content.includes("Unlocks: Saturday, 2029-10-06 08:00 UTC"));
     assert.deepEqual(trouble, [
       `[staking] could not read the transactions that made the stakes of ${wallet}: the endpoint is down`,
     ]);

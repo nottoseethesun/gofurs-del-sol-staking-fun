@@ -526,8 +526,9 @@ describe("prepareUnstake", () => {
         name: "UserError",
         status: 422,
         message:
-          "This stake is still locked. It can be unstaked from 2029-10-06 08:00:00 UTC. " +
-          "Your Stakes shows that moment in your local time too, under Unlocks.",
+          "This stake is still locked. It can be unstaked from Saturday, 2029-10-06 " +
+          "08:00:00 UTC. Your Stakes shows that moment in your local time too, " +
+          "under Unlocks On.",
       },
     );
     assert.deepEqual(tracker.opened, []);

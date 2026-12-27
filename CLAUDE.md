@@ -165,7 +165,7 @@ gofurs-del-sol-staking-fun/
 │   ├── token-logo/               # Fetching, checking and finding the tokens' logos
 │   ├── ui/                       # The page's shared parts: api.ts, browser-store.ts, browser.ts, dom.ts, latest.ts, next-read.ts, page-log.ts, rank-geometry.ts, rank-list.ts, template.ts, uncaught.ts
 │   ├── updates/                  # Whether a newer version is out, and the commands that install it
-│   └── *.ts                      # app-name, base64, cached, error-message, format-amount, is-record, recent, settled-within, shutdown, steady-clock, user-error
+│   └── *.ts                      # app-name, base64, cached, error-message, format-amount, is-record, recent, settled-within, shutdown, steady-clock, user-error, weekday
 ├── scripts/                      # Tools an npm script runs, each with index.ts (entry point) and cli.ts
 │   ├── build-and-start/          # npm run build-and-start: the build, and then the app
 │   ├── build-page/               # npm run build: the page's bundle and HTML, the logos, the installed command
@@ -273,7 +273,7 @@ do, not the internals of third-party tools it runs.
 - **The theme is dark, in Gofurs del Sol's treatment of Solana's colors.** Buttons are green. Status messages are an azure blue. Warnings are lighter shades of purple. The background is a purple so dark it is almost black. A USD figure is a Solana green. A scrollbar is a bright purple, and a lighter one while it is in use. The app's own name, and every title of a card, a part of one or a dialog, is a tawny brown
 - **Nothing is left unexplained.** Every control, figure and term of the app and of Gofurs del Sol staking has a circle-i help topic, and a place in the User Manual. A new control arrives with both
 - **Status is complete and current.** The page says what it is doing while it does it, and what happened when it is done
-- A date is shown in UTC and in the person's own time zone. The two lines that say when figures were read, in _Your Stakes_ and in _Stats_, show local time alone. The _Unlocks_ line of _What This Stake Would Be_ has the day of the week in front of each time, by its full name. Missing data is `---`
+- A date is shown in UTC and in the person's own time zone. The two lines that say when figures were read, in _Your Stakes_ and in _Stats_, show local time alone. A time at which a stake will unlock has the day of the week in front, by its full name, wherever it is shown: it prepares the person for the unstaking. Missing data is `---`
 - The Disclosure opens when the page does, and must be acknowledged before anything else. The Buy button opens its own notice first
 - The logos of the coin and of the staking token are fetched on the person's own computer when the app is installed, and are never redistributed: never commit one, and never add one to `files` in `package.json`. A screenshot of the app may show them. The coin's, in the top row, is a link to the page of the token's liquidity pool (`liquidityPool` in `config/defaults/staking.json`). Where there is no logo of the coin, the top row has nothing in its place, and an amount shows `$gofurs`. An amount of the staking token has its ticker, `sGOFURS`, with its logo or without: the two logos look much alike
 

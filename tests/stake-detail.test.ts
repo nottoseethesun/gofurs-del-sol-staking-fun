@@ -16,6 +16,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import type { Piece } from "../app/staking/ui/marks.ts";
 import { detailOf, type StakeDetail } from "../app/staking/ui/stake-detail.ts";
 import { drawnStakes } from "../app/staking/ui/stake-facts.ts";
 import type { Prices } from "../app/staking/ui/usd.ts";
@@ -63,6 +64,17 @@ const LOCKED = stakeOf(2, Date.UTC(2026, 11, 10, 20, 15), {
 });
 
 /**
+ * Takes a value that the page writes as it is.
+ *
+ * @param piece - The value.
+ * @returns Its text.
+ */
+function asText(piece: Piece): string {
+  assert.ok(typeof piece === "string");
+  return piece;
+}
+
+/**
  * Writes a stake in full.
  *
  * @param stake - The stake.
@@ -101,7 +113,7 @@ describe("detailOf, of a stake whose every fact is known", () => {
 
   test("every time is written in UTC and in local time", () => {
     assertBothZones(shown.deposited, "2024-11-25 15:42 UTC");
-    assertBothZones(shown.unlocks, "2024-12-25 15:42 UTC");
+    assertBothZones(asText(shown.unlocks), "2024-12-25 15:42 UTC");
     assertBothZones(shown.ended, "2025-03-05 09:30 UTC");
   });
 
@@ -141,7 +153,8 @@ describe("detailOf, of an open stake", () => {
     assert.equal(shown.title, "Stake 3, Staked 2026-12-10");
     assert.equal(shown.state, "locked");
     assert.equal(shown.unlocksLabel, "Unlocks On");
-    assertBothZones(shown.unlocks, "2027-01-09 20:15 UTC");
+    /*- A time still to come, for the page to write with its day. */
+    assert.deepEqual(shown.unlocks, { ahead: Date.UTC(2027, 0, 9, 20, 15) });
     assert.equal(shown.ended, "Not Unstaked");
     assert.equal(shown.withdraw, null);
     assert.equal(shown.noWithdraw, "Not Unstaked");
@@ -151,7 +164,7 @@ describe("detailOf, of an open stake", () => {
     const shown = detail(stakeOf(1, Date.UTC(2026, 5, 1, 8)));
     assert.equal(shown.state, "unlocked");
     assert.equal(shown.unlocksLabel, "Unlocked On");
-    assertBothZones(shown.unlocks, "2026-07-01 08:00 UTC");
+    assertBothZones(asText(shown.unlocks), "2026-07-01 08:00 UTC");
     assert.equal(shown.ended, "Not Unstaked");
     assert.equal(shown.noWithdraw, "Not Unstaked");
   });

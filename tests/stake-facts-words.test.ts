@@ -32,6 +32,7 @@ import type { TimelineTip } from "../app/staking/ui/timeline-chart.ts";
 import type { Prices } from "../app/staking/ui/usd.ts";
 import type { PoolView, StakeSpanView } from "../lib/staking/view-types.ts";
 import {
+  LOCAL_DAY_LINE,
   LOCAL_LINE,
   assertBothZones,
   gofurs,
@@ -122,6 +123,15 @@ describe("timeLines", () => {
     ]);
   });
 
+  test("each of the two lines has its own day of the week when asked to", () => {
+    const at = Date.UTC(2026, 11, 25, 15, 42);
+    const lines = timeLines("Unlocks On", at, { weekday: true });
+    assert.deepEqual(steadyLines(lines), [
+      "Unlocks On Friday, 2026-12-25 15:42 UTC",
+      LOCAL_DAY_LINE,
+    ]);
+  });
+
   test("a time that is not known is one line, with the sign of a missing value", () => {
     assert.deepEqual(timeLines("Unstaked On", null), ["Unstaked On ---"]);
     assert.deepEqual(timeLines("Staked On", Number.NaN), ["Staked On ---"]);
@@ -175,8 +185,8 @@ describe("tipOf", () => {
     assert.deepEqual(steadyLines(tip.more), [
       "Staked On 2026-12-10 20:15 UTC",
       LOCAL_LINE,
-      "Unlocks On 2027-01-09 20:15 UTC",
-      LOCAL_LINE,
+      "Unlocks On Saturday, 2027-01-09 20:15 UTC",
+      LOCAL_DAY_LINE,
     ]);
   });
 
@@ -277,8 +287,8 @@ describe("tipOf", () => {
     assert.deepEqual(steadyLines(tip.more), [
       "Staked On 2026-12-10 20:15 UTC",
       LOCAL_LINE,
-      "Unlocks On 2027-01-09 20:15 UTC",
-      LOCAL_LINE,
+      "Unlocks On Saturday, 2027-01-09 20:15 UTC",
+      LOCAL_DAY_LINE,
     ]);
   });
 });

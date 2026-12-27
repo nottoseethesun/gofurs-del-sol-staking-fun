@@ -50,8 +50,14 @@ export const STAKED_TEXT = "$gofurs";
  */
 export const LOCAL_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+$/;
 
+/** The same, with the day of the week in front. */
+const LOCAL_DAY_TIME = /^[A-Z][a-z]+day, \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+$/;
+
 /** What stands for a line of local time, once its shape is checked. */
 export const LOCAL_LINE = "· (local time)";
+
+/** What stands for such a line that names the day of the week too. */
+export const LOCAL_DAY_LINE = "· (local day and time)";
 
 /**
  * Writes an amount of the staked token as a test expects it.
@@ -74,7 +80,8 @@ export function solOf(number: string): string {
 }
 
 /**
- * Checks a time the page wrote in both zones.
+ * Checks a time the page wrote in both zones. Where the UTC half names
+ * the day of the week, the local half must too.
  *
  * @param text - What the page wrote.
  * @param utc - The UTC half it must have, such as
@@ -83,13 +90,13 @@ export function solOf(number: string): string {
 export function assertBothZones(text: string, utc: string): void {
   const [first, second, ...more] = text.split(`${TIED}· `);
   assert.equal(first, utc);
-  assert.match(second ?? "", LOCAL_TIME);
+  assert.match(second ?? "", utc.includes(",") ? LOCAL_DAY_TIME : LOCAL_TIME);
   assert.deepEqual(more, []);
 }
 
 /**
  * Checks each line of a tooltip that holds a local time, and puts
- * {@link LOCAL_LINE} in its place.
+ * {@link LOCAL_LINE} in its place, or {@link LOCAL_DAY_LINE}.
  *
  * @param lines - The tooltip's lines.
  * @returns The lines, the same on every machine.
@@ -98,6 +105,9 @@ export function steadyLines(lines: ReadonlyArray<string>): Array<string> {
   return lines.map((line) => {
     if (!line.startsWith("· ")) {
       return line;
+    }
+    if (LOCAL_DAY_TIME.test(line.slice(2))) {
+      return LOCAL_DAY_LINE;
     }
     assert.match(line.slice(2), LOCAL_TIME);
     return LOCAL_LINE;
