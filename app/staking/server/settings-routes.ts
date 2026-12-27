@@ -6,8 +6,9 @@
  * A person can rank the endpoints as they like, and the list of
  * providers is their own. Their browser keeps both. So each request
  * brings them along, and the answer to a change of the providers holds
- * the new list for the browser to keep. The server keeps none of it
- * (`lib/chain/chain-orders.ts`, `lib/rpc/history-providers.ts`).
+ * the new list for the browser to keep. The server writes none of it
+ * down. It holds the orders and the lists that were used last, in its
+ * memory alone (`lib/chain/chain-orders.ts`, `lib/chain/past-lists.ts`).
  *
  * As every route of the app, each reads the request, calls what does
  * the work, and answers in JSON. A change that is refused reaches the

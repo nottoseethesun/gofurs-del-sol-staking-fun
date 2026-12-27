@@ -161,12 +161,12 @@ Five GitHub Actions workflows run on the remote, each a file in
 | `publish.yml`           | Runs when a GitHub release is published, as two jobs, one after the other. `check` checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. `stage`, which alone can ask for the token npm knows it by, stages the package on npm with provenance (`npm stage publish`). The owner approves the staged release |
 
 `ci.yml` and `security-audit.yml` run on PRs to `main`, on pushes to
-`main`, and when started by hand. `pages.yml` runs when one of the
-site's files changes on `main`, or when started by hand.
-`install-test.yml` is optional, and runs only when started by hand: on
-GitHub by _Actions_, _Install Test_, _Run workflow_, or by
-`gh workflow run install-test.yml --ref <branch>`. No merge waits for it.
-Only the install test on Ubuntu is required there.
+`main`, and when started by hand. `pages.yml` runs when one of the site's
+files, the script that builds the site or the workflow itself changes on
+`main`, or when started by hand. `install-test.yml` is optional, and runs
+only when started by hand: on GitHub by _Actions_, _Install Test_, _Run
+workflow_, or by `gh workflow run install-test.yml --ref <branch>`. No
+merge waits for it. Only the install test on Ubuntu is required there.
 
 Every workflow installs with `npm ci --ignore-scripts`. So no
 dependency's install script runs on a runner, and no runner fetches the
@@ -178,11 +178,12 @@ moved. Each workflow gives no permission at its top, and each job is
 given only the ones it uses.
 
 **The install test can fail through no fault of the code.** It asks the
-makers of its Linux systems, the Snap Store, NodeSource, npm, GitHub and
-the chain, and any of them may not answer. Read the job's last lines first: they name the step,
-with what it wrote. For an outside service's fault, start the failed job
-again with `gh run rerun <run id> --failed`. A pull request is merged only
-once it is green.
+Snap Store for LXD, and then the makers of its Linux systems, NodeSource,
+npm and the chain's rpc endpoints, and any of them may not answer. Read
+the job's last lines first: they name the step, with what it wrote. For
+an outside service's fault, start the failed job again with
+`gh run rerun <run id> --failed`. A pull request is merged only once it
+is green.
 
 zizmor and actionlint are not npm packages. A development machine
 installs both with Homebrew (`brew install zizmor actionlint`), and

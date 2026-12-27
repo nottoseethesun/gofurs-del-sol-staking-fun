@@ -8,9 +8,10 @@
  * client's HTML (`client-info.ts`). What is set here takes precedence.
  * It is kept in the browser's local storage, and nowhere else. The
  * server is sent it along with each request whose answer goes by it
- * ({@link LocalSettings.along}), and keeps none of it. A request that
- * reads or changes the network as it is now needs only the order of the
- * rpc endpoints ({@link LocalSettings.orderAlong}), and is sent no key.
+ * ({@link LocalSettings.along}), and writes none of it down. A request
+ * that reads or changes the network as it is now needs only the order of
+ * the rpc endpoints ({@link LocalSettings.orderAlong}), and is sent no
+ * key.
  *
  * - **Read each time it is used.** Another tab of this browser may have
  *   changed it. So no tab ever goes by a setting that was cleared or

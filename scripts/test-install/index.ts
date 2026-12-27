@@ -12,8 +12,10 @@
  * test, this copy's package, the README, and the clock.
  *
  * The package is made by `npm pack`, in a folder of its own under the
- * system's temp directory. It is served to the container from this
- * computer's own address, and the folder is deleted.
+ * system's temp directory. For it, npm first builds this copy anew, as
+ * for a release, into its `app/staking/dist/`. The package is served to
+ * the container from this computer's own address, and the folder is
+ * deleted.
  *
  * Ctrl+C begins no new step, and deletes the container as usual. A
  * second Ctrl+C quits at once, and leaves the container.

@@ -32,8 +32,9 @@
       <h2 id="introduction">Introduction</h2>
       <p>
         Gofurs del Sol Staking Fun is an app for one staking pool: the pool of
-        the Gofurs del Sol token (GOFURS) on the Solana network. You download
-        it, run it on your own computer, and use it in your own browser.
+        the Gofurs del Sol token (GOFURS) on the Solana network. You use it in
+        your own web browser, with your own wallet. You need no account and no
+        sign-up.
       </p>
       <p>With it you can:</p>
       <ul>
@@ -59,11 +60,12 @@
         </li>
       </ul>
       <p>
-        The app has two parts. Its server, a small program, runs in a terminal
-        window on your computer. It reads the Solana network, prepares each
-        transaction, and sends it once your wallet has signed it. The part in
-        your web browser, the client, shows what the server says, and keeps what
-        you set. The server listens on your own computer only.
+        The app has two parts. Its server, a small program, reads the Solana
+        network, prepares each transaction, and sends it once your wallet has
+        signed it. The part in your web browser, the client, shows what the
+        server says, and keeps what you set. So the server needs no account of
+        anyone. When you run the app yourself, the server runs in a terminal
+        window on your computer, and no other computer can reach it.
       </p>
       <p>The app stakes, and that is all it does:</p>
       <ul>
@@ -80,7 +82,10 @@
           It never has your wallet's keys. Your wallet shows you each
           transaction and signs it itself.
         </li>
-        <li>It charges no fee, and it keeps no account of you.</li>
+        <li>
+          It charges no fee. The only fees are those of the blockchain and of
+          the on-chain staking program: see <a href="#fees">Fees and Costs</a>.
+        </li>
         <li>
           It gives no advice, and it promises nothing about rewards or prices.
         </li>
@@ -831,21 +836,21 @@
       </p>
       <p>
         The install ends by building the app. It bundles the part that runs in
-        your browser, and it fetches the coin's logo, which the app shows in
-        front of each GOFURS amount. If the logo cannot be fetched, the install
-        still succeeds, and the app writes <code>$gofurs</code> instead. Then it
-        puts an icon on your desktop that starts the app. On Linux the icon is
-        in the applications menu as well.
+        your browser, and it fetches the coin's logo, which the app shows at its
+        top and in front of each GOFURS amount. If the logo cannot be fetched,
+        the install still succeeds: the app then has no logo at its top, and
+        writes <code>$gofurs</code> in front of the amounts. Then it puts an
+        icon on your desktop that starts the app. On Linux the icon is in the
+        applications menu as well.
       </p>
       <p>
         <code>--allow-scripts</code> is what lets that build run. npm 12 and
         newer run no package's build step unless told that they may, and the
         option names this app alone. Without it the app still installs and runs,
-        since the package holds it built. It then writes
-        <code>$gofurs</code> where the logo would be, and no icon is made. npm
-        may also warn that <code>esbuild</code>, a package the app uses, has an
-        install script of its own. The app does not need that script, so there
-        is nothing to do.
+        since the package holds it built, but no logo is fetched and no icon is
+        made. npm may also warn that <code>esbuild</code>, a package the app
+        uses, has an install script of its own. The app does not need that
+        script, so there is nothing to do.
       </p>
       <p>
         To remove the app:
@@ -853,11 +858,12 @@
         <code>sudo</code> in front on Linux. npm removes the app alone. The icon
         stays, and so do the logs, for you to delete:
         <a href="#trouble-logs">Where the App's Logs Are</a> names their folder.
-        What you set in the Settings menu, and the stored history, are in your
-        browser. Delete them there before you remove the app, under
+        Your browser holds what you set in the Settings menu, the stored
+        history, and a copy of the coin's logo. The browser's own settings
+        remove all three, under the data of the app's address. Before you remove
+        the app, you can also delete the first two in it, under
         <em>Settings</em>, with <em>Clear Local Settings</em> and
-        <em>Stored History</em>; or afterward, in the browser's own settings,
-        under the data of the app's address.
+        <em>Stored History</em>.
       </p>
       <p>
         Anyone who wants to read or change the code can install from source
@@ -878,11 +884,13 @@
         </li>
       </ol>
       <p>
-        From source, <code>npm run build</code> builds the app again. Run it
-        after you change the app's code or a setting, or to fetch the coin's
-        logo again. An install from source makes no icon by itself:
-        <code>npm run desktop-icon</code> makes one, which starts the app from
-        the project's folder.
+        After you change the app's code, stop the app and run
+        <code>npm run build-and-start</code>, which builds it again and starts
+        it. <code>npm run build</code> builds it alone. Either one also fetches
+        the coin's logo again. A changed setting needs only a new start, except
+        for the address of the logo, which the build reads. An install from
+        source makes no icon by itself: <code>npm run desktop-icon</code> makes
+        one, which starts the app from the project's folder.
       </p>
 
       <h3 id="update">Update</h3>
@@ -945,8 +953,10 @@
       <p>
         <strong>To stop the app</strong>, close the window it runs in, or press
         Ctrl+C there. So leave that window open while you use the app. A
-        transaction that is already on its way still lands or expires on the
-        network by itself; your wallet's history shows which.
+        transaction that was sent still lands or expires on the network by
+        itself; your wallet's history shows which. One that you signed a moment
+        before may not have been sent: then nothing was paid, and
+        <a href="#trouble-logs">the app's log</a> says so.
       </p>
       <p>
         <strong>From a terminal</strong>, start the app by its name:
@@ -1027,8 +1037,9 @@
       </table>
       <p>
         From source, options go after <code>--</code>, as in
-        <code>npm start -- --port 5050</code>. The icon starts the app without
-        any of them but <code>--open</code>.
+        <code>npm start -- --port 5050</code>.
+        <code>npm run build-and-start</code> takes the same options. The icon
+        starts the app without any of them but <code>--open</code>.
       </p>
       <p>
         A second copy can run beside the first in one case: when
@@ -1057,8 +1068,9 @@
 
       <h3 id="the-disclosure">The Disclosure</h3>
       <p>
-        The app shows its Disclosure at every start. The Disclosure says what
-        the software is, what it is not, and which risks are yours. Read it.
+        The app shows its Disclosure each time you open it. The Disclosure says
+        what the software is, what it is not, and which risks are yours. Read
+        it.
       </p>
       <ul>
         <li>
@@ -1154,7 +1166,15 @@
         Every other setting is in a file in the app's
         <code>config/defaults/</code> folder, one file for each concern. A note
         at the top of each file, named <code>_about</code>, says what its
-        settings mean.
+        settings mean. The project's document
+        <a
+          href="https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/blob/main/docs/configuration.md"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Configuration</a
+        >
+        lists every setting of every file, with its shipped value and the values
+        it may have. The table below names the main ones.
       </p>
       <p>
         Where this manual says <em>as shipped</em>, the value it gives comes
@@ -1206,8 +1226,10 @@
               (<code>firstTransactions</code>); the names shown for each token;
               the burn addresses; how many stake numbers are looked up for a
               wallet, which is 64 (<code>receiptSlots</code>) and can be at most
-              80; names for well-known holders; and the
-              <em>Buy Gofurs del Sol</em> link (<code>buy</code>).
+              80; names for well-known holders; the
+              <em>Buy Gofurs del Sol</em> link (<code>buy</code>); and the page
+              about the token's liquidity pool that the logo at the top of the
+              app leads to (<code>liquidityPool</code>).
             </td>
           </tr>
           <tr>
@@ -1217,11 +1239,13 @@
           <tr>
             <th scope="row"><code>transactions.json</code></th>
             <td>
-              How a transaction's fee is set; how often a signed transaction is
-              sent again, which is every 3 seconds (<code>resendSeconds</code>);
-              how often its status is read, which is every 2 seconds
-              (<code>statusSeconds</code>); and how many transactions the app
-              remembers, which is 50 (<code>remembered</code>).
+              How a transaction's fee is set; how long a transaction may wait
+              for your wallet's signature, which is 60 minutes
+              (<code>signatureMinutes</code>); how often a signed one is sent
+              again, which is every 4 seconds (<code>resendSeconds</code>); how
+              often its status is read, which is every 2 seconds
+              (<code>statusSeconds</code>); and how many the app remembers once
+              they have ended, which is 50 (<code>remembered</code>).
             </td>
           </tr>
           <tr>
@@ -1231,8 +1255,9 @@
               (<code>cacheSeconds</code>). How many holders the heat maps show:
               100 (<code>heatmap.top</code>), and 50 on each side of a wallet
               that was searched for (<code>heatmap.neighbors</code>). How many
-              of the largest stakers are charted: 10 (<code>topStakers</code>).
-              Where each lock-up group ends (<code>lockupBucketDays</code>).
+              of the largest stakers are charted: 10 (<code>topStakers</code>),
+              and how many are listed: 100 (<code>stakerList</code>). Where each
+              lock-up group ends (<code>lockupBucketDays</code>).
             </td>
           </tr>
           <tr>
@@ -1286,6 +1311,13 @@
             <td>
               Where the coin's logo is fetched from when the app is built, and
               the text the app writes without it: <code>$gofurs</code>.
+            </td>
+          </tr>
+          <tr>
+            <th scope="row"><code>donation.json</code></th>
+            <td>
+              The address that <em>Donate</em> shows, under
+              <em>Help</em> (<code>address</code>).
             </td>
           </tr>
           <tr>
@@ -2488,8 +2520,8 @@
         </li>
         <li>
           An amount of GOFURS has the coin's logo in front of it, or the text
-          <code>$gofurs</code> when no logo is saved. An amount of any other
-          token has its ticker after it, as in <code>1.5 SOL</code>.
+          <code>$gofurs</code> when the app has no logo to show. An amount of
+          any other token has its ticker after it, as in <code>1.5 SOL</code>.
         </li>
         <li>
           A value in US dollars, in green, follows some amounts. It is an
@@ -2607,9 +2639,9 @@
       <p>
         A dollar value is an amount of tokens times a price. It is an estimate,
         and the app never trades. The prices come from a price service:
-        GeckoTerminal as shipped, a public website that records trading on
-        decentralized exchanges. The app prices two tokens: GOFURS, and wrapped
-        SOL for the SOL rewards.
+        GeckoTerminal, a public website that records trading on decentralized
+        exchanges. The app prices two tokens: GOFURS, and wrapped SOL for the
+        SOL rewards.
       </p>
       <p>
         Every value uses today's prices: the newest ones the app has read. The
@@ -3091,14 +3123,16 @@
         amount is within the wallet's balance, that the lock-up is one the pool
         allows, that a stake number is free, and that the wallet's stakes have
         not changed since the app last read them. Then it tries the transaction
-        out on the network without sending it. If any of this fails, the app
-        says why, and nothing is paid.
+        out on the network without sending it. If any of this fails, the card
+        <em>Your Transaction</em> says why, and nothing is paid: see
+        <a href="#trouble-refused">The App Will Not Prepare a Transaction</a>.
       </p>
 
       <h3 id="using-transaction">The Card <em>Your Transaction</em></h3>
       <p>
         This card follows the stake, claim or unstake you last asked for, until
         the network has settled it. While nothing is on its way, it says so.
+        When the app could not prepare what you asked for, it says why.
       </p>
       <ol>
         <li>
@@ -3134,7 +3168,17 @@
       </dl>
       <p>
         The card has two buttons, which show when they apply:
-        <em>Sign in Your Wallet</em> and <em>Cancel This Transaction</em>.
+        <em>Sign in Your Wallet</em> and <em>Cancel This Transaction</em>. If
+        the app's server did not answer when your wallet had signed, the first
+        one says <em>Hand the Signed Transaction to the App Again</em>. The
+        browser tab keeps the signed transaction meanwhile: press the button
+        once the app answers, and leave the tab open until then. Nothing is
+        signed twice.
+      </p>
+      <p>
+        A transaction that was prepared in another tab, or before the tab was
+        reloaded, shows here as well. The card says so, and you can sign it or
+        cancel it.
       </p>
       <p>What the status line says, and what it means:</p>
       <dl>
@@ -3188,6 +3232,14 @@
           The check before sending stopped it. See
           <a href="#trouble-failed">A Transaction Failed</a>.
         </dd>
+        <dt>
+          "The network cannot be reached right now to check the transaction.
+          Nothing was sent yet. The app tries a few times more."
+        </dt>
+        <dd>
+          The check before sending has no answer yet. The app asks three times
+          in all.
+        </dd>
         <dt>"The transaction was not sent. Nothing was paid."</dt>
         <dd>
           The check before sending could not reach the network, so the app sent
@@ -3207,6 +3259,15 @@
         </dt>
         <dd>
           It expired. See <a href="#trouble-expired">A Transaction Expired</a>.
+        </dd>
+        <dt>
+          "The transaction waited too long for its signature, so it was not
+          sent. Nothing was changed. You can try again."
+        </dt>
+        <dd>
+          Your approval in the wallet came too late, or never. The app gives up
+          a transaction that nobody signed after an hour as shipped
+          (<code>signatureMinutes</code>, in <code>transactions.json</code>).
         </dd>
         <dt>
           "The transaction was canceled before it was signed. Nothing was sent."
@@ -3241,8 +3302,11 @@
         guesses.
       </p>
       <p>
-        The app keeps this record in memory only. After a restart the card is
-        empty, and the app shows what the network holds.
+        The app's server keeps this record in its memory only. After it was
+        started again, the card is empty, and <em>Your Stakes</em> shows what
+        the network holds. If you had signed a transaction just before, a notice
+        says what to look at: see
+        <a href="#trouble-refused">The App Will Not Prepare a Transaction</a>.
       </p>
 
       <h3 id="using-pool">The Card <em>The Staking Pool</em></h3>
@@ -3538,9 +3602,9 @@
       <dl>
         <dt>Contract Addresses</dt>
         <dd>
-          Every account the app reads or names in a transaction. Each address
-          opens in the block explorer, and <em>Copy</em> puts it on the
-          clipboard. See <a href="#help-addresses">Contract Addresses</a>.
+          The accounts of the pool and of its tokens. Each address opens in the
+          block explorer, and <em>Copy</em> puts it on the clipboard. See
+          <a href="#help-addresses">Contract Addresses</a>.
         </dd>
         <dt>Network Connection</dt>
         <dd>
@@ -3714,6 +3778,10 @@
             >A Stake Does Not Show</a
           >.
         </p>
+        <p>
+          How far to rely on this:
+          <a href="user-manual.html#accuracy">A Best Effort, Not an Audit</a>.
+        </p>
       </section>
 
       <section id="help-totals" data-help="totals">
@@ -3760,8 +3828,8 @@
           never at the price of another day.
         </p>
         <p>
-          As shipped, the prices come from GeckoTerminal, a public website that
-          records trading on decentralized exchanges. The app asks it through
+          The prices come from GeckoTerminal, a public website that records
+          trading on decentralized exchanges. The app asks it through
           <code>crypto-price-fetchers</code>, an open-source package from the
           same GitHub account as this app. A token's price is the price at the
           end of the newest minute of trading that the app finds among the
@@ -3815,6 +3883,10 @@
           A size is a label for a share. It gives no right and earns nothing.
           The sizes are listed under
           <a href="user-manual.html#sea-creature-sizes">Sea Creature Sizes</a>.
+        </p>
+        <p>
+          How far to rely on this:
+          <a href="user-manual.html#accuracy">A Best Effort, Not an Audit</a>.
         </p>
       </section>
 
@@ -4512,6 +4584,10 @@
           Long lock-ups carry more weight. So a group of long lock-ups has a
           larger share of the pool's shares than of its tokens.
         </p>
+        <p>
+          How far to rely on this:
+          <a href="user-manual.html#accuracy">A Best Effort, Not an Audit</a>.
+        </p>
       </section>
 
       <section id="help-chart-unlocks" data-help="chart-unlocks">
@@ -4598,6 +4674,10 @@
           address in a short form, or by a name where the app has one for that
           address. The table under the chart links each staker to the block
           explorer, a website that shows what the network holds.
+        </p>
+        <p>
+          How far to rely on this:
+          <a href="user-manual.html#accuracy">A Best Effort, Not an Audit</a>.
         </p>
       </section>
 
@@ -4763,8 +4843,8 @@
         </p>
         <p>
           The search looks in the figures the app has read of every holder. The
-          address you type goes to the app on your own computer, and is not sent
-          to the network as a question of its own.
+          address you type goes to the app's server, and is not sent to the
+          network as a question of its own.
         </p>
       </section>
 
@@ -4772,8 +4852,9 @@
         <h3>The Largest Stakers, as a List</h3>
         <p>
           The wallets with the largest shares of the staking pool, the largest
-          first: 100 of them as shipped. A wallet's share of the pool is the
-          shares of all its open stakes over the pool's total shares.
+          first: 100 of them as shipped (<code>stakerList</code>, in
+          <code>config/defaults/stats.json</code>). A wallet's share of the pool
+          is the shares of all its open stakes over the pool's total shares.
         </p>
         <dl>
           <dt>Rank</dt>
@@ -4811,10 +4892,10 @@
       <section id="help-addresses" data-help="addresses">
         <h3>Contract Addresses</h3>
         <p>
-          Every account the app reads or names in a transaction: the staking
-          program, the stake pool, the GOFURS token, the sGOFURS staking token,
-          the stake vault, each reward vault, the pool's authority, the pool's
-          creator, and each burn address.
+          The accounts of the pool and of its tokens: the staking program, the
+          stake pool, the GOFURS token, the sGOFURS staking token, the stake
+          vault, each reward vault, the pool's authority, the pool's creator,
+          and each burn address.
         </p>
         <p>
           Each address opens in the block explorer, a website that shows what
@@ -4827,8 +4908,8 @@
           here. Other tokens can carry the same name.
         </p>
         <p>
-          The program, the pool and the token come from the app's settings.
-          Every other account is read from the pool itself.
+          The program, the pool, the token and the burn addresses come from the
+          app's settings. Every other account is read from the pool itself.
         </p>
         <p>
           What each contract does, who controls it and how it is licensed is
@@ -4873,8 +4954,12 @@
         </dl>
         <p>
           The app asks the first endpoint in the list. When it fails too often,
-          the app moves to the next healthy one by itself. After an hour it
-          checks the first one again, and goes back to it if it is well.
+          the app moves to the next healthy one by itself. As shipped, too often
+          is half or more of its requests within five minutes. After an hour,
+          the app checks the first one again, and goes back to it if it is well
+          (<code>failover</code>, in <code>config/defaults/rpc.json</code>).
+          When an endpoint asks for a rest of some minutes, the app asks the
+          next one until the rest is over.
         </p>
         <p>
           <strong>To change the order,</strong> drag an endpoint up or down by
@@ -4920,13 +5005,14 @@
           <em>Network Connection</em>.
         </p>
         <p>
-          The app asks the first provider in the list that passes its check.
-          When half or more of that provider's answers within five minutes were
-          errors, the next one takes over by itself. After an hour the app
-          checks the first one again, and goes back to it if it is well. When no
-          provider answers, the app tries them again after a minute. Only the
-          history is missing meanwhile: you can stake, claim and unstake as
-          before.
+          The app asks the first provider in the list that passes its check. As
+          shipped, when half or more of that provider's answers within five
+          minutes were errors, the next one takes over by itself. After an hour
+          the app checks the first one again, and goes back to it if it is well.
+          When no provider answers, the app tries them again after a minute
+          (<code>failover</code>, in <code>config/defaults/rpc.json</code>).
+          Only the history is missing meanwhile: you can stake, claim and
+          unstake as before.
         </p>
         <p>
           <strong>To change the order,</strong> drag a provider up or down by
@@ -5001,12 +5087,14 @@
         <p>
           <strong>Where your list and your keys are:</strong> in this browser's
           local storage, and nowhere else. The app sends them to its server with
-          each request that needs the network's past. The server holds them in
-          its memory while they are in use, and never writes a key down. The app
-          shows a provider by its name, and never shows a key again. Whoever can
-          use this browser can read what it stores, and so can a browser
-          extension that you allowed to read every website. So use a key that
-          you can replace at the service. <em>Remove Key</em> deletes one, and
+          each request that needs the network's past. The server holds the lists
+          used last in its memory, 8 of them as shipped (<code>listsKept</code>,
+          in <code>config/defaults/history.json</code>), until it is stopped. It
+          never writes a key down. The app shows a provider by its name, and
+          never shows a key again. Whoever can use this browser can read what it
+          stores, and so can a browser extension that you allowed to read every
+          website. So use a key that you can replace at the service.
+          <em>Remove Key</em> deletes one, and
           <a href="user-manual.html#help-local-settings"
             >Clear Local Settings</a
           >
@@ -5070,10 +5158,12 @@
           sends it nowhere but to its own server.
         </p>
         <p>
-          <strong>Delete Stored History</strong> removes all of it. You lose
-          nothing but speed: the past is read from the network again. You can
-          also delete it in the browser's own settings, under the data of this
-          site.
+          <strong>Delete Stored History</strong> removes all of it from this
+          browser. You lose nothing but speed. The app's server holds in its
+          memory what it has read, so the app may show the past from there until
+          the server is started again. Then the past is read from the network
+          anew. You can also delete the stored history in the browser's own
+          settings, under the data of this site.
         </p>
         <p>
           Once it is deleted, the app stores nothing more until it is reloaded
@@ -5126,6 +5216,12 @@
             >.
           </li>
           <li>
+            The browser also stores a copy of the coin's logo, so that the app
+            can show it when its server has none to give. It is no part of the
+            history, and says nothing about you. The browser's own settings
+            remove it, under the data of this site.
+          </li>
+          <li>
             If the browser has no room, or does not let the app store data, the
             app works as before, and reads the past from the network at each
             visit: see
@@ -5158,7 +5254,10 @@
             of the app, or when whoever runs the app changes its settings files.
           </dd>
           <dt>Set</dt>
-          <dd>Your own choice holds, until you change it or clear it.</dd>
+          <dd>
+            Your own choice holds, until you change it or clear it. An endpoint
+            or a provider in it that the app no longer has is passed over.
+          </dd>
           <dt>Set to a choice the app no longer offers</dt>
           <dd>
             The app's choices have changed since you picked. The initial setting
@@ -5216,7 +5315,10 @@
           How often the app asks the price service what GOFURS and SOL are worth
           in US dollars: every 5 minutes, every 10 minutes, or hourly. It is
           every 10 minutes until you choose another. The one that is marked
-          holds now.
+          holds now. Which choices there are, and which one holds until you
+          choose, are settings (<code>updateChoices</code> and
+          <code>updateMinutes</code>, in
+          <code>config/defaults/prices.json</code>).
         </p>
         <p>
           Your choice holds at once, in every open tab of the app in this
@@ -5579,8 +5681,8 @@
       <h4 id="faq-many-stakes">Can I have more than one stake?</h4>
       <p>
         Yes. Each stake stands by itself, with its own amount, lock-up, weight
-        and unlock time. As shipped, the app keeps up to 64 stakes for a wallet.
-        More:
+        and unlock time. As shipped, the app keeps up to 64 stakes for a wallet
+        (<code>receiptSlots</code>, in <code>staking.json</code>). More:
         <a href="#using-stakes-each">Each Stake</a>.
       </p>
 
@@ -6114,11 +6216,13 @@
         Does the app store anything in my browser?
       </h4>
       <p>
-        Yes, two things. For faster loading, it stores a part of the network's
-        public past, and the past stakes of the wallets you connected. And it
-        stores what you set in the Settings menu, with any key to a history
-        provider that you gave it. Neither ever holds a wallet's private key or
-        a seed phrase. You can delete each in the Settings menu. More:
+        Yes, three things. For faster loading, it stores a part of the network's
+        public past, and the past stakes of the wallets you connected. It stores
+        what you set in the Settings menu, with any key to a history provider
+        that you gave it. And it stores a copy of the coin's logo. None of them
+        ever holds a wallet's private key or a seed phrase. You can delete the
+        first two in the Settings menu, and all three in the browser's own
+        settings. More:
         <a href="#help-stored-history">Stored History</a> and
         <a href="#help-local-settings">Clear Local Settings</a>.
       </p>
@@ -6160,9 +6264,10 @@
         <li>
           It sends only what your wallet signed. When the signed transaction
           comes back, the app checks that every instruction it prepared is still
-          there, unchanged, and that the wallet that pays is the one connected.
-          If not, it sends nothing. A wallet may add instructions of its own,
-          such as a guard on your balances or a fee of its own.
+          there, unchanged, that the wallet that pays is the one connected, and
+          that the signature is that wallet's. If not, it sends nothing. A
+          wallet may add instructions of its own, such as a guard on your
+          balances or a fee of its own.
         </li>
       </ul>
 
@@ -6343,8 +6448,8 @@
           is taken only from the app's own address.
         </li>
         <li>
-          The app loads its script, its styles and its images from this computer
-          only.
+          The app loads its script, its styles and its images from its own
+          server only, and from no other website.
         </li>
         <li>The software has had no formal audit. It may hold defects.</li>
       </ul>
@@ -6364,12 +6469,11 @@
           see <a href="#help-history-providers">History Providers</a>.
         </li>
         <li>
-          <strong>The price service</strong>, which is GeckoTerminal as shipped,
-          sees this computer's IP address and which tokens the app asks about:
-          GOFURS and wrapped SOL. The app sends it no wallet address. The app
-          first asks when it starts, and then while it is open in a browser, as
-          often as the Settings menu says: every ten minutes unless you choose
-          otherwise.
+          <strong>The price service</strong>, which is GeckoTerminal, sees this
+          computer's IP address and which tokens the app asks about: GOFURS and
+          wrapped SOL. The app sends it no wallet address. The app first asks
+          when it starts, and then while it is open in a browser, as often as
+          the Settings menu says: every ten minutes unless you choose otherwise.
         </li>
         <li>
           <strong>npm or GitHub</strong> sees this computer's IP address when
@@ -6382,9 +6486,15 @@
           open there, when you press a link to it or a square of a heat map.
         </li>
         <li>
-          <strong>The coin logo's host</strong> sees your IP address when the
-          app is installed or built. While the app runs, it loads the logo from
-          this computer only.
+          <strong>The websites behind two more links</strong> see your IP
+          address when you press them: the exchange, from
+          <em>Buy Gofurs del Sol</em>, and DEXTools as shipped, from the coin's
+          logo at the top. The app tells them nothing about you or your wallet.
+        </li>
+        <li>
+          <strong>The coin logo's host</strong>, which is DEX Screener as
+          shipped (<code>token-logo.json</code>), sees your IP address when the
+          app is installed or built, and at no other time.
         </li>
         <li>
           <strong>A calendar service</strong> sees nothing from the app. A
@@ -6430,8 +6540,8 @@
 
       <h3 id="trouble-logs">Where the App's Logs Are</h3>
       <p>
-        The program that runs on your computer says what it does, line by line,
-        in its window. Each line begins with the time and a tag, such as
+        The app's server says what it does, line by line, in the window it runs
+        in. Each line begins with the time and a tag, such as
         <code>[staking]</code>. The same lines are kept in a file, so they are
         there after the window is closed. Where this manual speaks of the app's
         log, it means these lines.
@@ -6656,8 +6766,8 @@
       </p>
       <ul>
         <li>
-          From source: run <code>npm run build</code> in the project's folder,
-          then <code>npm start</code>.
+          From source: run <code>npm run build-and-start</code> in the project's
+          folder. It builds the app, and then starts it.
         </li>
         <li>
           Installed from npm: install the app again, which builds it. See
@@ -6685,6 +6795,12 @@
           next healthy endpoint by itself when the one in use fails too often.
           <em>Settings</em>, then <em>Network Connection</em>, shows each
           endpoint's state.
+        </li>
+        <li>
+          <strong>When no endpoint is well</strong>, the app can say: "None of
+          the network's rpc endpoints answers as it should right now. Settings,
+          Network Connection, says what is wrong with each. They are asked again
+          with the next request."
         </li>
         <li>
           <strong>For a transaction</strong>, the status line says "The network
@@ -6749,6 +6865,14 @@
         server was stopped, <a href="#start">start the app</a> again, and reload
         it in the browser. On a copy that someone else hosts, wait a while, then
         reload it.
+      </p>
+      <p>
+        Or it says: "This tab and the app's server are of different versions. If
+        you run the app on this computer, stop it and start it again. Then
+        reload this tab." That happens when the app was updated, or built again,
+        while it ran, or when the tab has been open since before that. Nothing
+        is lost by the restart: your stakes are on the network, and your
+        settings are in the browser.
       </p>
       <p>
         "This server answers only on this machine." means the app was opened by
@@ -6826,8 +6950,16 @@
       </p>
       <dl>
         <dt>
-          "The stake pool is not taking new stakes: its administrator has
-          switched deposits off."
+          "The app tried the transaction out on the network, and it would fail,
+          so nothing was sent."
+        </dt>
+        <dd>
+          The reason follows in the same line. The reasons are listed under
+          <a href="#trouble-failed">A Transaction Failed</a>.
+        </dd>
+        <dt>
+          "The stake pool is not taking new stakes: its authority has switched
+          deposits off."
         </dt>
         <dd>
           The pool's authority has set the switch that stops new stakes. Open
@@ -6885,9 +7017,21 @@
           restarted. The list under Your Stakes shows what the network holds."
         </dt>
         <dd>
-          The app keeps its record of transactions in memory only. Look at
-          <em>Your Stakes</em>, and at your wallet's history, to see what
-          happened.
+          The app's server keeps its record of transactions in its memory only.
+          Look at <em>Your Stakes</em>, and at your wallet's history, to see
+          what happened.
+        </dd>
+        <dt>
+          "The app was started again, and no longer knows the transaction you
+          signed. This tab lets it go, and nothing more is sent. If Your Stakes
+          shows no change in the next two minutes, nothing came of it, and you
+          can start again."
+        </dt>
+        <dd>
+          The app's server stopped before it could answer for the transaction
+          that your wallet had signed. It may have been sent, or not. A signed
+          transaction can land for about a minute only, so after two minutes
+          your stakes show what became of it.
         </dd>
       </dl>
 
@@ -6927,8 +7071,8 @@
         </dt>
         <dd>Choose a lock-up within the pool's bounds.</dd>
         <dt>
-          "The stake pool is not taking new stakes: its administrator has
-          switched deposits off." (6013)
+          "The stake pool is not taking new stakes: its authority has switched
+          deposits off." (6013)
         </dt>
         <dd>The pool's authority has stopped new stakes.</dd>
         <dt>"This stake belongs to another wallet." (6005)</dt>
@@ -6985,7 +7129,7 @@
       <dl>
         <dt>
           "The wallet does not hold enough tokens for this. Check the balances
-          above and try again." (token program, 1)
+          under Your Stakes, and try again." (token program, 1)
         </dt>
         <dd>
           For a stake, the wallet lacks GOFURS. For an unstake, it lacks
@@ -7033,8 +7177,8 @@
       <h4 id="trouble-failed-timing">About Timing and Computing</h4>
       <dl>
         <dt>
-          "The transaction was too old by the time the network saw it. Nothing
-          was changed; try again." (BlockhashNotFound)
+          "The transaction was too old by the time the network saw it. Try
+          again." (BlockhashNotFound)
         </dt>
         <dd>Try again, and approve in the wallet without a long wait.</dd>
         <dt>"The network has this transaction already." (AlreadyProcessed)</dt>
@@ -7043,15 +7187,14 @@
           <em>Read Again Now</em> to see the result.
         </dd>
         <dt>
-          "The transaction needed more computing than it had allowed for.
-          Nothing was changed; try again." (ComputationalBudgetExceeded, or
-          ProgramFailedToComplete)
+          "The transaction needed more computing than it had allowed for. Try
+          again." (ComputationalBudgetExceeded, or ProgramFailedToComplete)
         </dt>
         <dd>Try again. The app sets the allowance afresh each time.</dd>
-        <dt>"The network refused the transaction. Nothing was changed."</dt>
+        <dt>"The network gave a reason that the app does not know."</dt>
         <dd>
-          A reason the app has no sentence for. The code or name in brackets
-          says what the network reported. The app's log has more.
+          The app has no sentence for it. The code or name in brackets says what
+          the network reported. The app's log has more.
         </dd>
       </dl>
 
@@ -7075,8 +7218,8 @@
           sent. Nothing was changed. You can try again."
         </dt>
         <dd>
-          The wallet's approval came too late. Try again, and approve without a
-          long wait.
+          The wallet's approval came too late, or never. Try again, and approve
+          without a long wait.
         </dd>
       </dl>
       <p>
@@ -7098,6 +7241,7 @@
           Choose the same account in the wallet as in the app, or connect again.
         </li>
         <li>"The wallet returned the transaction unsigned."</li>
+        <li>"The signature on the transaction is not the wallet's."</li>
         <li>
           "The wallet returned a different transaction from the one that was
           prepared."
@@ -7157,19 +7301,23 @@
         three public endpoints for such a list. The other two are marked as
         endpoints that do not serve it: <code>unservedMethods</code>, in
         <code>rpc.json</code>. While the first does not answer, the read goes on
-        asking it, and the section's line goes on saying that it is reading.
+        asking it, for 30 seconds as shipped (<code>readDeadlineSeconds</code>,
+        in <code>page.json</code>).
       </p>
-      <p>
-        When an endpoint refuses, the reason the section gives depends on who
-        refuses:
-      </p>
+      <p>The reason that the section gives says what went wrong:</p>
       <ul>
         <li>
           <strong>No endpoint in use serves the request.</strong> The settings
           mark an endpoint as one that does not serve it, or the endpoint
-          answers that it keeps no list of those accounts. The reason is: "No
-          rpc endpoint in use serves getProgramAccounts right now. Try again
-          later, or add an endpoint that does, in an override of rpc.json."
+          answers that it keeps no list of those accounts. The reason is: "None
+          of the rpc endpoints that can be used now serves getProgramAccounts.
+          Try again later. If you run the app yourself, you can also add an
+          endpoint that does, in an override of rpc.json."
+        </li>
+        <li>
+          <strong>No endpoint answers in time.</strong> The reason is: "The
+          network is slow to answer, so this could not be read in time. The app
+          keeps trying, and asks again by itself."
         </li>
         <li>
           <strong>An endpoint answers with another error.</strong> The reason
@@ -7231,7 +7379,8 @@
         </li>
         <li>
           <strong
-            >A message says "The chain's past cannot be read right now."</strong
+            >A message says "The network's past cannot be read right
+            now."</strong
           >
           No provider in the list passed its check. The message names each, and
           says what the check found. They are checked again when the past is
@@ -7268,8 +7417,15 @@
         </li>
       </ul>
       <p>
-        If this goes on, use another provider: give Helius or Alchemy your key
-        and put that one in front, or add a provider of your own. See
+        What is shown of the past is held in two places: by your browser, and by
+        the app's server while it runs. If it looks wrong, delete it in the
+        browser, under <em>Settings</em>, <em>Stored History</em>. Then stop the
+        app, start it again, and reload it: the past is then read from the
+        network anew.
+      </p>
+      <p>
+        If the past stays unread, use another provider: give Helius or Alchemy
+        your key and put that one in front, or add a provider of your own. See
         <a href="#help-history-providers">History Providers</a>.
       </p>
 
@@ -7380,21 +7536,30 @@
 
       <h3 id="trouble-logo">The Coin's Logo Is Missing</h3>
       <p>
-        The app then writes <code>$gofurs</code> in front of each GOFURS amount.
-        Nothing else is affected. At the start, the app's log says: "no coin
-        logo is saved: amounts show $gofurs. npm run build fetches it."
+        The app then has no logo at its top, and writes <code>$gofurs</code> in
+        front of each GOFURS amount. Nothing else is affected. At the start, the
+        app's log says: "no coin logo is saved: a browser that stores no copy of
+        it shows $gofurs. npm run build fetches it."
       </p>
       <p>
         The logo is fetched when the app is installed or built, and that fetch
         can fail without stopping the build. To fetch it again, with the
-        computer online: from source, run <code>npm run build</code>; installed
-        from npm, install the app again. Then restart the app, which looks for
-        the saved logo once, when it starts.
+        computer online: from source, stop the app and run
+        <code>npm run build-and-start</code>; installed from npm, install the
+        app again, and restart it. The app looks for the saved logo once, when
+        it starts.
       </p>
       <p>
         If a logo is saved but cannot be read, or is not an image the app
-        accepts, the app's log says so at the start, and the app writes
-        <code>$gofurs</code> as well.
+        accepts, the app's log says so at the start, and the app does as without
+        one.
+      </p>
+      <p>
+        A browser that has shown the logo once stores a copy of it, and shows
+        that copy whenever the app's server has none. So one browser can show
+        the logo while another does not. When the app has another logo, that one
+        takes the place of the copy. To delete the copy, use the browser's own
+        settings, under the data of the app's address.
       </p>
 
       <!-- ═══ 10. Glossary ═══ -->
@@ -7480,7 +7645,7 @@
         <dt>Price service</dt>
         <dd>
           A website that says what a token last traded for. The app asks one for
-          the values in US dollars. As shipped, it is GeckoTerminal.
+          the values in US dollars: GeckoTerminal.
         </dd>
         <dt>Priority fee</dt>
         <dd>
@@ -7491,6 +7656,12 @@
         <dd>
           Code that runs on the Solana network. Other chains call it a smart
           contract.
+        </dd>
+        <dt>Receipt</dt>
+        <dd>
+          The account on the network that records one stake: whose it is, its
+          amount, its lock-up and its shares. It is made with the stake, and
+          closed when the stake is unstaked.
         </dd>
         <dt>Reward vault</dt>
         <dd>

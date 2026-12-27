@@ -39,12 +39,13 @@ and [docs/security.md](security.md) its defenses.
 
 ## The One Local Process
 
-The app is one Node.js process: the server,
-`app/staking/server/index.ts`. Started through the installed command,
-`gofurs-del-sol-staking-fun`, or through the icon on the desktop, it is
-two: the launcher starts the server and waits for it. One copy of the app
-runs at a time. A second start finds the first, says so in the log, and
-ends ([One Copy at a Time](architecture.md#one-copy-at-a-time)).
+The app is one Node.js process: the server, `app/staking/server/index.ts`.
+Started through the installed command, `gofurs-del-sol-staking-fun`,
+through the icon on the desktop, or in a checkout by
+`npm run build-and-start`, it is two: the program that starts the server
+waits for it. One copy of the app runs at a time. A second start finds the
+first, says so in the log, and ends
+([One Copy at a Time](architecture.md#one-copy-at-a-time)).
 
 - **What it listens on.** The server listens on `127.0.0.1`, port 4747,
   as shipped (`config/defaults/server.json`). `127.0.0.1` is the
@@ -61,14 +62,15 @@ ends ([One Copy at a Time](architecture.md#one-copy-at-a-time)).
   copy that runs (`running.json`), the log, and the error log.
   [The installation notes](installation-notes.md#what-the-app-writes-while-it-runs)
   say where each one is.
-- **What the browser keeps.** The page stores two things in the browser's
-  local storage: what the person set in the Settings menu
+- **What the browser keeps.** The app has no account of anyone, so what it
+  keeps for a person is in their own browser. The page stores three things
+  in the browser's local storage: what the person set in the Settings menu
   ([How the Settings Reach a Client](architecture.md#how-the-settings-reach-a-client)),
-  and a copy of the final part of the chain's past, so that the next
-  visit reads only what is new
-  ([The Kept Past](architecture.md#the-kept-past)). Both stay in the
-  browser's own files on the person's computer, under the app's address,
-  until the person or the browser deletes them.
+  a copy of the final part of the chain's past, so that the next visit
+  reads only what is new ([The Kept Past](architecture.md#the-kept-past)),
+  and a copy of the coin's logo. All three stay in the browser's own files
+  on the person's computer, under the app's address, until the person or
+  the browser deletes them.
 - **What it starts.** One worker thread, which names the Sea Creature
   sizes. Started by the icon, or with `--open`, it has the system open the
   app's page in the default browser. It leaves no other process behind, no
@@ -123,34 +125,37 @@ its own requests. The limits as shipped, under `solana-mainnet` and
 | `heavyMethods`          | 8 requests in 10 seconds  | The requests for a method in `heavyMethods` |
 | `concurrentConnections` | 8                         | The requests under way at once              |
 
-The heavy methods as shipped are `sendTransaction`,
-`simulateTransaction`, `getProgramAccounts`, `getSignaturesForAddress`
-and `getTransaction`. The decider stays `pacingMarginPercent` under each
-limit: 10 as shipped. So it leaves about 278 milliseconds between two
-requests to an endpoint, about 1,389 milliseconds between two heavy
-ones, and has at most 7 under way at once. One request may take
-`timeoutMs`: 20,000 milliseconds as shipped.
+The heavy methods as shipped are `sendTransaction`, `simulateTransaction`,
+`getProgramAccounts`, `getSignaturesForAddress` and `getTransaction`. The
+decider stays `pacingMarginPercent` under each limit: 10 as shipped. So it
+leaves about 278 milliseconds between two requests to an endpoint, about
+1,389 milliseconds between two heavy ones, and has at most 7 under way at
+once. The requests of a transaction go ahead of the others that wait
+(`urgentMethods`), since it can land for about a minute only. One request
+may take `timeoutMs`: 20,000 milliseconds as shipped.
 
 An endpoint may carry `rateLimits` of its own in `rpc.json`. Without
 them it is paced by the network's.
 
 ### The Failover Rule
 
-The first endpoint in the list is the one preferred. When the app
-starts, it checks every endpoint and uses the first healthy one, and it
-does not start when none is healthy. It leaves an endpoint when at least
+The first endpoint in the list is the one preferred. When the app starts,
+it checks every endpoint and uses the first healthy one, and it does not
+start when none is healthy. It leaves an endpoint when at least
 `ratePercentage` of the requests to it failed within
-`rateDurationMinutes`: 50 percent within 5 minutes as shipped. It checks
-the next endpoint's health before it moves, stays there for
-`stickyMinutes` (60 as shipped), and then returns to the first endpoint
-once that one passes its health check. When every endpoint fails, it
-holds every request for `allEndpointsDownPauseMinutes` (1 as shipped)
-and starts over from the first endpoint.
+`rateDurationMinutes`: 50 percent within 5 minutes as shipped. It also
+leaves one that asks to be left alone for longer than
+`maxRateLimitPenaltyMs`: a minute as shipped. It checks the next
+endpoint's health before it moves, stays there for `stickyMinutes` (60 as
+shipped), and then returns to the first endpoint once that one passes its
+health check. When every endpoint fails, it holds every request for
+`allEndpointsDownPauseMinutes` (1 as shipped) and starts over from the
+first endpoint.
 
 An endpoint is healthy when it serves the right network, says it is
-healthy, and is within `maxSlotLag` slots of the newest slot the app
-has seen: 150 as shipped. These settings are under `failover` and
-`health` in `rpc.json`, and
+healthy, and is within `maxSlotLag` slots of the newest slot the app has
+seen: 150 as shipped. One whose slot has stood still for a minute is not.
+These settings are under `failover` and `health` in `rpc.json`, and
 [The Rpc Decider](engineering.md#the-rpc-decider) has the rules in full.
 The page shows the endpoints and their state under **Settings**, then
 **Network Connection**.
@@ -214,7 +219,7 @@ past have a list of their own, `historyEndpoints` in
   check, and is never used.
 - **It is paced apart from the rpc endpoints.** Helius is asked at most 10
   times a second, and Alchemy 7 times, less the same margin. Those are the
-  rates that their free plans allow.
+  rates that their free plans allow. Everyone's lists share that pace.
 
 ## The Price Source
 
@@ -249,16 +254,19 @@ answer is kept for `cacheMinutes`: 5 as shipped.
 
 The coin's logo is a PNG image that the build fetches from the address
 `url` in `config/defaults/token-logo.json`. As shipped that is
-`https://img-v1.raydium.io/icon/{address}.png`, with the token's mint in
-place of `{address}`.
+`https://cdn.dexscreener.com/tokens/solana/{address}.png?size=lg&format=png`,
+with the token's mint in place of `{address}`: a picture of 256 by 256
+pixels from DEX Screener, an outside party's website of prices.
 
 Only the build asks that host: `npm run build`, and the build step of an
 install. It makes one request, and saves the image as
 `app/staking/dist/token-logo.png`. The running app serves the saved file
-and never fetches an image. The file is not in git and not in the npm
-package: each computer fetches its own copy. When the logo cannot be
-fetched, the build says why and still succeeds, and the page writes
-`$gofurs` (`text` in the same file) in front of each amount.
+and never fetches an image, and each browser stores a copy of it. The file
+is not in git and not in the npm package: each computer fetches its own
+copy. When the logo cannot be fetched, the build says why and still
+succeeds. A browser that stored a copy earlier shows that one. Any other
+shows no logo in the top row, and writes `$gofurs` (`text` in the same
+file) in front of each amount.
 
 ## What GitHub Does
 
@@ -266,22 +274,24 @@ The project's repository is on GitHub. A GitHub Actions workflow is a
 file that tells GitHub what to run, and when. Five of them run there,
 each a file in `.github/workflows/`:
 
-| Workflow             | When it runs                                                               | What it does                                                                                                                                                                                                                                      |
-| -------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`             | On a pull request to `main`, on a push to `main`, and when started by hand | Two jobs, side by side, on Node 26. One installs zizmor and actionlint, then runs `npm run check:ci`, the gate without the optional Spin models. The other installs LXD, then runs [the install test](test-details.md#the-install-test) on Ubuntu |
-| `install-test.yml`   | When started by hand                                                       | Runs [the install test](test-details.md#the-install-test) on Red Hat's two systems, side by side, each on a runner of its own                                                                                                                     |
-| `security-audit.yml` | The same                                                                   | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own                                                                                                                                   |
-| `pages.yml`          | When one of the site's files changes on `main`, and when started by hand   | Builds the site with `npm run build:pages` and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves                                                                                               |
-| `publish.yml`        | When a GitHub release is published                                         | Two jobs, one after the other. The first checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. The second stages the package on npm with provenance. The owner approves the staged release                 |
+| Workflow             | When it runs                                                                                                                     | What it does                                                                                                                                                                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`             | On a pull request to `main`, on a push to `main`, and when started by hand                                                       | Two jobs, side by side, on Node 26. One installs zizmor and actionlint, then runs `npm run check:ci`, the gate without the optional Spin models. The other installs LXD, then runs [the install test](test-details.md#the-install-test) on Ubuntu |
+| `install-test.yml`   | When started by hand                                                                                                             | Runs [the install test](test-details.md#the-install-test) on Red Hat's two systems, side by side, each on a runner of its own                                                                                                                     |
+| `security-audit.yml` | On a pull request to `main`, on a push to `main`, and when started by hand                                                       | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own                                                                                                                                   |
+| `pages.yml`          | When one of the site's files, the script that builds the site or the workflow itself changes on `main`, and when started by hand | Builds the site with `npm run build:pages` and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves                                                                                               |
+| `publish.yml`        | When a GitHub release is published                                                                                               | Two jobs, one after the other. The first checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. The second stages the package on npm with provenance. The owner approves the staged release                 |
 
 - **Every workflow** installs with `npm ci --ignore-scripts`. So on the
   runner itself no dependency's install script runs, and the coin's logo
   is not fetched.
 - **The install test** also installs the app as a person would, inside
-  containers of its own on the runner. There it asks the system's makers,
-  NodeSource, npm, GitHub, the logo's host, the rpc endpoints and the price
-  service. So it can also fail when one of them does not answer. Ubuntu is
-  tried for each pull request, and Red Hat's two systems on request
+  containers of its own on the runner. It asks the Snap Store for LXD, and
+  in the containers the system's makers, NodeSource, npm and the rpc
+  endpoints. So it can also fail when one of them does not answer. The
+  installed app asks the logo's host and the price service too, and works
+  without either. Ubuntu is tried for each pull request, and Red Hat's two
+  systems on request
   ([The Operating Systems](architecture.md#the-operating-systems)).
 - **The Spin models,** the project's checks of concurrent work
   ([spec/README.md](../spec/README.md)), run on the developer's computer
@@ -315,14 +325,14 @@ What leaves the computer that the server runs on goes to the outside
 services, and each sees that computer's IP address, as any server sees the
 address of what asks it.
 
-| Who receives it                                                                            | What they receive                                                                                                                                                       | When                                                                                        |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| The rpc endpoint in use                                                                    | The IP address. The addresses the app reads: the stake pool's accounts and, once a wallet is connected, that wallet's address and its accounts. Each signed transaction | While the app runs                                                                          |
-| The provider of the chain's past in use                                                    | The IP address. The address of the stake pool, the accounts of a connected wallet's stakes, and the transactions read. The person's key, where the provider needs one   | When the Stats section or a wallet's past stakes are read, or a calendar file is made       |
-| GeckoTerminal                                                                              | The IP address, and the addresses of the two tokens priced. No wallet's address                                                                                         | While the app runs: a round of requests when the kept prices are older than the time chosen |
-| npm, or GitHub for a copy from source                                                      | The IP address                                                                                                                                                          | When the person opens **Check for Updates**                                                 |
-| The logo's host                                                                            | The IP address, and the token's mint in the address asked for                                                                                                           | Once, at build time                                                                         |
-| The block explorer, the site of the buy link, and the page where a provider gives its keys | What a browser sends to any site, and the address or the transaction that an explorer's link names                                                                      | Only when the person follows a link                                                         |
+| Who receives it                                                                                                                                                          | What they receive                                                                                                                                                       | When                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| The rpc endpoint in use                                                                                                                                                  | The IP address. The addresses the app reads: the stake pool's accounts and, once a wallet is connected, that wallet's address and its accounts. Each signed transaction | While the app runs                                                                          |
+| The provider of the chain's past in use                                                                                                                                  | The IP address. The address of the stake pool, the accounts of a connected wallet's stakes, and the transactions read. The person's key, where the provider needs one   | When the Stats section or a wallet's past stakes are read, or a calendar file is made       |
+| GeckoTerminal                                                                                                                                                            | The IP address, and the addresses of the two tokens priced. No wallet's address                                                                                         | While the app runs: a round of requests when the kept prices are older than the time chosen |
+| npm, or GitHub for a copy from source                                                                                                                                    | The IP address                                                                                                                                                          | When the person opens **Check for Updates**                                                 |
+| The logo's host                                                                                                                                                          | The IP address, and the token's mint in the address asked for                                                                                                           | Once, at build time                                                                         |
+| The block explorer, the site of the Buy link, that of the logo's link, the page where a provider gives its keys, and GitHub, for **Feedback** and the links of **About** | What a browser sends to any site, and the address or the transaction that an explorer's link names                                                                      | Only when the person follows a link                                                         |
 
 - **A private key never leaves the wallet.** The app has none to send.
 - **What the browser keeps goes to the app's server alone.** The page sends

@@ -88,7 +88,8 @@ async function madeBy(
  *
  * @param house - What every file is written by.
  * @param asked - The file to write.
- * @returns The file. It has no entry when the wallet has no stake.
+ * @returns The file.
+ * @throws {UserError} When the wallet has no stake to put in it.
  */
 export async function walletCalendar(
   house: CalendarHouse,

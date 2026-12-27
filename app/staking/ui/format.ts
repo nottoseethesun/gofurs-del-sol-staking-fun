@@ -4,9 +4,9 @@
  *
  * Every time is written twice, in UTC and in the browser's own time
  * zone, each with its zone's code. The two lines that say when figures
- * were read are the exception, the one at the top of the page and the
- * one of the Stats section: theirs is in local time alone. A value the
- * page does not have is written as {@link MISSING}.
+ * were read are the exception, the one in Your Stakes and the one in
+ * Stats: theirs is in local time alone. A value the page does not have
+ * is written as {@link MISSING}.
  *
  * @module
  */

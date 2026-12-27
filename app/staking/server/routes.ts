@@ -8,7 +8,7 @@
  *
  * What a person set in the app comes along in the body of each request
  * whose answer goes by it (`lib/staking/api-paths.ts`). It is checked
- * there like the rest, used for that one answer, and not kept.
+ * there like the rest, and written down nowhere.
  *
  * A request that needs the network waits for it only so long
  * (`lib/http/deadline.ts`). Past the deadline, the client is told that

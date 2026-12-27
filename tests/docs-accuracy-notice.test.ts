@@ -93,6 +93,8 @@ const ACCOUNTS: ReadonlyArray<string> = [
 
 /** The help topics that explain them, by their keys. */
 const TOPICS: ReadonlyArray<string> = [
+  "chart-lockups",
+  "chart-top-stakers",
   "chart-weight-curve",
   "claim",
   "earned",
@@ -102,8 +104,10 @@ const TOPICS: ReadonlyArray<string> = [
   "preview",
   "projected",
   "rewards",
+  "sea-creature",
   "shares",
   "stake",
+  "stakes",
   "staking-token",
   "stats",
   "weight",

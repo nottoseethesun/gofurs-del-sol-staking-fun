@@ -312,7 +312,8 @@ export interface KeptTakenView {
   /**
    * The named wallet's stakes over time, as the app holds them now,
    * with no read of the wallet's past; `null` when no wallet was
-   * named, or nothing is held of its past.
+   * named, or nothing is held of its past. They are told as complete:
+   * the read that follows says whether they are.
    */
   readonly history: HistoryView | null;
 }

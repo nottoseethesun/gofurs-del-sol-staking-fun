@@ -121,7 +121,8 @@ export interface WalletPasts {
  * @param kept - What is held.
  * @returns The stakes its final transactions tell, oldest first. The
  *   stake numbers counted are those the held past tells of. The read
- *   that made it looked at more: the unused numbers it stopped at.
+ *   that made it looked at more: the unused numbers it stopped at. It is
+ *   always told as complete: the read that follows says whether it is.
  */
 export function pastOfKept(kept: WalletKept): WalletPast {
   return {

@@ -22,9 +22,8 @@
  * (`lib/launcher/one-copy.ts`). An installed app and a checkout must
  * find each other's. So the record is in one folder for both: the one
  * that the system gives the account for the app's data. On macOS the
- * desktop icon's program file is in there too
- * (`lib/desktop-icon/make-icon.ts`), since a desktop has one icon of the
- * app.
+ * program file of each desktop icon of the app is in there too
+ * (`lib/desktop-icon/make-icon.ts`).
  *
  * | The system | The record's folder                                        |
  * | ---------- | ---------------------------------------------------------- |

@@ -15,8 +15,9 @@
 # "The Operating Systems". Each has a job of its own, so together they take
 # no longer than one.
 #
-# A job asks the system's makers, NodeSource, npm, GitHub and the chain. So
-# it can also fail when one of them does not answer.
+# A job asks the Snap Store for LXD, and then the system's makers,
+# NodeSource, npm and the chain's rpc endpoints. So it can also fail when one
+# of them does not answer.
 
 name: Install Test
 

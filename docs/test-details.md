@@ -108,7 +108,7 @@ part of Node.js.
 | The one-minute limit    | A test or a hook still running after 60 seconds fails, by name, and the rest of its file runs. The limit is for one test. It cannot end a test file that leaves a timer running, whose process never exits: on GitHub, the job's limit of 30 minutes ends such a run                                                                                                                                                                                                                    |
 | The folders-kept check  | The gate runs the tests through `npm run test:folders-kept` (`scripts/folders-kept/`). That script records the size and the modification time of each file under `config/`, runs `npm run test:coverage`, and compares. Its last line is `[folders-kept] config/ holds what it held before the tests`, or it names each file made, removed or written. Its exit code is 2 when a test failed or the tests ran too little of the code, and 3 when the tests passed and changed `config/` |
 | Through the gate only   | The project's rule is that the tests run through `npm run check`, and never through a test runner alone, which makes no such comparison                                                                                                                                                                                                                                                                                                                                                 |
-| No network              | A test asks no service outside the computer. Fakes stand in for the chain, the rpc endpoints, GeckoTerminal, GitHub's list of releases, LXD and Spin                                                                                                                                                                                                                                                                                                                                    |
+| No network              | A test asks no service outside the computer. Fakes stand in for the chain, the rpc endpoints, GeckoTerminal, npm's registry, GitHub's list of releases, LXD and Spin                                                                                                                                                                                                                                                                                                                    |
 | Port 0                  | A test that listens starts its server on `127.0.0.1` at port 0, so the system picks a free port (`tests/helpers/http-listening.ts`)                                                                                                                                                                                                                                                                                                                                                     |
 | Temp folders            | A test that needs files makes a folder of its own under the system's temp directory, named `gofurs-<purpose>-` with an ending the system adds, and removes it when its work ends, whether it passed or failed. No test writes under the repository. A test that starts the app hands it such a folder by `--data` and `--log-file`: without them the app would write into the folders of the person who runs the tests                                                                  |
 | Settings off what ships | A test of a configured value runs on a value other than the shipped one, so code with the shipped figure typed in fails. The settings come from a reader of the test's own, which never sees this computer's overrides                                                                                                                                                                                                                                                                  |
@@ -164,13 +164,14 @@ easy to take for others:
 - `log-` tests the app's log, its error log, and its lines about a crash.
 
 Other tests hold the repository to its own rules: the documents' links, tables
-of contents and addresses, the app's whole name in every file, and the names by
-which the User Manual calls the parts of the page (`docs-`), the page's markup,
-ids and styles (`page-`), the lint configurations (`lint-config`), the GitHub
-Actions workflows (`workflows`), the README's commands as the install test reads
-them (`install-readme`), and the tables of `npm run spec` against the models
-(`spec-models`). The tests share the helpers in `tests/helpers/`, each named for
-the area it serves:
+of contents and addresses, the app's whole name in every file, the capitals of
+each title, button and label, the document of the settings against the settings
+files, and the names by which the User Manual calls the parts of the page
+(`docs-`), the page's markup, ids and styles (`page-`), the lint configurations
+(`lint-config`), the GitHub Actions workflows (`workflows`), the README's
+commands as the install test reads them (`install-readme`), and the tables of
+`npm run spec` against the models (`spec-models`). The tests share the helpers
+in `tests/helpers/`, each named for the area it serves:
 
 | Helpers                            | What they give a test                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -188,7 +189,7 @@ the area it serves:
 | `page-*.ts`, `timeline-*.ts`       | An HTML file's elements and a stylesheet's rules, read without a browser, the page as the build makes it, made-up answers of the server, a stand-in for the server that notes each request of the page, the page's transaction with an app, a wallet and a clock that move only when the test moves them, what the page logs, what a browser keeps of the chain's past with a store on no page, and made-up stakes and chart colors                                                                               |
 | `kept-*.ts`, `past-*.ts`           | A made-up past of the chain, as the app holds it and as a browser keeps it. A browser's visits to the app, one after another, over a chain that goes on between them and endpoints that give short pages, late times and missing records, with what must be true after each visit. The staking service with the past of a wallet and of the pool on its chain. And the keepers of the pool's and of the wallets' pasts, over transactions in slots a test states on a chain held in memory, which notes each read |
 | `ui-*.ts`                          | A browser that says something of itself: a stand-in for `navigator`, for `window` and for `location`, each for the length of one call, and one for `window` until work that waits is over                                                                                                                                                                                                                                                                                                                         |
-| `docs-*.ts`                        | The documents of a folder, what a path of the repository names, the project's own addresses, and a Markdown document's headings, table of contents and links                                                                                                                                                                                                                                                                                                                                                      |
+| `docs-*.ts`                        | The documents of a folder, what a path of the repository names, the project's own addresses, a Markdown document's headings, table of contents and links, and the titles, buttons and labels of the app, with the rule for their capitals                                                                                                                                                                                                                                                                         |
 | `launcher-place.ts`                | What the one place for a running copy of the app is tested with: the record of a copy held in memory, answers at made-up addresses, and real ports of this computer                                                                                                                                                                                                                                                                                                                                               |
 | `install-fakes.ts`                 | A new computer for the install test, without LXD: it answers each typed text as a computer does on which all is as the README promises, or as the test says                                                                                                                                                                                                                                                                                                                                                       |
 | `scripts-*.ts`, `spec-*.ts`        | The repository's own files, the project's linters with their own configurations, ESLint's `RuleTester`, a command run without ending the test run, the workflows read as text, a temp folder, and fakes of Spin, the C compiler and the verifier                                                                                                                                                                                                                                                                  |
@@ -256,9 +257,10 @@ One that cannot be deleted fails the test, which then says how to delete it by
 hand.
 
 The test is no part of the gate. It needs LXD, and it asks the makers of the
-three systems, NodeSource, npm, GitHub, the coin's logo's host and the chain. So
-it can also fail when one of them does not answer. The message then names the
-step, such as
+three systems, NodeSource, npm and the rpc endpoints, and with `--published`
+GitHub too. So it can also fail when one of them does not answer. The app it
+installs also asks the logo's host and the price service, and the test passes
+without either. The message then names the step, such as
 `typing the README's steps for Node.js and npm`.
 
 On GitHub the test on Ubuntu is a job of `.github/workflows/ci.yml`, which runs
@@ -302,13 +304,13 @@ hand, by a person, and by no command:
 | The outside services as they are | The rpc endpoints, GeckoTerminal, the host of the coin's logo, and the answers of npm and of GitHub to the question for a newer version. The two providers of the chain's past that need a key, Helius and Alchemy, each with a real key            |
 | The icon on macOS and Windows    | That an install from npm puts it on the desktop, and that a double-click opens the app's window and then its page, whether or not the app runs already                                                                                              |
 | A window that is closed          | That closing the app's window stops the app in order: its log then ends with `[staking] shut down`                                                                                                                                                  |
-| Two tabs                         | That a deletion of the stored history in one tab holds in the other too                                                                                                                                                                             |
+| Two tabs                         | That a setting made in one tab, a clearing of the settings and a deletion of the stored history hold in the other too                                                                                                                               |
 
-The check is made in a checkout: `npm run build`, then `npm start`, then the
-address the app prints, `http://127.0.0.1:4747` as shipped, in a browser that
-has a wallet extension. Two of its steps cost nothing: the Disclosure, which
-opens with the page and must be acknowledged before anything else, and a stake
-that is prepared and then turned down in the wallet, after which the page says
+The check is made in a checkout: `npm run build-and-start`, then the address
+the app prints, `http://127.0.0.1:4747` as shipped, in a browser that has a
+wallet extension. Two of its steps cost nothing: the Disclosure, which opens
+with the page and must be acknowledged before anything else, and a stake that
+is prepared and then turned down in the wallet, after which the page says
 `You declined the transaction in your wallet. Nothing was sent.` A transaction
 that is signed is real: it pays the chain's fee, and a stake locks its tokens
 until its lock-up ends, 60 days at the least in this pool

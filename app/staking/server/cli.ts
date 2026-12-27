@@ -55,7 +55,8 @@ or not a copy runs already. The icon on your desktop starts it this way.
 Settings come from the app's config/defaults/ folder. To change one,
 put a file of the same name, holding only what you change, in a folder
 of your own and name the folder with --overrides. The User Manual, under
-Help in the app, describes each setting.
+Help in the app, names the main ones, and the project's document
+docs/configuration.md every one.
 
 What you set in the app's own Settings menu takes precedence over those.
 Your web browser keeps it, and nothing else on this computer does.

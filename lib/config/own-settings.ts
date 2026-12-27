@@ -10,7 +10,7 @@
  * browser (`app/staking/ui/local-settings.ts`), and takes precedence.
  * What is not set there was never set, or was cleared.
  *
- * The server keeps none of it. The client sends it along with each
+ * The server writes none of it down. The client sends it along with each
  * request whose answer goes by it, in the request's body, never in its
  * address: a key must not get into a log on the way. The server checks
  * it there against a JSON Schema of the same shape

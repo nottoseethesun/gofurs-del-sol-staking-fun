@@ -6,7 +6,9 @@
  * `rpc.json` told. A person's own list has a state of its own: the
  * pool's past, the wallets' pasts, and the exchange of both with the
  * person's browser. So what a provider of one person's choosing says is
- * never shown to another person.
+ * no part of what the others are shown. One case joins the two: when a
+ * person gives up a list of their own, their browser hands the past that
+ * it stored to the shared state.
  *
  * - **A state lasts as long as its list is in use.** Once the list is
  *   let go, so is the state. The next use of the list starts anew, and

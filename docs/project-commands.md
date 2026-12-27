@@ -543,39 +543,40 @@ open, until Enter is pressed. So the reason can be read there.
 
 ## What Needs the Internet
 
-| Command                                   | What it reaches                                                                                                                                 | Without the internet                   |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `npm start`, `gofurs-del-sol-staking-fun` | The rpc endpoints; GeckoTerminal for prices; GitHub for `npm start`, and npm for the installed command, when a person opens _Check for Updates_ | The app does not start                 |
-| `npm run test-install`                    | The images and the packages of the three Linux systems, NodeSource, npm, the logo's host, and the rpc endpoints                                 | The test cannot be made                |
-| `npm run build`, `postinstall`            | The host of the coin's logo                                                                                                                     | The build succeeds, without a new logo |
-| `npm run audit:npm`                       | The advisory database                                                                                                                           | The audit cannot be made               |
-| `npm run audit`, `check:ci`, `check`      | The same, through `audit:npm`                                                                                                                   | The gate cannot pass its audit step    |
-| `npm install`                             | npm, for the packages, and then the build's logo                                                                                                | No install                             |
+| Command                                   | What it reaches                                                                                                                                                                                                                 | Without the internet                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `npm start`, `gofurs-del-sol-staking-fun` | The rpc endpoints; GeckoTerminal for prices; GitHub for `npm start`, and npm for the installed command, when a person opens _Check for Updates_                                                                                 | The app does not start                                             |
+| `npm run build-and-start`                 | What `npm run build` reaches, and then what `npm start` does                                                                                                                                                                    | The build succeeds, without a new logo, and the app does not start |
+| `npm run test-install`                    | The images and the packages of the three Linux systems, NodeSource, npm and the rpc endpoints, and with `--published` GitHub too. The app it installs also asks the logo's host and the price service, and works without either | The test cannot be made                                            |
+| `npm run build`, `postinstall`            | The host of the coin's logo                                                                                                                                                                                                     | The build succeeds, without a new logo                             |
+| `npm run audit:npm`                       | The advisory database                                                                                                                                                                                                           | The audit cannot be made                                           |
+| `npm run audit`, `check:ci`, `check`      | The same, through `audit:npm`                                                                                                                                                                                                   | The gate cannot pass its audit step                                |
+| `npm install`                             | npm, for the packages, and then the build's logo                                                                                                                                                                                | No install                                                         |
 
 The other steps of the gate work without the internet, and so do
 `build:page`, `build:pages` and `spec`. zizmor runs with `--offline`.
 The project's rule for the tests is that a test asks no service outside
-the computer: fakes stand in for the chain and the rpc endpoints
-(`tests/helpers/`), and chain data is saved in `tests/fixtures/`.
+the computer: fakes stand in for the chain, the rpc endpoints, the price service and npm's registry (`tests/helpers/`), and chain data is saved in `tests/fixtures/`.
 
 ## What Writes Files
 
-| Command                                               | What it writes                                                                                                        |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `build`, `postinstall`                                | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`                          |
-| `build:page`                                          | `app/staking/dist/main.js`, `app/staking/dist/index.html`                                                             |
-| `prepack`                                             | The same two, and `app/staking/dist/launcher.js`                                                                      |
-| `lint:html`, `lint:apps`, `lint`, `check:ci`, `check` | The same two as `build:page`, which `lint:html` runs first                                                            |
-| `build:pages`                                         | `_site/`                                                                                                              |
-| `format`, `lint:fix`, `lint:js:fix`, `lint:css:fix`   | Source files, rewritten in place                                                                                      |
-| `spec`                                                | `logs/spec-report.txt`, and folders under the system's temp directory                                                 |
-| `test`                                                | Folders of the tests' own under the system's temp directory                                                           |
-| `test:coverage`, `test:folders-kept`                  | The same, and `coverage/report.txt`                                                                                   |
-| `npm start`                                           | `logs/`, and a note that it runs, in the account's data folder                                                        |
-| `gofurs-del-sol-staking-fun`                          | The same files, in the account's own folders                                                                          |
-| `desktop-icon`, `postinstall` of a global install     | The icon, on the person's desktop, and on Linux in the applications menu                                              |
-| `test-install`                                        | A folder under the system's temp directory, and LXD containers, all removed at the end; `--keep` keeps the containers |
-| `prepare`                                             | The checkout's git configuration: `core.hooksPath`                                                                    |
+| Command                                               | What it writes                                                                                                                                                                     |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`, `postinstall`                                | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`                                                                                       |
+| `build:page`                                          | `app/staking/dist/main.js`, `app/staking/dist/index.html`                                                                                                                          |
+| `prepack`                                             | The same two, and `app/staking/dist/launcher.js`                                                                                                                                   |
+| `lint:html`, `lint:apps`, `lint`, `check:ci`, `check` | The same two as `build:page`, which `lint:html` runs first                                                                                                                         |
+| `build:pages`                                         | `_site/`                                                                                                                                                                           |
+| `format`, `lint:fix`, `lint:js:fix`, `lint:css:fix`   | Source files, rewritten in place                                                                                                                                                   |
+| `spec`                                                | `logs/spec-report.txt`, and folders under the system's temp directory                                                                                                              |
+| `test`                                                | Folders of the tests' own under the system's temp directory                                                                                                                        |
+| `test:coverage`, `test:folders-kept`                  | The same, and `coverage/report.txt`                                                                                                                                                |
+| `npm start`                                           | `logs/`, and a note that it runs, in the account's data folder                                                                                                                     |
+| `build-and-start`                                     | What `build` writes, and then what `npm start` does                                                                                                                                |
+| `gofurs-del-sol-staking-fun`                          | The same files, in the account's own folders                                                                                                                                       |
+| `desktop-icon`, `postinstall` of a global install     | The icon, on the person's desktop, and on Linux in the applications menu                                                                                                           |
+| `test-install`                                        | The same as `prepack`, since it packs the app. And a folder under the system's temp directory, and LXD containers, which are all removed at the end; `--keep` keeps the containers |
+| `prepare`                                             | The checkout's git configuration: `core.hooksPath`                                                                                                                                 |
 
 The other steps of the gate only read. Git ignores `app/staking/dist/`,
 `_site/`, `coverage/` and `logs/`.

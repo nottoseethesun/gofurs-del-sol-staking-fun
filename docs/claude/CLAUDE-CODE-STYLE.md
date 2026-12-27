@@ -39,7 +39,7 @@ lint rules most commonly violated, so they are impossible to miss.
 ## ESLint
 
 - ESLint `--max-warnings 0` — warnings are treated as errors.
-- **No `eslint-disable`** for main lint rules. Per-line exceptions for security lints use `// eslint-disable-next-line <rule> -- Safe: <reason>`.
+- **No `eslint-disable`**, for a main lint rule or a security one: `tests/lint-config.test.ts` fails a comment that switches a rule off. Where a security lint flags an intentional pattern, `eslint-security.config.ts` exempts that file from that one rule, with the reason, and [CLAUDE-SECURITY.md § Exempt files](CLAUDE-SECURITY.md#exempt-files) lists it.
 - Never exclude an entire _project-authored_ file from any lint pass.
 
 ## Module Structure

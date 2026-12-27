@@ -29,7 +29,7 @@
       <!-- gofurs:region disclosure -->
       <p>
         This Disclosure belongs to Gofurs del Sol Staking Fun, called "the
-        software" and "the app" below. The app shows it every time it starts,
+        software" and "the app" below. The app shows it each time you open it,
         and it must be acknowledged before the app can be used. Until then, no
         wallet is connected, nothing is read from your wallet, and no
         transaction is prepared or sent.
@@ -288,6 +288,10 @@
         <li>the operator of any block explorer, including Solscan;</li>
         <li>the operator of any price service, including GeckoTerminal;</li>
         <li>
+          the operator of any website about tokens and their trading, including
+          DEXTools and DEX Screener;
+        </li>
+        <li>
           the maker of any calendar, including Apple, Google and Microsoft;
         </li>
         <li>
@@ -298,7 +302,7 @@
       <p>
         The software works with the following programs and services solely
         because the Gofurs del Sol stake pool runs on them, because they are
-        needed to reach it, or because they supply a figure the software shows:
+        needed to reach it, or because they supply something the software shows:
       </p>
       <ul>
         <li>
@@ -326,6 +330,10 @@
         <li>
           <strong>A price service</strong>, from which the software takes the
           prices behind its estimates in US dollars.
+        </li>
+        <li>
+          <strong>A host of token logos</strong>, from which the software's
+          build fetches the Gofurs del Sol logo: as shipped, DEX Screener.
         </li>
       </ul>
 
@@ -435,6 +443,15 @@
           fees of its own, and this software has no part in it.
         </li>
       </ul>
+      <!-- OWNER REVIEW: liquidity-pool link wording -->
+      <p>
+        The coin's logo at the top of the software is a second link to a
+        third-party website: as shipped, to the page of DEXTools about the
+        liquidity pool in which Gofurs del Sol is traded for SOL. It opens at
+        once, in a new browser tab, without a notice before it. What is said
+        above of the linked website, of your responsibility, and of referral
+        codes and compensation holds for this link as well.
+      </p>
 
       <h2>What Other Parties Can See</h2>
       <p>
@@ -488,9 +505,9 @@
         <li>
           <strong>The price service.</strong> For its estimates in US dollars,
           the software asks a third-party price service what two tokens last
-          traded for: Gofurs del Sol and wrapped SOL. As shipped, that service
-          is GeckoTerminal. It can see your computer's IP address and which
-          tokens were asked about. The software sends it no wallet address. The
+          traded for: Gofurs del Sol and wrapped SOL. That service is
+          GeckoTerminal. It can see your computer's IP address and which tokens
+          were asked about. The software sends it no wallet address. The
           software first asks when it starts, before this Disclosure is
           acknowledged, and then while it is open in a browser, as often as the
           Settings menu says.
@@ -498,10 +515,10 @@
         <li>
           <strong>The coin logo's host.</strong> When the software is installed
           or built, it fetches the Gofurs del Sol logo once, from an address
-          named in its settings: as shipped, a host of Raydium's. That host can
-          see the IP address of the computer at that moment, and which token's
-          logo was asked for. While the software runs, it loads the logo from
-          your own computer only.
+          named in its settings: as shipped, a host of DEX Screener's. That host
+          can see the IP address of the computer at that moment, and which
+          token's logo was asked for. While the software runs, your browser has
+          the logo from the software's own server, and asks nobody else for it.
         </li>
         <li>
           <strong>The download.</strong> Installing or updating the software
@@ -525,9 +542,9 @@
           wallet, not by this software.
         </li>
         <li>
-          <strong>The linked exchange.</strong> If you open the "Buy Gofurs del
-          Sol" link, that website can see your IP address and whatever you do
-          there.
+          <strong>The linked websites.</strong> If you open the "Buy Gofurs del
+          Sol" link, or press the coin's logo at the top, the website that opens
+          can see your IP address and whatever you do there.
         </li>
         <li>
           <strong>GitHub, by a link.</strong> Help, then Feedback, and the links
@@ -573,7 +590,9 @@
         public blockchain, read by the software's server: the program that
         serves the software to your browser. The server keeps its record of the
         transactions it has followed in its memory only: the record is gone when
-        the server stops. Nothing of it is transmitted to, stored by, or
+        the server stops. The server's log, a file on the computer that it runs
+        on, names the wallets that were connected and the transactions that were
+        made with them. Nothing of either is transmitted to, stored by, or
         accessible to the contributors of this project.
       </p>
 
@@ -604,13 +623,21 @@
         you clear it, under Settings, Clear Local Settings, or until the browser
         deletes it.
       </p>
+      <!-- OWNER REVIEW: stored-logo wording -->
+      <p>
+        The software also stores a copy of the coin's logo in your web browser's
+        local storage, so that it can show the logo when its server has none to
+        give. The logo is a public picture, and says nothing about you. The copy
+        stays until you delete it in the browser's own settings, or until the
+        browser deletes it.
+      </p>
 
       <h2>Cybersecurity</h2>
       <p>
         You are responsible for the security of the computer, the browser and
         the wallet that you use this software with. The software can be no more
-        secure than they are. The following is a summary of how the software is
-        built, as of the current Disclosure version date:
+        secure than they are. The following is a summary of how this version of
+        the software is built:
       </p>
       <ul>
         <li>
@@ -638,14 +665,15 @@
         <li>
           The software is served under a strict Content Security Policy: it
           loads its script, its styles and its images from the address it is
-          served at, and from nowhere else.
+          served at, and from no other website.
         </li>
         <li>
           Before it sends a transaction that your wallet has signed, the
           software checks that the transaction still holds every instruction the
-          software prepared, unchanged, and that the wallet that pays is the one
-          connected. It then runs the transaction on the network without sending
-          it. A transaction that fails either check is not sent.
+          software prepared, unchanged, that the wallet that pays is the one
+          connected, and that the signature is that wallet's. It then runs the
+          transaction on the network without sending it. A transaction that
+          fails either check is not sent.
         </li>
         <li>
           This project hosts no copy of this software. A website that offers the

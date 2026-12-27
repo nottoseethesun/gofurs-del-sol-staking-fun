@@ -14,8 +14,9 @@
 #                 the README says, from npm and from source, each time in
 #                 a new LXD container of stock Ubuntu, and checks that it
 #                 works there (docs/test-details.md, "The Install Test").
-#                 It asks Ubuntu, NodeSource, npm, GitHub and the chain.
-#                 So it can also fail when one of them does not answer.
+#                 It asks the Snap Store for LXD, and then Ubuntu,
+#                 NodeSource, npm and the chain's rpc endpoints. So it can
+#                 also fail when one of them does not answer.
 #                 The other systems are tried by install-test.yml, which
 #                 is started by hand.
 #

@@ -31,7 +31,7 @@
  *     tsc takes an assertion at its word)
  *   - no-restricted-imports: kit's RPC factories, and the packages that
  *     build RPCs and transports. They are imported only in the rpc
- *     decider's two files (RPC_DECIDER_FILES). So every rpc call fails
+ *     decider's own file (RPC_DECIDER_FILE). So every rpc call fails
  *     over, is paced, and waits out a hold.
  *
  * The security pass has a config of its own (eslint-security.config.ts).

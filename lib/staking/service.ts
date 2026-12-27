@@ -4,8 +4,8 @@
  * wallet to sign, read the Stats section's figures, and read a wallet's
  * stakes over time.
  *
- * The server's routes (`app/staking/server/routes.ts`) call this and
- * nothing else. Each read of the chain is kept for a short while
+ * The server's routes (`app/staking/server/routes.ts`) call this for all
+ * of it. Each read of the chain is kept for a short while
  * (`pool-reads.ts`), so that the client's parts share one read. A read
  * made for a transaction, or after one, is always fresh.
  *
@@ -246,9 +246,9 @@ export interface StakingService {
     own?: OwnSettings,
   ) => Promise<HistoryProgressView>;
   /**
-   * Takes what a browser kept of the chain's past, where the app holds
-   * nothing of it yet, so that only what is newer is read. A kept past
-   * that does not fit is passed over, and never an error.
+   * Takes what a browser kept of the chain's past, where it reaches
+   * further than what the app holds, so that only what is newer is read.
+   * A kept past that does not fit is passed over, and never an error.
    *
    * @returns The named wallet's stakes over time as they are held, at
    *   once and with no read of its past: to be shown while the past is

@@ -9,7 +9,8 @@
  * gets a 404. The User Manual and the Disclosure are whole
  * documents of their own. They are served as they are written, and
  * published the same way on the project's website
- * (`scripts/build-pages-site/`).
+ * (`scripts/build-pages-site/`). Each file is read once, as the app
+ * starts (`lib/http/page-files.ts`).
  *
  * The build puts the client's settings into its HTML
  * (`lib/config/settings-block.ts`). The app may run with others: an

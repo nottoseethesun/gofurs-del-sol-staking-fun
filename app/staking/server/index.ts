@@ -33,8 +33,9 @@
  * stops listening, the client's open waits are answered, and the rpc
  * waits, the reads of the chain's past and the requests for prices and
  * updates end. Then the requests in flight are answered, and the Sea
- * Creature worker stops. A transaction on its way still lands or expires
- * on the chain, where the wallet's own history shows it.
+ * Creature worker stops. A transaction that was sent still lands or
+ * expires on the chain, where the wallet's own history shows it. The log
+ * names each one that was signed and not known to be sent.
  *
  * @module
  */

@@ -143,7 +143,7 @@ export const NOT_CHECKED =
   "The network could not be reached to check the transaction, so it " +
   "was not sent. Nothing was changed; try again in a moment.";
 
-/** How many times the check before sending is made anew, unanswered. */
+/** How many times the check before sending may go unanswered. */
 const CHECK_TRIES = 3;
 
 /** The network did not answer a call in the time it has. */

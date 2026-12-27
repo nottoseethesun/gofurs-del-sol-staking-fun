@@ -350,17 +350,19 @@ describe("how long a read is kept", () => {
 describe("a wallet's read under way", () => {
   test("is shared by the wallet's next request, however many wallets are looked at meanwhile", async () => {
     const { world, wallet } = await walletWorld();
-    const slow = gate();
+    const taken = gate();
+    const goOn = gate();
     const { accounts } = world.chain.client;
-    let held = false;
+    let isNextHeld = false;
     const { service } = serviceHarness(world, {
       chain: {
         ...world.chain.client,
         accounts: async (addresses, signal) => {
           const answer = await accounts(addresses, signal);
-          if (held) {
-            held = false;
-            await slow.opened;
+          if (isNextHeld) {
+            isNextHeld = false;
+            taken.open();
+            await goOn.opened;
           }
           return answer;
         },
@@ -368,9 +370,9 @@ describe("a wallet's read under way", () => {
     });
     /*- The pool's own accounts are read, and kept, with this one. */
     await service.overview(null, false);
-    held = true;
+    isNextHeld = true;
     const first = service.overview(wallet, false);
-    await settleAll();
+    await taken.opened;
     /*- The reads of three wallets are kept here. */
     for (const n of [51, 52, 53, 54]) {
       await service.overview(dummyAddress(n), false);
@@ -378,7 +380,7 @@ describe("a wallet's read under way", () => {
     const asked = world.chain.asked.length;
     const second = service.overview(wallet, false);
     await settleAll();
-    slow.open();
+    goOn.open();
     assert.deepEqual((await second).wallet, (await first).wallet);
     assert.deepEqual(askedSince(world, asked), []);
   });

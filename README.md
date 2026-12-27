@@ -60,11 +60,12 @@ hosted on the Internet as a public app. With it you can:
   unlocks, the largest stakers, and two heat maps of the largest holders.
 
 It is self-custodial. Your wallet stays in your browser's wallet extension,
-which shows you each transaction and signs it itself. The app never sees
-your wallet's key. It charges no fee, and keeps no account of you. Every
-part of the app explains itself: a circle-i beside each figure and each
-choice opens what it means, and the [User Manual](#user-manual) covers the
-rest.
+which shows you each transaction and signs it itself. The app never sees your
+wallet's key. You need no account and no sign-up: what you set stays in your
+browser. The app charges no fee. The only fees are those of the blockchain and
+of the on-chain staking program. Every part of the app explains itself: a
+circle-i beside each figure and each choice opens what it means, and the
+[User Manual](#user-manual) covers the rest.
 
 There are two ways to have it:
 
@@ -109,12 +110,12 @@ There are two ways to have it:
 
 ## Disclaimer
 
-This software is offered as it is, with no warranty of any kind. Staking
-locks your tokens: until a stake's lock-up ends, the staking program will
-not return them. Transactions on a public blockchain cannot be undone. The
-software has had no formal audit. Read the
+This software is offered as it is, with no warranty of any kind. Staking locks
+your tokens: until a stake's lock-up ends, the staking program will not return
+them. Transactions on a public blockchain cannot be undone. The software has
+had no formal audit. Read the
 [Disclosure](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/disclosure.html)
-before you use it. The app shows it at every start, and asks you to
+before you use it. The app shows it each time you open it, and asks you to
 acknowledge it.
 
 ## Prerequisites
@@ -250,20 +251,20 @@ On Linux, where the folder for global packages belongs to the system:
 sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun
 ```
 
-The install ends by building the app: it bundles the client side, which is
-the part that runs in your browser, and it fetches the coin's logo, which
-the app shows in front of each `$gofurs` amount. The logo comes from the
-address in `config/defaults/token-logo.json`. If it cannot be fetched, the
-install still succeeds, and the app writes `$gofurs` instead. Then it puts
-an icon on your desktop that starts the app.
+The install ends by building the app: it bundles the client side, which is the
+part that runs in your browser, and it fetches the coin's logo, which the app
+shows at its top and in front of each `$gofurs` amount. The logo comes from
+the address in `config/defaults/token-logo.json`. If it cannot be fetched, the
+install still succeeds: the app then has no logo at its top, and writes
+`$gofurs` in front of an amount. Last, the install puts an icon on your
+desktop that starts the app.
 
 `--allow-scripts` is what lets that build run. npm 12 and newer run no
-package's build step unless told that they may, and the option names
-this app alone. Without it the app still installs and runs: the client side
-comes built in the package, the app writes `$gofurs` where the logo would
-be, and no icon is made. npm may also warn that `esbuild`, a package the app
-uses, has an install script of its own. The app does not need that
-script, so there is nothing to do.
+package's build step unless told that they may, and the option names this app
+alone. Without it the app still installs and runs, since the client side comes
+built in the package. But no logo is fetched, and no icon is made. npm may
+also warn that `esbuild`, a package the app uses, has an install script of its
+own. The app does not need that script, so there is nothing to do.
 
 Then [run](#run) it.
 
@@ -283,9 +284,12 @@ npm run build    # the build step by itself: the client side, the coin's logo
 npm start        # serves the app
 ```
 
-`npm install` runs the build once it is done, so `npm run build` is
-there for later: run it after you change the client's code or a setting, or
-to fetch the coin's logo again.
+`npm install` runs the build once it is done, so `npm run build` is there for
+later: after you change the code, or to fetch the coin's logo again. To build
+and start in one step, use `npm run build-and-start`. It takes the options of
+both, as in `npm run build-and-start -- --port 5050`. The app reads its files
+and its settings as it starts, so a change to them shows from the next start
+on.
 
 An install from source puts no icon on your desktop by itself. This
 command makes one, which starts the app from this folder:
@@ -298,10 +302,10 @@ npm run desktop-icon
 
 The app is easily hosted on the Internet as a public app, because one single
 server merely serves the same exact content to every client, however many
-there are. It keeps no accounts and no sessions. What visitors set stays in
-their own browsers, and their own wallets sign. So hosting takes no more than
-handling the traffic: the server's own, and that of the rpc endpoints, whose
-limits all visitors share.
+there are. It keeps no accounts and no sessions, and needs no database. What
+visitors set stays in their own browsers, and their own wallets sign. So
+hosting takes no more than handling the traffic: the server's own, and that of
+the rpc endpoints, whose limits all visitors share.
 
 What follows is our best idea of how to do it. **We have not tested it.**
 
@@ -310,10 +314,12 @@ yours stands in front of it, and speaks HTTPS with the visitors. On a Linux
 server with systemd, and with [Caddy](https://caddyserver.com/docs/install) as
 that web server:
 
-1. **Install the app** [from npm](#from-npm-recommended), but leave out
-   `--allow-scripts`: a server needs no icon. The app then writes `$gofurs`
-   where the coin's logo would be. The logo is not this project's, so whether
-   your site may show it is for you to find out.
+1. **Install the app** [from npm](#from-npm-recommended), but with
+   `--ignore-scripts` in the place of `--allow-scripts=…`: a server needs no
+   icon. The app then has no logo of the coin, and writes `$gofurs` in front
+   of an amount. The logo is not this project's, so whether your site may show
+   it is for you to find out. A browser that was once given a logo stores a
+   copy, and goes on to show it.
 
 2. **Write your [overrides](#the-servers-settings)** in a folder such as
    `/etc/gofurs-staking`:
@@ -339,6 +345,7 @@ that web server:
    StateDirectory=gofurs-staking
    ExecStart=/usr/bin/gofurs-del-sol-staking-fun --overrides /etc/gofurs-staking --data /var/lib/gofurs-staking
    Restart=on-failure
+   SuccessExitStatus=143
    IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7 link-local
 
    [Install]
@@ -346,10 +353,12 @@ that web server:
    ```
 
    `command -v gofurs-del-sol-staking-fun` says whether the command is in
-   `/usr/bin` on your server too. The line `IPAddressDeny` keeps the app off
-   your private network, since visitors can add a history provider by its
-   address, and your server is what asks it. If your server's DNS is on that
-   network, allow its address with a line `IPAddressAllow`. Start the app with
+   `/usr/bin` on your server too. The line `SuccessExitStatus` tells systemd
+   that the app ended as it should: 143 is its exit code when it is asked to
+   stop. The line `IPAddressDeny` keeps the app off your private network,
+   since visitors can add a history provider by its address, and your server
+   is what asks it. If your server's DNS is on that network, allow its address
+   with a line `IPAddressAllow`. Start the app with
    `sudo systemctl enable --now gofurs-staking`.
 
 4. **Put the web server in front.** For a site at `stake.example.org`,
@@ -370,9 +379,10 @@ that web server:
    requests from your site alone, so the app still refuses those of any other
    website. Take the file up with `sudo systemctl reload caddy`.
 
-As the host, you are the app's operator. Your server sees each visitor's
-wallet address, their transactions, and the keys to history providers that
-they set. Updating the app is up to you: install it again as in step 1, with
+As the host, you are the app's operator. Your server sees each visitor's IP
+address and wallet address, their transactions, and the keys to history
+providers that they set. The app writes no key down, but its log names
+wallets. Updating the app is up to you: install it again as in step 1, with
 `@latest` after its name, then run `sudo systemctl restart gofurs-staking`.
 Obligations may apply to you under the law: read the
 [Disclosure](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/disclosure.html)
@@ -394,9 +404,10 @@ If your wallet is in another browser, open the same address there:
 <http://127.0.0.1:4747>, unless you [configure](#configure) another port.
 Read the Disclosure, acknowledge it, and connect your wallet.
 
-**To stop the app**, close its window. A transaction that is already on
-its way still lands or expires on the network by itself; your wallet's
-history shows which.
+**To stop the app**, close its window. A transaction that was sent still lands
+or expires on the network by itself; your wallet's history shows which. One
+that you signed a moment before may not have been sent: then nothing was paid,
+and [the log](#where-the-logs-are) says so.
 
 Some Linux desktops open a new icon only once you have allowed it to
 start a program: right-click the icon, then choose _Allow Launching_.
@@ -436,7 +447,9 @@ ends.
 | `--help`                         | Lists the options.                                                                                   |
 | `--version`                      | Prints the app's version.                                                                            |
 
-From source, options go after `--`, as in `npm start -- --port 5050`.
+From source, options go after `--`, as in `npm start -- --port 5050`. After a
+change to the code, `npm run build-and-start` builds the app first, and takes
+the same options.
 
 A second copy can run beside the first in one case: when `--data` gives it
 a folder of its own, and `--port` a port of its own.
@@ -470,10 +483,11 @@ npm install
 
 An update leaves alone what is yours: your setting overrides, the logs, and
 what the app keeps in your browser. That is what you set in its _Settings_
-menu, and a part of the network's public past, stored for faster loading (see
-_Stored History_ in the User Manual). A newer version that stores one of them
-in another form passes over what an older one stored. You then set your
-choices again, and the app reads the past from the network once more.
+menu, a part of the network's public past, stored for faster loading (see
+_Stored History_ in the User Manual), and a copy of the coin's logo. A newer
+version that stores one of them in another form passes over what an older one
+stored. You then set your choices again, and the app reads the past from the
+network once more.
 
 ## Uninstall
 
@@ -505,10 +519,11 @@ Only the app itself is removed by that. What is left is for you to delete:
 - **The logs**: [Where the Logs Are](#where-the-logs-are) gives their
   folder.
 - **What the app stored in your browser**: the settings you chose, which can
-  include your key to a history provider, and the stored history. Remove both
-  before you uninstall, under _Settings_, with _Clear Local Settings_ and
-  _Stored History_. Or do it afterward in the browser's own settings, under
-  the data of the site `127.0.0.1`.
+  include your key to a history provider, the stored history, and a copy of
+  the coin's logo. The browser's own settings remove all three, under the data
+  of the site `127.0.0.1`. Before you uninstall, you can also remove the first
+  two in the app, under _Settings_, with _Clear Local Settings_ and _Stored
+  History_.
 
 ## Configure
 
@@ -686,20 +701,20 @@ Where to read it:
   sessions and no cookies. It listens on its own computer only (`127.0.0.1`),
   takes a change only from the app's own client side, and serves that with a
   strict Content Security Policy.
-- **What you set stays in your browser.** The client side keeps it in
-  `localStorage`, and sends it along with the requests that need it. The
-  server writes none of it down.
+- **What you set stays in your browser.** So you need no account. The client
+  side keeps it in `localStorage`, and sends it along with the requests that
+  need it. The server writes none of it down.
 - **The server reads the chain, and the client side shows what the server
-  says.** Every request to Solana goes through the Rpc Decider, which
-  paces requests and fails over between endpoints.
+  says.** Every request to Solana goes through the Rpc Decider, which paces
+  requests and fails over between endpoints, in the order you chose.
 - **Your wallet signs, and the server sends.** The server builds each
   transaction, tries it out first, and hands it to your wallet. The signed
   transaction comes back to the server, which checks that it is the one it
-  built, sends it, and follows it: landed, failed, or expired, and never a
-  guess. It calls a transaction expired only when the network can no
-  longer accept it.
-- **No fee.** The app adds nothing to a transaction but the network's own
-  fee.
+  built and that your wallet signed it, sends it, and follows it: landed,
+  failed, or expired, and never a guess. It calls a transaction expired only
+  when the network can no longer accept it.
+- **The app charges no fee.** The only fees are those of the blockchain and of
+  the on-chain staking program.
 
 The programs behind the pool have a document of their own:
 [The Blockchain Contracts](docs/blockchain-contract-info.md). It gives

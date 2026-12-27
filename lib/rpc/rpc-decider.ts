@@ -52,8 +52,8 @@
  * in use (`lib/chain/chain-orders.ts`), and one for each list of the
  * past's providers (`lib/chain/past-lists.ts`). The deciders of the
  * endpoints' orders share what is known of the endpoints themselves
- * (`endpoint-records.ts`). So together they stay under each endpoint's
- * limits.
+ * (`endpoint-records.ts`), and those of the lists do so among
+ * themselves. So together they stay under each endpoint's limits.
  *
  * @module
  */
@@ -455,9 +455,9 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
 
   /*- The endpoint for the next attempt. It is the one in use, unless
    *  that one cannot serve this method. Then it is the first usable
-   *  endpoint that can, and best one that takes no long rest. It is
-   *  `null` when none can: `rpc.json` says so, or each endpoint said so
-   *  itself. */
+   *  endpoint that can and takes no long rest, or, when all that can
+   *  take one, the first of them. It is `null` when none can: `rpc.json`
+   *  says so, or each endpoint said so itself. */
   const next = (run: Run): Endpoint | null => {
     const current = selection.current();
     if (!cannotServe(current, run)) {

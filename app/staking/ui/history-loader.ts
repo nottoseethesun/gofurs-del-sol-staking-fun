@@ -11,9 +11,9 @@
  * got, from the server's own count.
  *
  * The past is read when a wallet is connected, after one of its
- * transactions settles, and when the person asks. It is not read again
- * at every refresh of the page. Only the answer to the latest read is
- * drawn (`lib/ui/latest.ts`).
+ * transactions settles, when the list of history providers is changed,
+ * and when the person asks. It is not read again at every refresh of the
+ * page. Only the answer to the latest read is drawn (`lib/ui/latest.ts`).
  *
  * What this browser kept of the wallet's past is handed to the app
  * before each read (`kept-past.ts`). The app answers at once with the

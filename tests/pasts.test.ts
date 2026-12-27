@@ -4,7 +4,7 @@
  *
  * Whoever sets no list of their own shares one state. A person's own
  * list has a state of its own, so what a provider of one person's
- * choosing says is never shown to another. A state goes with its list.
+ * choosing says is no part of the others'. A state goes with its list.
  * The pool's past is brought up to date once for each read of the
  * figures, and holds them up only so long.
  *
@@ -176,7 +176,7 @@ describe("what is held of the past", () => {
     assert.equal(opened.length, 1);
   });
 
-  test("is apart for a person's own list, so what its providers say is shown to no one else", async () => {
+  test("is apart for a person's own list, so what its providers say is no part of the others'", async () => {
     const { pasts, opened } = bench();
     const shared = await stateOf(pasts, NOBODYS);
     const ones = await stateOf(pasts, ONES);

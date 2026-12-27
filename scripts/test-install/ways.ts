@@ -14,7 +14,7 @@
  * | The app runs, started by its icon   | yes      | yes         |
  * | A start while it runs ends by itself | yes     | yes         |
  * | The app is updated                  | yes      | yes         |
- * | The app is removed                  | yes      | by deleting its folder |
+ * | The app is removed                  | yes      | no          |
  *
  * @module
  */
