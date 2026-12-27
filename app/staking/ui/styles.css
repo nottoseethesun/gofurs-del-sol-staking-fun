@@ -1730,6 +1730,7 @@ tr[data-found="true"] > * {
    at the top of the place. */
 .gofurs-staker-scroll {
   max-block-size: min(500px, 80vh);
+  padding-inline-end: 12px;
   overflow: auto;
   scroll-padding-block-start: 4.5rem;
   container-type: inline-size;
