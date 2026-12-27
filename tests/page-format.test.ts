@@ -22,6 +22,7 @@ import {
   MISSING,
   bothTimes,
   countText,
+  daysAndClocks,
   daysText,
   elide,
   localTime,
@@ -190,6 +191,53 @@ describe("bothTimes", () => {
   test("writes a time it does not have as missing", () => {
     assert.equal(bothTimes(Number.NaN), "---");
     assert.equal(bothTimes(Number.POSITIVE_INFINITY, NEW_YORK), "---");
+  });
+});
+
+describe("daysAndClocks", () => {
+  test("writes a time in UTC and in the local zone, each with the day of the week in front", () => {
+    assert.deepEqual(daysAndClocks(WINTER, "America/New_York"), [
+      { day: "Friday, 2026-12-25", clock: "15:42 UTC" },
+      { day: "Friday, 2026-12-25", clock: "10:42 EST" },
+    ]);
+  });
+
+  test("names each zone's own day, where the two differ", () => {
+    assert.deepEqual(daysAndClocks(SUMMER, "America/New_York"), [
+      { day: "Saturday, 2026-07-04", clock: "00:05 UTC" },
+      { day: "Friday, 2026-07-03", clock: "20:05 EDT" },
+    ]);
+  });
+
+  test("names every day of the week by its full name", () => {
+    const names = Array.from(
+      { length: 7 },
+      (_, days) => daysAndClocks(WINTER + days * DAY)?.[0].day.split(",")[0],
+    );
+    assert.deepEqual(names, [
+      "Friday",
+      "Saturday",
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+    ]);
+  });
+
+  test("agrees with both times, but for the day's name", () => {
+    const [utc, local] = daysAndClocks(WINTER) ?? [];
+    assert.deepEqual(
+      [utc, local].map((time) =>
+        `${time?.day ?? ""} ${time?.clock ?? ""}`.replace(/^[A-Z][a-z]+, /, ""),
+      ),
+      utcAndLocal(WINTER),
+    );
+  });
+
+  test("gives nothing for a time that is no number", () => {
+    assert.equal(daysAndClocks(Number.NaN), null);
+    assert.equal(daysAndClocks(Number.POSITIVE_INFINITY), null);
   });
 });
 
