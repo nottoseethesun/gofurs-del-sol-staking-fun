@@ -188,6 +188,9 @@ weights or lock-ups once the pool is open.
 
 ### Staking Tokens
 
+`$sGOFURS` is the Liquid Staking Token for `$gofurs`. It is not a
+Staking Reward.
+
 The staking tokens stand for the stake's shares: 10 GOFURS staked for
 365 days mint 12.94685 sGOFURS. sGOFURS has five decimal places where
 GOFURS has six. The program drops a digit so that the largest total it

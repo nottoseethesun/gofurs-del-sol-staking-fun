@@ -17,6 +17,8 @@ export interface ConfirmFact {
   readonly label: string;
   /** Its value, as a line's pieces. */
   readonly value: ReadonlyArray<Piece>;
+  /** Sentences below the value, each on a line of its own. */
+  readonly notes?: ReadonlyArray<string>;
 }
 
 /** What the page asks the person to confirm. */
@@ -58,6 +60,11 @@ export function createConfirm(marks: TokenMarks): Confirm {
         const row = cloneTemplate("gofurs-fact-template", HTMLDivElement);
         part(row, "label", HTMLElement).textContent = fact.label;
         marks.put(part(row, "value", HTMLElement), ...fact.value);
+        for (const text of fact.notes ?? []) {
+          const note = cloneTemplate("gofurs-fact-note-template", HTMLElement);
+          note.textContent = text;
+          row.append(note);
+        }
         return row;
       }),
     );

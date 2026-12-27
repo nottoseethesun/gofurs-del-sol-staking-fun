@@ -159,10 +159,7 @@ describe("staking", () => {
         ["You Stake", `$gofurs${TIED}1,000`],
         ["Lock-up", "365 days"],
         ["Weight", "×1.2947"],
-        [
-          "Staking Tokens",
-          `1,294.68599${TIED}sGOFURS: they mark the stake, and are no reward`,
-        ],
+        ["Staking Tokens", `1,294.68599${TIED}$sGOFURS`],
         ["It Becomes", "stake 2 of this wallet"],
       ],
     );
@@ -173,6 +170,13 @@ describe("staking", () => {
     );
     const [question] = outcome.asked;
     assert.equal(question?.title, "Confirm Your Stake");
+    assert.deepEqual(
+      question.facts.find(({ label }) => label === "Staking Tokens")?.notes,
+      [
+        "Keep these: They are the Liquid Staking Token for $gofurs, and you need them to unstake.",
+        "They are not a Staking Reward.",
+      ],
+    );
     assert.match(
       question?.warning ?? "",
       /cannot be taken out before its lock-up ends/,
@@ -266,7 +270,7 @@ describe("unstaking", () => {
     assert.deepEqual(factsIn(outcome), [
       ["You Receive Back", `$gofurs${TIED}1,500`],
       ["Rewards Paid With It", `$gofurs${TIED}7\u00a0· 0.00000042${TIED}SOL`],
-      ["You Return", `1,500${TIED}sGOFURS`],
+      ["You Return", `1,500${TIED}$sGOFURS`],
     ]);
     const [question] = outcome.asked;
     assert.equal(question?.title, "Unstake Stake 1");

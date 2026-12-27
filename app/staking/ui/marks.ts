@@ -8,9 +8,9 @@
  * holds. So a logo that comes late reaches every amount at once. An
  * amount of any other token has its ticker after it, as in `1.5 SOL`.
  *
- * An amount of the staking token has its ticker after it too, and the
+ * An amount of the staking token has `$sGOFURS` after it, and the
  * token's logo in front where the page has that one. The two logos look
- * much alike, so the ticker says which token it is.
+ * much alike, so the text says which token it is.
  *
  * Where only text can stand, as in a chart's tooltip or a label read
  * aloud, there is no logo. A table names the token once, in the heading
@@ -134,9 +134,12 @@ export function tokenMarks(text: string): TokenMarks {
     }
     /*- A space that does not break: a number stays on the line of
         its token. */
-    return isSame(piece.token, pool?.token)
-      ? `${text}${TIED}${numberOf(piece)}`
-      : `${numberOf(piece)}${TIED}${piece.token.symbol}`;
+    if (isSame(piece.token, pool?.token)) {
+      return `${text}${TIED}${numberOf(piece)}`;
+    }
+    const { symbol } = piece.token;
+    const name = isSame(piece.token, pool?.stakeToken) ? `$${symbol}` : symbol;
+    return `${numberOf(piece)}${TIED}${name}`;
   };
 
   /** Fills in the staked token's mark: its logo's name, and its text. */

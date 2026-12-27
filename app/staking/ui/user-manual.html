@@ -1986,12 +1986,17 @@
 
       <h3 id="the-staking-token">The Staking Token</h3>
       <p>
-        When you stake, the program sends your wallet a second token: Staked
-        GOFURS, ticker sGOFURS. A stake brings as many sGOFURS as it has shares:
-        10 GOFURS staked for the longest lock-up, at &times;2, brings 20
-        sGOFURS. At the time of writing sGOFURS has 5 decimal places, one fewer
-        than GOFURS, and anything smaller than that is dropped: 10 GOFURS staked
-        for 365 days has 12.946859 shares, and brings 12.94685 sGOFURS.
+        $sGOFURS is the Liquid Staking Token for $gofurs. It is not a Staking
+        Reward.
+      </p>
+      <p>
+        When you stake, the program sends it to your wallet, which may list it
+        by its full name, Staked GOFURS. A stake brings as many sGOFURS as it
+        has shares: 10 GOFURS staked for the longest lock-up, at &times;2,
+        brings 20 sGOFURS. At the time of writing sGOFURS has 5 decimal places,
+        one fewer than GOFURS, and anything smaller than that is dropped: 10
+        GOFURS staked for 365 days has 12.946859 shares, and brings 12.94685
+        sGOFURS.
       </p>
       <p>
         When you unstake, the program burns the same number of sGOFURS from your
@@ -2005,10 +2010,7 @@
         Leave them in the wallet that made the stake.
       </p>
       <ul>
-        <li>
-          sGOFURS marks a stake. It is not extra GOFURS, and holding it earns
-          nothing by itself.
-        </li>
+        <li>Holding sGOFURS earns nothing by itself.</li>
         <li>
           Sending sGOFURS to someone does not hand them your stake. Under the
           program's rules, the stake belongs to the wallet that made it, and
@@ -2016,8 +2018,8 @@
         </li>
         <li>
           The logo of sGOFURS looks much like that of GOFURS. So the app always
-          writes the ticker after an amount of sGOFURS, with the logo in front
-          or without.
+          writes <code>$sGOFURS</code> after an amount of it, with the logo in
+          front or without.
         </li>
         <li>
           In the card <em>Your Stakes</em>, each stake shows how many sGOFURS
@@ -2569,7 +2571,8 @@
           An amount of GOFURS has the coin's logo in front of it, or the text
           <code>$gofurs</code> when the app has no logo to show. An amount of
           any other token has its ticker after it, as in <code>1.5 SOL</code>.
-          An amount of sGOFURS has that token's logo in front as well.
+          An amount of sGOFURS has <code>$sGOFURS</code> after it, and that
+          token's logo in front.
         </li>
         <li>
           In a table, the heading of a column names the unit, by the coin's logo
@@ -2673,7 +2676,8 @@
         </dd>
         <dt>Staking Tokens Held</dt>
         <dd>
-          The staking tokens (sGOFURS) in the wallet. Unstaking burns them: see
+          How many sGOFURS the wallet holds. $sGOFURS is the Liquid Staking
+          Token for $gofurs. It is not a Staking Reward. Unstaking burns it: see
           <a href="#the-staking-token">The Staking Token</a>.
         </dd>
         <dt>SOL for Fees</dt>
@@ -3146,8 +3150,8 @@
         <dt>Staking Tokens</dt>
         <dd>
           How many sGOFURS the stake would bring your wallet: as many as its
-          shares. They mark the stake, and are no reward. Unstaking takes them
-          back.
+          shares. Keep these: They are the Liquid Staking Token for $gofurs, and
+          you need them to unstake. They are not a Staking Reward.
         </dd>
         <dt>Unlocks On</dt>
         <dd>
@@ -3983,10 +3987,10 @@
       <section id="help-staking-token" data-help="staking-token">
         <h3>The Staking Token, sGOFURS</h3>
         <p>
-          <em>Staking Tokens Held</em> is the sGOFURS in your wallet. sGOFURS,
-          or Staked GOFURS, is a token of its own that the staking program uses
-          to mark stakes.
+          $sGOFURS is the Liquid Staking Token for $gofurs. It is not a Staking
+          Reward.
         </p>
+        <p><em>Staking Tokens Held</em> is how many your wallet holds.</p>
         <p>
           When you stake, the staking program sends sGOFURS to your wallet: as
           many as the stake has shares, which are its tokens times its weight.
@@ -4000,10 +4004,7 @@
           >
           Leave them in this wallet.
         </p>
-        <p>
-          sGOFURS marks a stake. It is not extra GOFURS, and sending it to
-          someone does not hand them your stake.
-        </p>
+        <p>Sending sGOFURS to someone does not hand them your stake.</p>
         <p>
           More:
           <a href="user-manual.html#the-staking-token">The Staking Token</a>.
@@ -4280,8 +4281,8 @@
           <dt>Staking Tokens</dt>
           <dd>
             How many sGOFURS the stake would bring your wallet: as many as its
-            shares. They mark the stake, and are no reward. Unstaking takes them
-            back.
+            shares. Keep these: They are the Liquid Staking Token for $gofurs,
+            and you need them to unstake. They are not a Staking Reward.
           </dd>
           <dt>Unlocks On</dt>
           <dd>
@@ -5798,12 +5799,12 @@
 
       <h4 id="faq-sgofurs">What is sGOFURS, and why did I receive it?</h4>
       <p>
-        It is the pool's staking token. A stake brings your wallet as many
-        sGOFURS as the stake has shares, and an unstake burns the same number
-        again. The number is often larger than the stake, since it counts
-        shares: the stake's tokens times its weight. It is not extra GOFURS, and
-        promises none. It marks a stake, and holding it earns nothing by itself.
-        Leave it in the wallet that made the stake. More:
+        $sGOFURS is the Liquid Staking Token for $gofurs. It is not a Staking
+        Reward. A stake brings your wallet as many sGOFURS as the stake has
+        shares, and an unstake burns the same number again. The number is often
+        larger than the stake, since it counts shares: the stake's tokens times
+        its weight. Holding it earns nothing by itself. Leave it in the wallet
+        that made the stake. More:
         <a href="#the-staking-token">The Staking Token</a>.
       </p>
 
@@ -5902,10 +5903,10 @@
       <p>
         Rewards are whatever someone sends to the pool's reward vaults. No
         GOFURS is made for them: nobody can make more of the token. The one
-        token the staking program makes is sGOFURS, which marks the stakes. The
-        program pays no rate, so there is no yearly rate to quote, and nobody is
-        obliged to send anything. What was paid in the past says nothing about
-        what will be paid. More:
+        token the staking program makes is sGOFURS, the Liquid Staking Token for
+        $gofurs. It is not a Staking Reward. The program pays no rate, so there
+        is no yearly rate to quote, and nobody is obliged to send anything. What
+        was paid in the past says nothing about what will be paid. More:
         <a href="#rewards-and-sharing">Rewards and How They Are Shared</a>.
       </p>
 
@@ -7755,8 +7756,9 @@
         </dd>
         <dt>sGOFURS</dt>
         <dd>
-          Staked GOFURS, the staking token. A stake brings it to the wallet, and
-          unstaking burns it.
+          Staked GOFURS. $sGOFURS is the Liquid Staking Token for $gofurs. It is
+          not a Staking Reward. A stake brings it to the wallet, and unstaking
+          burns it.
         </dd>
         <dt>Share rate</dt>
         <dd>

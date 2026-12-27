@@ -55,7 +55,7 @@ describe("tokenMarks, writing text", () => {
     );
     assert.equal(
       marks.text({ amount: "1500000", token: STAKING_TOKEN }),
-      `1.5${TIED}sGOFURS`,
+      `1.5${TIED}$sGOFURS`,
     );
   });
 
