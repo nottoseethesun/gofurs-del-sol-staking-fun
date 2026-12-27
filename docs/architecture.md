@@ -95,7 +95,7 @@ the staking program, belongs to another party and runs on the chain.
                                Solana's main network: the staking
                                program, the stake pool, the tokens
 
- the build ---- once, at build time -------------> the logos' hosts
+ an install ---- once, at its end ---------------> the logos' hosts
  Check for Updates ---- when a person opens it --> npm, or GitHub
 ```
 
@@ -250,15 +250,17 @@ trial or a test does that.
 ### The Build
 
 The build is `scripts/build-page/`. `npm run build` runs it, npm does
-when it installs the app, just before it makes the icon, and before it
-packs the app, and `npm run build-and-start` does before it starts the
-app. First it checks every JSON file under `config/` against its JSON
-Schema, a description of what the file's values must look like. It builds
-nothing when a file breaks its schema. Then it bundles
-`app/staking/ui/main.ts` into `app/staking/dist/main.js` with esbuild, an
-outside party's bundler for JavaScript and TypeScript. It assembles
-`app/staking/dist/index.html` from `app/staking/ui/index.html`, and puts
-the client's settings into it
+before it packs the app, and `npm run build-and-start` does before it
+starts the app. npm also runs it at the end of an install, just before it
+makes the icon. There it builds the page in a checkout alone. The package
+on npm and the download of a release come with the page built, so it only
+fetches the logos. First it checks every JSON file under `config/`
+against its JSON Schema, a description of what the file's values must
+look like. It builds nothing when a file breaks its schema. Then it
+bundles `app/staking/ui/main.ts` into `app/staking/dist/main.js` with
+esbuild, an outside party's bundler for JavaScript and TypeScript. It
+assembles `app/staking/dist/index.html` from `app/staking/ui/index.html`,
+and puts the client's settings into it
 ([How the Settings Reach a Client](#how-the-settings-reach-a-client)).
 Three parts of the page are each written once, in the Disclosure and the
 User Manual, and the build copies them into the app's page: the
@@ -393,7 +395,7 @@ wallet.
 | The providers of the past                         | The server, through an Rpc Decider for each list of them that is in use  | While the app runs                    | The chain's past: lists of an account's transactions, and the transactions             |
 | npm, or GitHub                                    | The server                                                               | When a person opens Check for Updates | The latest version of the app                                                          |
 | GeckoTerminal                                     | The server, through `crypto-price-fetchers`                              | While the app runs                    | The prices of GOFURS and of SOL in US dollars                                          |
-| The logos' hosts                                  | The build                                                                | At build time only                    | The logos of the coin and of the staking token, each a PNG image                       |
+| The logos' hosts                                  | The app's install script, and `npm run build`                            | At an install, and at each build      | The logos of the coin and of the staking token, each a PNG image                       |
 | The block explorer, and the links about the token | Nobody in the app: the page only links to them                           | When the person follows a link        | Showing an account or a transaction; buying the token; a page about its liquidity pool |
 | The browser wallet                                | The page, through the Wallet Standard                                    | When the person connects, and signs   | The wallet's address, and the signature of each transaction                            |
 

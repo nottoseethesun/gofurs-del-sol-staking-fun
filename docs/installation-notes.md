@@ -4,9 +4,9 @@ Gofurs del Sol Staking Fun is a web app that is easily either self-hosted,
 or alternatively, hosted on the Internet as a public app. The Install
 section of [README.md](../README.md) gives the commands, and its
 [Hosting](../README.md#hosting) says how a public copy could be set up.
-This document holds what that section has no room for: what an install puts
-where, what the build step does and when npm runs it, and what to check
-when the app does not open.
+This document holds what that section has no room for: what an install
+puts where, what the app's install script does and when npm runs it, and
+what to check when the app does not open.
 
 Three words are used throughout. An install **from npm** is the command
 `npm install --global`, which gives the computer the command
@@ -24,7 +24,7 @@ account and no sign-up: a person's wallet is all they connect.
 - [What the Install Puts Where](#what-the-install-puts-where)
 - [The Icon](#the-icon)
 - [What the App Writes While It Runs](#what-the-app-writes-while-it-runs)
-- [The Build Step and npm 12](#the-build-step-and-npm-12)
+- [The Install Script and npm 12](#the-install-script-and-npm-12)
 - [When the Install Needs sudo](#when-the-install-needs-sudo)
 - [Node.js 26 or Newer](#nodejs-26-or-newer)
 - [Installing From a GitHub Release](#installing-from-a-github-release)
@@ -49,15 +49,17 @@ runtime the app runs on. `npm install --global` does three things:
    each dependency in the exact version that the app was tested with
    ([Dependencies](engineering.md#dependencies)). The package holds the
    page as built, the server's source, the settings in `config/defaults/`,
-   and the build itself
+   and the install script
    ([What the npm Package Holds](engineering.md#what-the-npm-package-holds)).
 2. **The command.** npm makes one command,
    `gofurs-del-sol-staking-fun`. It is the package's file
    `app/staking/dist/launcher.js`, as `bin` in `package.json` says.
-3. **The build step.** When npm is allowed to, it runs the package's
-   build. The build writes four files inside the installed package, in
-   `app/staking/dist/`: `main.js`, `index.html`, `token-logo.png` and
-   `staking-token-logo.png`. Then it makes [the icon](#the-icon).
+3. **The install script.** When npm is allowed to, it runs the package's
+   install script. The script fetches the logos of the two tokens, and
+   saves them inside the installed package, in `app/staking/dist/`, as
+   `token-logo.png` and `staking-token-logo.png`. Then it makes
+   [the icon](#the-icon). It builds nothing, since the page comes built in
+   the package.
 
 The install registers no service that starts with the computer.
 
@@ -128,18 +130,21 @@ What a person sets in the app's **Settings** menu is in none of these files.
 Their browser keeps it
 ([What a Person Sets in the App](configuration.md#what-a-person-sets-in-the-app)).
 
-## The Build Step and npm 12
+## The Install Script and npm 12
 
-The package's `postinstall` script runs two tools: the build,
-`scripts/build-page/index.ts`, then the maker of the icon,
-`scripts/desktop-icon/index.ts --install`. The build bundles the page and
-fetches the logos of the coin and of the staking token from the addresses
-in `config/defaults/token-logo.json`.
+The app's install script is `postinstall` in `package.json`. It runs two
+tools. `scripts/build-page/index.ts --install` fetches the logos of the
+coin and of the staking token, from the addresses in
+`config/defaults/token-logo.json`. Then
+`scripts/desktop-icon/index.ts --install` makes the icon. Neither builds
+the page, which comes built in the package on npm and in the download. In
+a checkout alone the first tool builds it too, since git holds no built
+files.
 
-npm 12 and newer run no package's build step unless told that they may.
-The option `--allow-scripts` tells npm so, and names each package that
-may. The README's install command carries it, with two names: this app,
-and `esbuild`, the bundler the build uses:
+npm 12 and newer run no package's install script unless told that they
+may. The option `--allow-scripts` tells npm so, and names each package
+that may. The README's install command carries it, with two names: this
+app, and `esbuild`, a tool that the app uses:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
@@ -147,12 +152,12 @@ npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-d
 
 What happens in each case:
 
-| Case                                      | What npm does                                                | What the app does                                                                                |
-| ----------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| npm 12 or newer, with the option          | Runs the build                                               | Has its icon, and shows the coin's logo in its top row, and a token's in front of its amounts    |
-| npm 12 or newer, without the option       | Installs the app, and runs no build                          | Runs: the page comes built in the package. It has no icon and no logo, so amounts show `$gofurs` |
-| npm 11, as some builds of Node.js 26 have | Runs the build either way                                    | The same as in the first case                                                                    |
-| Any npm, when a logo cannot be fetched    | Finishes the install: the build says why, and still succeeds | Runs without it. Without the coin's, amounts show `$gofurs`                                      |
+| Case                                      | What npm does                                                 | What the app does                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| npm 12 or newer, with the option          | Runs the install script                                       | Has its icon, and shows the coin's logo in its top row, and a token's in front of its amounts |
+| npm 12 or newer, without the option       | Installs the app, and runs no install script                  | Runs. It has no icon and no logo, so amounts show `$gofurs`                                   |
+| npm 11, as some builds of Node.js 26 have | Runs the install script either way                            | The same as in the first case                                                                 |
+| Any npm, when a logo cannot be fetched    | Finishes the install: the script says why, and still succeeds | Runs without it. Without the coin's, amounts show `$gofurs`                                   |
 
 [Install Scripts and npm's Warnings](infra.md#install-scripts-and-npms-warnings)
 says why the command names `esbuild`, and why npm may still warn of
@@ -183,11 +188,11 @@ from where Node.js came from:
 
 With `sudo`, four things follow:
 
-- **The build runs as the administrator.** The files it writes must
-  still be usable by an ordinary account. So the build sets each file's
-  mode itself (`lib/storage/build-file.ts`): 644, which lets everyone
-  read the file. The command comes in the package, built with mode 755,
-  which lets everyone run it.
+- **The install script runs as the administrator.** The logos that it
+  saves must still be readable by an ordinary account. So it sets the mode
+  of each file itself (`lib/storage/build-file.ts`): 644, which lets
+  everyone read the file. The command comes in the package, built with
+  mode 755, which lets everyone run it.
 - **The app runs without `sudo`.** Start it as yourself, by its icon or
   by `gofurs-del-sol-staking-fun`. It needs no right to write in its own
   folder: what it writes goes into your account's folders
@@ -233,14 +238,15 @@ folder. The README has the commands
   hash out again, and compares it with the one in the file. `OK` means
   that the tarball arrived whole and unaltered.
 - **`npm ci --omit=dev`** installs the packages, each in the exact version
-  that `package-lock.json` has, and then builds the app, with the logos.
-  `npm install` could take others. `--omit=dev` leaves out the packages
-  that only the project's developers need: about five of six.
+  that `package-lock.json` has, and then fetches the logos. It builds
+  nothing, since the download comes built. `npm install` could take other
+  versions. `--omit=dev` leaves out the packages that only the project's
+  developers need: about five of six.
 - **`npm start`** starts the app. `npm run desktop-icon` makes an icon.
 
 It needs Linux or macOS, as a checkout does, and no `git`. The archives
 named _Source code_ on the release's page are GitHub's own. They have no
-hash to verify them by.
+hash to verify them by, and nothing in them is built.
 
 ## Running From a Checkout
 
@@ -311,9 +317,8 @@ override a default.
 | Update    | `npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun@latest` | `git pull`, then `npm install` | Download, verify and install the new version in a new folder. Copy what you need from the old one: `config/overrides/`, `logs/` |
 | Uninstall | `npm uninstall --global gofurs-del-sol-staking-fun`                                                         | Delete the project's folder    | Delete the folder                                                                                                               |
 
-An update from npm replaces the app and builds it anew. So it fetches the
-logos again, and makes the icon again. It leaves alone what is yours: the
-setting overrides, and
+An update from npm replaces the app. It fetches the logos again, and makes
+the icon again. It leaves alone what is yours: the setting overrides, and
 [what the app writes](#what-the-app-writes-while-it-runs). An uninstall
 removes the package and the command. The icon, those files and the folder
 of overrides are yours to delete.

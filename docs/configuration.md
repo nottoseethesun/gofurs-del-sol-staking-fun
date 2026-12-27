@@ -502,7 +502,7 @@ The Stats section: how long its figures are kept, and how its charts are cut.
 The logos of the coin and of the staking token. The app shows the coin's in the
 middle of its top row, and in front of each amount of the staked token, which is
 the coin. It shows the staking token's in front of each amount of that token.
-The build fetches both, at install and at every `npm run build`, and saves them
+Each install fetches both, and so does every `npm run build`. They are saved
 beside the built client. Each browser keeps copies of its own. So a logo still
 shows when the server has none.
 

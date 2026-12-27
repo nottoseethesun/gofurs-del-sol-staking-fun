@@ -42,51 +42,51 @@ has one command only, `gofurs-del-sol-staking-fun`
 Each script is run as `npm run <name>`. `npm start` and `npm test` also
 work without `run`.
 
-| Script                | Group         | What it does                                                                         |
-| --------------------- | ------------- | ------------------------------------------------------------------------------------ |
-| `start`               | Run and build | Starts the app's server                                                              |
-| `build-and-start`     | Run and build | Builds the app, and then starts it. It takes the options of both                     |
-| `build`               | Run and build | Checks the settings, builds the page, and fetches the tokens' logos                  |
-| `build:page`          | Run and build | The same without the logos                                                           |
-| `desktop-icon`        | Run and build | Puts an icon on your desktop that starts the app from this checkout                  |
-| `build:pages`         | Run and build | Assembles the site that GitHub Pages serves, in `_site/`                             |
-| `build:release`       | Run and build | Makes the two files of a GitHub release: a tarball, and the file with its hash       |
-| `check`               | The gate      | The whole gate: `check:ci`, then the models when asked for                           |
-| `check:ci`            | The gate      | `lint`, `typecheck`, `format:check`, `test:folders-kept` and `audit`, in that order  |
-| `typecheck`           | The gate      | Checks the types of every TypeScript file                                            |
-| `lint`                | Lint          | Every linter, in parallel                                                            |
-| `lint:fix`            | Lint          | `lint:js:fix`, `lint:css:fix` and `format`, in that order                            |
-| `lint:js`             | Lint          | ESLint over the TypeScript and JavaScript                                            |
-| `lint:js:fix`         | Lint          | The same, and applies the fixes ESLint can make                                      |
-| `lint:css`            | Lint          | stylelint over every CSS file                                                        |
-| `lint:css:fix`        | Lint          | The same, and applies the fixes stylelint can make                                   |
-| `lint:html`           | Lint          | `build:page`, then `lint:html:validate`                                              |
-| `lint:html:validate`  | Lint          | html-validate over the HTML in `app/`, as written and as built, and in `scripts/`    |
-| `lint:apps`           | Lint          | `lint:css` and `lint:html`, in parallel                                              |
-| `lint:md`             | Lint          | markdownlint-cli2 over every Markdown file                                           |
-| `lint:knip`           | Lint          | knip: names each file that no entry point reaches                                    |
-| `lint:unused-modules` | Lint          | Names each module of the app's code that no entry point reaches, the tests left out  |
-| `lint:unused`         | Lint          | `lint:knip` and `lint:unused-modules`, in parallel                                   |
-| `lint:zizmor`         | Lint          | zizmor over `.github`: a security finding of high severity fails                     |
-| `lint:actionlint`     | Lint          | actionlint over the GitHub Actions workflows: any mistake fails                      |
-| `lint:github-actions` | Lint          | `lint:zizmor` and `lint:actionlint`, in parallel                                     |
-| `format`              | Format        | Prettier rewrites every TypeScript, JavaScript, JSON, Markdown and YAML file         |
-| `format:check`        | Format        | Prettier names each file that is not formatted, and changes none                     |
-| `test`                | Tests         | Runs every test in `tests/`                                                          |
-| `test:coverage`       | Tests         | Runs the tests, and fails when they run under 80% of the code's lines                |
-| `test:folders-kept`   | Tests         | The same, and fails when the tests changed `config/`                                 |
-| `test-install`        | Tests         | Installs the app in new LXD containers, as the README says, and checks that it works |
-| `audit`               | Audits        | `audit:npm`, `audit:secrets`, `audit:keys` and `audit:security`, in that order       |
-| `audit:npm`           | Audits        | Checks the dependencies that ship against the advisory database                      |
-| `audit:secrets`       | Audits        | secretlint: no token of an outside service, and no private key, in any file          |
-| `audit:keys`          | Audits        | Names each Solana keypair and seed phrase written in the repository                  |
-| `audit:security`      | Audits        | ESLint's security pass, `eslint-security.config.ts`                                  |
-| `spec`                | The models    | Checks the six concurrency models with Spin                                          |
-| `postinstall`         | Other         | The build, then the icon of an installed app. npm runs it at the end of an install   |
-| `prepack`             | Other         | The build without the logos, with the installed command. npm runs it before it packs |
-| `prepublishOnly`      | Other         | Names the exact version of every package. npm runs it before it packs to publish     |
-| `prepare`             | Other         | Points git at the hooks in `.githooks/`. npm runs it at the end of `npm install`     |
-| `web-guidance`        | Other         | Runs the `modern-web-guidance` tool                                                  |
+| Script                | Group         | What it does                                                                                                                            |
+| --------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `start`               | Run and build | Starts the app's server                                                                                                                 |
+| `build-and-start`     | Run and build | Builds the app, and then starts it. It takes the options of both                                                                        |
+| `build`               | Run and build | Checks the settings, builds the page, and fetches the tokens' logos                                                                     |
+| `build:page`          | Run and build | The same without the logos                                                                                                              |
+| `desktop-icon`        | Run and build | Puts an icon on your desktop that starts the app from this checkout                                                                     |
+| `build:pages`         | Run and build | Assembles the site that GitHub Pages serves, in `_site/`                                                                                |
+| `build:release`       | Run and build | Makes the two files of a GitHub release: a tarball, and the file with its hash                                                          |
+| `check`               | The gate      | The whole gate: `check:ci`, then the models when asked for                                                                              |
+| `check:ci`            | The gate      | `lint`, `typecheck`, `format:check`, `test:folders-kept` and `audit`, in that order                                                     |
+| `typecheck`           | The gate      | Checks the types of every TypeScript file                                                                                               |
+| `lint`                | Lint          | Every linter, in parallel                                                                                                               |
+| `lint:fix`            | Lint          | `lint:js:fix`, `lint:css:fix` and `format`, in that order                                                                               |
+| `lint:js`             | Lint          | ESLint over the TypeScript and JavaScript                                                                                               |
+| `lint:js:fix`         | Lint          | The same, and applies the fixes ESLint can make                                                                                         |
+| `lint:css`            | Lint          | stylelint over every CSS file                                                                                                           |
+| `lint:css:fix`        | Lint          | The same, and applies the fixes stylelint can make                                                                                      |
+| `lint:html`           | Lint          | `build:page`, then `lint:html:validate`                                                                                                 |
+| `lint:html:validate`  | Lint          | html-validate over the HTML in `app/`, as written and as built, and in `scripts/`                                                       |
+| `lint:apps`           | Lint          | `lint:css` and `lint:html`, in parallel                                                                                                 |
+| `lint:md`             | Lint          | markdownlint-cli2 over every Markdown file                                                                                              |
+| `lint:knip`           | Lint          | knip: names each file that no entry point reaches                                                                                       |
+| `lint:unused-modules` | Lint          | Names each module of the app's code that no entry point reaches, the tests left out                                                     |
+| `lint:unused`         | Lint          | `lint:knip` and `lint:unused-modules`, in parallel                                                                                      |
+| `lint:zizmor`         | Lint          | zizmor over `.github`: a security finding of high severity fails                                                                        |
+| `lint:actionlint`     | Lint          | actionlint over the GitHub Actions workflows: any mistake fails                                                                         |
+| `lint:github-actions` | Lint          | `lint:zizmor` and `lint:actionlint`, in parallel                                                                                        |
+| `format`              | Format        | Prettier rewrites every TypeScript, JavaScript, JSON, Markdown and YAML file                                                            |
+| `format:check`        | Format        | Prettier names each file that is not formatted, and changes none                                                                        |
+| `test`                | Tests         | Runs every test in `tests/`                                                                                                             |
+| `test:coverage`       | Tests         | Runs the tests, and fails when they run under 80% of the code's lines                                                                   |
+| `test:folders-kept`   | Tests         | The same, and fails when the tests changed `config/`                                                                                    |
+| `test-install`        | Tests         | Installs the app in new LXD containers, as the README says, and checks that it works                                                    |
+| `audit`               | Audits        | `audit:npm`, `audit:secrets`, `audit:keys` and `audit:security`, in that order                                                          |
+| `audit:npm`           | Audits        | Checks the dependencies that ship against the advisory database                                                                         |
+| `audit:secrets`       | Audits        | secretlint: no token of an outside service, and no private key, in any file                                                             |
+| `audit:keys`          | Audits        | Names each Solana keypair and seed phrase written in the repository                                                                     |
+| `audit:security`      | Audits        | ESLint's security pass, `eslint-security.config.ts`                                                                                     |
+| `spec`                | The models    | Checks the six concurrency models with Spin                                                                                             |
+| `postinstall`         | Other         | Fetches the logos, then makes the icon of an installed app. In a checkout it also builds the page. npm runs it at the end of an install |
+| `prepack`             | Other         | The build without the logos, with the installed command. npm runs it before it packs                                                    |
+| `prepublishOnly`      | Other         | Names the exact version of every package. npm runs it before it packs to publish                                                        |
+| `prepare`             | Other         | Points git at the hooks in `.githooks/`. npm runs it at the end of `npm install`                                                        |
+| `web-guidance`        | Other         | Runs the `modern-web-guidance` tool                                                                                                     |
 
 ## Passing Options and Getting Help
 
@@ -189,17 +189,21 @@ into `app/staking/dist/main.js`, assembles `app/staking/dist/index.html`,
 and fetches the logos of the coin and of the staking token into the same
 folder, as `token-logo.png` and `staking-token-logo.png`.
 
-| Option                 | What it does                                                                       |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| `--no-logo`            | Does not fetch the tokens' logos; needs no internet                                |
-| `--overrides <folder>` | Checks and reads the setting overrides in this folder, and not `config/overrides/` |
-| `--launcher`           | Also builds the command that npm installs                                          |
-| `-h`, `--help`         | Prints the help                                                                    |
+| Option                 | What it does                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `--no-logo`            | Does not fetch the tokens' logos; needs no internet                                   |
+| `--overrides <folder>` | Checks and reads the setting overrides in this folder, and not `config/overrides/`    |
+| `--launcher`           | Also builds the command that npm installs                                             |
+| `--install`            | Keeps a page that came built, from npm or in a release's download; `postinstall` only |
+| `-h`, `--help`         | Prints the help                                                                       |
 
-`npm run build:page` is the build with `--no-logo`. The two scripts npm
-runs by itself are builds too: `postinstall` is the build as it is,
-followed by [the icon](#making-the-icon-npm-run-desktop-icon), and
-`prepack` is the build with `--no-logo --launcher`.
+`npm run build:page` is the build with `--no-logo`. npm itself runs the
+build in two more scripts. `prepack` is the build with
+`--no-logo --launcher`. `postinstall`, at the end of an install, runs it
+with `--install`, and then makes
+[the icon](#making-the-icon-npm-run-desktop-icon). With that option the
+page is built in a checkout alone. The package on npm and a release's
+download come with it built, so there only the logos are fetched.
 
 ```bash
 npm run build:page
@@ -531,12 +535,13 @@ fit the code.
 
 ## Other Scripts
 
-- **`postinstall`** and **`prepack`** are the build, run by npm itself
-  ([Building the Page](#building-the-page-npm-run-build)). After the
-  build, `postinstall` makes the icon of a globally installed app
+- **`postinstall`** and **`prepack`** are run by npm itself
+  ([Building the Page](#building-the-page-npm-run-build)). `prepack`
+  builds the app before npm packs it. `postinstall` fetches the logos at
+  the end of an install, and makes the icon of a globally installed app
   ([Making the Icon](#making-the-icon-npm-run-desktop-icon)). npm 12 and
-  newer run the `postinstall` of an installed package only when told
-  that they may ([docs/installation-notes.md](installation-notes.md)).
+  newer run the `postinstall` of an installed package only when told that
+  they may ([docs/installation-notes.md](installation-notes.md)).
 - **`prepublishOnly`** runs `scripts/pin-dependencies/index.ts`. It
   writes the exact versions of `package-lock.json` into `package.json`,
   so that an install from npm brings the packages that the app was tested
@@ -605,7 +610,8 @@ the computer: fakes stand in for the chain, the rpc endpoints, the price service
 
 | Command                                               | What it writes                                                                                                                                                                                                                        |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`, `postinstall`                                | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`, `app/staking/dist/staking-token-logo.png`                                                                                               |
+| `build`, `postinstall` in a checkout                  | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`, `app/staking/dist/staking-token-logo.png`                                                                                               |
+| `postinstall` of any other install                    | `app/staking/dist/token-logo.png`, `app/staking/dist/staking-token-logo.png`                                                                                                                                                          |
 | `build:page`                                          | `app/staking/dist/main.js`, `app/staking/dist/index.html`                                                                                                                                                                             |
 | `prepack`                                             | The same two, and `app/staking/dist/launcher.js`                                                                                                                                                                                      |
 | `build:release`                                       | What `prepack` writes, and the two files of a release, in the folder it is given                                                                                                                                                      |

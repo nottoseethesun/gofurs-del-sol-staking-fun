@@ -10,6 +10,9 @@
  * one step that needs the internet, and the one step that may fail
  * without failing the build: the app also runs without a logo.
  *
+ * With `--install`, as npm runs it at the end of an install, a client
+ * that came built is kept (`came-built.ts`).
+ *
  * With `--overrides`, each step goes by the folder that the app is
  * started with, and not by `config/overrides/`.
  *
@@ -33,6 +36,8 @@ export interface BuildOptions {
   readonly logo: boolean;
   /** Whether the installed command is bundled too. */
   readonly launcher?: boolean;
+  /** Whether npm runs this at the end of an install. */
+  readonly install?: boolean;
   /** A folder of override files, in place of `config/overrides/`. */
   readonly overrides?: string;
 }
@@ -44,6 +49,8 @@ export interface BuildOptions {
 export interface BuildSteps {
   /** Checks every JSON file under `config/`; each problem, one line. */
   readonly checkConfig: (overrides: string | null) => ReadonlyArray<string>;
+  /** Tells whether this copy of the app came with its client built. */
+  readonly cameBuilt: () => boolean;
   /** Builds the client; `index.ts` attaches esbuild. */
   readonly buildPage: (overrides: string | null) => Promise<void>;
   /** Bundles the command that npm installs. */
@@ -70,6 +77,10 @@ export function buildOptions(): ReadonlyArray<Option> {
       "do not fetch the tokens' logos; needs no internet",
     ),
     new Option("--launcher", "also build the command that npm installs"),
+    new Option(
+      "--install",
+      "keep a client that came built, as an install does",
+    ),
     new Option(
       "--overrides <folder>",
       "read setting overrides from this folder",
@@ -104,7 +115,10 @@ npm runs it with --launcher before it packs the app for publishing. That
 also bundles the installed command, app/staking/dist/launcher.js, which
 starts the server.
 
-npm also runs the build when it installs the app.
+npm runs it with --install at the end of an install. The package on npm
+and the download of a GitHub release come with the client built, so there
+it only fetches the logos. In a clone it builds the client at every
+install, since git may have changed the code.
 
 First it checks every JSON file under config/, at any depth, against
 its JSON Schema: each default with this machine's override merged, and
@@ -144,7 +158,11 @@ its JSON Schema, or the client could not be built.`,
         );
       }
       steps.log("[build] config/: every JSON file passes its JSON Schema");
-      await steps.buildPage(overrides);
+      if (options.install === true && steps.cameBuilt()) {
+        steps.log("[build] the client came built with the app, and is kept");
+      } else {
+        await steps.buildPage(overrides);
+      }
       if (options.launcher === true) {
         await steps.buildLauncher();
       }

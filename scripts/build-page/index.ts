@@ -1,7 +1,7 @@
 /**
- * Entry point for `npm run build`, `npm run build:page`, the build npm
- * runs when it installs the app, and the one it runs before it packs
- * the app. It wires the command (`cli.ts`) to the check of every JSON
+ * Entry point for `npm run build`, `npm run build:page`, what npm runs
+ * when it installs the app, and the build it runs before it packs the
+ * app. It wires the command (`cli.ts`) to the check of every JSON
  * file under `config/` (`lib/config/file-schemas.ts`), to esbuild, to
  * the client's assembly (`assemble.ts`) and to the fetch of the logos of
  * the coin and of the staking token (`lib/token-logo/fetch-logo.ts`).
@@ -23,6 +23,7 @@
  *
  * @module
  */
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,6 +43,7 @@ import {
 } from "../../lib/token-logo/fetch-logo.ts";
 import { pngSize } from "../../lib/token-logo/png.ts";
 import { includesOf, withIncludes } from "./assemble.ts";
+import { cameBuilt } from "./came-built.ts";
 import { ConfigBrokenError, buildCommand } from "./cli.ts";
 
 /** The project's folder. */
@@ -213,6 +215,7 @@ async function saveLogos(overrides: string | null): Promise<void> {
 try {
   await buildCommand({
     checkConfig: checkConfigTree,
+    cameBuilt: () => cameBuilt(fileURLToPath(PROJECT), existsSync),
     buildPage,
     buildLauncher,
     saveLogos,

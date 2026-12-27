@@ -77,14 +77,14 @@ function refuses(assemble: () => unknown, message: string): void {
  * Runs the build's command with steps that only record their calls.
  *
  * @param args - The command's arguments.
- * @param problems - What the check of `config/` finds.
+ * @param came - Whether the app came with its client built.
  * @returns Each step run, in order, the folder of overrides that each
  *   step that reads the settings was given, each line logged, and what
  *   the command wrote.
  */
 async function built(
   args: ReadonlyArray<string>,
-  problems: ReadonlyArray<string> = [],
+  came = false,
 ): Promise<{
   readonly steps: ReadonlyArray<string>;
   readonly folders: ReadonlyArray<string | null | undefined>;
@@ -105,8 +105,9 @@ async function built(
     checkConfig: (overrides) => {
       steps.push("config");
       folders.push(overrides);
-      return problems;
+      return [];
     },
+    cameBuilt: () => came,
     buildPage: step("page"),
     buildLauncher: step("launcher"),
     saveLogos: step("logos"),
@@ -363,6 +364,33 @@ describe("the build's command", () => {
     }
   });
 
+  test("--install keeps a client that came built, and says so: it only fetches the logos", async () => {
+    const { steps, lines } = await built(["--install"], true);
+    assert.deepEqual(steps, ["config", "logos"]);
+    assert.deepEqual(lines, [
+      "[build] config/: every JSON file passes its JSON Schema",
+      "[build] the client came built with the app, and is kept",
+    ]);
+  });
+
+  test("--install builds the client where none came built", async () => {
+    const { steps } = await built(["--install"], false);
+    assert.deepEqual(steps, ["config", "page", "logos"]);
+  });
+
+  test("without --install the client is built, also where one came built", async () => {
+    assert.deepEqual((await built([], true)).steps, [
+      "config",
+      "page",
+      "logos",
+    ]);
+    assert.deepEqual((await built(["--no-logo", "--launcher"], true)).steps, [
+      "config",
+      "page",
+      "launcher",
+    ]);
+  });
+
   test("--overrides has the check, the page and the logos go by that folder, and by config/overrides/ without it", async () => {
     const named = await built(["--overrides", "/home/me/settings"]);
     assert.deepEqual(named.steps, ["config", "page", "logos"]);
@@ -380,6 +408,7 @@ describe("the build's command", () => {
       const lines: Array<string> = [];
       const command = buildCommand({
         checkConfig: () => problems,
+        cameBuilt: () => false,
         buildPage: async () => {
           steps.push("page");
         },
@@ -415,6 +444,7 @@ describe("the build's command", () => {
     const steps: Array<string> = [];
     const command = buildCommand({
       checkConfig: () => [],
+      cameBuilt: () => false,
       buildPage: () => Promise.reject(new Error("esbuild gave no bundle")),
       buildLauncher: async () => {
         steps.push("launcher");
@@ -457,13 +487,15 @@ describe("the build's command", () => {
     for (const phrase of [
       "--no-logo do not fetch the tokens' logos; needs no internet",
       "--launcher also build the command that npm installs",
+      "--install keep a client that came built, as an install does",
       "--overrides <folder> read setting overrides from this folder",
       "npm run build the client, and the tokens' logos",
       "npm run build:page the client only; needs no internet",
       "npm run build-and-start the build, and then the app",
       "With --overrides, the overrides come from the folder it names, and config/overrides/ is not read. Name the folder that the app is started with.",
       "npm runs it with --launcher before it packs the app for publishing. That also bundles the installed command, app/staking/dist/launcher.js, which starts the server.",
-      "npm also runs the build when it installs the app.",
+      "npm runs it with --install at the end of an install. The package on npm and the download of a GitHub release come with the client built, so there it only fetches the logos.",
+      "In a clone it builds the client at every install, since git may have changed the code.",
       "A file that breaks one is named, with its key, and nothing is built.",
       "The HTML also gets the settings the client starts with, as config/ says them. The address of an rpc endpoint is never one of them.",
       "The logos of the coin and of the staking token are fetched from the addresses in config/defaults/token-logo.json, and saved in app/staking/dist/ as token-logo.png and staking-token-logo.png.",
@@ -500,11 +532,10 @@ describe("the npm scripts that build", () => {
     assert.deepEqual(await stepsOf("build:page"), ["config", "page"]);
   });
 
-  test("an install runs the same build as npm run build, then makes the desktop icon", () => {
-    const { build, postinstall } = npmScripts();
+  test("an install runs the build's command and then the icon's, and tells each that it is an install", () => {
     assert.equal(
-      postinstall,
-      `${build} && tsx scripts/desktop-icon/index.ts --install`,
+      npmScripts().postinstall,
+      `tsx ${ENTRY} --install && tsx scripts/desktop-icon/index.ts --install`,
     );
   });
 

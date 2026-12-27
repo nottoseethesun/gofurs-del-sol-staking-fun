@@ -54,7 +54,7 @@
     "build:page": "node --import tsx scripts/build-page/index.ts --no-logo",
     "build-and-start": "exec node --import tsx scripts/build-and-start/index.ts",
     "desktop-icon": "node --import tsx scripts/desktop-icon/index.ts",
-    "postinstall": "node --import tsx scripts/build-page/index.ts && tsx scripts/desktop-icon/index.ts --install",
+    "postinstall": "tsx scripts/build-page/index.ts --install && tsx scripts/desktop-icon/index.ts --install",
     "prepack": "node --import tsx scripts/build-page/index.ts --no-logo --launcher",
     "prepublishOnly": "node --import tsx scripts/pin-dependencies/index.ts",
     "lint": "run-p lint:js lint:apps lint:md lint:unused lint:github-actions",
