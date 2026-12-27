@@ -24,6 +24,8 @@ import {
   curled,
   ended,
   fakeComputer,
+  LATEST_RELEASE,
+  LISTED,
   LOG_OF_A_RUN,
   onUbuntu,
   SAYS,
@@ -42,8 +44,8 @@ interface Fault {
   readonly shows: ReadonlyArray<string>;
 }
 
-/** Both ways, on one system. */
-const BOTH = installsOf(undefined, { system: "ubuntu" });
+/** Every way, on one system. */
+const EACH = installsOf(undefined, { system: "ubuntu" });
 
 /** The last line the app writes in a terminal, on the stand-in computer. */
 const SCREEN = "the app's last line";
@@ -94,6 +96,38 @@ const FAULTS: ReadonlyArray<Fault> = [
     ),
     says: /typing the README's install from npm failed with exit code 1$/,
     shows: ["npm error code E404", "npm error 404 Not Found"],
+  },
+  {
+    name: "a package that npm took in another version than the tested one",
+    way: "npm",
+    broken: answering(/^npm ls /, LISTED.replace("ajv@8.20.0", "ajv@8.21.0")),
+    says: /npm must take the versions that package-lock\.json has, and took others$/,
+    shows: ["ajv@8.21.0"],
+  },
+  {
+    name: "an npm that names no package of the app's",
+    way: "npm",
+    broken: answering(/^npm ls /, "/usr/lib:lib@\n"),
+    says: /npm must name the app's packages$/,
+    shows: ["/usr/lib:lib@"],
+  },
+  {
+    name: "a download that is not as its hash says",
+    way: "release",
+    broken: answering(
+      /^sha256sum /,
+      "gofurs-del-sol-staking-fun-1.2.3.tar.gz: FAILED\n",
+      1,
+    ),
+    says: /typing the README's check of the download failed with exit code 1$/,
+    shows: ["gofurs-del-sol-staking-fun-1.2.3.tar.gz: FAILED"],
+  },
+  {
+    name: "a check of the download that says something else than OK",
+    way: "release",
+    broken: answering(/^sha256sum /, "nothing to check\n"),
+    says: /the check of the download must say OK$/,
+    shows: ["nothing to check"],
   },
   {
     name: "a step that takes too long",
@@ -215,10 +249,10 @@ const FAULTS: ReadonlyArray<Fault> = [
     name: "a log that breaks off",
     way: "git",
     broken: answering(
-      /^cat ~/,
+      /^cat \/home\//,
       LOG_OF_A_RUN.split("\n").slice(0, 1).join("\n"),
     ),
-    says: /~\/gofurs-del-sol-staking-fun\/logs\/gofurs-del-sol-staking-fun\.log must hold the run, down to its orderly end, and does not$/,
+    says: /\/home\/ubuntu\/gofurs-del-sol-staking-fun\/logs\/gofurs-del-sol-staking-fun\.log must hold the run, down to its orderly end, and does not$/,
     shows: LOG_OF_A_RUN.split("\n").slice(0, 1),
   },
   {
@@ -348,26 +382,57 @@ describe("the install test fails for", () => {
 });
 
 describe("a way that fails", () => {
-  test("keeps the other from nothing", async () => {
+  test("keeps the others from nothing", async () => {
     const computer = fakeComputer({
       answer: (text) =>
         text.startsWith("sudo npm install") ? ended("", 1) : undefined,
     });
     assert.equal(
-      await testInstalls(BOTH, {}, subject(), computer.tools),
+      await testInstalls(EACH, {}, subject(), computer.tools),
       false,
     );
-    assert.ok(
-      computer.lines.some(({ line }) =>
-        /^\[test-install\] git on Ubuntu 24\.04: every check held, in \d+ s$/.test(
-          line,
-        ),
-      ),
-    );
+    for (const way of ["release", "git"] as const) {
+      const held = `[test-install] ${titleOf(onUbuntu(way))}: every check held`;
+      assert.ok(
+        computer.lines.some(({ line }) => line.startsWith(held)),
+        way,
+      );
+    }
     assert.equal(
       computer.lines.at(-1)?.line,
       "[test-install] FAILED: npm on Ubuntu 24.04",
     );
+  });
+
+  test("for want of a release's two files says how many there are", async () => {
+    const file = "https://github.com/a/b/gofurs-del-sol-staking-fun-1.tar.gz";
+    for (const [assets, count] of [
+      [[], 0],
+      [[{ browser_download_url: file }, { name: "no address" }], 1],
+      [[{ browser_download_url: `${file}'; rm -rf ~'` }], 0],
+    ] as const) {
+      const computer = fakeComputer({
+        answer: (text) =>
+          text.endsWith(` '${LATEST_RELEASE}'`)
+            ? ended(JSON.stringify({ assets }))
+            : undefined,
+      });
+      assert.equal(
+        await testInstalls(
+          [onUbuntu("release")],
+          { published: true },
+          subject(),
+          computer.tools,
+        ),
+        false,
+      );
+      assert.equal(
+        computer.lines.find(({ level }) => level === "error")?.line,
+        "[test-install] release on Ubuntu 24.04: the latest release must " +
+          "have a tarball and the file with its hash, and has " +
+          `${count} such files`,
+      );
+    }
   });
 
   test("ends the serving of the package, and takes the app's terminal away", async () => {

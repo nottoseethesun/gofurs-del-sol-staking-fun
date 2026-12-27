@@ -1,9 +1,10 @@
 # Overrides
 
 This folder holds one machine's changes to the settings of Gofurs del Sol
-Staking Fun, in a checkout of the source. An override is a JSON file with the
-name of a file in `config/defaults/`, such as `server.json`. It holds only the
-keys that change, and every other key keeps its shipped value.
+Staking Fun, in a checkout of the source or in the download of a release. An
+override is a JSON file with the name of a file in `config/defaults/`, such as
+`server.json`. It holds only the keys that change, and every other key keeps its
+shipped value.
 
 Nothing here is committed. `.gitignore` leaves out every file in this folder
 but this document, since an override may hold an rpc endpoint's URL with an api

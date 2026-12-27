@@ -12,7 +12,7 @@
  */
 import { createHash } from "node:crypto";
 
-/** The app's package, as `npm pack` made it. */
+/** The app's package, made as for a release. */
 export interface PackedApp {
   /** What its `package.json` says. */
   readonly manifest: {

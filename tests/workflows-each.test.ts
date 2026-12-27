@@ -7,7 +7,8 @@
  * systems, when started by hand. `security-audit.yml` runs the gate's
  * audits, each as a job of its own. `pages.yml` builds and deploys the
  * site. `publish.yml` stages a release on npm, and no workflow publishes
- * one: the owner approves it.
+ * one: the owner approves it. It also adds the download to a release on
+ * GitHub, and no workflow makes such a release.
  *
  * No workflow is run and nothing is fetched. The rules every workflow
  * keeps are tested in `workflows.test.ts`.
@@ -269,16 +270,16 @@ describe("pages.yml", () => {
 
 describe("publish.yml", () => {
   /**
-   * Reads one of the workflow's two jobs.
+   * Reads one of the workflow's jobs.
    *
    * @param id - The job.
    * @returns The job.
    */
-  function jobOf(id: "check" | "stage"): Job {
+  function jobOf(id: "check" | "stage" | "attach"): Job {
     const { jobs } = workflowOf(PUBLISH);
     assert.deepEqual(
       jobs.map((job) => job.id),
-      ["check", "stage"],
+      ["check", "stage", "attach"],
     );
     const found = jobs.find((job) => job.id === id);
     assert.ok(found !== undefined);
@@ -299,8 +300,8 @@ describe("publish.yml", () => {
     assert.deepEqual(startsOf(PUBLISH), { release: ["types: [published]"] });
   });
 
-  test("checks and stages the release's own commit, which its provenance names, and never the tag by name", () => {
-    for (const id of ["check", "stage"] as const) {
+  test("checks, stages and attaches the release's own commit, which its provenance names, and never the tag by name", () => {
+    for (const id of ["check", "stage", "attach"] as const) {
       const checkouts = jobOf(id).steps.filter(({ uses }) =>
         uses.startsWith("actions/checkout@"),
       );
@@ -338,6 +339,43 @@ describe("publish.yml", () => {
       ["actions/checkout", "actions/setup-node", "npm ci", "npm stage publish"],
     );
     assert.ok(steps.every(({ commands }) => commands.length <= 1));
+  });
+
+  test("adds the download to the release once the gate has passed, whatever comes of the staging", () => {
+    const job = jobOf("attach");
+    assert.equal(job.keys.needs, "check");
+    assert.deepEqual(commandsOf(job), [
+      INSTALL,
+      'npm run build:release -- "$RUNNER_TEMP/release"',
+      'gh release upload "$RELEASE_TAG" "$RUNNER_TEMP"/release/* --clobber',
+    ]);
+  });
+
+  test("gives the token that may write to the releases to the step alone that adds the download", () => {
+    const { top } = workflowOf(PUBLISH);
+    const naming = textsUnder(top).filter((text) =>
+      /\bGH_TOKEN\b|github\.token/.test(text),
+    );
+    assert.deepEqual(naming, ["GH_TOKEN: ${{ github.token }}"]);
+    const { steps } = jobOf("attach");
+    const last = steps.at(-1);
+    assert.match(last?.commands[0] ?? "", /^gh /);
+    assert.equal(last?.commands.length, 1);
+  });
+});
+
+describe("a release on GitHub", () => {
+  test("is made by no workflow: publish.yml alone touches one, and only adds files to it", () => {
+    const touching = commandsIn(everyFile()).filter(({ command }) =>
+      /\bgh release\b/.test(command),
+    );
+    assert.deepEqual(
+      touching.map(({ file, command }) => [
+        file,
+        command.split(" ").slice(0, 3).join(" "),
+      ]),
+      [[PUBLISH, "gh release upload"]],
+    );
   });
 });
 

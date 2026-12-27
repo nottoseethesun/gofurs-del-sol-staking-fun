@@ -170,8 +170,10 @@ gofurs-del-sol-staking-fun/
 │   ├── build-and-start/          # npm run build-and-start: the build, and then the app
 │   ├── build-page/               # npm run build: the page's bundle and HTML, the logos, the installed command
 │   ├── build-pages-site/         # npm run build:pages: the GitHub Pages site, into _site/; and the site's own page, gallery.html
+│   ├── build-release/            # npm run build:release: a GitHub release's two files: the tarball, and the file with its hash
 │   ├── desktop-icon/             # npm run desktop-icon, and the last step of an install: the icon
 │   ├── spec/                     # npm run spec: the Spin models and their mutants
+│   ├── pin-dependencies/         # prepublishOnly: the exact versions of package-lock.json, into the package that npm publishes
 │   ├── test-install/             # npm run test-install: the README's install in new LXD containers
 │   ├── test-coverage/            # npm run test:coverage
 │   ├── folders-kept/             # npm run test:folders-kept
@@ -209,6 +211,7 @@ do, not the internals of third-party tools it runs.
 - No `eslint-disable` for a main lint rule, and never `// prettier-ignore`. A security lint's exception is a files-scoped override in `eslint-security.config.ts` with its reason, listed in [CLAUDE-SECURITY.md](docs/claude/CLAUDE-SECURITY.md#exempt-files)
 - Never exclude a project-authored file from any lint pass
 - **Never pin a dependency.** `package.json` names ranges, with no `overrides` entry. The rule is for the project's dependencies. It is not for how its workflows reference the GitHub Actions they run: each action is named by the exact commit of one of its releases, with the release in a comment beside it, since a tag can be moved. Two exceptions alone: the project does not build or work without the pin, and the pin says why; or a pin keeps `npm audit` free of a high or critical finding, and is removed once a release clears it
+- **What a person installs is pinned**, since the app deals with cryptocurrency. Whoever installs a release, from npm or from its download on GitHub, gets the exact version of every package in `package-lock.json`, and no newer one. The download carries that file, for `npm ci`. For npm, `prepublishOnly` (`scripts/pin-dependencies/`) writes the versions into the `package.json` that is published, and never into the one that is committed
 - Never `npx`: run every tool through an `npm run` script or an explicit `node_modules/.bin/<tool>` path
 - Full TSDoc on every module and every export
 - All new code covered by tests. The gate fails when they run under **80%** of the lines of `app/`, `lib/` and `scripts/`, and a run on this machine is to stay at 81% or above. Never invoke a test runner directly: the tests run through `npm run check`
@@ -287,7 +290,7 @@ do, not the internals of third-party tools it runs.
 ### Git and Releases
 
 - Work on a feature branch. Never commit to `main`, and never push `main`: the merge happens on GitHub through a pull request. Never bypass a hook
-- **Never publish to npm.** The owner cuts each release. `.github/workflows/publish.yml` stages it on npm, and the owner approves it there
+- **Never publish to npm, and never make a release on GitHub.** The owner cuts each release. `.github/workflows/publish.yml` stages it on npm, where the owner approves it, and adds the tarball and the file with its hash to the release on GitHub
 - `handoff/` lists every order and what became of it, is brought up to date before work is called done, and is never committed
 
 ### Spin

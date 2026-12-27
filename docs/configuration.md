@@ -92,8 +92,8 @@ Where it goes depends on how the app was installed:
   replaces the installed package whole, so an override kept inside it would be
   lost. The icon on the desktop starts the app without options, so start the app
   from a terminal to use such a folder.
-- **A checkout of the source:** in `config/overrides/`, which the app reads
-  when `--overrides` is not given.
+- **A checkout of the source, or the download of a release:** in
+  `config/overrides/`, which the app reads when `--overrides` is not given.
 
 With `--overrides <folder>`, that folder takes the place of `config/overrides/`:
 the app reads overrides from one folder. A folder that is not there, or that
@@ -541,7 +541,7 @@ How a transaction is budgeted, sent and followed.
 Where the app looks for a newer version of itself. It looks only when a person
 opens **Help**, then **Check for Updates**. It asks one of the two addresses:
 `latestPackage` where npm installed the app, and `latestRelease` where the app
-runs from source.
+came from GitHub, as source or as a release's download.
 
 | Setting          | Meaning                                                                                      | Shipped                                             | Allowed      |
 | ---------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------ |

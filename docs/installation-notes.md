@@ -8,12 +8,14 @@ This document holds what that section has no room for: what an install puts
 where, what the build step does and when npm runs it, and what to check
 when the app does not open.
 
-Two words are used throughout. An install **from npm** is the command
+Three words are used throughout. An install **from npm** is the command
 `npm install --global`, which gives the computer the command
-`gofurs-del-sol-staking-fun`. A **checkout** is a copy of the project's
-repository, made with `git clone`, where the app runs through `npm start`.
-Either way it asks for no account and no sign-up: a person's wallet is all
-they connect.
+`gofurs-del-sol-staking-fun`. The **download** is the tarball of a GitHub
+release, unpacked in a folder of the person's own. A **checkout** is a
+copy of the project's repository, made with `git clone`. In those two the
+app runs through `npm start`, and what is said here of a checkout holds
+for the download as well, unless it says otherwise. Each way asks for no
+account and no sign-up: a person's wallet is all they connect.
 
 ---
 
@@ -25,6 +27,7 @@ they connect.
 - [The Build Step and npm 12](#the-build-step-and-npm-12)
 - [Installing With sudo on Linux](#installing-with-sudo-on-linux)
 - [Node.js 26 or Newer](#nodejs-26-or-newer)
+- [Installing From a GitHub Release](#installing-from-a-github-release)
 - [Running From a Checkout](#running-from-a-checkout)
 - [Where Setting Overrides Go](#where-setting-overrides-go)
 - [Updating and Uninstalling](#updating-and-uninstalling)
@@ -41,11 +44,13 @@ they connect.
 npm is the package manager that comes with Node.js, the JavaScript
 runtime the app runs on. `npm install --global` does three things:
 
-1. **The package.** npm downloads the package
-   `gofurs-del-sol-staking-fun` and its dependencies into npm's folder
-   for global packages. The package holds the page as built, the
-   server's source, the settings in `config/defaults/`, and the build
-   itself ([What the npm Package Holds](engineering.md#what-the-npm-package-holds)).
+1. **The package.** npm downloads the package `gofurs-del-sol-staking-fun`
+   and its dependencies into npm's folder for global packages. It takes
+   each dependency in the exact version that the app was tested with
+   ([Dependencies](engineering.md#dependencies)). The package holds the
+   page as built, the server's source, the settings in `config/defaults/`,
+   and the build itself
+   ([What the npm Package Holds](engineering.md#what-the-npm-package-holds)).
 2. **The command.** npm makes one command,
    `gofurs-del-sol-staking-fun`. It is the package's file
    `app/staking/dist/launcher.js`, as `bin` in `package.json` says.
@@ -112,7 +117,7 @@ Where they are:
 | Installed from npm, Linux   | `~/.local/state/gofurs-del-sol-staking-fun/`     | `~/.local/share/gofurs-del-sol-staking-fun/`                |
 | Installed from npm, macOS   | `~/Library/Logs/gofurs-del-sol-staking-fun/`     | `~/Library/Application Support/gofurs-del-sol-staking-fun/` |
 | Installed from npm, Windows | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Log\` | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Data\`           |
-| A checkout                  | `logs/`                                          | As for an installed app                                     |
+| A checkout, or the download | `logs/`                                          | As for an installed app                                     |
 
 On Linux, `XDG_STATE_HOME` and `XDG_DATA_HOME` take the place of
 `~/.local/state` and `~/.local/share` when they are set. `--data` names
@@ -204,6 +209,26 @@ The first prints `v26` or higher, followed by more numbers. The
 Prerequisites section of [README.md](../README.md) has the steps to
 install Node.js on Linux, macOS and Windows.
 
+## Installing From a GitHub Release
+
+Each release on GitHub has a tarball, `….tar.gz`, and a file with its
+SHA-256 hash, `….tar.gz.sha256`. A person downloads both into one new
+folder. The README has the commands
+([From a GitHub Release](../README.md#from-a-github-release)):
+
+- **`sha256sum -c`,** or `shasum -a 256 -c` on macOS, works the tarball's
+  hash out again, and compares it with the one in the file. `OK` means
+  that the tarball arrived whole and unaltered.
+- **`npm ci --omit=dev`** installs the packages, each in the exact version
+  that `package-lock.json` has, and then builds the app, with the logos.
+  `npm install` could take others. `--omit=dev` leaves out the packages
+  that only the project's developers need: about five of six.
+- **`npm start`** starts the app. `npm run desktop-icon` makes an icon.
+
+It needs Linux or macOS, as a checkout does, and no `git`. The archives
+named _Source code_ on the release's page are GitHub's own. They have no
+hash to verify them by.
+
 ## Running From a Checkout
 
 A checkout suits anyone who wants to read or change the code. It needs
@@ -249,8 +274,9 @@ A person can then change some settings for their own browser, in the app's
   starts: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`. An
   update replaces the installed app whole, so overrides belong in a
   folder outside it. The icon names no folder.
-- **In a checkout:** in `config/overrides/`. Git ignores every file
-  there but its README, so an override cannot reach a commit.
+- **In a checkout:** in `config/overrides/`. Git ignores every file there
+  but its README, so an override cannot reach a commit. In the download
+  too, and an update there is a new folder: copy the file over.
 
 With `--overrides`, overrides come from that folder only, and
 `config/overrides/` is not read. In a checkout, `npm start`,
@@ -267,10 +293,10 @@ override a default.
 
 ## Updating and Uninstalling
 
-| What      | Installed from npm (on Linux with `sudo` in front)                                                  | In a checkout                  |
-| --------- | --------------------------------------------------------------------------------------------------- | ------------------------------ |
-| Update    | `npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest` | `git pull`, then `npm install` |
-| Uninstall | `npm uninstall --global gofurs-del-sol-staking-fun`                                                 | Delete the project's folder    |
+| What      | Installed from npm (on Linux with `sudo` in front)                                                  | In a checkout                  | From a GitHub release                                                                                                           |
+| --------- | --------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Update    | `npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest` | `git pull`, then `npm install` | Download, verify and install the new version in a new folder. Copy what you need from the old one: `config/overrides/`, `logs/` |
+| Uninstall | `npm uninstall --global gofurs-del-sol-staking-fun`                                                 | Delete the project's folder    | Delete the folder                                                                                                               |
 
 An update from npm replaces the app and builds it anew. So it fetches the
 logos again, and makes the icon again. It leaves alone what is yours: the
@@ -390,10 +416,10 @@ reports. In the app it is under **Help**.
 
 ## Trying an Install in a New Container
 
-`npm run test-install` installs the app as the README says, from npm and
-from source, on three stock Linux systems, each time in a brand-new
-container, and checks that it works there. It is for this project's
-developers, and is described in
+`npm run test-install` installs the app as the README says, from npm, from
+a release's download and from source, on three stock Linux systems, each
+time in a brand-new container, and checks that it works there. It is for
+this project's developers, and is described in
 [docs/test-details.md](test-details.md#the-install-test).
 
 It needs LXD, which runs containers that act like whole computers. On

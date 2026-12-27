@@ -55,12 +55,12 @@ async function parsed(...args: Array<string>): Promise<{
 }
 
 describe("npm run test-install", () => {
-  test("tries both ways, or the one it is given", async () => {
+  test("tries every way, or the one it is given", async () => {
     assert.deepEqual((await parsed()).acted, [[undefined, {}]]);
     for (const way of WAYS) {
       assert.deepEqual((await parsed(way)).acted, [[way, {}]]);
     }
-    assert.deepEqual(WAYS, ["npm", "git"]);
+    assert.deepEqual(WAYS, ["npm", "release", "git"]);
   });
 
   test("takes --keep and --published", async () => {
@@ -79,7 +79,7 @@ describe("npm run test-install", () => {
 
   test("refuses another way, a second one, another system and an unknown option", async () => {
     for (const [args, says] of [
-      [["snap"], /Allowed choices are npm, git/],
+      [["snap"], /Allowed choices are npm, release, git/],
       [
         ["--system", "windows"],
         /Allowed choices are ubuntu, almalinux, centos\./,
@@ -121,13 +121,16 @@ describe("npm run test-install", () => {
 });
 
 describe("the installs that a run tests", () => {
-  test("are both ways on a system of each family, or on the one that is asked for", () => {
+  test("are every way on a system of each family, or on the one that is asked for", () => {
     assert.deepEqual(installsOf(undefined, {}), [
       { system: "ubuntu", way: "npm" },
+      { system: "ubuntu", way: "release" },
       { system: "ubuntu", way: "git" },
       { system: "almalinux", way: "npm" },
+      { system: "almalinux", way: "release" },
       { system: "almalinux", way: "git" },
       { system: "centos", way: "npm" },
+      { system: "centos", way: "release" },
       { system: "centos", way: "git" },
     ]);
     assert.deepEqual(installsOf("git", { system: "almalinux" }), [

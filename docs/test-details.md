@@ -217,7 +217,7 @@ each model, and how to read a run.
 ## The Install Test
 
 `npm run test-install` answers one question: does the app work for a person who
-has nothing but a new computer and the README? It creates six brand-new LXD
+has nothing but a new computer and the README? It creates nine brand-new LXD
 containers: on each of three Linux systems, one for each way to install the
 app. It types the README's own commands for that system there, word for word.
 The commands are read from `README.md` when the test runs, so there is no
@@ -230,18 +230,20 @@ two of Red Hat's kind for the second. Which they are, what each stands for, and
 what decides that a system is used, is in
 [The Operating Systems](architecture.md#the-operating-systems).
 
-| Step                                                                  | The containers for npm                             | The containers for `git clone`                                     |
-| --------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------ |
-| The computer has no Node.js yet                                       | Checked                                            | Checked                                                            |
-| Node.js and npm, by the README's steps                                | Installed, and new enough                          | Installed, and new enough                                          |
-| The app, by the README's steps                                        | Installed                                          | Cloned, installed and built                                        |
-| The icon                                                              | There by itself, and the person's own              | Not there until the README's command for it, then the person's own |
-| The app, started by its command                                       | Tried as below                                     | Tried as below                                                     |
-| The same command once more, and with another port, while the app runs | Each ends by itself, and says where the app runs   | Each ends by itself, and says where the app runs                   |
-| The app, started by its icon                                          | Tried as below, and its page opened                | Tried as below, and its page opened                                |
-| The icon opened once more, while the app runs                         | It opens the page again, and starts no second copy | It opens the page again, and starts no second copy                 |
-| The update                                                            | It puts back an icon that was deleted              | It runs to its end                                                 |
-| The uninstall                                                         | The command is gone                                | None: the README says to delete the folder                         |
+| Step                                                                  | The containers for npm                             | The containers for a release's download                            | The containers for `git clone`                                     |
+| --------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| The computer has no Node.js yet                                       | Checked                                            | Checked                                                            | Checked                                                            |
+| Node.js and npm, by the README's steps                                | Installed, and new enough                          | Installed, and new enough                                          | Installed, and new enough                                          |
+| The download, by the README's command for that                        | None                                               | Verified by its hash                                               | None                                                               |
+| The app, by the README's steps                                        | Installed                                          | Unpacked, installed and built                                      | Cloned, installed and built                                        |
+| The packages that the app uses                                        | Each in the version that `package-lock.json` has   | The same, which `npm ci` itself sees to                            | Not looked at                                                      |
+| The icon                                                              | There by itself, and the person's own              | Not there until the README's command for it, then the person's own | Not there until the README's command for it, then the person's own |
+| The app, started by its command                                       | Tried as below                                     | Tried as below                                                     | Tried as below                                                     |
+| The same command once more, and with another port, while the app runs | Each ends by itself, and says where the app runs   | Each ends by itself, and says where the app runs                   | Each ends by itself, and says where the app runs                   |
+| The app, started by its icon                                          | Tried as below, and its page opened                | Tried as below, and its page opened                                | Tried as below, and its page opened                                |
+| The icon opened once more, while the app runs                         | It opens the page again, and starts no second copy | It opens the page again, and starts no second copy                 | It opens the page again, and starts no second copy                 |
+| The update                                                            | It puts back an icon that was deleted              | None: the README says to install the new download the same way     | It runs to its end                                                 |
+| The uninstall                                                         | The command is gone                                | None: the README says to delete the folder                         | None: the README says to delete the folder                         |
 
 Each time the app runs, the test asks it what a browser would ask, from the
 same computer. It must be this app, in this version. The page must be served,
@@ -274,17 +276,18 @@ tries Linux alone: macOS and Windows are
 
 ### What Stands In for What
 
-A new computer has neither this working copy of the app nor a screen. Four
+A new computer has neither this working copy of the app nor a screen. Five
 stand-ins make up for that, and the README's commands stay as they are:
 
-| In the place of            | Stands                                                                                                                                                                                                            |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The app's package on npm   | This copy's own package, made by `npm pack`, and handed out by a small registry that the test runs (`scripts/test-install/registry.ts`). It sends npm on to the real one for everything else                      |
-| The app's source on GitHub | A git repository in the container that holds this copy. git is told to clone it in the place of GitHub's                                                                                                          |
-| A window on a screen       | A program of three lines, under the name of the terminal that the system's own desktop comes with. `gio` looks for it by that name. It is the tool of the GNOME desktop that opens an icon as a double-click does |
-| The default browser        | `curl`, which keeps the page that it is told to open in a file. The test looks for the page's title there                                                                                                         |
+| In the place of            | Stands                                                                                                                                                                                                                                                |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The app's package on npm   | This copy's own package, made as for a release, with the exact versions of `package-lock.json` in it, and handed out by a small registry that the test runs (`scripts/test-install/registry.ts`). It sends npm on to the real one for everything else |
+| The two files of a release | Those that `npm run build:release` makes of this copy, which `publish.yml` runs for a release. They are put into the folder that a person downloads them to                                                                                           |
+| The app's source on GitHub | A git repository in the container that holds this copy. git is told to clone it in the place of GitHub's                                                                                                                                              |
+| A window on a screen       | A program of three lines, under the name of the terminal that the system's own desktop comes with. `gio` looks for it by that name. It is the tool of the GNOME desktop that opens an icon as a double-click does                                     |
+| The default browser        | `curl`, which keeps the page that it is told to open in a file. The test looks for the page's title there                                                                                                                                             |
 
-`--published` leaves out the first two, and so tries what npm and GitHub hand
+`--published` leaves out the first three, and so tries what npm and GitHub hand
 out at that moment.
 
 ## Checking the Real Page by Hand

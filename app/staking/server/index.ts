@@ -39,6 +39,7 @@
  *
  * @module
  */
+import { existsSync } from "node:fs";
 import type { Server } from "node:http";
 import { arch, platform, release } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -107,9 +108,10 @@ import { createPoolHistory } from "../../../lib/staking/history.ts";
 import { keptChecker } from "../../../lib/staking/kept-schema.ts";
 import { txDescriber } from "../../../lib/staking/log-lines.ts";
 import { createStakingService } from "../../../lib/staking/service.ts";
-import { appFolders, isInstalled } from "../../../lib/storage/app-folders.ts";
+import { appFolders } from "../../../lib/storage/app-folders.ts";
 import { savedLogoAddress } from "../../../lib/token-logo/saved-logo.ts";
 import { createReleaseCheck } from "../../../lib/updates/release-check.ts";
+import { installWayOf } from "../../../lib/updates/update-commands.ts";
 import { UserError } from "../../../lib/user-error.ts";
 import {
   SERVED,
@@ -383,7 +385,7 @@ async function start(
             updates: createReleaseCheck({
               settings: settings.updates,
               running: version,
-              way: isInstalled(APP) ? "npm" : "git",
+              way: installWayOf(APP, existsSync),
               system: process.platform,
               stopping: stopping.signal,
               log,

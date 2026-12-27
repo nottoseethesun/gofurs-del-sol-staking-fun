@@ -260,7 +260,7 @@ These rules bind every command-line tool — the app's own command, a `scripts/`
 - **Never pin a dependency.** `package.json` names ranges (`^1.2.3`), never an exact version, with no `overrides` entry. The rule is for the project's dependencies. It is not for how the project's own workflows reference the GitHub Actions they run. Each action is named by the exact commit of one of its releases. The release is in a comment beside it, since a tag can be moved. The lockfile is committed and regenerated often. See [engineering.md § Dependencies](../engineering.md#dependencies). Three exceptions alone:
   - The project does not build, or does not work, without the pin. The pin then says why, and what will lift it. It is claimed only after the gate has failed without the pin.
   - A pin, or an `overrides` entry, keeps `npm audit` free of a high or critical finding. It is listed with its advisory in engineering.md § Dependencies. It is removed once a release of the package clears it.
-  - A GitHub Release is pinned by the lockfile it carries. Meanwhile `main` and every branch keep their ranges.
+  - What a person installs is pinned, since the app deals with cryptocurrency (the owner's order of 2026-12-27). A GitHub Release is pinned by the lockfile it carries. The package on npm names the lockfile's versions in its own `package.json`: npm runs `prepublishOnly`, `scripts/pin-dependencies/`, before it packs the app to publish it. Meanwhile `main` and every branch keep their ranges, and `tests/pin-dependencies.test.ts` holds `package.json` to that.
 
 ## Git & CI
 

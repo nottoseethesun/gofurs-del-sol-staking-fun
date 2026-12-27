@@ -409,12 +409,13 @@ wallet.
   transactions before it is used. The person can add providers, set their
   own key to one, and choose the order, under _Settings_, then _History
   Providers_. The same rules of failover hold as for the other list.
-- **npm, or GitHub,** is asked for the app's latest version, and only when a
-  person opens _Help_, then _Check for Updates_ (`lib/updates/`). A copy that
-  npm installed asks npm's registry. A copy that runs from source asks GitHub
-  for the project's latest release. The app compares the version. Where a newer
-  one is out, it shows the commands that install it, for the way the copy was
-  installed and the system it runs on. It never updates itself.
+- **npm, or GitHub,** is asked for the app's latest version, and only
+  when a person opens _Help_, then _Check for Updates_ (`lib/updates/`).
+  A copy that npm installed asks npm's registry. A copy that came from
+  GitHub, as source or as a release's download, asks GitHub for the
+  project's latest release. The app compares the version. Where a newer
+  one is out, it shows the steps that install it, for the way the copy
+  was installed and the system it runs on. It never updates itself.
 - **GeckoTerminal** is an outside party's price service for tokens that
   trade in pools on a chain. The server asks it without an API key,
   through `crypto-price-fetchers`. That npm package is another of the
@@ -1046,11 +1047,12 @@ Both install their packages with `dnf`, and are of Red Hat's two versions in
 use, 9 and 10.
 
 [The install test](test-details.md#the-install-test) installs the app on
-each of the three Linux systems, from npm and from source, in a brand-new
-container of LXD, and opens its icon. Its list is
-`scripts/test-install/systems.ts`, and a test holds this table to that. On
-GitHub the test on Ubuntu is required for each pull request. The other two
-run there when someone starts them. Two rules decide what is on the list:
+each of the three Linux systems, from npm, from a release's download and
+from source, in a brand-new container of LXD, and opens its icon. Its
+list is `scripts/test-install/systems.ts`, and a test holds this table to
+that. On GitHub the test on Ubuntu is required for each pull request. The
+other two run there when someone starts them. Two rules decide what is on
+the list:
 
 - **It is quick.** It is there and has booted within seconds. Fedora is not
   on the list, since its list of packages alone takes minutes to fetch.

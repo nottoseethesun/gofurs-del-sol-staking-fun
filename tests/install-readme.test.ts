@@ -43,6 +43,22 @@ describe("what the install test reads from the real README", () => {
     assert.equal(npm.uninstall, `sudo npm uninstall --global ${APP_PACKAGE}`);
   });
 
+  test("is a command for each step from a release, without the last, which starts the app", () => {
+    const { release } = readmeCommands(README);
+    assert.equal(release.verify, `sha256sum -c ${APP_PACKAGE}-*.tar.gz.sha256`);
+    assert.deepEqual(
+      release.install.split("\n").map((line) => line.replace(/\s+#.*$/, "")),
+      [
+        `tar xzf ${APP_PACKAGE}-*.tar.gz`,
+        `cd ${APP_PACKAGE}-*/`,
+        "npm ci --omit=dev",
+      ],
+    );
+    assert.equal(release.folder, `${APP_PACKAGE}-*/`);
+    assert.equal(release.icon, "npm run desktop-icon");
+    assert.equal(release.start, "npm start");
+  });
+
   test("is a command for each step from source, without the last, which starts the app", () => {
     const { git } = readmeCommands(README);
     const lines = git.install
@@ -90,17 +106,19 @@ describe("what the install test reads from the real README", () => {
   });
 
   test("is where the logs are, under the names the settings give them", () => {
-    const { npm, git } = readmeCommands(README);
+    const { npm, release, git } = readmeCommands(README);
     const { file, errorFile } = loadLogSettings(shipped);
     const installed = `~/.local/state/${APP_PACKAGE}`;
     assert.deepEqual(npm.logs, {
       regular: `${installed}/${file}`,
       errors: `${installed}/${errorFile}`,
     });
-    assert.deepEqual(git.logs, {
-      regular: `logs/${file}`,
-      errors: `logs/${errorFile}`,
-    });
+    for (const { logs } of [release, git]) {
+      assert.deepEqual(logs, {
+        regular: `logs/${file}`,
+        errors: `logs/${errorFile}`,
+      });
+    }
   });
 });
 
@@ -137,12 +155,22 @@ describe("a README the install test cannot follow is refused", () => {
     [
       "for steps from source that do not end with the start",
       changed("npm start        # serves the app\n", ""),
-      /steps from source must end with "npm start"/,
+      /steps under "### From Source" must end with "npm start"/,
     ],
     [
       "for steps from source that go into no folder",
       changed(`cd ${APP_PACKAGE}\n`, ""),
-      /steps from source go into no folder/,
+      /steps under "### From Source" go into no folder/,
+    ],
+    [
+      "for steps from a release that go into no folder",
+      changed(`cd ${APP_PACKAGE}-*/\n`, ""),
+      /steps under "### From a GitHub Release" go into no folder/,
+    ],
+    [
+      "for a download that is not verified",
+      changed("sha256sum -c ", "ls "),
+      /has 0 blocks of commands under "#### Verify the Download" that begin with "sha256sum "/,
     ],
     [
       "for logs of Linux that are not told",
@@ -150,7 +178,7 @@ describe("a README the install test cannot follow is refused", () => {
       /has no row for Linux under "### Where the Logs Are" that names both logs/,
     ],
     [
-      "for logs of a checkout that are not told",
+      "for logs in a folder of the app's own that are not told",
       changed("`logs/error.log`", "another"),
       /must name two logs in logs\/ under "### Where the Logs Are"/,
     ],

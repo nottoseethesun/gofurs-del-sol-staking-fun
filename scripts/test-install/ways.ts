@@ -1,20 +1,25 @@
 /**
- * The two ways to install the app, each from a new computer to an app
- * that was started, updated, and, from npm, removed again. Every
- * command is the README's own (`readme.ts`).
+ * The ways to install the app, each from a new computer to an app that
+ * was started, and, where the README has a command for it, updated and
+ * removed again. Every command is the README's own (`readme.ts`).
  *
- * | Step                                | From npm | From source |
- * | ----------------------------------- | -------- | ----------- |
- * | The computer has no Node.js yet     | yes      | yes         |
- * | Node.js and npm are installed       | yes      | yes         |
- * | git is installed                    | no       | where the system lacks it |
- * | The app is installed                | yes      | yes         |
- * | The icon is there                   | by itself | by its command |
- * | The app runs, started by its command | yes     | yes         |
- * | The app runs, started by its icon   | yes      | yes         |
- * | A start while it runs ends by itself | yes     | yes         |
- * | The app is updated                  | yes      | yes         |
- * | The app is removed                  | yes      | no          |
+ * | Step                                 | From npm  | From a release | From source |
+ * | ------------------------------------ | --------- | -------------- | ----------- |
+ * | The computer has no Node.js yet      | yes       | yes            | yes         |
+ * | Node.js and npm are installed        | yes       | yes            | yes         |
+ * | git is installed                     | no        | no             | where the system lacks it |
+ * | The download is verified             | no        | yes            | no          |
+ * | The app is installed                 | yes       | yes            | yes         |
+ * | npm took the tested packages         | yes       | no             | no          |
+ * | The icon is there                    | by itself | by its command | by its command |
+ * | The app runs, started by its command | yes       | yes            | yes         |
+ * | The app runs, started by its icon    | yes       | yes            | yes         |
+ * | A start while it runs ends by itself | yes       | yes            | yes         |
+ * | The app is updated                   | yes       | no             | yes         |
+ * | The app is removed                   | yes       | no             | no          |
+ *
+ * `npm ci` installs a release's packages. It takes the versions that
+ * `package-lock.json` has, or fails, so the test does not look at them.
  *
  * @module
  */
@@ -30,7 +35,7 @@ import {
   tryIcon,
 } from "./icon.ts";
 import { HOME, type HowRun } from "./person.ts";
-import type { ReadmeCommands } from "./readme.ts";
+import type { FolderCommands, ReadmeCommands } from "./readme.ts";
 import { startAgain, tryApp } from "./running-app.ts";
 import type { Trial } from "./trial.ts";
 
@@ -39,6 +44,12 @@ import type { Trial } from "./trial.ts";
  * hands out. `null` leaves theirs in place.
  */
 export type StandIn = (() => Promise<void>) | null;
+
+/** The new folder that a release's two files are downloaded to. */
+export const DOWNLOADS = `${HOME}/gofurs-download`;
+
+/** What `sha256sum` says of a tarball that is as its hash says. */
+const VERIFIED = /^\S+\.tar\.gz: OK$/;
 
 /** What starts the app on another port than its own. */
 const ELSEWHERE = "--port 5050";
@@ -135,6 +146,56 @@ async function startTwiceMore(
 }
 
 /**
+ * Reads which packages the installed app brought along.
+ *
+ * @param listed - What `npm ls` wrote of every global package: on each
+ *   line a folder, a colon, and the package with its version.
+ * @returns Each package, such as `ajv@8.20.0`.
+ */
+function packagesOfApp(listed: string): ReadonlyArray<string> {
+  return listed.split("\n").flatMap((line) => {
+    const [folder = "", taken] = line.split(":");
+    return taken !== undefined && folder.includes(`/${APP_PACKAGE}/`)
+      ? [taken]
+      : [];
+  });
+}
+
+/**
+ * Checks that npm took the packages that the app was tested with, and
+ * no newer one.
+ *
+ * @param trial - The test's parts.
+ * @throws {InstallFault} When it took another, naming each.
+ */
+async function checkPackages({
+  computer,
+  expected: { packages },
+  begin,
+  found,
+}: Trial): Promise<void> {
+  if (packages === null) {
+    return;
+  }
+  begin("looking at the packages that npm took");
+  const { stdout, output } = await computer.ask(
+    "npm ls --global --all --parseable --long",
+  );
+  const taken = packagesOfApp(stdout);
+  if (taken.length === 0) {
+    throw new InstallFault("npm must name the app's packages", output);
+  }
+  const others = taken.filter((one) => !packages.has(one));
+  if (others.length > 0) {
+    throw new InstallFault(
+      "npm must take the versions that package-lock.json has, and took others",
+      others.join("\n"),
+    );
+  }
+  found(`npm took ${taken.length} packages, each in the tested version`);
+}
+
+/**
  * Installs the app from npm, and tries all of it.
  *
  * @param trial - The test's parts.
@@ -153,6 +214,7 @@ export async function npmWay(
   await standIn?.();
   await makeDesktop(trial);
   await computer.type("typing the README's install from npm", install);
+  await checkPackages(trial);
   await checkIcon(trial, expected.name);
   await tryApp(trial, {
     what: `typing the README's command that starts the app: ${start}`,
@@ -175,6 +237,78 @@ export async function npmWay(
 }
 
 /**
+ * Tries an app that is in a folder of the person's own: by its command,
+ * and by the icon that another command makes.
+ *
+ * @param trial - The test's parts.
+ * @param commands - What the README says of its way.
+ * @param folder - The app's folder, as a path.
+ * @throws {InstallFault} For the first thing that is not as it must be.
+ */
+async function tryInFolder(
+  trial: Trial,
+  { start, icon, logs }: FolderCommands,
+  folder: string,
+): Promise<void> {
+  const there = { folder };
+  const logsThere = {
+    regular: `${folder}/${logs.regular}`,
+    errors: `${folder}/${logs.errors}`,
+  };
+  await checkNoIcon(trial);
+  await tryApp(trial, {
+    what: `typing the README's command that starts the app: ${start}`,
+    text: start,
+    how: there,
+    logs: logsThere,
+    /*- npm hands on what stands after the two hyphens. */
+    meanwhile: () =>
+      startTwiceMore(trial, start, `${start} -- ${ELSEWHERE}`, there),
+  });
+  await trial.computer.type(
+    "typing the README's command for an icon",
+    icon,
+    there,
+  );
+  await checkIcon(trial, CHECKOUT_NAME);
+  await tryIcon(trial, CHECKOUT_NAME, logsThere);
+}
+
+/**
+ * Installs the app from the download of a release, and tries all of it.
+ *
+ * @param trial - The test's parts.
+ * @param commands - What the README says.
+ * @param download - Brings the release's two files into {@link DOWNLOADS}.
+ * @throws {InstallFault} For the first thing that is not as it must be.
+ */
+export async function releaseWay(
+  trial: Trial,
+  commands: ReadmeCommands,
+  download: () => Promise<void>,
+): Promise<void> {
+  const { computer, found } = trial;
+  const { verify, install, folder } = commands.release;
+  const there = { folder: DOWNLOADS };
+  await getNode(trial, commands);
+  await computer.type("making a new folder", `mkdir ${DOWNLOADS}`);
+  await download();
+  await makeDesktop(trial);
+  const said = await computer.type(
+    "typing the README's check of the download",
+    verify,
+    there,
+  );
+  if (!VERIFIED.test(said.trim())) {
+    throw new InstallFault("the check of the download must say OK", said);
+  }
+  found(said.trim());
+  await computer.type("typing the README's install from it", install, there);
+  const entered = await computer.ask(`cd ${folder} && pwd`, there);
+  await tryInFolder(trial, commands.release, entered.stdout.trim());
+}
+
+/**
  * Installs the app from source, and tries all of it.
  *
  * @param trial - The test's parts.
@@ -188,29 +322,13 @@ export async function gitWay(
   standIn: StandIn,
 ): Promise<void> {
   const { computer } = trial;
-  const { install, folder, icon, start, update, logs } = commands.git;
-  const there = { folder: `${HOME}/${folder}` };
-  const logsThere = {
-    regular: `~/${folder}/${logs.regular}`,
-    errors: `~/${folder}/${logs.errors}`,
-  };
+  const { install, folder, update } = commands.git;
+  const app = `${HOME}/${folder}`;
   await getNode(trial, commands);
   await getGit(trial, commands);
   await standIn?.();
   await makeDesktop(trial);
   await computer.type("typing the README's install from source", install);
-  await checkNoIcon(trial);
-  await tryApp(trial, {
-    what: `typing the README's command that starts the app: ${start}`,
-    text: start,
-    how: there,
-    logs: logsThere,
-    /*- npm hands on what stands after the two hyphens. */
-    meanwhile: () =>
-      startTwiceMore(trial, start, `${start} -- ${ELSEWHERE}`, there),
-  });
-  await computer.type("typing the README's command for an icon", icon, there);
-  await checkIcon(trial, CHECKOUT_NAME);
-  await tryIcon(trial, CHECKOUT_NAME, logsThere);
-  await computer.type("typing the README's update", update, there);
+  await tryInFolder(trial, commands.git, app);
+  await computer.type("typing the README's update", update, { folder: app });
 }

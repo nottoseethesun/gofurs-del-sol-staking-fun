@@ -21,6 +21,12 @@ export interface ExpectedApp {
   readonly address: string;
   /** The versions of Node.js it runs on, as `package.json` has them. */
   readonly node: string;
+  /**
+   * Each package that it was tested with, such as `ajv@8.20.0`, as
+   * `package-lock.json` has them; `null` for an app that npm hands out,
+   * whose packages only its release knows.
+   */
+  readonly packages: ReadonlySet<string> | null;
 }
 
 /** The test of one install, while it runs. */

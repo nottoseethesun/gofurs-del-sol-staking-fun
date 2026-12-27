@@ -11,10 +11,13 @@
 import { Argument, Command, Option } from "commander";
 import { SYSTEM_NAMES, SYSTEMS, type SystemName } from "./systems.ts";
 
-/** The two ways to install the app, in the README's order. */
-export const WAYS = ["npm", "git"] as const;
+/** The ways to install the app, in the README's order. */
+export const WAYS = ["npm", "release", "git"] as const;
 
-/** A way to install the app: from npm, or from source with git. */
+/**
+ * A way to install the app: from npm, from the download of a GitHub
+ * release, or from source with git.
+ */
 export type Way = (typeof WAYS)[number];
 
 /** One install that a run tests, in a container of its own. */
@@ -96,9 +99,9 @@ Creates a new LXD container of a stock Linux system, with nothing else on
 it, and installs the app there as a person would: it types the README's
 own commands for that system. Then it starts the app by its command and
 by its desktop icon, asks for the page and for the pool's figures, stops
-it with Ctrl+C, looks at its logs, and updates it. An app from npm is
-also removed again. Each install gets a container of its own, which is
-deleted at the end:
+it with Ctrl+C, and looks at its logs. An app from npm or from source is
+also updated, and one from npm is removed again. Each install gets a
+container of its own, which is deleted at the end:
   ${installsOf(undefined, {}).map(containerFor).join("\n  ")}
 With --keep they stay until the next run, which deletes them first. So
 one run at a time: a second would delete the first one's containers.
@@ -110,8 +113,8 @@ with apt, and the two of Red Hat's kind are for its steps with dnf.
 
 What is installed is this working copy, uncommitted changes included. A
 stand-in for npm's registry hands it to npm, and a stand-in for GitHub to
-git, so the README's commands need no change. With --published, npm and
-GitHub hand out what they have.
+git. The two files of a release are made from it. So the README's commands
+need no change. With --published, npm and GitHub hand out what they have.
 
 It needs Linux with LXD, set up by lxd init, for a user in the group lxd.
 It needs the internet, and a few minutes. It is no part of the gate.
@@ -119,6 +122,7 @@ It needs the internet, and a few minutes. It is no part of the gate.
 Examples:
   npm run test-install
   npm run test-install -- npm
+  npm run test-install -- release --system ubuntu
   npm run test-install -- --system almalinux
   npm run test-install -- git --system ubuntu --keep
   npm run test-install -- --published
@@ -141,7 +145,7 @@ export function buildCommand(): Command {
     .addArgument(
       new Argument(
         "[way]",
-        "the way to install it; without one, both, one after the other",
+        "the way to install it; without one, each, one after the other",
       ).choices(WAYS),
     )
     .addOption(

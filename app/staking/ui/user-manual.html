@@ -854,6 +854,11 @@
         script, so there is nothing to do.
       </p>
       <p>
+        npm installs the exact version of every package that the app was tested
+        with. So no newer version of one gets onto your computer before the app
+        was tested with it.
+      </p>
+      <p>
         To remove the app:
         <code>npm uninstall --global gofurs-del-sol-staking-fun</code>, with
         <code>sudo</code> in front on Linux. npm removes the app alone. The icon
@@ -865,6 +870,19 @@
         the app, you can also delete the first two in it, under
         <em>Settings</em>, with <em>Clear Local Settings</em> and
         <em>Stored History</em>.
+      </p>
+      <p>
+        The app can also be installed from a download on GitHub, which you
+        verify first. That needs Linux or macOS; on Windows, use WSL. The app
+        then runs from its own folder. So what this manual says of an app from
+        source holds for that one too, but for its update. The README has the
+        steps, under
+        <a
+          href="https://github.com/nottoseethesun/gofurs-del-sol-staking-fun#from-a-github-release"
+          target="_blank"
+          rel="noopener noreferrer"
+          >From a GitHub Release</a
+        >.
       </p>
       <p>
         Anyone who wants to read or change the code can install from source
@@ -917,6 +935,12 @@
           From source, in the project's top-level directory, run
           <code>git pull</code>, then <code>npm install</code>, which builds the
           app anew.
+          <br />
+          From a GitHub release, download both files of the new version into a
+          new folder, and verify and install it there, as you did the first
+          time. If you wrote setting overrides, copy them from
+          <code>config/overrides/</code> in the old folder. If you made an icon,
+          make it again. Then delete the old folder.
         </li>
         <li>
           <a href="#start">Start the app</a>, and reload it in the browser.
@@ -1334,7 +1358,7 @@
             <th scope="row"><code>updates.json</code></th>
             <td>
               Where <em>Check for Updates</em> asks for the app's latest
-              version: npm, or GitHub for a copy that runs from source. How long
+              version: npm, or GitHub for a copy that came from there. How long
               an answer is kept before it asks again: 5 minutes
               (<code>cacheMinutes</code>).
             </td>
@@ -5397,9 +5421,10 @@
         </p>
         <p>
           It asks the place this copy of the app came from. A copy installed
-          from npm asks npm for the app's latest version. A copy that runs from
-          source asks GitHub for the project's latest release. A new version is
-          on GitHub first, and reaches npm after that.
+          from npm asks npm for the app's latest version. A copy that came from
+          GitHub, as source or as a release's download, asks GitHub for the
+          project's latest release. A new version is on GitHub first, and
+          reaches npm after that.
         </p>
         <dl>
           <dt>Up to date</dt>
@@ -5412,8 +5437,10 @@
             A newer version is out. Below the line are the steps to install it,
             for the way this copy was installed: you stop the app, run the
             command or commands shown there in a terminal, and start the app
-            again. <em>Copy</em> copies them. <em>What Is New in</em>, with the
-            version's number, opens the release's own page on GitHub.
+            again. <em>Copy</em> copies them. A copy that came from a release's
+            download has no command to run: you download the new version the
+            same way. <em>What Is New in</em>, with the version's number, opens
+            the release's own page on GitHub.
           </dd>
           <dt>Someone hosts this copy</dt>
           <dd>
@@ -6495,7 +6522,7 @@
         <li>
           <strong>npm or GitHub</strong> sees this computer's IP address when
           you open <em>Check for Updates</em>: npm where the app was installed
-          from it, and GitHub where it runs from source. The app asks for its
+          from it, and GitHub where it came from there. The app asks for its
           latest version then, and at no other time.
         </li>
         <li>

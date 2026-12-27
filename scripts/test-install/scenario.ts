@@ -4,16 +4,18 @@
  * deleted at the end, whatever came of the test. An install that fails
  * does not keep the others from being tried.
  *
- * What the README's commands install is this copy of the app. Two
- * stand-ins see to it, and the commands stay as they are:
+ * What the README's commands install is this copy of the app. A
+ * stand-in for each way sees to it, and the commands stay as they are:
  *
- * | The way     | The stand-in                                              |
- * | ----------- | --------------------------------------------------------- |
- * | From npm    | A registry on this computer that has the app's package,   |
- * |             | and sends npm on to the real one for all else             |
- * |             | (`registry.ts`). A device of LXD's leads to it.           |
- * | From source | A git repository in the container that holds this copy.   |
- * |             | git is told to clone it in the place of GitHub's.         |
+ * | The way        | The stand-in                                           |
+ * | -------------- | ------------------------------------------------------ |
+ * | From npm       | A registry on this computer that has the app's         |
+ * |                | package, and sends npm on to the real one for all else |
+ * |                | (`registry.ts`). A device of LXD's leads to it.        |
+ * | From a release | The two files that a release of this copy would have,  |
+ * |                | in the folder that a person downloads them to.         |
+ * | From source    | A git repository in the container that holds this      |
+ * |                | copy. git is told to clone it in the place of GitHub's. |
  *
  * Everything the test reaches is handed in: `lxc`, the files, the clock,
  * the log. So the gate's tests hand in their own, and need no LXD.
@@ -35,10 +37,11 @@ import {
   type Computer,
   type ContainerTools,
 } from "./computer.ts";
+import { downloadLatest } from "./download.ts";
 import { clonedAddress, type ReadmeCommands } from "./readme.ts";
 import { SYSTEMS, type LinuxSystem } from "./systems.ts";
 import type { ExpectedApp, Trial } from "./trial.ts";
-import { gitWay, npmWay } from "./ways.ts";
+import { DOWNLOADS, gitWay, npmWay, releaseWay } from "./ways.ts";
 
 /** This copy's package, while it is served to npm. */
 export interface ServedPackage {
@@ -56,6 +59,8 @@ export interface InstallTools extends ContainerTools {
   readonly remove: (container: string) => Promise<ProgramEnd>;
   /** Copies this copy of the app into a git repository there. */
   readonly copyRepository: (container: string, folder: string) => Promise<void>;
+  /** Makes the two files of a release of this copy, and puts them there. */
+  readonly handRelease: (container: string, folder: string) => Promise<void>;
   /**
    * Packs this copy, and serves it as npm's registry would, to an npm
    * that knows the registry by an address.
@@ -77,6 +82,8 @@ export interface Subject {
   readonly commands: ReadmeCommands;
   /** What the installed app must be. */
   readonly expected: ExpectedApp;
+  /** Where GitHub tells of the project's latest release. */
+  readonly latestRelease: string;
 }
 
 /** The port in the container at which npm finds the stand-in. */
@@ -249,7 +256,7 @@ interface Checked {
 async function checkInstall(
   install: Install,
   published: boolean,
-  { commands, expected }: Subject,
+  { commands, expected, latestRelease }: Subject,
   tools: InstallTools,
 ): Promise<Checked> {
   const { log, now, pause, stopAsked } = tools;
@@ -299,6 +306,16 @@ async function checkInstall(
         });
       };
       await npmWay(trial, commands, published ? null : standIn);
+    } else if (install.way === "release") {
+      await releaseWay(trial, commands, async () => {
+        if (published) {
+          await downloadLatest(trial, latestRelease, DOWNLOADS);
+          return;
+        }
+        const what = "handing over this copy's release files";
+        begin(what);
+        await prepared(what, tools.handRelease(container, DOWNLOADS));
+      });
     } else {
       const standIn = async (): Promise<void> =>
         handToGit(container, computer, tools, commands.git.install);

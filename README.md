@@ -88,6 +88,8 @@ There are two ways to have it:
   - [Node.js and npm](#nodejs-and-npm)
 - [Install](#install)
   - [From npm (Recommended)](#from-npm-recommended)
+  - [From a GitHub Release](#from-a-github-release)
+    - [Verify the Download](#verify-the-download)
   - [From Source](#from-source)
   - [Hosting](#hosting)
 - [Run](#run)
@@ -276,7 +278,59 @@ built in the package. But no logo is fetched, and no icon is made. npm may
 also warn that `esbuild`, a package the app uses, has an install script of its
 own. The app does not need that script, so there is nothing to do.
 
+npm installs the exact version of every package that the app was tested with.
+Each release takes these versions from `package-lock.json`, and names them in
+the package. So no newer version of one gets onto your computer before the app
+was tested with it.
+
 Then [run](#run) it.
+
+### From a GitHub Release
+
+This way installs the app from a download, which you verify first. It needs
+Linux or macOS (on Windows, use WSL).
+
+First, download **both** files of the
+[latest release](https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/releases/latest)
+into a new folder: the `.tar.gz` file, and its `.tar.gz.sha256` companion.
+
+Second, [verify the download](#verify-the-download). It takes seconds.
+
+Third, in a terminal in that folder:
+
+```bash
+tar xzf gofurs-del-sol-staking-fun-*.tar.gz
+cd gofurs-del-sol-staking-fun-*/
+npm ci --omit=dev    # installs the tested version of every package, then builds
+npm start            # serves the app
+```
+
+The download has `package-lock.json` in it, which names the exact version of
+every package that the app was tested with. `npm ci` installs those, and
+`npm install` may take others. `--omit=dev` leaves out the packages that only
+the app's developers need.
+
+Like an install from source, this one puts no icon on your desktop by itself:
+`npm run desktop-icon` makes one.
+
+#### Verify the Download
+
+This shows that the download arrived whole and unaltered, before you run
+anything of it. In the folder that holds both files, on Linux:
+
+```bash
+sha256sum -c gofurs-del-sol-staking-fun-*.tar.gz.sha256
+```
+
+On macOS:
+
+```bash
+shasum -a 256 -c gofurs-del-sol-staking-fun-*.tar.gz.sha256
+```
+
+You should see the name of the `.tar.gz` file, and then `OK`. Any other
+output, `FAILED` above all, means do not go on: delete both files, and
+download them again.
 
 ### From Source
 
@@ -455,8 +509,9 @@ The app starts from a terminal too. Installed from npm:
 gofurs-del-sol-staking-fun
 ```
 
-Alternatively, if you are instead working from a git checkout (e.g.,
-from source), then from the project's top-level directory:
+Alternatively, if you are instead working from a git checkout (e.g., from
+source), or installed from a GitHub release, then from the project's top-level
+directory:
 
 ```bash
 npm start
@@ -482,19 +537,18 @@ ends.
 | `--help`                         | Lists the options.                                                                                   |
 | `--version`                      | Prints the app's version.                                                                            |
 
-From source, options go after `--`, as in `npm start -- --port 5050`. After a
-change to the code, `npm run build-and-start` builds the app first, and takes
-the same options.
+With `npm start`, options go after `--`, as in `npm start -- --port 5050`.
+After a change to the code, `npm run build-and-start` builds the app first,
+and takes the same options.
 
 A second copy can run beside the first in one case: when `--data` gives it
 a folder of its own, and `--port` a port of its own.
 
 ## Update
 
-In the app, _Help_, then _Check for Updates_, says whether a newer version
-is out. If one is, it shows the commands below for the way you installed the
-app. The app never updates itself: stop it, run the commands, and start it
-again.
+In the app, _Help_, then _Check for Updates_, says whether a newer version is
+out. If one is, it shows the steps below for the way you installed the app.
+The app never updates itself: stop it, take the steps, and start it again.
 
 Installed from npm, install again. It replaces the app, builds it anew,
 and puts its icon back on your desktop. On macOS and Windows:
@@ -524,6 +578,12 @@ version that stores one of them in another form passes over what an older one
 stored. You then set your choices again, and the app reads the past from the
 network once more.
 
+Installed from a GitHub release, download both files of the new version into a
+new folder, and verify and install it there, as you did
+[the first time](#from-a-github-release). Your setting overrides and the logs
+stay in the old folder: copy what you need of them from `config/overrides/`
+and `logs/`. If you made an icon, make it again. Then delete the old folder.
+
 ## Uninstall
 
 Installed from npm. On macOS and Windows:
@@ -538,7 +598,7 @@ On Linux:
 sudo npm uninstall --global gofurs-del-sol-staking-fun
 ```
 
-From source, delete the project's folder.
+Installed from a GitHub release or from source, delete the app's folder.
 
 Only the app itself is removed by that. What is left is for you to delete:
 
@@ -601,7 +661,8 @@ then holds for every client. Where it goes depends on the install:
 - **Installed from npm:** in a folder of your own, named when you start
   the app: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`. The
   icon names no folder, so start the app from a terminal to use it.
-- **From source:** in `config/overrides/`, which git ignores.
+- **From a GitHub release or from source:** in `config/overrides/`, which git
+  ignores.
 
 **To use another port**, write `server.json` in that folder. For one run
 alone, `--port 5050` does the same without a file:
@@ -666,9 +727,8 @@ two files for both:
 | macOS   | `~/Library/Logs/gofurs-del-sol-staking-fun/gofurs-del-sol-staking-fun.log`     | `~/Library/Logs/gofurs-del-sol-staking-fun/error.log`     |
 | Windows | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Log\gofurs-del-sol-staking-fun.log` | `%LOCALAPPDATA%\gofurs-del-sol-staking-fun\Log\error.log` |
 
-Started from source, by `npm start` or by a checkout's own icon, the app
-keeps them in the project's folder: `logs/gofurs-del-sol-staking-fun.log`
-and `logs/error.log`.
+Installed from a GitHub release or from source, the app keeps them in its own
+folder: `logs/gofurs-del-sol-staking-fun.log` and `logs/error.log`.
 
 - **The regular log** has every line that the app writes in its window,
   each with its time. Every start adds to it. At 5 MB it is renamed, with
@@ -696,7 +756,8 @@ These are the usual reasons:
   with it.
 - Your account has no desktop folder, as on a server. Start the app from
   the [commandline](#commandline).
-- You installed from source. `npm run desktop-icon` makes an icon.
+- You installed from a GitHub release or from source. `npm run desktop-icon`
+  makes an icon.
 
 npm shows nothing of what an app's build step says. To see it, install
 again with `--foreground-scripts` added to the command: one of its lines,
@@ -807,15 +868,16 @@ brew install zizmor actionlint
 npm run test-install
 ```
 
-It installs the app as this README says, on a computer that has nothing
-but a stock Linux system. There are three of these:
+It installs the app as this README says, on a computer that has nothing but a
+stock Linux system. There are three of these:
 [The Operating Systems](docs/architecture.md#the-operating-systems) names
-them. On each it does so once from npm, and once from source with
-`git clone`, each time in a brand-new [LXD](https://canonical.com/lxd)
-container. It types this README's own commands there, and checks that the
-app's server, its client side, its icon and its logs work. It needs LXD, the
-internet and a few minutes. It is no part of the gate. GitHub runs it on
-Ubuntu for every pull request, and on the other two when someone
+them. On each it does so once from npm, once from a release's download, and
+once from source with `git clone`, each time in a brand-new
+[LXD](https://canonical.com/lxd) container. It types this README's own
+commands there, and checks that the app's server, its client side, its icon
+and its logs work. It needs LXD, the internet and a few minutes. It is no part
+of the gate. GitHub runs it on Ubuntu for every pull request, and on the other
+two when someone
 [starts it there](docs/project-commands.md#the-install-test-npm-run-test-install).
 
 ### The Concurrency Models
@@ -835,12 +897,13 @@ sets the most one search may use.
 
 ### Releases
 
-- **npm:** publishing a GitHub release runs
-  `.github/workflows/publish.yml`. It checks that the release's tag is the
-  version in `package.json`, runs the gate, and stages the package on npm
-  with provenance. Nothing is public until the owner approves the staged
-  version on npm. Each release's notes open with the block in
+- **GitHub:** publishing a release there runs `.github/workflows/publish.yml`.
+  It checks that the release's tag is the version in `package.json`, and runs
+  the gate. Then it adds the tarball and the file with its hash to the
+  release. Each release's notes open with the block in
   [docs/release-notes-header.md](docs/release-notes-header.md).
+- **npm:** the same workflow stages the package on npm with provenance.
+  Nothing is public until the owner approves the staged version on npm.
 - **The User Manual, the Disclosure and the Gallery** are published on
   GitHub Pages by `.github/workflows/pages.yml`, the first two from the same
   files the app serves. `npm run build:pages` assembles the same site in

@@ -32,10 +32,11 @@ const SETTINGS = {
   timeoutMs: 5_000,
 };
 
-/** The two ways to install the app, each with whom it asks. */
+/** The ways to install the app, each with whom it asks. */
 const WAYS = [
   ["npm", "npm"],
   ["git", "GitHub"],
+  ["release", "GitHub"],
 ] as const;
 
 /** The end of a message on an answer that did not come. */
@@ -110,12 +111,16 @@ function bench(
 function released(way: InstallWay, version: unknown): Asker {
   return async () =>
     Response.json(
-      way === "git"
-        ? { tag_name: version, version: "9.9.9", html_url: "https://e.example" }
-        : {
+      way === "npm"
+        ? {
             version,
             tag_name: "9.9.9",
             dist: { tarball: "https://e.example" },
+          }
+        : {
+            tag_name: version,
+            version: "9.9.9",
+            html_url: "https://e.example",
           },
     );
 }
@@ -142,6 +147,7 @@ describe("a check for a newer version", () => {
     for (const [way, address, accept] of [
       ["npm", SETTINGS.latestPackage, "application/json"],
       ["git", SETTINGS.latestRelease, "application/vnd.github+json"],
+      ["release", SETTINGS.latestRelease, "application/vnd.github+json"],
     ] as const) {
       let sent: HeadersInit = {};
       const { releases, asked } = bench(way, async (url, init) => {
