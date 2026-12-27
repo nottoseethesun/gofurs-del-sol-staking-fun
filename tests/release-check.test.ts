@@ -17,6 +17,7 @@ import {
   type ReleaseCheck,
 } from "../lib/updates/release-check.ts";
 import {
+  startCommand,
   updateCommands,
   type InstallWay,
 } from "../lib/updates/update-commands.ts";
@@ -59,17 +60,21 @@ interface Bench {
 }
 
 /**
- * Builds the check, for a copy that runs version 1.2.0 on Linux.
+ * Builds the check, for a copy that runs version 1.2.0.
  *
  * @param way - How the copy was installed.
  * @param answer - What the one asked answers.
- * @param options - How long it is given to, in milliseconds.
+ * @param options - How long it is given to, in milliseconds, and the
+ *   system the copy runs on; Linux when omitted.
  * @returns The check, and what a test reads and changes.
  */
 function bench(
   way: InstallWay,
   answer: Asker,
-  options: { readonly timeoutMs?: number } = {},
+  options: {
+    readonly timeoutMs?: number;
+    readonly system?: NodeJS.Platform;
+  } = {},
 ): Bench {
   const asked: Array<string> = [];
   const lines: Array<string> = [];
@@ -80,6 +85,7 @@ function bench(
     running: "1.2.0",
     way,
     sudo: true,
+    system: options.system ?? "linux",
     stopping: stopping.signal,
     log: logInto(lines),
     ask: (url, init) => {
@@ -185,11 +191,16 @@ describe("a check for a newer version", () => {
     }
   });
 
-  test("says how the copy was installed, and what to run to update it", async () => {
+  test("says how the copy was installed, and what to run on its system to update it and to start it again", async () => {
     for (const [way] of WAYS) {
-      const view = await bench(way, released(way, "1.3.0")).releases.check();
-      assert.equal(view.way, way);
-      assert.deepEqual(view.commands, updateCommands(way, true));
+      for (const system of ["linux", "win32"] as const) {
+        const view = await bench(way, released(way, "1.3.0"), {
+          system,
+        }).releases.check();
+        assert.equal(view.way, way);
+        assert.deepEqual(view.commands, updateCommands(way, true, system));
+        assert.equal(view.start, startCommand(system));
+      }
     }
   });
 

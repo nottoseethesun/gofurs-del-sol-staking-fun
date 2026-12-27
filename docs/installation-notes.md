@@ -317,6 +317,9 @@ override a default.
 | Update    | `npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun@latest` | `git pull`, then `npm install` | Download, verify and install the new version in a new folder. Copy what you need from the old one: `config/overrides/`, `logs/` |
 | Uninstall | `npm uninstall --global gofurs-del-sol-staking-fun`                                                         | Delete the project's folder    | Delete the folder                                                                                                               |
 
+On Windows, both commands for an app from npm begin with `npm.cmd`
+([why](infra.md#powershell-scripts-on-windows)).
+
 An update from npm replaces the app. It fetches the logos again, and makes
 the icon again. It leaves alone what is yours: the setting overrides, and
 [what the app writes](#what-the-app-writes-while-it-runs). An uninstall

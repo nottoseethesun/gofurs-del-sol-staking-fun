@@ -368,9 +368,8 @@ it, and it runs in every shell of Windows. That is why the README gives
 each Windows command with `npm.cmd`, and starts the app from a terminal
 with `gofurs-del-sol-staking-fun.cmd`. The icon on the desktop runs no
 script either: it starts `node.exe` with the app's `launcher.js`. So it
-starts the app under any policy. _Check for Updates_ in the app shows
-`npm install` for every system. On Windows, type `npm.cmd install` in its
-place.
+starts the app under any policy. _Check for Updates_ in the app shows its
+commands for the system that the app runs on: on Windows, with `npm.cmd`.
 
 A person who wants to type the bare names has three other ways:
 

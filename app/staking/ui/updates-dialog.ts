@@ -83,6 +83,7 @@ export function setUpUpdatesDialog(copy: Copier): () => void {
   const steps = byId("gofurs-updates-steps", HTMLElement);
   const terminal = byId("gofurs-updates-terminal", HTMLDivElement);
   const commands = byId("gofurs-updates-commands", HTMLElement);
+  const start = byId("gofurs-updates-start", HTMLElement);
   const copied = byId("gofurs-updates-copied", HTMLSpanElement);
   const news = byId("gofurs-updates-news", HTMLAnchorElement);
   const onOwn = runsOnOwnComputer(window.location.hostname);
@@ -101,6 +102,7 @@ export function setUpUpdatesDialog(copy: Copier): () => void {
     news.textContent = `What Is New in ${view.latest ?? "It"}`;
     toRun = view.commands;
     commands.textContent = toRun.join("\n");
+    start.textContent = view.start;
     setVisible(terminal, toRun.length > 0);
     /*- Each part that is about one way to install names that way. */
     for (const part of steps.querySelectorAll<HTMLElement>("[data-way]")) {

@@ -389,6 +389,7 @@ async function start(
               running: version,
               way: installWayOf(APP, existsSync),
               sudo: needsSudo(APP, process.platform, accessSync),
+              system: process.platform,
               stopping: stopping.signal,
               log,
             }),

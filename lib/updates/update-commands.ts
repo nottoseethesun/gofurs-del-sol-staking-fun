@@ -74,10 +74,37 @@ export function needsSudo(
 }
 
 /**
- * Lists what a person types to update a copy of the app.
+ * Names a command that npm put on a computer, npm's own among them, the
+ * way a person types it there. On Windows that is its `.cmd` file. The
+ * bare name leads PowerShell to a script, and as Windows comes it runs
+ * none.
+ *
+ * @param name - The command's name.
+ * @param system - The system it runs on, as Node.js names it.
+ * @returns What to type.
+ */
+function typed(name: string, system: NodeJS.Platform): string {
+  return system === "win32" ? `${name}.cmd` : name;
+}
+
+/**
+ * Names what a person types to start an app that npm installed.
+ *
+ * @param system - The system it runs on, as Node.js names it.
+ * @returns The command.
+ */
+export function startCommand(system: NodeJS.Platform): string {
+  return typed(APP_PACKAGE, system);
+}
+
+/**
+ * Lists what a person types to update a copy of the app. From source
+ * the commands are the same on each system: on Windows such a copy runs
+ * in WSL, which is a Linux.
  *
  * @param way - How the copy was installed.
  * @param sudo - Whether npm needs `sudo` to replace it.
+ * @param system - The system it runs on, as Node.js names it.
  * @returns The commands, in order. There are none for a release's
  *   download: the new one is downloaded by hand, and installed beside
  *   the old one.
@@ -85,6 +112,7 @@ export function needsSudo(
 export function updateCommands(
   way: InstallWay,
   sudo: boolean,
+  system: NodeJS.Platform,
 ): ReadonlyArray<string> {
   if (way === "release") {
     return [];
@@ -93,7 +121,7 @@ export function updateCommands(
     return ["git pull", "npm install"];
   }
   const install =
-    `npm install --global --allow-scripts=${SCRIPTS_ALLOWED.join(",")} ` +
-    `${APP_PACKAGE}@latest`;
+    `${typed("npm", system)} install --global ` +
+    `--allow-scripts=${SCRIPTS_ALLOWED.join(",")} ${APP_PACKAGE}@latest`;
   return [sudo ? `sudo ${install}` : install];
 }

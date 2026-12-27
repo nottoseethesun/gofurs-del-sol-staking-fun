@@ -2,7 +2,8 @@
  * Tests of what a person types to update the app
  * (`lib/updates/update-commands.ts`): the app's own dialog, the README,
  * the User Manual and the installation notes tell each person the same,
- * for each way to install the app, with `sudo` and without.
+ * for each way to install the app, with `sudo` and without, and on
+ * Windows by the `.cmd` files of npm's commands.
  *
  * @module
  */
@@ -16,6 +17,7 @@ import {
   SCRIPTS_ALLOWED,
   installWayOf,
   needsSudo,
+  startCommand,
   updateCommands,
 } from "../lib/updates/update-commands.ts";
 import { readmeCommands } from "../scripts/test-install/readme.ts";
@@ -72,14 +74,15 @@ function withInstallScript(macAlone: boolean): Array<string> {
 }
 
 /**
- * Reads the commands of an update in the User Manual.
+ * Reads the commands in one part of the User Manual.
  *
- * @returns Each piece of code under its heading "Update", in order.
+ * @param id - The id of the part's heading.
+ * @returns Each piece of code under it, in order.
  */
-function commandsInManual(): Array<string> {
+function commandsInManual(id: "install" | "update" | "start"): Array<string> {
   const manual = readMarkup(repositoryText("app/staking/ui/user-manual.html"));
-  const [heading] = withId(manual, "update");
-  assert.ok(heading, 'the manual has no part with the id "update"');
+  const [heading] = withId(manual, id);
+  assert.ok(heading, `the manual has no part with the id "${id}"`);
   return partUnder(manual, heading)
     .filter(({ name }) => name === "code")
     .map(textOf);
@@ -135,14 +138,23 @@ describe("whether npm needs sudo to replace the app", () => {
 
 describe("the commands that update the app", () => {
   test("installed from npm, are one: the install again, with sudo where npm needs it", () => {
-    const [plain] = updateCommands("npm", false);
-    assert.ok(plain);
-    assert.match(plain, /^npm install --global /);
-    assert.deepEqual(updateCommands("npm", true), [`sudo ${plain}`]);
+    for (const system of ["linux", "darwin"] as const) {
+      const [plain] = updateCommands("npm", false, system);
+      assert.ok(plain);
+      assert.match(plain, /^npm install --global /);
+      assert.deepEqual(updateCommands("npm", true, system), [`sudo ${plain}`]);
+    }
+  });
+
+  test("installed from npm on Windows, are the same one, by npm's .cmd file", () => {
+    const [plain] = updateCommands("npm", false, "linux");
+    assert.deepEqual(updateCommands("npm", false, "win32"), [
+      plain?.replace(/^npm /, "npm.cmd "),
+    ]);
   });
 
   test("installed from npm, names each package that npm would warn of, but for the one on macOS that the README tells of", () => {
-    const [plain] = updateCommands("npm", false);
+    const [plain] = updateCommands("npm", false, "linux");
     assert.ok(plain?.includes(` --allow-scripts=${SCRIPTS_ALLOWED.join()} `));
     assert.deepEqual([...SCRIPTS_ALLOWED].sort(), withInstallScript(false));
     assert.deepEqual(withInstallScript(true), ["fsevents"]);
@@ -158,37 +170,43 @@ describe("the commands that update the app", () => {
     assert.deepEqual(packageField("allowScripts"), Object.fromEntries(others));
   });
 
-  test("from source, are the same two either way", () => {
+  test("from source, are the same two either way, also on Windows, where such a copy runs in WSL", () => {
     for (const sudo of [true, false]) {
-      assert.deepEqual(updateCommands("git", sudo), [
-        "git pull",
-        "npm install",
-      ]);
+      for (const system of ["linux", "darwin", "win32"] as const) {
+        assert.deepEqual(updateCommands("git", sudo, system), [
+          "git pull",
+          "npm install",
+        ]);
+      }
     }
   });
 
   test("from a release's download, are none: the new one is downloaded by hand", () => {
     for (const sudo of [true, false]) {
-      assert.deepEqual(updateCommands("release", sudo), []);
+      assert.deepEqual(updateCommands("release", sudo, "linux"), []);
     }
   });
 
   test("are the README's, which the install test types on Linux", () => {
     const readme = repositoryText("README.md");
     const { npm, git } = readmeCommands(readme);
-    assert.equal(npm.update, updateCommands("npm", true).join("\n"));
-    assert.equal(git.update, updateCommands("git", true).join("\n"));
-    assert.ok(
-      readme.split("\n").includes(updateCommands("npm", false).join("\n")),
-      "the README has the command without sudo on a line",
-    );
+    assert.equal(npm.update, updateCommands("npm", true, "linux").join("\n"));
+    assert.equal(git.update, updateCommands("git", true, "linux").join("\n"));
+    for (const system of ["darwin", "win32"] as const) {
+      const [plain = ""] = updateCommands("npm", false, system);
+      assert.ok(
+        readme.split("\n").includes(plain),
+        `the README has a line: ${plain}`,
+      );
+    }
   });
 
   test("are the User Manual's", () => {
-    const told = commandsInManual();
+    const told = commandsInManual("update");
     for (const command of [
-      ...updateCommands("npm", false),
-      ...updateCommands("git", false),
+      ...updateCommands("npm", false, "linux"),
+      ...updateCommands("npm", false, "win32"),
+      ...updateCommands("git", false, "linux"),
     ]) {
       assert.ok(told.includes(command), `the manual has: ${command}`);
     }
@@ -200,10 +218,39 @@ describe("the commands that update the app", () => {
       .find((line) => line.startsWith("| Update "));
     assert.ok(row, "the notes have no row on an update");
     for (const command of [
-      ...updateCommands("npm", false),
-      ...updateCommands("git", false),
+      ...updateCommands("npm", false, "linux"),
+      ...updateCommands("git", false, "linux"),
     ]) {
       assert.ok(row.includes(`\`${command}\``), `the notes have: ${command}`);
+    }
+  });
+
+  test("differ from those of an install only in the word that asks for the latest version", () => {
+    const readme = repositoryText("README.md").split("\n");
+    const told = commandsInManual("install");
+    for (const system of ["linux", "win32"] as const) {
+      const [update = ""] = updateCommands("npm", false, system);
+      const install = update.replace(/@latest$/, "");
+      assert.notEqual(install, update);
+      assert.ok(readme.includes(install), `the README has a line: ${install}`);
+      assert.ok(told.includes(install), `the manual has: ${install}`);
+    }
+  });
+});
+
+describe("the command that starts an app that npm installed", () => {
+  test("is the app's name, and on Windows its .cmd file, as the README and the User Manual have it", () => {
+    const plain = startCommand("linux");
+    const windows = startCommand("win32");
+    assert.equal(plain, APP_PACKAGE);
+    assert.equal(startCommand("darwin"), plain);
+    assert.equal(windows, `${APP_PACKAGE}.cmd`);
+    const readme = repositoryText("README.md");
+    assert.equal(readmeCommands(readme).npm.start, plain);
+    assert.ok(readme.split("\n").includes(windows), "the README names both");
+    const told = commandsInManual("start");
+    for (const command of [plain, windows]) {
+      assert.ok(told.includes(command), `the manual has: ${command}`);
     }
   });
 });

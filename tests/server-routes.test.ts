@@ -339,6 +339,7 @@ describe("the check for a newer version", () => {
       page: "https://releases.example/latest",
       way: "npm",
       commands: ["npm install the-app@latest"],
+      start: "the-app",
     });
     assert.deepEqual(world.calls, [{ name: "updates", args: [] }]);
   });
