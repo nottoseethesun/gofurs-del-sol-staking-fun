@@ -137,12 +137,20 @@ describe("a README the install test cannot follow is refused", () => {
     [
       "for a family that is not told how to get git",
       changed("on Fedora and Red Hat, and", "elsewhere, and"),
-      /does not say under "### From Source" how a system under "#### Linux: Fedora and Red Hat" gets git/,
+      /does not say under "## Install", "### From Source \(e\.g\. `git clone \.\.\.`\)" how a system under "#### Linux: Fedora and Red Hat" gets git/,
     ],
     [
       "for a command that is gone",
       changed("sudo npm uninstall", "npm uninstall"),
-      /has 0 blocks of commands under "## Uninstall" that begin with "sudo npm uninstall "/,
+      /has 0 blocks of commands under "## Uninstall", "### From npm \(Recommended\)" that begin with "sudo npm uninstall "/,
+    ],
+    [
+      "for an update that stands under another heading than the install",
+      changed(
+        "### From Source (e.g. `git clone ...`)\n\nFrom source (e.g.,",
+        "### With Git\n\nFrom source (e.g.,",
+      ),
+      /has 0 blocks of commands under "## Update", "### From Source \(e\.g\. `git clone \.\.\.`\)" that begin with "git pull"/,
     ],
     [
       "for a command that stands there twice",
@@ -155,17 +163,17 @@ describe("a README the install test cannot follow is refused", () => {
     [
       "for steps from source that do not end with the start",
       changed("npm start        # serves the app\n", ""),
-      /steps under "### From Source" must end with "npm start"/,
+      /steps under "## Install", "### From Source \(e\.g\. `git clone \.\.\.`\)" must end with "npm start"/,
     ],
     [
       "for steps from source that go into no folder",
       changed(`cd ${APP_PACKAGE}\n`, ""),
-      /steps under "### From Source" go into no folder/,
+      /steps under "## Install", "### From Source \(e\.g\. `git clone \.\.\.`\)" go into no folder/,
     ],
     [
       "for steps from a release that go into no folder",
       changed(`cd ${APP_PACKAGE}-*/\n`, ""),
-      /steps under "### From a GitHub Release" go into no folder/,
+      /steps under "## Install", "### From a GitHub Release" go into no folder/,
     ],
     [
       "for a download that is not verified",

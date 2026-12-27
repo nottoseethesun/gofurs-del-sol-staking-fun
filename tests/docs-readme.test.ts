@@ -3,8 +3,9 @@
  * and that it agrees with the files it speaks of: its banner image and
  * the scene under it, its screenshots and the Gallery that has the rest,
  * its Install section and the Prerequisites that section leads to, the
- * document its Configure section leads to, and the address it says the
- * app opens at.
+ * three ways to install that Update and Uninstall have too, the document
+ * its Configure section leads to, and the address it says the app opens
+ * at.
  *
  * `docs-markdown.test.ts` holds the README's table of contents and
  * its links to the rules every document keeps. The examples in its
@@ -44,6 +45,13 @@ const SCREENSHOTS = "Screenshots";
 const PICTURES: ReadonlyArray<string> = [
   "assets/images/gallery/top_wallet-connected_0.jpg",
   "assets/images/gallery/your-stakes_1.jpg",
+];
+
+/** The ways to install, as their headings name them, in order. */
+const WAYS: ReadonlyArray<string> = [
+  "From npm (Recommended)",
+  "From a GitHub Release",
+  "From Source (e.g. `git clone ...`)",
 ];
 
 /** The document that has every setting. */
@@ -229,6 +237,27 @@ describe("the README's Install section", () => {
       "the Prerequisites come after the Install section",
     );
   });
+});
+
+describe("the README's three ways to install", () => {
+  for (const title of ["Install", "Update", "Uninstall"]) {
+    test(`are in ${title}, under the same headings, and each says what to do`, () => {
+      const text = repositoryText(README);
+      const parts = headingsIn(text, sectionNamed(text, title)).filter(
+        (one) => one.level === 3,
+      );
+      const ways = parts.slice(0, WAYS.length);
+      assert.deepEqual(
+        ways.map((way) => way.text),
+        WAYS,
+      );
+      /*- Install alone has more: how to offer the app to others. */
+      assert.equal(parts.length > WAYS.length, title === "Install");
+      for (const way of ways) {
+        assert.notEqual(docsSection(text, way).trim(), "", way.text);
+      }
+    });
+  }
 });
 
 describe("the README's Prerequisites", () => {
