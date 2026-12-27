@@ -289,7 +289,7 @@ the Internet, see [Hosting](#hosting).
 
 ### From npm (Recommended)
 
-In a terminal:
+On Mac and Linux, in a terminal:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
@@ -713,7 +713,7 @@ stay on your computer, for you to delete:
 
 ### From npm (Recommended)
 
-In a terminal:
+On Mac and Linux, in a terminal:
 
 ```bash
 npm uninstall --global gofurs-del-sol-staking-fun
