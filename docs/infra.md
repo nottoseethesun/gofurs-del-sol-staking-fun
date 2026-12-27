@@ -287,27 +287,26 @@ without.
 
 ## Installation Infrastructure
 
-An install takes the app from npm's registry or from GitHub, and every
-package that the app uses from npm's registry. It ends with the app's own
+An install downloads the app from npm's registry or from GitHub, and the
+packages that the app uses from npm's registry. It ends with the app's own
 install script, which builds the client side and fetches the logos from
 [their hosts](#the-logos-hosts). For an install from npm the script also
 makes the icon. The README's [Install](../README.md#install) has the
-commands of each way, and
-[docs/installation-notes.md](installation-notes.md) says more of what they
-do.
+commands for each way to install, and
+[docs/installation-notes.md](installation-notes.md) explains what they do.
 
 ### Install Scripts and npm's Warnings
 
 A package can have an install script: a command that npm runs when it
-installs the package. npm 12 and newer run one only where they are told
-that they may. They end an install with a warning of each script that was
-neither allowed nor refused: "install scripts blocked because they are not
-covered by allowScripts". The app needs its own script alone. Two of its
-packages can still bring up that warning:
+installs the package. npm 12 and newer run such a script only if they are
+told to allow it. At the end of an install they warn of each script that
+was neither allowed nor refused: "install scripts blocked because they are
+not covered by allowScripts". The app needs only its own script. But two
+of the packages that it uses can still cause that warning:
 
 | Package                                                                   | Its install script                                                                                                                                               | Where npm installs it |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `esbuild`, the bundler that the build uses                                | Puts esbuild's own program in its place, and checks that it runs. The app would do without that                                                                  | On every system       |
+| `esbuild`, the bundler that the build uses                                | Puts esbuild's own program in its place, and checks that it runs. The packaged app doesn't need it                                                               | On every system       |
 | `fsevents`, an optional package of `tsx`, which runs the app's TypeScript | It has none. Its entry in npm's registry says that it has one ([fsevents#410](https://github.com/fsevents/fsevents/issues/410)), so the warning is a false alarm | On macOS alone        |
 
 What npm can be told depends on how the app is installed:
@@ -315,23 +314,23 @@ What npm can be told depends on how the app is installed:
 - **From npm,** what counts is the option `--allow-scripts` of the
   command. It can allow a script, and it cannot say that one is not
   needed. So the README's command names `esbuild` beside the app. That
-  lets in nothing new, since the app's build runs the same program in the
-  same install. The command leaves out `fsevents`, so on macOS npm still
-  warns of it. Allowed, npm would try to build that package: it would
-  download Node.js's header files, leave them on the disk, and fail.
+  adds no risk, since the app's build runs esbuild's program in the same
+  install anyway. The command leaves out `fsevents`, so on macOS npm still
+  warns of it. If it were allowed, npm would try to build that package: it
+  would download Node.js's header files, leave them on the disk, and fail.
 - **From a GitHub release, or from source,** npm reads `allowScripts` in
   the project's `package.json`, where a script can be refused. Both are
   refused there. So npm runs neither, and warns of neither, on any system.
 
-A release of the app cannot take a script out of another package. It can
-only come without that package. So on macOS the warning lasts until the
-registry's entry for `fsevents` is right, or until the app no longer uses
-`tsx`.
+A release of the app cannot remove a script from another package. It can
+only leave that package out. So on macOS the warning stays until the
+registry's entry for `fsevents` is corrected, or until the app no longer
+uses `tsx`.
 
-`tests/update-commands.test.ts` holds the names in the command, and those
-in `package.json`, to the packages that have an install script in
-`package-lock.json`. So a dependency that brings another one fails the
-gate.
+`tests/update-commands.test.ts` checks the names in the command and in
+`package.json` against the packages that have an install script in
+`package-lock.json`. So the gate fails when a dependency brings another
+such script.
 
 ## What GitHub Does
 
