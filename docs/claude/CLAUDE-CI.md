@@ -250,7 +250,7 @@ never an action Claude performs: Claude must not run `gh release create`
 or any equivalent.
 
 `docs/release-notes-header.md` holds that block: which way to install is
-preferred, where to find the Prerequisites and the Install instructions,
-how the release's own files are verified, what an update does and leaves
-alone, and the Disclosure. Keep it true to the README's Install and
-Update sections, since each release's notes carry a copy of it.
+preferred, which of the release's files to download and how to verify
+them, what an update does and leaves alone, and the Disclosure. Keep it
+true to the README's Install and Update sections, since each release's
+notes carry a copy of it.
