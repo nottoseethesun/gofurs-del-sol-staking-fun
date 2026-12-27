@@ -154,8 +154,8 @@ describe("pricesUsed", () => {
   test("the sentence says that the stake's dates play no part, then each price and when they are from", () => {
     const lead =
       "Values in US dollars use today's prices, whatever the stake's " +
-      `dates: 1 GOFURS ≈ $2.00 (${PRICE_SOURCE}) · 1 SOL ≈ $100.00 ` +
-      `(${PRICE_SOURCE}) · prices from `;
+      `dates: 1 GOFURS ≈ $2.00 (${PRICE_SOURCE})\u00a0· 1 SOL ≈ $100.00 ` +
+      `(${PRICE_SOURCE})\u00a0· prices from `;
     const said = pricesUsed(POOL, pricesToday());
     assert.ok(said.startsWith(lead), said);
     assert.ok(said.endsWith("."), said);
@@ -166,7 +166,7 @@ describe("pricesUsed", () => {
   test("a token the pool pays that has no price is named", () => {
     const said = pricesUsed(poolOf([gofurs(), cents()]), pricesToday());
     assert.match(said, /whatever the stake's dates: 1 GOFURS ≈ \$2\.00/);
-    assert.match(said, /· no price for CENT ·/);
+    assert.match(said, /· no price for CENT\u00a0·/);
   });
 
   test("with no price at all, the sentence says that no value is shown", () => {

@@ -9,8 +9,9 @@
  *
  * Everything shown comes from the server's record of the transaction
  * (`lib/chain/tx-tracker.ts`). The page adds only what it alone
- * knows: whether the wallet's window is open for it, and whether its
- * signed bytes still wait to be handed over.
+ * knows: whether the wallet's window is open for it, why the wallet did
+ * not sign it, and whether its signed bytes still wait to be handed
+ * over.
  *
  * @module
  */
@@ -36,8 +37,11 @@ export interface TxLocal {
   readonly kept: boolean;
   /** Whether this page prepared it. */
   readonly own: boolean;
-  /** Whether the app has stopped answering the page's wait for news. */
-  readonly silent: boolean;
+  /**
+   * What stands in its way that the page alone knows of, in words;
+   * `null` for nothing.
+   */
+  readonly trouble: string | null;
 }
 
 /** What the card's two buttons do. */
@@ -62,12 +66,6 @@ export interface TxPanel {
   /** Moves the focus to the card, as a transaction is prepared. */
   readonly focus: () => void;
 }
-
-/** What the card says when the app stops answering its wait. */
-const SILENT =
-  "The app's server is not answering, so this may be out of date. The " +
-  "app keeps asking it. A transaction that was sent is settled by the " +
-  "network either way.";
 
 /** What the card says of a transaction another page prepared. */
 const NOT_OWN =
@@ -252,7 +250,7 @@ export function createTxPanel(
           ? NOT_OWN
           : view.status,
       );
-      const trouble = local.silent ? SILENT : view.problem;
+      const trouble = local.trouble ?? view.problem;
       sayProblem(trouble ?? "");
       setVisible(problem, trouble !== null);
       if (view.signature === null) {

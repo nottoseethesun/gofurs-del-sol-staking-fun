@@ -252,8 +252,8 @@ describe("pricesText", () => {
   test("names each token's price and where it is from, then when the prices are from", () => {
     const text = pricesText([GOFURS, SOL], pricesOf(0.00001234, 182.4));
     const lead =
-      "1 GOFURS ≈ $0.00001234 (First Source) · 1 SOL ≈ $182.40 (Second Source)" +
-      " · prices from 2026-12-25 15:42 UTC · ";
+      "1 GOFURS ≈ $0.00001234 (First Source)\u00a0· 1 SOL ≈ $182.40 (Second Source)" +
+      "\u00a0· prices from 2026-12-25 15:42 UTC\u00a0· ";
     assert.ok(text.startsWith(lead), text);
     assert.match(
       text.slice(lead.length),
@@ -273,7 +273,7 @@ describe("pricesText", () => {
     ]) {
       assert.match(
         pricesText(tokens, prices),
-        / · prices from 2026-12-24 08:05 UTC · /,
+        /\u00a0· prices from 2026-12-24 08:05 UTC\u00a0· /,
       );
     }
   });
@@ -284,8 +284,8 @@ describe("pricesText", () => {
     };
     const text = pricesText([GOFURS, SOL], solOnly);
     const lead =
-      "no price for GOFURS · 1 SOL ≈ $182.40 (Second Source)" +
-      " · prices from 2026-12-25 15:42 UTC · ";
+      "no price for GOFURS\u00a0· 1 SOL ≈ $182.40 (Second Source)" +
+      "\u00a0· prices from 2026-12-25 15:42 UTC\u00a0· ";
     assert.ok(text.startsWith(lead), text);
   });
 

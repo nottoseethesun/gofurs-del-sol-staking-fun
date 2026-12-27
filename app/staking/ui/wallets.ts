@@ -46,7 +46,7 @@ import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import type { ClientInfo } from "./client-info.ts";
 import type { Copier } from "./copy.ts";
 import { askDialog } from "./dialogs.ts";
-import { elide } from "./format.ts";
+import { DOT, elide } from "./format.ts";
 import { showAddress } from "./links.ts";
 import type { Notices } from "./notices.ts";
 
@@ -193,7 +193,7 @@ export function createWallets(deps: WalletsDeps): Wallets {
       return;
     }
     chipText.textContent = elide(address);
-    menuName.textContent = `${connected.wallet.name} · ${address}`;
+    menuName.textContent = connected.wallet.name + DOT + address;
     showAddress(explorer, info, address);
     explorer.textContent = `View on ${info.explorer.name}`;
   };

@@ -291,24 +291,37 @@ describe("a wallet that did not sign", () => {
     }));
 
   for (const reason of ["The wallet is locked.", "The wallet is locked"]) {
-    test(`for another reason, "${reason}": the reason is shown, and it can be asked again`, () =>
+    test(`for another reason, "${reason}": the card says why, and it can be asked again`, () =>
       flowBench(async (bench) => {
         await preparesStake(bench);
         await walletWindow(bench).refuse(new Error(reason));
         assert.deepEqual(sentTo(bench, DECLINE), []);
-        assert.equal(bench.card().local.prompting, false);
-        assert.deepEqual(bench.notice("sign"), {
-          kind: "warning",
-          message:
-            "Your wallet did not sign: The wallet is locked. Nothing was " +
-            "sent. Press Sign in Your Wallet to try again, or cancel the " +
-            "transaction.",
-        });
+        const { prompting, trouble } = bench.card().local;
+        assert.equal(prompting, false);
+        assert.equal(
+          trouble,
+          "Your wallet did not sign: The wallet is locked. Nothing was " +
+            "sent. Press Sign in Your Wallet to try again, or cancel it.",
+        );
+        assert.equal(bench.notice("sign"), null);
         bench.flow.sign();
         await settleAll();
         assert.equal(bench.windows.length, 2);
+        assert.equal(bench.card().local.trouble, null);
       }));
   }
+
+  test("what the card does not show any more: a notice says why", () =>
+    flowBench(async (bench) => {
+      await preparesStake(bench);
+      bench.flow.walletChanged();
+      await walletWindow(bench).refuse(new Error("The wallet is locked."));
+      assert.deepEqual(bench.notice("sign"), {
+        kind: "warning",
+        message:
+          "Your wallet did not sign: The wallet is locked. Nothing was sent.",
+      });
+    }));
 });
 
 describe("canceling on the page", () => {

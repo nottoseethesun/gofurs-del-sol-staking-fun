@@ -12,7 +12,7 @@ import { formatAmount, formatShare } from "../../../lib/format-amount.ts";
 import type { PoolFlags } from "../../../lib/staking/flags.ts";
 import type { PoolView } from "../../../lib/staking/view-types.ts";
 import { byId } from "../../../lib/ui/dom.ts";
-import { MISSING, bothTimes, daysText, weightText } from "./format.ts";
+import { DOT, MISSING, bothTimes, daysText, weightText } from "./format.ts";
 import type { Piece, TokenMarks } from "./marks.ts";
 import { noteOf, type NoticeKind } from "./notices.ts";
 import { worthText, type Prices } from "./usd.ts";
@@ -77,7 +77,7 @@ function rewardPieces(pool: PoolView): ReadonlyArray<Piece> {
   const pieces: Array<Piece> = [];
   for (const reward of pool.rewards) {
     if (pieces.length > 0) {
-      pieces.push(" · ");
+      pieces.push(DOT);
     }
     pieces.push({ amount: reward.waiting, token: reward.token, places: 4 });
   }
@@ -151,7 +151,7 @@ export function createPoolPanel(marks: TokenMarks): PoolPanel {
       opened.textContent =
         pool.openedAt === null
           ? "held by the pool until claimed"
-          : `held by the pool until claimed · the pool opened ` +
+          : `held by the pool until claimed${DOT}the pool opened ` +
             bothTimes(pool.openedAt);
     },
   };

@@ -276,8 +276,8 @@ describe("detailOf, of what the amounts are worth", () => {
   test("the panel names each price it uses, and when they are from", () => {
     const { prices } = detail(PAST).worth;
     const read =
-      `1 GOFURS ≈ $2.00 (${PRICE_SOURCE}) · 1 SOL ≈ $100.00 ` +
-      `(${PRICE_SOURCE}) · prices from `;
+      `1 GOFURS ≈ $2.00 (${PRICE_SOURCE})\u00a0· 1 SOL ≈ $100.00 ` +
+      `(${PRICE_SOURCE})\u00a0· prices from `;
     assert.ok(prices.startsWith(`${LEAD}${read}`), prices);
     assert.ok(prices.endsWith("."), prices);
     assertBothZones(
@@ -307,7 +307,7 @@ describe("detailOf, of what the amounts are worth", () => {
     assert.deepEqual(worth.rewards, [
       { paid: "---", claimable: "≈ $0.00", earned: "---" },
     ]);
-    assert.match(worth.prices, /· no price for CENT ·/);
+    assert.match(worth.prices, /· no price for CENT\u00a0·/);
   });
 
   test("with no price read, the panel says so in place of the prices", () => {

@@ -38,6 +38,7 @@ import { cloneTemplate } from "../../../lib/ui/template.ts";
 import type { ClientInfo } from "./client-info.ts";
 import {
   DAY_SECONDS,
+  DOT,
   bothTimes,
   countText,
   shareText,
@@ -250,17 +251,20 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
     );
     at("preview-unlocks").textContent = bothTimes(view.unlocksAt);
     at("preview-of-supply").textContent =
-      `${sizeText(view.stakeOfSupply)} · ` +
+      sizeText(view.stakeOfSupply) +
+      DOT +
       shareText(view.stakeOfSupply, "of the circulating supply");
     at("preview-of-pool").textContent =
-      `${sizeText(view.stakeOfPool)} · ` +
+      sizeText(view.stakeOfPool) +
+      DOT +
       shareText(view.stakeOfPool, "of the pool's shares, with this stake");
     setVisible(at("preview-wallet-row"), view.walletOfPool !== null);
     at("preview-wallet").textContent =
-      `${sizeText(view.walletOfPool)} · ` +
+      sizeText(view.walletOfPool) +
+      DOT +
       shareText(view.walletOfPool, "of the pool's shares");
     at("preview-wallet-now").textContent =
-      `now: ${sizeText(view.walletOfPoolNow)} · ` +
+      `now: ${sizeText(view.walletOfPoolNow)}${DOT}` +
       shareText(view.walletOfPoolNow, "of the pool's shares");
     setVisible(previewFacts, true);
     previewFacts.classList.remove("gofurs-dimmed");

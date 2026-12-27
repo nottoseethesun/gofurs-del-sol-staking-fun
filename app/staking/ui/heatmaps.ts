@@ -52,7 +52,7 @@ import {
 import { tooltipLook, type ChartTheme } from "./chart-theme.ts";
 import { holderName, wordsFor, type Words } from "./chart-words.ts";
 import type { ClientInfo } from "./client-info.ts";
-import { countText } from "./format.ts";
+import { DOT, countText } from "./format.ts";
 import type { TokenMarks } from "./marks.ts";
 
 /** What the heat maps use from the rest of the page. */
@@ -405,7 +405,7 @@ function heatMap(deps: HeatmapsDeps, spec: MapSpec): HeatMap {
               const cell = cellAt(items[0]?.dataIndex);
               return cell === undefined
                 ? ""
-                : `Number ${countText(cell.rank)} · ` +
+                : `Number ${countText(cell.rank)}${DOT}` +
                     holderName(cell.owner, cell.label);
             },
             label: (item: TooltipItem<"matrix">) => {

@@ -33,7 +33,8 @@
  * approval is handed over even when the page has moved on, and a
  * refusal is recorded. Signed bytes are kept until the server has
  * them, and handed over again if the app did not answer. The wallet
- * is never asked to sign the same transaction twice.
+ * is never asked to sign the same transaction twice. When it could not
+ * sign, the card says why, and the person can have it asked again.
  *
  * Each step is a line of the page's log, tagged `[tx]`, whether it went
  * well or not. The bytes of a transaction are in none of them.
@@ -128,6 +129,8 @@ interface Followed {
   readonly watch: AbortController;
   /** Whether the app has stopped answering that wait. */
   readonly silent: boolean;
+  /** Why the wallet did not sign it, in words; `null` for nothing. */
+  readonly unsigned: string | null;
 }
 
 /** How long the page waits before it asks a silent app again, in ms. */
@@ -148,6 +151,12 @@ const PREPARING = "A transaction is being prepared.";
 /** What holds an action while a transaction is being sent. */
 const ON_ITS_WAY =
   "A transaction is on its way. Its progress is under Your Transaction.";
+
+/** What the card says when the app stops answering its wait. */
+const SILENT =
+  "The app's server is not answering, so this may be out of date. The " +
+  "app keeps asking it. A transaction that was sent is settled by the " +
+  "network either way.";
 
 /** What the page says when the app forgot the transaction. */
 const FORGOTTEN =
@@ -257,7 +266,8 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       prompting: prompting.has(id),
       kept: kept.has(id),
       own: followed?.own ?? false,
-      silent: followed?.silent ?? false,
+      trouble:
+        followed?.silent === true ? SILENT : (followed?.unsigned ?? null),
     });
   };
 
@@ -300,8 +310,10 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
     ) {
       return;
     }
-    followed = { ...before, view, silent: false };
-    if (view.state !== "awaiting-signature") {
+    const isWaiting = view.state === "awaiting-signature";
+    const unsigned = isWaiting ? before.unsigned : null;
+    followed = { ...before, view, silent: false, unsigned };
+    if (!isWaiting) {
       kept.delete(view.id);
     }
     draw();
@@ -394,7 +406,8 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
   const follow = (view: TxView, own: boolean): void => {
     followed?.watch.abort();
     const controller = new AbortController();
-    followed = { view, own, watch: controller, silent: false };
+    const watched = { watch: controller, silent: false, unsigned: null };
+    followed = { view, own, ...watched };
     pageLog.info(
       txLine(view, own ? "prepared" : "learned of", `, state= ${view.state}`),
     );
@@ -470,15 +483,16 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       return;
     }
     pageLog.warn(txLine(view, "the wallet did not sign", why));
-    notices.show(
-      "warning",
-      inOne(
-        `Your wallet did not sign: ${messageOf(error)}`,
-        "Nothing was sent. Press Sign in Your Wallet to try again, or " +
-          "cancel the transaction.",
-      ),
-      "sign",
+    const words = inOne(
+      `Your wallet did not sign: ${messageOf(error)}`,
+      "Nothing was sent.",
     );
+    if (followed?.view.id === id) {
+      const next = "Press Sign in Your Wallet to try again, or cancel it.";
+      followed = { ...followed, unsigned: inOne(words, next) };
+    } else {
+      notices.show("warning", words, "sign");
+    }
     draw();
   };
 
@@ -513,6 +527,9 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       return;
     }
     prompting.add(id);
+    if (followed?.view.id === id) {
+      followed = { ...followed, unsigned: null };
+    }
     pageLog.info(txLine(view, "the wallet is asked to sign"));
     draw();
     let signed: Uint8Array;

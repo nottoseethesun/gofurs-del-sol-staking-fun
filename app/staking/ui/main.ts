@@ -76,7 +76,7 @@ import { createConfirm } from "./confirm.ts";
 import { createCopier } from "./copy.ts";
 import { setUpDialogs } from "./dialogs.ts";
 import { createDisclosure, type Disclosure } from "./disclosure.ts";
-import { localTime } from "./format.ts";
+import { DOT, localTime } from "./format.ts";
 import { setUpHelpDialogs } from "./help-dialogs.ts";
 import { createHelp, type Help } from "./help.ts";
 import { createHistoryLoader } from "./history-loader.ts";
@@ -375,7 +375,7 @@ function run(ready: Ready): void {
       hasFailed = false;
       setVisible(spinner, false);
       againPress.setOff(false);
-      words.textContent = `Read ${localTime(view.pool.chainTime)} · slot ${view.pool.slot}`;
+      words.textContent = `Read ${localTime(view.pool.chainTime)}${DOT}slot ${view.pool.slot}`;
       notices.clear("read");
       drawRead();
       if (ask.wallet !== null) {

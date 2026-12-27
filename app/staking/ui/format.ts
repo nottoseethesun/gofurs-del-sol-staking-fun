@@ -16,6 +16,12 @@ import type { SizedShare } from "../../../lib/staking/view-types.ts";
 /** What stands for a value the page does not have. */
 export const MISSING = "---";
 
+/**
+ * What stands between two values in one line. Where they need two lines,
+ * the first ends behind the dot.
+ */
+export const DOT = "\u00a0· ";
+
 /** How many seconds a day has. */
 export const DAY_SECONDS = 86_400;
 
@@ -111,7 +117,7 @@ export function bothTimes(
   ms: number,
   options: { readonly seconds?: boolean; readonly timeZone?: string } = {},
 ): string {
-  return utcAndLocal(ms, options)?.join(" · ") ?? MISSING;
+  return utcAndLocal(ms, options)?.join(DOT) ?? MISSING;
 }
 
 /**

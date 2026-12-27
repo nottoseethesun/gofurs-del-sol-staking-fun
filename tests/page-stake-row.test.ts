@@ -103,12 +103,12 @@ describe("claimablePieces", () => {
     const [gofurs, sol] = POOL.rewards;
     assert.deepEqual(claimablePieces(["7000000", "420"], POOL), [
       { amount: "7000000", token: gofurs?.token },
-      " · ",
+      "\u00a0· ",
       { amount: "420", token: sol?.token },
     ]);
     assert.equal(
       claimLine(["7000000", "420"]),
-      `$gofurs${TIED}7 · 0.00000042${TIED}SOL`,
+      `$gofurs${TIED}7\u00a0· 0.00000042${TIED}SOL`,
     );
   });
 
@@ -136,7 +136,7 @@ describe("claimablePieces", () => {
   test("writes every digit of the smallest amount, and of the largest", () => {
     assert.equal(
       claimLine(["1", "18446744073709551615"]),
-      `$gofurs${TIED}0.000001 · 18,446,744,073.709551615${TIED}SOL`,
+      `$gofurs${TIED}0.000001\u00a0· 18,446,744,073.709551615${TIED}SOL`,
     );
   });
 });
@@ -157,7 +157,7 @@ describe("unstakeBlock", () => {
   test("says when unstaking opens, in UTC and in local time, while the lock-up runs", () => {
     const reason = unstakeBlock(factsOf({ stake: pageStake() }));
     const lead =
-      "Unstaking opens when the lock-up ends, on 2026-08-30 12:00 UTC · ";
+      "Unstaking opens when the lock-up ends, on 2026-08-30 12:00 UTC\u00a0· ";
     assert.ok(reason !== null && reason.startsWith(lead), String(reason));
     assert.match(
       reason.slice(lead.length),

@@ -171,18 +171,18 @@ describe("bothTimes", () => {
   test("writes UTC and local time on one line, with a dot between", () => {
     assert.equal(
       bothTimes(WINTER, NEW_YORK),
-      "2026-12-25 15:42 UTC · 2026-12-25 10:42 EST",
+      "2026-12-25 15:42 UTC\u00a0· 2026-12-25 10:42 EST",
     );
     assert.equal(
       bothTimes(SUMMER, { ...NEW_YORK, seconds: true }),
-      "2026-07-04 00:05:09 UTC · 2026-07-03 20:05:09 EDT",
+      "2026-07-04 00:05:09 UTC\u00a0· 2026-07-03 20:05:09 EDT",
     );
   });
 
   test("always leads with UTC, whatever the machine's zone is", () => {
     assert.match(
       bothTimes(WINTER),
-      /^2026-12-25 15:42 UTC · \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+$/,
+      /^2026-12-25 15:42 UTC\u00a0· \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+$/,
     );
   });
 
@@ -204,7 +204,7 @@ describe("localTime", () => {
   test("is the local half of both times", () => {
     assert.equal(
       bothTimes(WINTER),
-      `2026-12-25 15:42 UTC · ${localTime(WINTER)}`,
+      `2026-12-25 15:42 UTC\u00a0· ${localTime(WINTER)}`,
     );
   });
 

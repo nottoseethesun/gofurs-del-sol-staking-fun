@@ -232,13 +232,16 @@ describe("news of the transaction", () => {
     flowBench(async (bench) => {
       await preparesStake(bench);
       await bench.unreachable(newsAfter(1));
-      assert.equal(bench.card().local.silent, true);
+      assert.match(
+        bench.card().local.trouble ?? "",
+        /^The app's server is not answering, /,
+      );
       assert.match(troubleIn(lines).join("\n"), /^\[tx\] WARN no news of it: /);
       await bench.pass(2_999);
       assert.deepEqual(bench.waiting(), []);
       await bench.pass(1);
       await bench.answer(newsAfter(1), flowSending());
-      assert.equal(bench.card().local.silent, false);
+      assert.equal(bench.card().local.trouble, null);
       assert.equal(bench.card().view?.state, "sending");
     }));
 

@@ -627,7 +627,8 @@ the code keeps each one, and which tool checks it.
   `!important`.
 - **Dates in UTC and in local time.** `bothTimes` and `utcAndLocal` in
   `format.ts` write every time twice, each with its zone's code, such as
-  `2026-12-25 15:42 UTC · 2026-12-25 10:42 EST`. The two lines that say
+  `2026-12-25 15:42 UTC · 2026-12-25 10:42 EST`. Where the two need two
+  lines, the first ends behind the dot (`DOT`). The two lines that say
   when figures were read, in the cards _Your Stakes_ and _Stats_, are the
   exception: `localTime` writes theirs, in local time alone.
 - **`---` for missing data.** `MISSING` in `format.ts` is the text the

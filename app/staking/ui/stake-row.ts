@@ -22,6 +22,7 @@ import type {
 import { onPress } from "../../../lib/ui/dom.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
 import {
+  DOT,
   bothTimes,
   daysText,
   spanText,
@@ -83,7 +84,7 @@ export function claimablePieces(
       return;
     }
     if (pieces.length > 0) {
-      pieces.push(" · ");
+      pieces.push(DOT);
     }
     pieces.push({ amount, token: reward.token });
   });

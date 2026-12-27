@@ -48,9 +48,10 @@ import { readTheme } from "./chart-theme.ts";
 import { createCharts } from "./charts.ts";
 import type { ClientInfo } from "./client-info.ts";
 import {
+  DOT,
   MISSING,
-  localTime,
   countText,
+  localTime,
   shareText,
   sizeText,
   weightText,
@@ -431,7 +432,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
       pageLog.info(statsLine(next));
       view = next;
       clearNotice();
-      words.textContent = `Read ${localTime(next.readAt)} · slot ${next.slot}`;
+      words.textContent = `Read ${localTime(next.readAt)}${DOT}slot ${next.slot}`;
       setBusy(false);
       tiles.stats(next);
       search.show(next.heatmap);

@@ -90,7 +90,7 @@ describe("keptWords", () => {
   test("writes the moment in UTC and in the person's own zone, when it is handed no writer", () => {
     assert.match(
       keptWords(factsOf({ poolAt: READ_AT })).pool,
-      /^Stored, as read 2026-12-25 15:42 UTC · \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\.$/,
+      /^Stored, as read 2026-12-25 15:42 UTC\u00a0· \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\.$/,
     );
   });
 

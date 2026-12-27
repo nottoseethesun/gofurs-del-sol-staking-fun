@@ -21,6 +21,7 @@ import type { ClientInfo } from "./client-info.ts";
 import type { Copier } from "./copy.ts";
 import { openDialog } from "./dialogs.ts";
 import type { Disclosure } from "./disclosure.ts";
+import { DOT } from "./format.ts";
 import type { Help } from "./help.ts";
 import { showAddress } from "./links.ts";
 
@@ -93,7 +94,7 @@ export function createSettingsDialogs(deps: SettingsDeps): SettingsDialogs {
     deps.disclosure.show,
   );
   byId("gofurs-footer-line", HTMLParagraphElement).textContent =
-    `${info.name} ${info.version} · ${info.network}`;
+    `${info.name} ${info.version}${DOT}${info.network}`;
 
   buy.textContent = info.buy.label;
   buyGo.href = info.buy.url;

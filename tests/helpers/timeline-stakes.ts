@@ -81,7 +81,7 @@ export function solOf(number: string): string {
  *   `2026-12-25 15:42 UTC`.
  */
 export function assertBothZones(text: string, utc: string): void {
-  const [first, second, ...more] = text.split(" · ");
+  const [first, second, ...more] = text.split(`${TIED}· `);
   assert.equal(first, utc);
   assert.match(second ?? "", LOCAL_TIME);
   assert.deepEqual(more, []);

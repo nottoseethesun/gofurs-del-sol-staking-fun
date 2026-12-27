@@ -15,7 +15,7 @@ import type {
   PriceView,
   TokenView,
 } from "../../../lib/staking/view-types.ts";
-import { MISSING, bothTimes } from "./format.ts";
+import { DOT, MISSING, bothTimes } from "./format.ts";
 
 /** The smallest value written in full: a cent. */
 const CENT = 0.01;
@@ -181,5 +181,5 @@ export function pricesText(
       "Staking works the same without it."
     );
   }
-  return `${lines.join(" · ")} · prices from ${bothTimes(oldest)}`;
+  return [...lines, `prices from ${bothTimes(oldest)}`].join(DOT);
 }

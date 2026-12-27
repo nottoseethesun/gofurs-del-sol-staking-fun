@@ -167,7 +167,7 @@ describe("staking", () => {
       ],
     );
     const unlocks = facts.find(([label]) => label === "Unlocks About");
-    assert.match(unlocks?.[1] ?? "", /^2026-08-30 12:00 UTC · /);
+    assert.match(unlocks?.[1] ?? "", /^2026-08-30 12:00 UTC\u00a0· /);
     const [question] = outcome.asked;
     assert.equal(question?.title, "Confirm Your Stake");
     assert.match(
@@ -221,7 +221,7 @@ describe("claiming", () => {
       actions.claim(EARNING);
     });
     assert.deepEqual(factsIn(outcome), [
-      ["You Claim", `$gofurs${TIED}7 · 0.00000042${TIED}SOL`],
+      ["You Claim", `$gofurs${TIED}7\u00a0· 0.00000042${TIED}SOL`],
     ]);
     const [question] = outcome.asked;
     assert.equal(question?.title, "Claim the Rewards of Stake 1");
@@ -262,7 +262,7 @@ describe("unstaking", () => {
     });
     assert.deepEqual(factsIn(outcome), [
       ["You Receive Back", `$gofurs${TIED}1,500`],
-      ["Rewards Paid With It", `$gofurs${TIED}7 · 0.00000042${TIED}SOL`],
+      ["Rewards Paid With It", `$gofurs${TIED}7\u00a0· 0.00000042${TIED}SOL`],
       ["You Return", `1,500${TIED}sGOFURS`],
     ]);
     const [question] = outcome.asked;
