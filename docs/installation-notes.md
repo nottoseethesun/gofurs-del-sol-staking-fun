@@ -161,10 +161,12 @@ system in the place of a small starter, and checks that it runs. That
 lets in nothing new: the app's own build runs the same program in the
 same install.
 
-On macOS npm installs one more package with an install script,
-`fsevents`, which tsx names as optional, and may warn of it. The command
-leaves it out on purpose: its script would compile a program that the
-package already holds built, and the app uses neither.
+On macOS npm may still warn of one more package, `fsevents`, which tsx
+names as optional. That is a false alarm. npm's registry says that the
+package has an install script, and it has none: it holds its program
+already built. The command leaves it out on purpose. npm would otherwise
+try to build it: it would download Node.js's header files, leave them on
+the disk, and fail. The app does not use the package.
 
 An app without a saved logo says so once, when it starts:
 `[staking] the coin's logo is not saved: a browser that stores no copy of it shows $gofurs. npm run build fetches it.`
@@ -174,10 +176,11 @@ afterward, run the install command again with the option, or
 starts, so start it again after that.
 
 `$gofurs` is `text` in `config/defaults/token-logo.json`. In a checkout,
-`allowScripts` in `package.json` records one more decision: the install
-script of esbuild, the bundler the build uses, does not run. npm reads
-that field in a checkout alone, never for a global install. It takes a
-no there, so it does not warn of the script.
+`allowScripts` in `package.json` says no to the install script of
+esbuild, the bundler the build uses, and to the one that npm takes
+`fsevents` to have. So npm runs neither there, and warns of neither. The
+download of a GitHub release has the same field. npm does not read it for
+a global install, and `--allow-scripts` cannot say no.
 
 ## When the Install Needs sudo
 

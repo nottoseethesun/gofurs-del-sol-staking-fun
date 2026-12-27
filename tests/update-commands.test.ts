@@ -26,6 +26,7 @@ import {
   withId,
 } from "./helpers/page-markup.ts";
 import {
+  packageField,
   repositoryJson,
   repositoryText,
 } from "./helpers/scripts-repository.ts";
@@ -148,6 +149,13 @@ describe("the commands that update the app", () => {
     for (const file of ["README.md", "docs/installation-notes.md"]) {
       assert.match(repositoryText(file), /`fsevents`/, file);
     }
+  });
+
+  test("from source, need no names: package.json says no to each such package but the app, so npm warns of none", () => {
+    const others = [...withInstallScript(false), ...withInstallScript(true)]
+      .filter((name) => name !== APP_PACKAGE)
+      .map((name) => [name, false]);
+    assert.deepEqual(packageField("allowScripts"), Object.fromEntries(others));
   });
 
   test("from source, are the same two either way", () => {
