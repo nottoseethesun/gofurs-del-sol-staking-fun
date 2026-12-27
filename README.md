@@ -273,7 +273,7 @@ the Internet, see [Hosting](#hosting).
 In a terminal:
 
 ```bash
-npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun
+npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
 ```
 
 On Linux, put `sudo` in front if Node.js came from `apt` or `dnf`, as in the
@@ -281,7 +281,7 @@ steps [above](#nodejs-and-npm). The folder for global packages then belongs to
 the system:
 
 ```bash
-sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun
+sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
 ```
 
 With Node.js from Homebrew or nvm that folder is your own, so leave `sudo`
@@ -297,11 +297,14 @@ front of an amount. Last, the install puts an icon on your desktop that starts
 the app.
 
 `--allow-scripts` is what lets that build run. npm 12 and newer run no
-package's build step unless told that they may, and the option names this app
-alone. Without it the app still installs and runs, since the client side comes
-built in the package. But no logo is fetched, and no icon is made. npm may
-also warn that `esbuild`, a package the app uses, has an install script of its
-own. The app does not need that script, so there is nothing to do.
+package's build step unless told that they may. The option names two: this
+app, and `esbuild`, the tool that builds it. The step of `esbuild` only sets
+up its own program, and npm would warn of it if it were not named. Without the
+option the app still installs and runs, since the client side comes built in
+the package. But no logo is fetched, and no icon is made.
+
+On macOS npm may still warn of one package, `fsevents`. The app does not need
+its step, so there is nothing to do.
 
 npm installs the exact version of every package that the app was tested with.
 Each release takes these versions from `package-lock.json`, and names them in
@@ -607,14 +610,14 @@ Install the app again. This replaces it, builds it anew, and puts its icon
 back on your desktop:
 
 ```bash
-npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest
+npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun@latest
 ```
 
 If you [installed it with `sudo`](#from-npm-recommended), put it in front here
 too:
 
 ```bash
-sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest
+sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun@latest
 ```
 
 ### From a GitHub Release

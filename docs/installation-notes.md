@@ -137,11 +137,12 @@ fetches the logos of the coin and of the staking token from the addresses
 in `config/defaults/token-logo.json`.
 
 npm 12 and newer run no package's build step unless told that they may.
-The option `--allow-scripts=gofurs-del-sol-staking-fun` tells npm so,
-and it names this app alone. The README's install command carries it:
+The option `--allow-scripts` tells npm so, and names each package that
+may. The README's install command carries it, with two names: this app,
+and `esbuild`, the bundler the build uses:
 
 ```bash
-npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun
+npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
 ```
 
 What happens in each case:
@@ -153,9 +154,17 @@ What happens in each case:
 | npm 11, as some builds of Node.js 26 have | Runs the build either way                                    | The same as in the first case                                                                    |
 | Any npm, when a logo cannot be fetched    | Finishes the install: the build says why, and still succeeds | Runs without it. Without the coin's, amounts show `$gofurs`                                      |
 
-npm can warn that `esbuild`, the bundler the build uses, has an install
-script "not yet covered by allowScripts". The app needs nothing from that
-script.
+The app would do without the script of `esbuild`. It is named since npm
+warns of each script that it did not run, and the option has no way to
+say that one is not needed. The script puts esbuild's program for the
+system in the place of a small starter, and checks that it runs. That
+lets in nothing new: the app's own build runs the same program in the
+same install.
+
+On macOS npm installs one more package with an install script,
+`fsevents`, which tsx names as optional, and may warn of it. The command
+leaves it out on purpose: its script would compile a program that the
+package already holds built, and the app uses neither.
 
 An app without a saved logo says so once, when it starts:
 `[staking] the coin's logo is not saved: a browser that stores no copy of it shows $gofurs. npm run build fetches it.`
@@ -166,7 +175,9 @@ starts, so start it again after that.
 
 `$gofurs` is `text` in `config/defaults/token-logo.json`. In a checkout,
 `allowScripts` in `package.json` records one more decision: the install
-script of esbuild, the bundler the build uses, does not run.
+script of esbuild, the bundler the build uses, does not run. npm reads
+that field in a checkout alone, never for a global install. It takes a
+no there, so it does not warn of the script.
 
 ## When the Install Needs sudo
 
@@ -307,10 +318,10 @@ override a default.
 
 ## Updating and Uninstalling
 
-| What      | Installed from npm (with `sudo` if installed so)                                                    | In a checkout                  | From a GitHub release                                                                                                           |
-| --------- | --------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Update    | `npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest` | `git pull`, then `npm install` | Download, verify and install the new version in a new folder. Copy what you need from the old one: `config/overrides/`, `logs/` |
-| Uninstall | `npm uninstall --global gofurs-del-sol-staking-fun`                                                 | Delete the project's folder    | Delete the folder                                                                                                               |
+| What      | Installed from npm (with `sudo` if installed so)                                                            | In a checkout                  | From a GitHub release                                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Update    | `npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun@latest` | `git pull`, then `npm install` | Download, verify and install the new version in a new folder. Copy what you need from the old one: `config/overrides/`, `logs/` |
+| Uninstall | `npm uninstall --global gofurs-del-sol-staking-fun`                                                         | Delete the project's folder    | Delete the folder                                                                                                               |
 
 An update from npm replaces the app and builds it anew. So it fetches the
 logos again, and makes the icon again. It leaves alone what is yours: the

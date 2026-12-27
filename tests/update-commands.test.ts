@@ -11,7 +11,9 @@ import { accessSync, constants } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { APP_PACKAGE } from "../lib/app-name.ts";
 import {
+  SCRIPTS_ALLOWED,
   installWayOf,
   needsSudo,
   updateCommands,
@@ -23,7 +25,50 @@ import {
   textOf,
   withId,
 } from "./helpers/page-markup.ts";
-import { repositoryText } from "./helpers/scripts-repository.ts";
+import {
+  repositoryJson,
+  repositoryText,
+} from "./helpers/scripts-repository.ts";
+
+/** What `package-lock.json` says of the packages, as far as is read here. */
+interface Lock {
+  /** Each package, by its folder; the app itself by `""`. */
+  readonly packages: Readonly<
+    Record<
+      string,
+      {
+        /** Whether only the project's development needs it. */
+        readonly dev?: boolean;
+        readonly hasInstallScript?: boolean;
+        /** The systems it is for; not there when it is for each. */
+        readonly os?: ReadonlyArray<string>;
+      }
+    >
+  >;
+}
+
+/**
+ * Lists the packages of a person's install that have an install script,
+ * which npm warns of when it may not run it.
+ *
+ * @param macAlone - Whether those are asked for that are for macOS
+ *   alone, or the others.
+ * @returns Each name, sorted.
+ */
+function withInstallScript(macAlone: boolean): Array<string> {
+  const { packages } = repositoryJson("package-lock.json") as unknown as Lock;
+  return Object.entries(packages)
+    .filter(
+      ([, { dev, hasInstallScript, os }]) =>
+        hasInstallScript === true &&
+        dev !== true &&
+        (os?.join() === "darwin") === macAlone,
+    )
+    .map(([folder]) =>
+      folder === "" ? APP_PACKAGE : folder.replace(/^.*node_modules\//, ""),
+    )
+    .sort();
+}
 
 /**
  * Reads the commands of an update in the User Manual.
@@ -93,6 +138,16 @@ describe("the commands that update the app", () => {
     assert.ok(plain);
     assert.match(plain, /^npm install --global /);
     assert.deepEqual(updateCommands("npm", true), [`sudo ${plain}`]);
+  });
+
+  test("installed from npm, names each package that npm would warn of, but for the one on macOS that the README tells of", () => {
+    const [plain] = updateCommands("npm", false);
+    assert.ok(plain?.includes(` --allow-scripts=${SCRIPTS_ALLOWED.join()} `));
+    assert.deepEqual([...SCRIPTS_ALLOWED].sort(), withInstallScript(false));
+    assert.deepEqual(withInstallScript(true), ["fsevents"]);
+    for (const file of ["README.md", "docs/installation-notes.md"]) {
+      assert.match(repositoryText(file), /`fsevents`/, file);
+    }
   });
 
   test("from source, are the same two either way", () => {
