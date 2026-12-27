@@ -388,7 +388,9 @@ server merely serves the same exact content to every client, however many
 there are. It keeps no accounts and no sessions, and needs no database. What
 visitors set stays in their own browsers, and their own wallets sign. So
 hosting takes no more than handling the traffic: the server's own, and that of
-the rpc endpoints, whose limits all visitors share.
+the rpc endpoints, whose limits all visitors share. A visitor's browser keeps
+the app's script, styles and images, and loads one again only when a new
+version changes it.
 
 What follows is our best idea of how to do it. **We have not tested it.**
 

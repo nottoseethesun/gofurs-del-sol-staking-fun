@@ -6,7 +6,9 @@
  * allows only GET and POST. A request's `Host` must name this machine.
  * The check allows a change only from the app's own page. Then the
  * page's files are served. Each page carries a Content Security Policy.
- * The policy admits scripts, styles and images from this origin. Then
+ * The policy admits scripts, styles and images from this origin. A
+ * browser may keep a file whose address has a fingerprint of its content
+ * (`fingerprints.ts`), and nothing else that is answered here. Then
  * the API's routes are tried in order. Anything else is a 404. A thrown
  * error becomes its response (`respond.ts`).
  *
@@ -38,13 +40,23 @@ export interface Route {
 }
 
 /** One of the page's files: what it is called, and its type. */
-export interface PageFile {
+export interface PageFile<Name extends string = string> {
   /** The name the app reads it by. */
-  readonly file: string;
+  readonly file: Name;
   /** Its content type. */
   readonly type: string;
   /** Whether it is the page itself, which carries the CSP. */
   readonly page?: boolean;
+  /**
+   * Whether a browser asks for it by itself too, where no page names it.
+   * It is then served at its plain address as well.
+   */
+  readonly unnamed?: boolean;
+  /**
+   * Whether its address has the fingerprint of its content, so that a
+   * browser may keep it for good.
+   */
+  readonly kept?: boolean;
 }
 
 /** What a page handler serves. */
@@ -83,7 +95,7 @@ async function answerTo(
     }
     try {
       return new Response(await deps.read(served.file), {
-        headers: secured(headers),
+        headers: secured(headers, served.kept),
       });
     } catch (error) {
       /*- A file the build may leave out, such as a token's logo. */

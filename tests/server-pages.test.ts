@@ -2,8 +2,10 @@
  * Tests of the page's files as the app serves them: the app's own map
  * of addresses (`app/staking/server/app-files.ts`), behind the page
  * handler, on a real server. Each page is served under the Content
- * Security Policy, each file with its type, and nothing but the listed
- * addresses gives a file, however a path is written.
+ * Security Policy, and asked for each time. Each file has its type, and
+ * an address with a fingerprint of its content, so a browser may keep
+ * it. Nothing but the listed addresses gives a file, however a path is
+ * written.
  *
  * The server is the app's, put together over a small page in a temp
  * folder (`tests/helpers/server-app.ts`), on a free port of 127.0.0.1.
@@ -20,7 +22,11 @@ import {
   rawRequest,
   rawStatus,
 } from "./helpers/http-listening.ts";
-import { PAGE_POLICY, SHARED_HEADERS } from "./helpers/http-requests.ts";
+import {
+  KEPT_HEADERS,
+  PAGE_POLICY,
+  SHARED_HEADERS,
+} from "./helpers/http-requests.ts";
 import { SMALL_PAGE, withApp, type TestApp } from "./helpers/server-app.ts";
 import { pngBytes } from "./helpers/server-png.ts";
 
@@ -31,7 +37,7 @@ const PAGES: ReadonlyArray<readonly [string, string]> = [
   ["/disclosure.html", "disclosure.html"],
 ];
 
-/** Each other file's address, its file's name, and its type. */
+/** Each other file's plain address, its file's name, and its type. */
 const OTHER_FILES: ReadonlyArray<readonly [string, string, string]> = [
   ["/app.js", "app.js", "text/javascript; charset=utf-8"],
   ["/styles.css", "styles.css", "text/css; charset=utf-8"],
@@ -41,8 +47,8 @@ const OTHER_FILES: ReadonlyArray<readonly [string, string, string]> = [
 ];
 
 describe("the page's files, as the app serves them", () => {
-  test("each page is served as HTML, under the Content Security Policy", async () => {
-    await withApp({}, async ({ origin }) => {
+  test("each page is served as HTML, under the Content Security Policy, and names its files by where they are served", async () => {
+    await withApp({}, async ({ origin, addressOf }) => {
       for (const [address, file] of PAGES) {
         const response = await fetch(`${origin}${address}`);
         assert.equal(response.status, 200, address);
@@ -63,17 +69,40 @@ describe("the page's files, as the app serves them", () => {
             `${address}: ${name}`,
           );
         }
+        assert.equal(
+          await response.text(),
+          SMALL_PAGE[file]?.replace('"/app.js"', `"${addressOf("/app.js")}"`),
+          address,
+        );
+      }
+    });
+  });
+
+  test("the script, the stylesheet and the icon's files are served with their own types, never to be sniffed, and a browser may keep them", async () => {
+    await withApp({}, async ({ origin, addressOf }) => {
+      for (const [address, file, type] of OTHER_FILES) {
+        const response = await fetch(`${origin}${addressOf(address)}`);
+        assert.equal(response.status, 200, address);
+        assert.equal(response.headers.get("content-type"), type, address);
+        for (const [name, value] of KEPT_HEADERS) {
+          assert.equal(
+            response.headers.get(name),
+            value,
+            `${address}: ${name}`,
+          );
+        }
+        assert.equal(response.headers.get("set-cookie"), null, address);
         assert.equal(await response.text(), SMALL_PAGE[file], address);
       }
     });
   });
 
-  test("the script, the stylesheet and the icon's files are served with their own types, never to be sniffed", async () => {
+  test("the plain address of a file gives none, but for the icon that a browser asks for by itself, which it does not keep", async () => {
     await withApp({}, async ({ origin }) => {
-      for (const [address, file, type] of OTHER_FILES) {
+      for (const [address, file] of OTHER_FILES) {
         const response = await fetch(`${origin}${address}`);
-        assert.equal(response.status, 200, address);
-        assert.equal(response.headers.get("content-type"), type, address);
+        const isIcon = address === "/favicon.ico";
+        assert.equal(response.status, isIcon ? 200 : 404, address);
         for (const [name, value] of SHARED_HEADERS) {
           assert.equal(
             response.headers.get(name),
@@ -81,14 +110,20 @@ describe("the page's files, as the app serves them", () => {
             `${address}: ${name}`,
           );
         }
-        assert.equal(await response.text(), SMALL_PAGE[file], address);
+        assert.equal(
+          await response.text(),
+          isIcon ? SMALL_PAGE[file] : '{"error":"Not found."}',
+          address,
+        );
       }
     });
   });
 
   test("a query does not change which file an address gives", async () => {
-    await withApp({}, async ({ origin }) => {
-      const response = await fetch(`${origin}/app.js?v=3&x=/../secret.txt`);
+    await withApp({}, async ({ origin, addressOf }) => {
+      const response = await fetch(
+        `${origin}${addressOf("/app.js")}?v=3&x=/../secret.txt`,
+      );
       assert.equal(response.status, 200);
       assert.equal(await response.text(), SMALL_PAGE["app.js"]);
     });
@@ -99,9 +134,9 @@ describe("the page's files, as the app serves them", () => {
       "token-logo.png": pngBytes(64, 64, 40),
       "staking-token-logo.png": pngBytes(32, 32, 20),
     };
-    const use = async ({ origin }: TestApp): Promise<void> => {
+    const use = async ({ origin, addressOf }: TestApp): Promise<void> => {
       for (const [file, logo] of Object.entries(logos)) {
-        const response = await fetch(`${origin}/${file}`);
+        const response = await fetch(`${origin}${addressOf(`/${file}`)}`);
         assert.equal(response.status, 200, file);
         assert.equal(response.headers.get("content-type"), "image/png");
         assert.equal(response.headers.get("x-content-type-options"), "nosniff");

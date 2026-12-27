@@ -163,6 +163,7 @@ how a file is checked.
 | `deadline.ts`        | `withDeadline`: work bounded by a time limit, answered with status 503 past it              | The routes                                                                                      |
 | `id-path.ts`         | `idPath`, which makes a route's path pattern, and `idOf`, which reads the id a path carries | The routes                                                                                      |
 | `page-files.ts`      | `pageFiles`: the page's files, read once as the app starts; `requirePageBuilt`              | `app/staking/server/app-files.ts`, the server's entry                                           |
+| `fingerprints.ts`    | `fingerprinted`: the address each file is served at, and the pages that name it so          | `app/staking/server/app-files.ts`                                                               |
 | `unknown-address.ts` | `UNKNOWN_ADDRESS`: what the server says of an address it does not know                      | `page-handler.ts`; the page's `lib/ui/api.ts`                                                   |
 
 ### The Desktop Icon Modules
@@ -386,11 +387,11 @@ the others it needs. In order:
    breaks its schema gives one line in the log, and ends the start with
    exit code 1. The settings the client starts with are picked from the
    same files (`loadClientSettings`).
-4. **The client's files.** `appFiles` reads each of them once, and puts
-   those settings into the HTML each time it is asked for.
-   `requirePageBuilt` stops the start when `app/staking/dist/main.js` is
-   missing. `savedLogoAddress` looks once for each saved logo. What was
-   read stands until the app stops.
+4. **The client's files.** `appFiles` reads each of them once. It puts
+   those settings into the HTML, and the name that each file is served
+   under into the pages. `requirePageBuilt` stops the start when
+   `app/staking/dist/main.js` is missing. `savedLogoAddress` looks once
+   for each saved logo. What was read stands until the app stops.
 5. **The port.** `reserve` listens before anything asks the chain. When
    the port is in use, what has it is asked for the app's name, so a copy
    that left no record is found here. From now on this copy's record is
@@ -454,7 +455,7 @@ once the app is started again, and the tab reloaded. The app's HTML goes
 out with this run's settings for the client in it
 ([Settings, From the Files to a Request](#settings-from-the-files-to-a-request)).
 
-| Address                   | File                                      | Notes                                                 |
+| Plain address             | File                                      | Notes                                                 |
 | ------------------------- | ----------------------------------------- | ----------------------------------------------------- |
 | `/`                       | `app/staking/dist/index.html`             | The app's page, as the build assembled it             |
 | `/app.js`                 | `app/staking/dist/main.js`                | The page's script, as the build bundled it            |
@@ -466,6 +467,36 @@ out with this run's settings for the client in it
 | `/apple-touch-icon.png`   | `app/staking/ui/apple-touch-icon.png`     | The same icon, for the home screen of an iPhone       |
 | `/token-logo.png`         | `app/staking/dist/token-logo.png`         | The coin's logo. Status 404 when the build saved none |
 | `/staking-token-logo.png` | `app/staking/dist/staking-token-logo.png` | The staking token's logo. Status 404 likewise         |
+
+The **plain address** is the one that a page's source names a file by.
+Every file but the three pages is served under another name, which has a
+**fingerprint** of its content: the first 16 characters of the content's
+SHA-256 hash. `/app.js` is served as `/app-fb37162493044714.js`, for one.
+The server works the fingerprints out as it starts, and puts them into the
+three pages (`fingerprinted` in `lib/http/fingerprints.ts`):
+
+- **A page's source names a file by its plain address**, whole
+  (`/styles.css`) or from the page's own place (`styles.css`). Each `href`
+  and `src` that names a listed file is replaced.
+- **Page code is told an address by the server**, as those of the two
+  logos (`coinLogo` and `stakingLogo` in the answer of `/api/app`). The
+  stylesheet names no file.
+- **A plain address gives no file.** So a file that is named in any other
+  way is missing at once, and not only after an update. The one exception
+  is `/favicon.ico`, which a browser also asks for by itself.
+
+`secured` in `lib/http/respond.ts` tells the browser what it may keep, in
+the `Cache-Control` header:
+
+| Answer                                                | `Cache-Control`                       | What the browser does                                       |
+| ----------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------- |
+| A file with a fingerprint in its name                 | `public, max-age=31536000, immutable` | It keeps the file for a year, and does not ask for it again |
+| All else: the three pages, and each answer of the API | `no-cache, no-store, must-revalidate` | It keeps no copy, and asks each time                        |
+
+With `no-cache` alone, a browser would keep a copy of a page, and ask
+whether the copy is still good. But it does not ask when it is started
+again and opens its last tabs. After an update, such a tab would show the
+app's old version.
 
 Any other address gets status 404 and `{"error":"Not found."}`
 (`lib/http/unknown-address.ts`). The page asks only for addresses that its

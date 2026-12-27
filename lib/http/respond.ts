@@ -2,12 +2,13 @@
  * Responses from the app's local server: the headers every one
  * carries, and JSON bodies. Also how an error becomes a response.
  *
- * Every response forbids framing and content sniffing, and is never
- * cached. An error made for the user, a {@link UserError}, is answered
- * with its message and status, and the log has the same sentence. Any
- * other error is a bug. It is logged with its stack, and answered with
- * a 500, which says where to look and nothing more. So no internal
- * detail reaches a page.
+ * Every response forbids framing and content sniffing. A browser keeps
+ * no copy of one, but of a file whose address has a fingerprint of its
+ * content (`fingerprints.ts`). An error made for the user, a
+ * {@link UserError}, is answered with its message and status, and the log
+ * has the same sentence. Any other error is a bug. It is logged with its
+ * stack, and answered with a 500, which says where to look and nothing
+ * more. So no internal detail reaches a page.
  *
  * @module
  */
@@ -38,6 +39,17 @@ export const PAGE_CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+/**
+ * What tells a browser to keep no copy. `no-cache` alone would not do for
+ * a page: a browser that opens its last tabs again shows such a page from
+ * its cache, and asks nobody. After an update, that would be the app's
+ * old version.
+ */
+const NOT_KEPT = "no-cache, no-store, must-revalidate";
+
+/** What tells it to keep a copy for a year, and not to ask again. */
+const KEPT = "public, max-age=31536000, immutable";
+
 /** A response status and message, thrown from deep in a handler. */
 export class HttpError extends UserError {
   override readonly name = "HttpError";
@@ -61,15 +73,21 @@ export class HttpError extends UserError {
  * Adds the headers every response carries.
  *
  * @param headers - The response's own headers.
+ * @param kept - Whether a browser may keep the response for good. Only
+ *   what never changes under its address may be kept so. When omitted, a
+ *   browser keeps no copy.
  * @returns The headers, with the shared ones added.
  */
-export function secured(headers: Record<string, string>): Headers {
+export function secured(
+  headers: Record<string, string>,
+  kept = false,
+): Headers {
   const all = new Headers(headers);
   all.set("x-content-type-options", "nosniff");
   all.set("x-frame-options", "DENY");
   all.set("referrer-policy", "no-referrer");
   all.set("cross-origin-opener-policy", "same-origin");
-  all.set("cache-control", "no-cache, no-store, must-revalidate");
+  all.set("cache-control", kept ? KEPT : NOT_KEPT);
   return all;
 }
 

@@ -9,7 +9,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { SERVED } from "../app/staking/server/app-files.ts";
+import { LISTED } from "../app/staking/server/app-files.ts";
 import {
   STILL_STARTING,
   startingHandler,
@@ -35,7 +35,7 @@ const ANSWER = { name: NAME, error: STILL_STARTING };
 function starting(lines: Array<string> = []): Handler {
   return startingHandler(NAME, {
     listen: LISTEN,
-    files: SERVED,
+    files: LISTED,
     read: async (file) => new TextEncoder().encode(SMALL_PAGE[file] ?? ""),
     log: logInto(lines),
   });

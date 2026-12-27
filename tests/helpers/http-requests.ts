@@ -11,7 +11,8 @@
  * under test, so a test fails when the code stops asking for them.
  *
  * What every answer must carry is written out here too: the shared
- * headers, and the policy of a page.
+ * headers, those of a file that a browser may keep, and the policy of a
+ * page.
  *
  * @module
  */
@@ -33,7 +34,8 @@ export type HeaderMap = Readonly<Record<string, string>>;
 /**
  * The headers every answer of the server carries, and what each says:
  * no sniffing of a type, no framing, no referrer, no opener shared
- * with another origin, and no caching.
+ * with another origin, and no copy kept in the browser. A file with a
+ * fingerprint in its address has {@link KEPT_HEADERS} instead.
  */
 export const SHARED_HEADERS: ReadonlyArray<readonly [string, string]> = [
   ["x-content-type-options", "nosniff"],
@@ -41,6 +43,16 @@ export const SHARED_HEADERS: ReadonlyArray<readonly [string, string]> = [
   ["referrer-policy", "no-referrer"],
   ["cross-origin-opener-policy", "same-origin"],
   ["cache-control", "no-cache, no-store, must-revalidate"],
+];
+
+/**
+ * The headers of a file whose address has a fingerprint of its content:
+ * the same, but that a browser may keep it for a year, and need not ask
+ * for it again.
+ */
+export const KEPT_HEADERS: ReadonlyArray<readonly [string, string]> = [
+  ...SHARED_HEADERS.filter(([name]) => name !== "cache-control"),
+  ["cache-control", "public, max-age=31536000, immutable"],
 ];
 
 /**

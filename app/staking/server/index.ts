@@ -117,7 +117,6 @@ import {
 } from "../../../lib/updates/update-commands.ts";
 import { UserError } from "../../../lib/user-error.ts";
 import {
-  SERVED,
   STAKING_LOGO_ADDRESS,
   TOKEN_LOGO_ADDRESS,
   appFiles,
@@ -249,7 +248,7 @@ async function start(
   listening: () => void,
 ): Promise<Started> {
   const { log } = logs;
-  const files = appFiles(settings.client);
+  const files = await appFiles(settings.client);
   await requirePageBuilt(files.isBuilt, "build");
   const { server, staking, network, tx, page, logo } = settings;
   const orders = createChainOrders({
@@ -269,7 +268,7 @@ async function start(
   const coinLogo = await savedLogoAddress({
     name: "the coin's logo",
     read: async () => readSavedLogo("token-logo.png"),
-    address: TOKEN_LOGO_ADDRESS,
+    address: files.addressOf(TOKEN_LOGO_ADDRESS),
     instead: logo.text,
     limits: logo,
     log,
@@ -277,14 +276,14 @@ async function start(
   const stakingLogo = await savedLogoAddress({
     name: "the staking token's logo",
     read: async () => readSavedLogo("staking-token-logo.png"),
-    address: STAKING_LOGO_ADDRESS,
+    address: files.addressOf(STAKING_LOGO_ADDRESS),
     instead: "none",
     limits: logo,
     log,
   });
   const pages = {
     listen: server,
-    files: SERVED,
+    files: files.served,
     read: async (file: string) => files.read(file as UiFile),
     log,
   };

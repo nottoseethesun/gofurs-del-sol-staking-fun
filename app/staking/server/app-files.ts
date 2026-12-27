@@ -1,16 +1,18 @@
 /**
- * The client's files: where each one is, and the address the browser
- * asks for it by. The map is fixed, so no path ever comes from a
- * request.
+ * The client's files: where each one is, and the address that a page
+ * names it by. The map is fixed, so no path ever comes from a request.
+ *
+ * Each file but the pages is served at that address with a fingerprint of
+ * its content in it, and a browser keeps it for good
+ * (`lib/http/fingerprints.ts`).
  *
  * The client's HTML and its script are built (`npm run build`) into
  * `app/staking/dist/`. The build saves the logos of the two tokens there
  * too, when it can fetch them. Such a file may be missing, and a request
  * for it then gets a 404. The User Manual and the Disclosure are whole
- * documents of their own. They are served as they are written, and
- * published the same way on the project's website
- * (`scripts/build-pages-site/`). Each file is read once, as the app
- * starts (`lib/http/page-files.ts`).
+ * documents of their own. They need no build, and are published on the
+ * project's website too (`scripts/build-pages-site/`). Each file is read
+ * once, as the app starts (`lib/http/page-files.ts`).
  *
  * The build puts the client's settings into its HTML
  * (`lib/config/settings-block.ts`). The app may run with others: an
@@ -21,8 +23,12 @@
  */
 import type { ClientSettings } from "../../../lib/config/client-settings.ts";
 import { withSettings } from "../../../lib/config/settings-block.ts";
+import {
+  fingerprinted,
+  type FingerprintedFiles,
+} from "../../../lib/http/fingerprints.ts";
 import type { PageFile } from "../../../lib/http/page-handler.ts";
-import { pageFiles, type PageFiles } from "../../../lib/http/page-files.ts";
+import { pageFiles } from "../../../lib/http/page-files.ts";
 import { readIfPresent } from "../../../lib/storage/build-file.ts";
 
 /** Where each file is. */
@@ -45,17 +51,20 @@ const UI_FILES = {
   ),
 } as const;
 
-/** The address the page asks for the coin's saved logo by. */
+/** The plain address of the coin's saved logo. */
 export const TOKEN_LOGO_ADDRESS = "/token-logo.png";
 
-/** The address it asks for the staking token's saved logo by. */
+/** The plain address of the staking token's saved logo. */
 export const STAKING_LOGO_ADDRESS = "/staking-token-logo.png";
 
 /** One of the page's files, by name. */
 export type UiFile = keyof typeof UI_FILES;
 
-/** The address each file is asked for by. */
-export const SERVED: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
+/** Each file, by its plain address: the one a page names it by. */
+export const LISTED: ReadonlyMap<string, PageFile<UiFile>> = new Map<
+  string,
+  PageFile<UiFile>
+>([
   ["/", { file: "index.html", type: "text/html; charset=utf-8", page: true }],
   [
     "/user-manual.html",
@@ -70,7 +79,10 @@ export const SERVED: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
   ["/favicon.svg", { file: "favicon.svg", type: "image/svg+xml" }],
   /*- A browser asks for this one by itself when what a tab shows names
       no icon, as an image does. */
-  ["/favicon.ico", { file: "favicon.ico", type: "image/x-icon" }],
+  [
+    "/favicon.ico",
+    { file: "favicon.ico", type: "image/x-icon", unnamed: true },
+  ],
   [
     "/apple-touch-icon.png",
     { file: "apple-touch-icon.png", type: "image/png" },
@@ -83,22 +95,15 @@ export const SERVED: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
  * Opens the client's files.
  *
  * @param client - The settings the client starts with.
- * @returns Reads a file by name, the client's HTML with those settings
- *   in it, and says whether the client is built.
+ * @returns The files, each at the address it is served at, with those
+ *   settings in the client's HTML.
  */
-export function appFiles(client: ClientSettings): PageFiles<UiFile> {
-  const files = pageFiles(UI_FILES, "app.js");
-  return {
-    ...files,
-    read: async (name) => {
-      const bytes = await files.read(name);
-      return name === "index.html"
-        ? new TextEncoder().encode(
-            withSettings(new TextDecoder().decode(bytes), client),
-          )
-        : bytes;
-    },
-  };
+export async function appFiles(
+  client: ClientSettings,
+): Promise<FingerprintedFiles<UiFile>> {
+  return fingerprinted(pageFiles(UI_FILES, "app.js"), LISTED, (name, html) =>
+    name === "index.html" ? withSettings(html, client) : html,
+  );
 }
 
 /**

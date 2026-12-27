@@ -2,8 +2,9 @@
  * Tests of the handler that serves an app's page and its API
  * (`lib/http/page-handler.ts`): every request is checked before
  * anything is served or routed, only the listed addresses give a file,
- * a page carries the Content Security Policy, the API's routes are
- * tried in order, and whatever a route throws becomes an answer.
+ * a page carries the Content Security Policy, a browser may keep only a
+ * file whose address has its fingerprint, the API's routes are tried in
+ * order, and whatever a route throws becomes an answer.
  *
  * The handler is called directly, with requests built in code. The
  * page's files are held in memory here. `server-pages.test.ts` serves
@@ -24,6 +25,7 @@ import { UserError } from "../lib/user-error.ts";
 import { levelsInto, type KeptLine } from "./helpers/base-log.ts";
 import {
   HOST,
+  KEPT_HEADERS,
   LISTEN,
   ORIGIN,
   PAGE_POLICY,
@@ -42,6 +44,10 @@ const GENTLE =
 const FILES: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
   ["/", { file: "index.html", type: "text/html; charset=utf-8", page: true }],
   ["/app.js", { file: "main.js", type: "text/javascript; charset=utf-8" }],
+  [
+    "/app-0123456789abcdef.js",
+    { file: "main.js", type: "text/javascript; charset=utf-8", kept: true },
+  ],
   ["/logo.png", { file: "logo.png", type: "image/png" }],
   ["/locked.css", { file: "locked.css", type: "text/css; charset=utf-8" }],
 ]);
@@ -173,6 +179,29 @@ describe("the page's files", () => {
     carriesSharedHeaders(response, "the script");
     assert.equal(await response.text(), "console.log('page');");
     assert.deepEqual(reads, ["main.js"]);
+  });
+
+  test("a file whose address has its fingerprint may be kept by the browser, with or without a query", async () => {
+    const { handler } = world();
+    for (const query of ["", "?x=1"]) {
+      const response = await handler(
+        pageRead(`/app-0123456789abcdef.js${query}`),
+      );
+      assert.equal(response.status, 200);
+      for (const [name, value] of KEPT_HEADERS) {
+        assert.equal(response.headers.get(name), value, name);
+      }
+      assert.equal(await response.text(), "console.log('page');");
+    }
+  });
+
+  test("the file under an older fingerprint is a 404, and no newer file in its place", async () => {
+    const { handler, reads } = world();
+    const response = await handler(pageRead("/app-fedcba9876543210.js"));
+    assert.equal(response.status, 404);
+    carriesSharedHeaders(response, "the older file");
+    assert.equal(await errorOf(response), "Not found.");
+    assert.deepEqual(reads, []);
   });
 
   test("only the listed addresses give a file: any other is a 404, and nothing is read for it", async () => {
