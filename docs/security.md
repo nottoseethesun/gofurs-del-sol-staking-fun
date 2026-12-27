@@ -676,9 +676,10 @@ one on a person's own computer in these ways:
   in front can.
 
 **Kept by:** `tests/http-guard.test.ts` covers a request with another website's
-`Origin`, `tests/rpc-endpoint-transport.test.ts` an answer that sends the server
-on, and `tests/kept-exchange.test.ts` that nothing is taken where `characters`
-is 0. The web server in front is the host's own, and no test here covers it.
+`Origin`, `tests/rpc-endpoint-transport.test.ts` an answer that sends the
+server on, and `tests/service-kept.test.ts` that nothing is taken where
+`characters` is 0. The web server in front is the host's own, and no test here
+covers it.
 
 ## Third-Party Links and Data
 

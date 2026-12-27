@@ -93,7 +93,8 @@ export function setUpDialogs(): void {
 }
 
 /**
- * Has a dialog read again what it shows, for as long as it is open.
+ * Has a dialog read again what it shows, for as long as it is open. Its
+ * closing drops the next read.
  *
  * @param dialog - The dialog.
  * @param read - Makes the read, and arms the next one once it is over.
@@ -111,6 +112,7 @@ export function whileOpen(
       timer = null;
     }
   };
+  dialog.addEventListener("close", disarm);
   return {
     arm: () => {
       disarm();

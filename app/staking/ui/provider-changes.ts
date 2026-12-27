@@ -388,7 +388,6 @@ export function createProviderChanges(
       });
     },
     closed: () => {
-      shown.again.disarm();
       if (turns.underWay() === null) {
         shown.say("");
         shown.emptyFields();

@@ -53,9 +53,14 @@ interface Bench extends Pick<DeciderFixture, "advance" | "drive" | "fake"> {
  * Builds the orders over fake endpoints, on a fake clock.
  *
  * @param names - The endpoints, in the order of `rpc.json`.
+ * @param statusWaitMs - How long a status waits for a check, by the
+ *   computer's own clock; the app's own time when omitted.
  * @returns The orders, with none started.
  */
-function bench(names: ReadonlyArray<string> = ["a", "b", "c"]): Bench {
+function bench(
+  names: ReadonlyArray<string> = ["a", "b", "c"],
+  statusWaitMs?: number,
+): Bench {
   const { clock, advance } = fakeClock();
   const { attemptFor, fake } = fakeEndpoints(clock);
   const lines: Array<string> = [];
@@ -72,6 +77,7 @@ function bench(names: ReadonlyArray<string> = ["a", "b", "c"]): Bench {
       }),
     log: logInto(lines),
     clock,
+    ...(statusWaitMs === undefined ? {} : { statusWaitMs }),
   });
   return { orders, lines, fake, advance, drive: drivenBy(advance) };
 }
@@ -121,10 +127,14 @@ function answersFrom(fake: FakeEndpoint, slot: bigint): void {
  * Builds the orders with every endpoint answering reads of accounts.
  *
  * @param names - The endpoints, in the order of `rpc.json`.
+ * @param statusWaitMs - As in {@link bench}.
  * @returns The orders, started.
  */
-async function started(names?: ReadonlyArray<string>): Promise<Bench> {
-  const at = bench(names);
+async function started(
+  names?: ReadonlyArray<string>,
+  statusWaitMs?: number,
+): Promise<Bench> {
+  const at = bench(names, statusWaitMs);
   for (const name of names ?? ["a", "b", "c"]) {
     answersFrom(at.fake(name), READ_SLOT);
   }
@@ -318,20 +328,17 @@ describe("how the endpoints of an order stand", () => {
     assert.ok(endpoints.every(({ why }) => why?.includes("ECONNREFUSED")));
   });
 
-  test("is told after some seconds, though the first endpoint has not answered its check by then", async () => {
-    const at = await started(["a", "b"]);
+  test("is told after a while, though the first endpoint has not answered its check by then", async () => {
+    const at = await started(["a", "b"], 1);
     at.fake("b").handle = () => new Promise(() => {});
-    let isTold = false;
-    const status = at.orders.status(["b"]).finally(() => {
-      isTold = true;
-    });
-    await new Promise((resolve) => {
-      setTimeout(resolve, 50);
-    });
-    assert.equal(isTold, false);
+    assert.deepEqual(
+      (await at.orders.status(["b"])).endpoints.map(
+        ({ name, state }) => `${name}: ${state}`,
+      ),
+      ["b: standby", "a: standby"],
+    );
+    /*- Ends the check that is still under way. */
     at.orders.stopWaiting();
-    const { endpoints } = await status;
-    assert.equal(endpoints[0]?.name, "b");
   });
 });
 
@@ -409,11 +416,18 @@ describe("the start and the end", () => {
 
   test("a shutdown ends what waits in every order, and in one that is opened after it", async () => {
     const { orders, fake } = await started(["a", "b"]);
+    /*- The one in the order of `rpc.json` waits for its next try, and the
+        other for the check of its first endpoint. */
+    fake("a").down = true;
     fake("b").handle = () => new Promise(() => {});
-    const waiting = orders.use(["b"], reads);
+    const waiting = [orders.use([], reads), orders.use(["b"], reads)];
     await settleAll();
     orders.stopWaiting();
-    await assert.rejects(soon(waiting), RpcStoppedError);
+    await Promise.all(
+      waiting.map(async (request) =>
+        assert.rejects(soon(request), RpcStoppedError),
+      ),
+    );
     const later = await started(["a", "b"]);
     later.orders.stopWaiting();
     await assert.rejects(soon(later.orders.use(["b"], reads)), RpcStoppedError);

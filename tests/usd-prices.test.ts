@@ -23,13 +23,13 @@ import {
   type UsdPrices,
 } from "../lib/prices/usd-prices.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { gate } from "./helpers/base-held-reads.ts";
 import { logInto, noLog } from "./helpers/base-log.ts";
 import {
   CLOCK_START,
   fakeClock,
   type FakeClock,
 } from "./helpers/fake-clock.ts";
-import { gate } from "./helpers/service-fakes.ts";
 
 /** A minute, in milliseconds. */
 const MINUTE = 60_000;

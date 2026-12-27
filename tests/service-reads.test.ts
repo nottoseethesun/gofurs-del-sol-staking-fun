@@ -23,6 +23,7 @@ import { keptChecker } from "../lib/staking/kept-schema.ts";
 import { createStakingService, walletAddress } from "../lib/staking/service.ts";
 import { UserError } from "../lib/user-error.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { holdable } from "./helpers/base-held-reads.ts";
 import { noLog } from "./helpers/base-log.ts";
 import { settleAll } from "./helpers/fake-clock.ts";
 import { fakeOrders } from "./helpers/fake-orders.ts";
@@ -30,7 +31,6 @@ import {
   fakeCreatures,
   fakeHistory,
   fakeTracker,
-  gate,
   oneList,
   pastReadsOf,
   serviceHarness,
@@ -350,29 +350,16 @@ describe("how long a read is kept", () => {
 describe("a wallet's read under way", () => {
   test("is shared by the wallet's next request, however many wallets are looked at meanwhile", async () => {
     const { world, wallet } = await walletWorld();
-    const taken = gate();
-    const goOn = gate();
-    const { accounts } = world.chain.client;
-    let isNextHeld = false;
+    const { client } = world.chain;
+    const accounts = holdable(client.accounts);
     const { service } = serviceHarness(world, {
-      chain: {
-        ...world.chain.client,
-        accounts: async (addresses, signal) => {
-          const answer = await accounts(addresses, signal);
-          if (isNextHeld) {
-            isNextHeld = false;
-            taken.open();
-            await goOn.opened;
-          }
-          return answer;
-        },
-      },
+      chain: { ...client, accounts: accounts.read },
     });
     /*- The pool's own accounts are read, and kept, with this one. */
     await service.overview(null, false);
-    isNextHeld = true;
+    const slow = accounts.holdNext();
     const first = service.overview(wallet, false);
-    await taken.opened;
+    await slow.taken;
     /*- The reads of three wallets are kept here. */
     for (const n of [51, 52, 53, 54]) {
       await service.overview(dummyAddress(n), false);
@@ -380,7 +367,7 @@ describe("a wallet's read under way", () => {
     const asked = world.chain.asked.length;
     const second = service.overview(wallet, false);
     await settleAll();
-    goOn.open();
+    slow.release();
     assert.deepEqual((await second).wallet, (await first).wallet);
     assert.deepEqual(askedSince(world, asked), []);
   });

@@ -477,25 +477,3 @@ export function heldTracker(
     },
   };
 }
-
-/** Something a test holds shut, and opens when it chooses. */
-export interface Gate {
-  /** Settles once the gate is opened. */
-  readonly opened: Promise<void>;
-  /** Opens the gate. */
-  readonly open: () => void;
-}
-
-/**
- * Makes a gate: a read made to wait at it goes on when a test opens
- * it. So a test decides what happens while the read is under way.
- *
- * @returns The gate, shut.
- */
-export function gate(): Gate {
-  let open: () => void = () => undefined;
-  const opened = new Promise<void>((resolve) => {
-    open = resolve;
-  });
-  return { opened, open: () => open() };
-}

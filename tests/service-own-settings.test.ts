@@ -1,24 +1,35 @@
 /**
- * Tests of the rpc endpoints' order that a person set, on its way
- * through the staking service (`lib/staking/service.ts`): each request
- * reads the chain in the order it brought, a settled transaction binds
- * the reads of every order, and a read that several people share is made
- * in the order of the one whose request began it
- * (`lib/staking/pool-reads.ts`).
+ * Tests of what a person set in the app, on its way through the staking
+ * service (`lib/staking/service.ts`). Each request brings it along, and
+ * is answered by it:
+ *
+ * - **The order of the rpc endpoints.** Each request reads the chain in
+ *   the order it brought. A settled transaction binds the reads of every
+ *   order. A read that several people share is made in the order of the
+ *   one whose request began it (`lib/staking/pool-reads.ts`).
+ * - **The list of history providers.** Each request whose answer tells
+ *   of the chain's past goes to the past through the list it brought.
+ * - **How often the prices are asked for.** It decides how old a price
+ *   in the answer can be.
  *
  * @module
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { ChainClient } from "../lib/chain/chain-client.ts";
+import type { OwnList } from "../lib/chain/past-lists.ts";
+import type { OwnSettings } from "../lib/config/own-settings.ts";
 import { createPoolReads, type PoolReads } from "../lib/staking/pool-reads.ts";
 import type { StakingService } from "../lib/staking/service.ts";
 import { noLog } from "./helpers/base-log.ts";
 import { fakeClock } from "./helpers/fake-clock.ts";
 import {
   fakeCreatures,
+  oneList,
+  pastReadsOf,
   serviceHarness,
   serviceSettings,
+  type HarnessOptions,
 } from "./helpers/service-fakes.ts";
 import {
   openUnlockedStake,
@@ -30,8 +41,17 @@ import { DAY, GOFURS } from "./helpers/service-world.ts";
 /** The order a person set. */
 const ORDER = ["Three", "One", "Two"];
 
+/** The history providers a person set. */
+const LIST = [{ name: "added.example", url: "https://added.example/key" }];
+
 /** What a person set, as their requests bring it. */
-const OWN = { rpcOrder: ORDER };
+const OWN: OwnSettings = { rpcOrder: ORDER, historyProviders: LIST };
+
+/**
+ * A request, given the service and what the person set; nothing for a
+ * person who set nothing.
+ */
+type Ask = (service: StakingService, own?: OwnSettings) => Promise<unknown>;
 
 /**
  * A signal of a request that is still waiting for its answer.
@@ -55,21 +75,28 @@ async function unstakableWorld(): Promise<WalletWorld> {
   return made;
 }
 
+/** The requests that read the chain as it is now, by their names. */
+type Requests = Readonly<
+  Record<
+    | "overview"
+    | "preview"
+    | "prepareStake"
+    | "prepareClaim"
+    | "prepareUnstake"
+    | "stats"
+    | "history"
+    | "calendar",
+    Ask
+  >
+>;
+
 /**
  * Each request that reads the chain as it is now.
  *
  * @param made - The hand-worked wallet's world.
- * @returns Each request by its name, given the service and what the
- *   person set; nothing for a person who set nothing.
+ * @returns Each request by its name.
  */
-function requests(
-  made: WalletWorld,
-): Readonly<
-  Record<
-    string,
-    (service: StakingService, own?: typeof OWN) => Promise<unknown>
-  >
-> {
+function requests(made: WalletWorld): Requests {
   const { wallet } = made;
   return {
     overview: (service, own) => service.overview(wallet, false, own),
@@ -95,6 +122,52 @@ function requests(
     stats: (service, own) => service.stats("", false, own),
     history: (service, own) => service.history(wallet, false, own),
     calendar: (service, own) => service.calendar(wallet, "ics", "UTC", own),
+  };
+}
+
+/**
+ * Each request whose answer tells of the chain's past, or that takes or
+ * gives what a browser keeps of it.
+ *
+ * @param made - The hand-worked wallet's world.
+ * @returns Each request by its name.
+ */
+function pastRequests(made: WalletWorld): Readonly<Record<string, Ask>> {
+  const { overview, stats, history, calendar } = requests(made);
+  return {
+    overview,
+    stats,
+    history,
+    calendar,
+    historyProgress: (service, own) =>
+      service.historyProgress(made.wallet, own),
+    handKept: (service, own) =>
+      service.handKept(own === undefined ? {} : { own }),
+    takeKept: (service, own) => service.takeKept(null, own),
+  };
+}
+
+/**
+ * The lists of history providers, where each reaches the world's own
+ * past.
+ *
+ * @param made - The hand-worked wallet's world.
+ * @returns The lists, and the one that each piece of work was for.
+ */
+function notedLists(made: WalletWorld): {
+  readonly lists: NonNullable<HarnessOptions["lists"]>;
+  readonly used: ReadonlyArray<OwnList>;
+} {
+  const { use } = oneList(pastReadsOf(made.world.chain.client));
+  const used: Array<OwnList> = [];
+  return {
+    used,
+    lists: {
+      use: async (own, work) => {
+        used.push(own);
+        return use(own, work);
+      },
+    },
   };
 }
 
@@ -128,6 +201,38 @@ describe("the order of the rpc endpoints that a person set", () => {
     await service.overview(wallet, false);
     assert.deepEqual(orders.used, [ORDER, []]);
     assert.deepEqual(orders.raised, [0]);
+  });
+});
+
+describe("the list of history providers that a person set", () => {
+  test("is the one that each of their requests goes to the chain's past through", async () => {
+    const made = await unstakableWorld();
+    for (const [name, ask] of Object.entries(pastRequests(made))) {
+      const { lists, used } = notedLists(made);
+      const { service } = serviceHarness(made.world, { lists });
+      await ask(service, OWN);
+      assert.deepEqual(used, [LIST], name);
+    }
+  });
+
+  test("is that of rpc.json for a person who set none", async () => {
+    const made = await unstakableWorld();
+    for (const [name, ask] of Object.entries(pastRequests(made))) {
+      const { lists, used } = notedLists(made);
+      const { service } = serviceHarness(made.world, { lists });
+      await ask(service);
+      assert.deepEqual(used, [[]], name);
+    }
+  });
+});
+
+describe("how often the prices are asked for, as a person set it", () => {
+  test("decides how old a price in the answer can be, and the app's own setting does for a person who set nothing", async () => {
+    const { world, wallet } = await walletWorld();
+    const { service, priceAges } = serviceHarness(world);
+    await service.overview(wallet, false, { usdPriceMinutes: 40 });
+    await service.overview(wallet, false);
+    assert.deepEqual(priceAges, [40 * 60_000, 20 * 60_000]);
   });
 });
 

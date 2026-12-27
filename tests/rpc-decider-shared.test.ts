@@ -63,6 +63,18 @@ function askedOf(fake: FakeEndpoint): ReadonlyArray<string> {
 /** What a check of an endpoint's health asks. */
 const CHECK = ["getGenesisHash", "getHealth", "getSlot"];
 
+/**
+ * How each endpoint stands, as a decider tells it.
+ *
+ * @param decider - The decider.
+ * @returns Each endpoint and its state, in the decider's order.
+ */
+function statesOf(decider: RpcDecider): ReadonlyArray<string> {
+  return decider
+    .status()
+    .endpoints.map(({ name, state }) => `${name}: ${state}`);
+}
+
 describe("createRpcDecider: a start with the first request", () => {
   test("checks the endpoints from the top, only until one is healthy, and uses that one", async () => {
     const { deciderOf, fake, drive } = sharedFixture({
@@ -207,22 +219,10 @@ describe("createRpcDecider: what several deciders share", () => {
     const other = deciderOf(["b"]);
     fake("b").down = true;
     await drive(one.start());
-    assert.deepEqual(
-      other.status().endpoints.map(({ name, state }) => [name, state]),
-      [
-        ["b", "down"],
-        ["a", "standby"],
-      ],
-    );
+    assert.deepEqual(statesOf(other), ["b: down", "a: standby"]);
     fake("b").down = false;
     await drive(balance(other));
-    assert.deepEqual(
-      one.status().endpoints.map(({ name, state }) => [name, state]),
-      [
-        ["a", "in use"],
-        ["b", "standby"],
-      ],
-    );
+    assert.deepEqual(statesOf(one), ["a: in use", "b: standby"]);
   });
 
   test("an endpoint of another network, found by one, is not asked by one that is opened later", async () => {
@@ -236,13 +236,7 @@ describe("createRpcDecider: what several deciders share", () => {
     const later = deciderOf(["b"]);
     await drive(balance(later));
     assert.equal(fake("b").seen.length, asked);
-    assert.deepEqual(
-      later.status().endpoints.map(({ name, state }) => [name, state]),
-      [
-        ["b", "other network"],
-        ["a", "in use"],
-      ],
-    );
+    assert.deepEqual(statesOf(later), ["b: other network", "a: in use"]);
   });
 
   test("an endpoint far behind what any of them has seen fails its check", async () => {
@@ -284,6 +278,23 @@ describe("createRpcDecider: what each decider has of its own", () => {
     await drive(balance(other));
     assert.equal(other.status().current, "a");
     assert.equal(one.status().current, "b");
+  });
+
+  test("the endpoint in use: another that finds it on another network later does not set it aside", async () => {
+    const { deciderOf, fake, drive } = sharedFixture();
+    const one = deciderOf(["b"]);
+    await drive(one.begin());
+    fake("b").handle = (payload) =>
+      payload.method === "getGenesisHash"
+        ? result(payload, ELSEWHERE)
+        : undefined;
+    const other = deciderOf(["b"]);
+    await drive(balance(other));
+    assert.deepEqual(statesOf(other), ["b: other network", "a: in use"]);
+    assert.deepEqual(statesOf(one), ["b: in use", "a: standby"]);
+    const asked = timesOf(fake("b"), "getBalance").length;
+    assert.equal(await soon(balance(one)), 5n);
+    assert.equal(timesOf(fake("b"), "getBalance").length, asked + 1);
   });
 
   test("the hold: one that holds its requests keeps none of the other's waiting", async () => {

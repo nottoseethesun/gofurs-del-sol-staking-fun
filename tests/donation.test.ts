@@ -88,7 +88,7 @@ describe("the address that a person can send a gift to", () => {
 });
 
 describe("Donate", () => {
-  test("is in the Help menu, and opens a dialog of that name", () => {
+  test("is in the Help menu, and its dialog has that name", () => {
     const item = theElement(PAGE, "gofurs-open-donate");
     assert.ok(helpItems().includes(item));
     assert.equal(textOf(item), "Donate");

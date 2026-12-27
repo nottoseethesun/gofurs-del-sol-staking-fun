@@ -15,6 +15,8 @@
  * - **Never a source.** A kept past that does not fit the network, the
  *   pool or the wallet is passed over with a line in the log, and the
  *   past is read from the network as it is with nothing kept.
+ * - **The host's to allow.** A run whose settings have the browsers keep
+ *   nothing takes nothing from one either.
  *
  * Each run is the service as the app's entry point builds it, with the
  * app's own keeper of the pool's past, over the chain held in memory
@@ -34,6 +36,7 @@ import {
   keptService,
   keptWorld,
   type KeptService,
+  type KeptServiceOptions,
   type KeptWorld,
 } from "./helpers/kept-world.ts";
 import { DAY, WORLD_TIME } from "./helpers/service-world.ts";
@@ -180,14 +183,17 @@ async function earlierRun(at: KeptWorld): Promise<Earlier> {
  *
  * @param at - The world.
  * @param kept - What the earlier run gave.
+ * @param options - What else the later run is made with.
  * @returns The run, and the wallet's stakes over time it answered.
  */
 async function laterRun(
   at: KeptWorld,
   kept: KeptView,
+  options: KeptServiceOptions = {},
 ): Promise<{ run: KeptService; taken: HistoryView | null }> {
   const run = keptService(at.made.world, {
     clock: fakeClock(CLOCK_START + DAY_MS),
+    ...options,
   });
   const { history } = await run.service.handKept(
     handedOver({
@@ -485,6 +491,25 @@ describe("a kept past handed to a run that read the past itself", () => {
       pool: poolOfFour(at, CLOCK_START + DAY_MS),
       wallet: walletOfFour(at, CLOCK_START + DAY_MS),
     });
+  });
+});
+
+describe("a kept past handed to a run whose settings have the browsers keep nothing", () => {
+  test("is taken from no one, though it fits: the wallet is answered with nothing of it, and so is whoever comes next", async () => {
+    const at = await keptWorld();
+    const earlier = await earlierRun(at);
+    const { run, taken } = await laterRun(at, earlier.kept, { characters: 0 });
+    assert.equal(taken, null);
+    assert.deepEqual(await run.service.takeKept(at.made.wallet), {
+      pool: null,
+      wallet: null,
+    });
+    const next = await run.service.overview(null, false);
+    assert.equal(next.pool.openedAt, null);
+    assert.deepEqual(
+      run.logs.filter((line) => line.startsWith("[history]")),
+      [],
+    );
   });
 });
 

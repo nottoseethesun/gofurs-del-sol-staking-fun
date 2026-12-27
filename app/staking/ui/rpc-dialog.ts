@@ -185,7 +185,6 @@ export function createRpcDialog(deps: RpcDialogDeps): RpcDialog {
   const again = whileOpen(dialog, read);
 
   dialog.addEventListener("close", () => {
-    again.disarm();
     list.letGo();
     said.say("");
   });

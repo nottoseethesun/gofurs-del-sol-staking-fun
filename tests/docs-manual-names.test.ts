@@ -65,16 +65,6 @@ const ELSEWHERE: ReadonlyMap<string, string> = new Map([
 ]);
 
 /**
- * Writes a text with each run of white space as one space.
- *
- * @param text - The text.
- * @returns The text, on one line.
- */
-function flat(text: string): string {
-  return text.replace(/\s+/g, " ").trim();
-}
-
-/**
  * Collects the words the page can show.
  *
  * @returns The text of every element of the page and of the
@@ -89,13 +79,15 @@ function wordsOfPage(): string {
   return [
     ...elements.map(textOf),
     ...elements.flatMap((element) =>
-      NAMING.flatMap((name) => flat(element.attributes.get(name) ?? "")),
+      NAMING.map((name) => textOf(element.attributes.get(name) ?? "")),
     ),
     ...WORD_FOLDERS.flatMap((folder) => docsFilesIn(folder, ".ts")).map(
       (file) =>
-        flat(repositoryText(file).replace(COMMENT, " ").replace(JOINED, "")),
+        textOf(repositoryText(file).replace(COMMENT, " ").replace(JOINED, "")),
     ),
-    ...docsFilesIn(SETTINGS, ".json").map((file) => flat(repositoryText(file))),
+    ...docsFilesIn(SETTINGS, ".json").map((file) =>
+      textOf(repositoryText(file)),
+    ),
   ].join("\n");
 }
 

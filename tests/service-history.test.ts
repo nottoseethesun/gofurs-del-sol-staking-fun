@@ -31,8 +31,9 @@ import type { Address } from "@solana/kit";
 import type { ChainClient } from "../lib/chain/chain-client.ts";
 import type { PastTransaction } from "../lib/chain/past-transaction.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { gate } from "./helpers/base-held-reads.ts";
 import { CLOCK_START } from "./helpers/fake-clock.ts";
-import { gate, pastReadsOf, serviceHarness } from "./helpers/service-fakes.ts";
+import { pastReadsOf, serviceHarness } from "./helpers/service-fakes.ts";
 import {
   claimCall,
   depositCall,

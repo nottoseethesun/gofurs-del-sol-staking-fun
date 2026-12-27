@@ -166,8 +166,9 @@ easy to take for others:
 Other tests hold the repository to its own rules: the documents' links, tables
 of contents and addresses, the app's whole name in every file, the capitals of
 each title, button and label, the document of the settings against the settings
-files, and the names by which the User Manual calls the parts of the page
-(`docs-`), the page's markup, ids and styles (`page-`), the lint configurations
+files, and the User Manual's names for the parts of the app, and its quotes of
+what the app says (`docs-`), the page's markup, ids and styles, and what goes
+along with each of its requests (`page-`), the lint configurations
 (`lint-config`), the GitHub Actions workflows (`workflows`), the README's
 commands as the install test reads them (`install-readme`), and the tables of
 `npm run spec` against the models (`spec-models`). The tests share the helpers

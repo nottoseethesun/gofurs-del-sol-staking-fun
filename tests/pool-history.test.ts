@@ -20,6 +20,7 @@ import {
   SIGNATURES_PER_READ,
   type SignatureInfo,
 } from "../lib/chain/chain-client.ts";
+import { PastListEndedError, RpcStoppedError } from "../lib/rpc/rpc-errors.ts";
 import { createPoolHistory, dayOf } from "../lib/staking/history.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { heldReads } from "./helpers/base-held-reads.ts";
@@ -51,16 +52,17 @@ function entry(
 }
 
 /**
- * Makes every list of the pool's past fail with one message.
+ * Makes every list of the pool's past fail.
  *
  * @param chain - The chain.
- * @param message - The failure's message; `null` to answer again.
+ * @param failure - The failure, or its message; `null` to answer again.
  */
-function failLists(chain: FakeChain, message: string | null): void {
+function failLists(chain: FakeChain, failure: Error | string | null): void {
+  const error = typeof failure === "string" ? new Error(failure) : failure;
   chain.state.failure =
-    message === null
+    error === null
       ? null
-      : (method) => (method === "signatures" ? new Error(message) : null);
+      : (method) => (method === "signatures" ? error : null);
 }
 
 describe("dayOf", () => {
@@ -438,6 +440,18 @@ describe("createPoolHistory: a read that fails", () => {
     failLists(chain, "still down, differently");
     await history.catchUp();
     assert.equal(trouble.length, 3);
+  });
+
+  test("a read that a stop of the app or another list of providers ended is no trouble: the log warns of nothing", async () => {
+    for (const ended of [new RpcStoppedError(), new PastListEndedError()]) {
+      const { history, chain, logs } = poolKeeper([
+        entry("a", utc(2026, 9, 28)),
+      ]);
+      failLists(chain, ended);
+      await history.catchUp();
+      assert.deepEqual(logs, [], ended.name);
+      assert.equal(history.activity(), null);
+    }
   });
 
   test("a read that fails part of the way counts nothing, and the next one reads the whole list", async () => {

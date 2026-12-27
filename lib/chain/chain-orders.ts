@@ -94,6 +94,11 @@ export interface ChainOrdersDeps {
   readonly log: Log;
   /** The clock and timers; tests pass their own. */
   readonly clock?: QueueClock;
+  /**
+   * How long a status waits for an order's first check, in
+   * milliseconds; {@link STATUS_WAIT_MS} when omitted.
+   */
+  readonly statusWaitMs?: number;
 }
 
 /** An order that is open. */
@@ -214,7 +219,7 @@ export function createChainOrders(deps: ChainOrdersDeps): ChainOrders {
       using(names, async ({ decider }) => {
         /*- When none is healthy, the status says what is wrong with each. */
         const checked = decider.begin().catch(() => undefined);
-        await settledWithin(checked, STATUS_WAIT_MS);
+        await settledWithin(checked, deps.statusWaitMs ?? STATUS_WAIT_MS);
         return decider.status();
       }),
     raiseFloor: () => {

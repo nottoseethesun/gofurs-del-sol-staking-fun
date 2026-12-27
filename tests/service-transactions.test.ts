@@ -30,6 +30,7 @@ import type { ChainClient } from "../lib/chain/chain-client.ts";
 import type { TxView } from "../lib/chain/tx-tracker.ts";
 import type { StakingService } from "../lib/staking/service.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
+import { holdable, type HeldCall } from "./helpers/base-held-reads.ts";
 import {
   signView,
   testWallet,
@@ -37,10 +38,8 @@ import {
 } from "./helpers/chain-signing.ts";
 import { CLOCK_START, fakeClock, settleAll } from "./helpers/fake-clock.ts";
 import {
-  gate,
   heldTracker,
   serviceHarness,
-  type Gate,
   type HeldTracker,
 } from "./helpers/service-fakes.ts";
 import { depositCall, pastOf, putPast } from "./helpers/service-past.ts";
@@ -63,15 +62,7 @@ interface Running {
    * Holds up the service's next read of the chain's accounts: it takes
    * the chain's answer, then waits until a test lets it go on.
    */
-  readonly holdNextRead: () => HeldRead;
-}
-
-/** A read of the chain that a test holds up. */
-interface HeldRead {
-  /** Settles once the read has taken the chain's answer. */
-  readonly taken: Promise<void>;
-  /** Lets the read go on, with the answer it took. */
-  readonly release: () => void;
+  readonly holdNextRead: () => HeldCall;
 }
 
 /** What a person reads while their wallet's transaction is on its way. */
@@ -96,19 +87,10 @@ async function running(): Promise<Running> {
   const clock = fakeClock();
   const held = heldTracker(inner, world.pool.program, clock);
   let during: (() => void) | null = null;
-  let slow: { readonly taken: Gate; readonly goOn: Gate } | null = null;
+  const accounts = holdable(inner.accounts);
   const chain: ChainClient = {
     ...inner,
-    accounts: async (addresses, signal) => {
-      const answer = await inner.accounts(addresses, signal);
-      const waitAt = slow;
-      slow = null;
-      if (waitAt !== null) {
-        waitAt.taken.open();
-        await waitAt.goOn.opened;
-      }
-      return answer;
-    },
+    accounts: accounts.read,
     simulate: async (wire, mode) => {
       const act = during;
       during = null;
@@ -129,12 +111,7 @@ async function running(): Promise<Running> {
     whileBuilt: (act) => {
       during = act;
     },
-    holdNextRead: () => {
-      const taken = gate();
-      const goOn = gate();
-      slow = { taken, goOn };
-      return { taken: taken.opened, release: goOn.open };
-    },
+    holdNextRead: accounts.holdNext,
   };
 }
 

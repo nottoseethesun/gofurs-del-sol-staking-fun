@@ -139,7 +139,6 @@ export function setUpKeptDialog(
     close.focus();
     draw();
   });
-  dialog.addEventListener("close", again.disarm);
   byId("gofurs-open-kept", HTMLButtonElement).addEventListener("click", () => {
     said = "";
     openDialog(dialog);

@@ -180,7 +180,6 @@ export function setUpLocalSettingsDialog(deps: LocalSettingsDialogDeps): void {
     draw();
     deps.cleared(before);
   });
-  dialog.addEventListener("close", again.disarm);
   byId("gofurs-open-local-settings", HTMLButtonElement).addEventListener(
     "click",
     () => {

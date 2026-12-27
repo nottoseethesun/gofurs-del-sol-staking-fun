@@ -171,12 +171,16 @@ describe("the list of rpc.json", () => {
     assert.equal(await readThrough(lists), shipped);
   });
 
-  test("names the services that lack a key in no question, and asks none of them", async () => {
-    const { lists } = bench();
+  test("leaves out a service that lacks its key: the status does not name it, and no request can reach it", async () => {
+    const { lists, fake } = bench();
+    lists.start();
+    await readThrough(lists);
     assert.deepEqual(
       lists.status([]).endpoints.map(({ name }) => name),
       ["a"],
     );
+    /*- A provider is made as a list that names it is opened. */
+    assert.throws(() => fake("keyed"), /no fake endpoint is named keyed/);
   });
 });
 

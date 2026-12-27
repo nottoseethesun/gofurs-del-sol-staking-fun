@@ -187,7 +187,7 @@ describe("whileOpen", () => {
     );
   };
 
-  test("reads again some seconds after the last read, for as long as the dialog is open", () =>
+  test("reads again some seconds after the last read, until the dialog is closed", () =>
     timed(async (pass) => {
       const made = standIn(true);
       let reads = 0;
@@ -203,6 +203,10 @@ describe("whileOpen", () => {
       await pass(1);
       assert.equal(reads, 1);
       await pass(6_000);
+      assert.equal(reads, 3);
+      /*- The read that is due by then is dropped. */
+      made.close();
+      await pass(60_000);
       assert.equal(reads, 3);
     }));
 

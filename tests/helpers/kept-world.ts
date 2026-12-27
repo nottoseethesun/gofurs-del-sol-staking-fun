@@ -122,6 +122,11 @@ export interface KeptServiceOptions {
   readonly clock?: FakeClock;
   /** The network's genesis hash; the chain's own when omitted. */
   readonly genesisHash?: string;
+  /**
+   * The most characters a browser keeps of the past; the harness's own
+   * number when omitted.
+   */
+  readonly characters?: number;
 }
 
 /**
@@ -279,6 +284,7 @@ export function keptService(
     now: clock.clock.now,
   });
   const settings = serviceSettings(world);
+  const { history: limits } = settings;
   const { service, logs, trouble, tracker } = serviceHarness(world, {
     chain: heard.chain,
     clock,
@@ -286,6 +292,12 @@ export function keptService(
     settings: {
       ...settings,
       genesisHash: options.genesisHash ?? settings.genesisHash,
+      history: {
+        ...limits,
+        browser: {
+          characters: options.characters ?? limits.browser.characters,
+        },
+      },
     },
   });
   return {
