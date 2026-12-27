@@ -170,6 +170,20 @@ maker's account on X for any notice of a hack. If there is one, wait.
 The app needs **Node.js 26 or newer**. npm comes with it. Follow the steps
 for your computer, then [check](#check) the result.
 
+#### Mac With an Intel Processor: nvm
+
+[Apple's page](https://support.apple.com/en-us/116943) shows how to tell which
+processor a Mac has.
+
+1. **nvm.** Go to
+   [https://github.com/nvm-sh/nvm](https://github.com/nvm-sh/nvm), and follow
+   the install instructions there.
+2. **Node.js**, through nvm:
+
+   ```bash
+   nvm install 26
+   ```
+
 #### macOS and Linux: Homebrew (Recommended)
 
 On a Mac with an Intel processor, use [nvm](#mac-with-an-intel-processor-nvm)
@@ -181,17 +195,6 @@ instead: Homebrew would compile Node.js there, which can take days.
 
    ```bash
    brew install node
-   ```
-
-#### Mac With an Intel Processor: nvm
-
-1. **nvm.** Go to
-   [https://github.com/nvm-sh/nvm](https://github.com/nvm-sh/nvm), and follow
-   the install instructions there.
-2. **Node.js**, through nvm:
-
-   ```bash
-   nvm install 26
    ```
 
 #### Linux: Debian and Ubuntu
