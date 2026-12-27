@@ -506,6 +506,7 @@ a:hover {
   grid-column: 3;
   align-items: center;
   justify-self: end;
+  margin-inline-end: 25px;
 }
 
 /* What it says stays on one line. */
