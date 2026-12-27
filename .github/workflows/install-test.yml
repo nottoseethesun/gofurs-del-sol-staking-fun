@@ -7,9 +7,10 @@
 #   By gh      gh workflow run install-test.yml
 #              gh workflow run install-test.yml --ref <branch>
 #
-# `npm run test-install` installs the app as the README says, from npm and
-# from source, each time in a new LXD container of a stock Linux system, and
-# checks that it works there (docs/test-details.md, "The Install Test").
+# `npm run test-install` installs the app as the README says, from npm, from
+# a release's download and from source, each time in a new LXD container of a
+# stock Linux system, and checks that it works there (docs/test-details.md,
+# "The Install Test").
 # ci.yml runs it on Ubuntu for each pull request and push to main. This
 # workflow runs it on the other systems that docs/architecture.md names under
 # "The Operating Systems". Each has a job of its own, so together they take
@@ -36,7 +37,7 @@ jobs:
   install-test:
     name: Install test (${{ matrix.system }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:

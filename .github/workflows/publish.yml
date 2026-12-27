@@ -1,16 +1,33 @@
-# Stages a release of Gofurs del Sol Staking Fun on npm.
+# Stages a release of Gofurs del Sol Staking Fun on npm, and attaches
+# the same version to the GitHub release as a download.
 #
 # Trigger: `release: published`, which fires when the owner publishes a
 # GitHub release. It does not also watch `push: tags`: the duplicate run
 # would put a red "canceled" annotation on every release.
 #
-# Two jobs, one after the other. `check` refuses a tag that is not the
-# version package.json names, and runs the gate (`npm run check:ci`).
-# `stage` then stages the package: `npm stage publish`. A staged version
-# is on the registry but not yet public. The owner looks it over and
-# approves it with two-factor authentication (`npm stage approve`),
-# which makes it public. So no workflow, and no token a workflow holds,
-# can publish by itself.
+# Three jobs. `check` refuses a tag that is not the version package.json
+# names, and runs the gate (`npm run check:ci`). The other two run once
+# it has passed, each without waiting for the other:
+#
+#   * `stage` stages the package: `npm stage publish`. A staged version
+#     is on the registry but not yet public. The owner looks it over and
+#     approves it with two-factor authentication (`npm stage approve`),
+#     which makes it public. So no workflow, and no token a workflow
+#     holds, can publish by itself.
+#   * `attach` adds two files to the GitHub release, for a person who
+#     installs without npm's copy: a tarball, and the file with its
+#     SHA-256 hash, by which they verify it (README, "From a GitHub
+#     Release").
+#
+# Both ways install the exact version of every package the gate ran
+# with, those of package-lock.json. The tarball carries that file, for
+# `npm ci`. npm takes no such file into a package, so `npm stage publish`
+# runs the project's own `prepublishOnly` first, which writes the
+# versions into package.json.
+#
+# npm lets a workflow stage a package only once the package exists. So
+# the owner publishes the first version by hand, and `stage` fails for
+# that release.
 #
 # No npm token is stored in this repository. The job `stage` proves to
 # npm who it is with an OpenID Connect token GitHub issues for this
@@ -24,8 +41,10 @@
 #     They run in `check`, which can ask for none, and nothing `check`
 #     writes reaches `stage`: each job begins with a checkout of its own
 #     on a machine of its own.
-#   * Both jobs check out the release's commit, never its tag by name: a
-#     tag can be moved between the two. It is also the commit that the
+#   * The job that may write to the releases gives its token to its last
+#     step alone, which runs `gh` and nothing else.
+#   * Every job checks out the release's commit, never its tag by name: a
+#     tag can be moved between two jobs. It is also the commit that the
 #     provenance names.
 #   * Every action is named by a full commit, its release in a comment.
 #   * `persist-credentials: false` on checkout: the job never pushes.
@@ -35,7 +54,7 @@
 #     `npm stage publish` runs the project's own `prepack`, which builds
 #     the page and the installed command into the package.
 
-name: Publish to npm
+name: Publish a Release
 
 on:
   release:
@@ -122,3 +141,39 @@ jobs:
 
       - name: Stage the package on npm
         run: npm stage publish --provenance --access public
+
+  attach:
+    name: Attach the download
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      # To add the two files to the release. GitHub has no permission
+      # for that alone.
+      contents: write
+    steps:
+      - name: Check out the release's commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node 26
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+          package-manager-cache: false
+
+      - name: Install npm dependencies
+        run: npm ci --ignore-scripts
+
+      # Every file of the commit, package-lock.json among them, and what
+      # the build made, but no logo of a token.
+      - name: Make the tarball, and the file with its hash
+        run: npm run build:release -- "$RUNNER_TEMP/release"
+
+      - name: Attach both to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$RELEASE_TAG" "$RUNNER_TEMP"/release/* --clobber

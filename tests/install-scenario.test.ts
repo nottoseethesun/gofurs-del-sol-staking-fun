@@ -19,20 +19,27 @@ import {
   installsOf,
   WAYS,
   type Install,
+  type Way,
 } from "../scripts/test-install/cli.ts";
 import { testInstalls } from "../scripts/test-install/scenario.ts";
 import { SYSTEM_NAMES, SYSTEMS } from "../scripts/test-install/systems.ts";
 import {
   ended,
   fakeComputer,
+  LATEST_RELEASE,
   onUbuntu,
   subject,
+  UNPACKED,
 } from "./helpers/install-fakes.ts";
 
-/** Both ways, on Ubuntu, and the container of each. */
-const BOTH = installsOf(undefined, { system: "ubuntu" });
+/** Every way, on Ubuntu, and the container of each. */
+const EACH = installsOf(undefined, { system: "ubuntu" });
 const NPM = containerFor(onUbuntu("npm"));
+const RELEASE = containerFor(onUbuntu("release"));
 const GIT = containerFor(onUbuntu("git"));
+
+/** Where a release's two files are downloaded to. */
+const DOWNLOADS = "/home/ubuntu/gofurs-download";
 
 /** Where git finds this copy in its container. */
 const REPOSITORY = "/var/tmp/gofurs-del-sol-staking-fun";
@@ -57,9 +64,9 @@ function openings(name: string): readonly [string, string] {
 }
 
 describe("the install test", () => {
-  test("gives each install a new container of its own, and deletes both", async () => {
+  test("gives each install a new container of its own, and deletes them all", async () => {
     const computer = fakeComputer();
-    assert.equal(await testInstalls(BOTH, {}, subject(), computer.tools), true);
+    assert.equal(await testInstalls(EACH, {}, subject(), computer.tools), true);
     assert.deepEqual(
       computer.events.filter((event) => !event.startsWith("terminal")),
       [
@@ -68,21 +75,25 @@ describe("the install test", () => {
         "served gofurs-del-sol-staking-fun as http://127.0.0.1:4873",
         "serving ended",
         `deleted ${NPM}`,
+        `deleted ${RELEASE}`,
+        `launched ${RELEASE}`,
+        `release handed to ${RELEASE}:${DOWNLOADS}`,
+        `deleted ${RELEASE}`,
         `deleted ${GIT}`,
         `launched ${GIT}`,
         `copied to ${GIT}:${REPOSITORY}`,
         `deleted ${GIT}`,
       ],
     );
-    assert.notEqual(NPM, GIT);
+    assert.equal(new Set([NPM, RELEASE, GIT]).size, 3);
     assert.deepEqual(
       new Set(computer.typed.map(({ container }) => container)),
-      new Set([NPM, GIT]),
+      new Set([NPM, RELEASE, GIT]),
     );
     assert.equal(
       computer.lines.at(-1)?.line,
       "[test-install] the app installs and works: npm on Ubuntu 24.04, " +
-        "git on Ubuntu 24.04",
+        "release on Ubuntu 24.04, git on Ubuntu 24.04",
     );
     assert.deepEqual(
       computer.lines.filter(({ level }) => level !== "info"),
@@ -118,6 +129,34 @@ describe("the install test", () => {
     assert.deepEqual(
       new Set(computer.typed.map(({ folder }) => folder)),
       new Set(["/home/ubuntu"]),
+    );
+  });
+
+  test("types the README's own commands to verify a release's download, to install from it, and in the app's folder from there on", async () => {
+    const computer = fakeComputer();
+    const { commands } = subject();
+    const { verify, install, start, icon } = commands.release;
+    assert.equal(
+      await testInstalls([onUbuntu("release")], {}, subject(), computer.tools),
+      true,
+    );
+    const [open, again] = openings("Gofurs del Sol Staking Fun (checkout)");
+    assert.deepEqual(
+      computer.typed.map(({ folder, text }) => [folder, text]),
+      [
+        ["/home/ubuntu", commands.prerequisites.debian],
+        ["/home/ubuntu", commands.check],
+        ["/home/ubuntu", `mkdir ${DOWNLOADS}`],
+        ["/home/ubuntu", 'mkdir "$HOME/Desktop"'],
+        [DOWNLOADS, verify],
+        [DOWNLOADS, install],
+        [UNPACKED, start],
+        [UNPACKED, start],
+        [UNPACKED, `${start} -- --port 5050`],
+        [UNPACKED, icon],
+        ["/home/ubuntu", open],
+        ["/home/ubuntu", again],
+      ],
     );
   });
 
@@ -164,20 +203,43 @@ describe("the install test", () => {
   });
 
   test("puts nothing in the place of what npm and GitHub hand out with --published, and takes any version of it", async () => {
-    const computer = fakeComputer();
-    const { commands, expected } = subject();
+    const files =
+      "https://github.com/someone/app/releases/download/1.2.3/" +
+      "gofurs-del-sol-staking-fun-1.2.3.tar.gz";
+    const assets = [files, `${files}.sha256`, "https://github.com/a/b.zip"];
+    const computer = fakeComputer({
+      answer: (text) =>
+        text.endsWith(` '${LATEST_RELEASE}'`)
+          ? ended(
+              JSON.stringify({
+                assets: assets.map((one) => ({ browser_download_url: one })),
+              }),
+            )
+          : undefined,
+    });
+    const { expected, ...rest } = subject();
     assert.equal(
       await testInstalls(
-        BOTH,
+        EACH,
         { published: true },
-        { commands, expected: { ...expected, version: null } },
+        { ...rest, expected: { ...expected, version: null, packages: null } },
         computer.tools,
       ),
       true,
     );
     assert.deepEqual(
-      computer.events.filter((event) => /^(?:served|copied)/.test(event)),
+      computer.events.filter((event) =>
+        /^(?:served|copied|release handed)/.test(event),
+      ),
       [],
+    );
+    const [download] = computer.typed.filter(({ text }) =>
+      text.includes("--remote-name-all"),
+    );
+    assert.equal(download?.folder, DOWNLOADS);
+    assert.deepEqual(
+      [...(download?.text ?? "").matchAll(/'([^']+)'/g)].map(([, one]) => one),
+      [files, `${files}.sha256`],
     );
     assert.deepEqual(
       computer.typed.filter(({ text }) => text.startsWith("git config")),
@@ -191,17 +253,19 @@ describe("the install test", () => {
 
   test("keeps the containers with --keep, and says how to open and to delete each", async () => {
     const computer = fakeComputer();
-    await testInstalls(BOTH, { keep: true }, subject(), computer.tools);
+    await testInstalls(EACH, { keep: true }, subject(), computer.tools);
     const ends = computer.events.filter((event) =>
       /^(?:deleted|launched) /.test(event),
     );
     assert.deepEqual(ends, [
       `deleted ${NPM}`,
       `launched ${NPM}`,
+      `deleted ${RELEASE}`,
+      `launched ${RELEASE}`,
       `deleted ${GIT}`,
       `launched ${GIT}`,
     ]);
-    for (const container of [NPM, GIT]) {
+    for (const container of [NPM, RELEASE, GIT]) {
       assert.ok(
         computer.lines.some(
           ({ line }) =>
@@ -269,7 +333,7 @@ describe("the install test", () => {
 
 describe("an install on a system of Red Hat's family", () => {
   const { commands } = subject();
-  const onAlmaLinux = (way: "npm" | "git"): Install => ({
+  const onAlmaLinux = (way: Way): Install => ({
     system: "almalinux",
     way,
   });
@@ -282,11 +346,14 @@ describe("an install on a system of Red Hat's family", () => {
       true,
     );
     const { image } = SYSTEMS.almalinux;
-    assert.deepEqual(computer.images, [image, image]);
+    assert.deepEqual(
+      computer.images,
+      WAYS.map(() => image),
+    );
     const typed = computer.typed.map(({ text }) => text);
     assert.equal(
       typed.filter((text) => text === commands.prerequisites.redhat).length,
-      2,
+      WAYS.length,
     );
     assert.deepEqual(
       typed.filter((text) => text.includes("sudo apt ")),
@@ -326,8 +393,8 @@ describe("an install on a system of Red Hat's family", () => {
       assert.equal(passed, true, way);
       const typed = computer.typed.map(({ text }) => text);
       const got = typed.indexOf(commands.git.itself.redhat);
-      if (way === "npm") {
-        assert.equal(got, -1, "an install from npm needs no git");
+      if (way !== "git") {
+        assert.equal(got, -1, `an install by way of ${way} needs no git`);
       } else {
         assert.ok(got > typed.indexOf(commands.check));
         assert.ok(got < typed.indexOf(commands.git.install));
@@ -387,7 +454,7 @@ describe("a stop of the install test", () => {
       },
     });
     assert.equal(
-      await testInstalls(BOTH, {}, subject(), computer.tools),
+      await testInstalls(EACH, {}, subject(), computer.tools),
       false,
     );
     assert.match(computer.typed.at(-1)?.text ?? "", /^sudo npm install/);
@@ -444,7 +511,7 @@ describe("a stop of the install test", () => {
   test("before the first step launches no container at all", async () => {
     const computer = fakeComputer({ stopAsked: () => true });
     assert.equal(
-      await testInstalls(BOTH, {}, subject(), computer.tools),
+      await testInstalls(EACH, {}, subject(), computer.tools),
       false,
     );
     assert.deepEqual(computer.events, []);

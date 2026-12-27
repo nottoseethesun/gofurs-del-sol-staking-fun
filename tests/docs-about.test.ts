@@ -168,7 +168,7 @@ describe("the Check for Updates dialog", () => {
   });
 
   test("tells each way to install the app its own steps, and how it starts again", () => {
-    const { npm, git } = readmeCommands(repositoryText("README.md"));
+    const { npm, git, release } = readmeCommands(repositoryText("README.md"));
     const parts = descendantsOf(
       theElement(PAGE, "gofurs-updates-steps"),
     ).filter(({ attributes }) => attributes.has("data-way"));
@@ -180,9 +180,10 @@ describe("the Check for Updates dialog", () => {
         .map(textOf);
     assert.deepEqual(startsOf("npm"), [npm.start]);
     assert.deepEqual(startsOf("git"), [git.start]);
+    assert.deepEqual(startsOf("release"), [release.start]);
     assert.deepEqual(
       parts.map(({ attributes }) => attributes.get("data-way")),
-      ["npm", "git", "npm", "git"],
+      ["npm", "git", "release", "npm", "git", "release"],
     );
   });
 

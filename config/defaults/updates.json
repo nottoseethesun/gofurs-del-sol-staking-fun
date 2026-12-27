@@ -2,8 +2,9 @@
   "_about": [
     "Where the app looks for a newer version of itself. It looks only",
     "when a person opens Help, then Check for Updates.",
-    "`latestRelease` is asked by a copy that runs from source, for the",
-    "project's latest release, and answers as GitHub's API does.",
+    "`latestRelease` is asked by a copy that came from GitHub, as source",
+    "or as a release's download, for the project's latest release, and",
+    "answers as GitHub's API does.",
     "`latestPackage` is asked by a copy that npm installed, for the app's",
     "latest version at npm, and answers as npm's registry does.",
     "`releasePage` is the page the app links to when a newer version is",

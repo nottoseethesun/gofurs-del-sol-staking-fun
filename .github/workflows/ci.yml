@@ -11,9 +11,10 @@
 #                 memory than a free runner has, so they run on the
 #                 developer's machine only.
 #   install-test  `npm run test-install`, on Ubuntu: installs the app as
-#                 the README says, from npm and from source, each time in
-#                 a new LXD container of stock Ubuntu, and checks that it
-#                 works there (docs/test-details.md, "The Install Test").
+#                 the README says, from npm, from a release's download
+#                 and from source, each time in a new LXD container of
+#                 stock Ubuntu, and checks that it works there
+#                 (docs/test-details.md, "The Install Test").
 #                 It asks the Snap Store for LXD, and then Ubuntu,
 #                 NodeSource, npm and the chain's rpc endpoints. So it can
 #                 also fail when one of them does not answer.

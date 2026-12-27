@@ -66,6 +66,7 @@ rules the code is written under are in [CLAUDE.md](../CLAUDE.md) and in
 - [The Build and the Package](#the-build-and-the-package)
   - [What Each Build Script Makes](#what-each-build-script-makes)
   - [What the npm Package Holds](#what-the-npm-package-holds)
+  - [What a GitHub Release Holds](#what-a-github-release-holds)
   - [The Launcher](#the-launcher)
   - [The Icon on the Desktop](#the-icon-on-the-desktop)
 - [How It Is Tested](#how-it-is-tested)
@@ -314,28 +315,30 @@ how the modules work together.
 
 ### The Update Modules
 
-| Module               | What it exports                                                                                    | Who calls it                                                                     |
-| -------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `release-check.ts`   | `createReleaseCheck`: whether a newer version is out; and the `UpdateView` type                    | The server's entry; its routes and the page's `updates-dialog.ts`, for the types |
-| `update-commands.ts` | `updateCommands`: what a person types to update the app; and the `InstallWay` type, `npm` or `git` | `release-check.ts`                                                               |
+| Module               | What it exports                                                                                                                                    | Who calls it                                                                     |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `release-check.ts`   | `createReleaseCheck`: whether a newer version is out; and the `UpdateView` type                                                                    | The server's entry; its routes and the page's `updates-dialog.ts`, for the types |
+| `update-commands.ts` | `installWayOf`: how a copy was installed; `updateCommands`: what a person types to update it; and the `InstallWay` type, `npm`, `git` or `release` | `release-check.ts`                                                               |
 
-The app asks when the page's dialog _Check for Updates_ opens, and never by
-itself. Whom it asks follows from how the copy was installed, which
-`isInstalled` of `lib/storage/app-folders.ts` tells:
+The app asks when the page's dialog _Check for Updates_ opens, and never
+by itself. Whom it asks follows from how the copy was installed, which its
+own folder tells: npm's folder is in one named `node_modules`, a clone has
+git's folder `.git` in it, and the download of a release has neither.
 
 - **From npm:** npm's registry, for the package's latest version. A release
   reaches npm some time after GitHub, once the owner has approved it there. So
   the app offers no version that npm could not install yet.
-- **From source:** GitHub, for the project's latest release. A release's tag is
-  always the version in `package.json`, since the workflow that publishes a
-  release refuses any other.
+- **From source, or from a release's download:** GitHub, for the project's
+  latest release. A release's tag is always the version in `package.json`,
+  since the workflow that publishes a release refuses any other.
 
-The app compares that version with the one that runs, as npm does, through the
-package `semver`. An answer is kept for `cacheMinutes`: 5 as shipped, in
-`config/defaults/updates.json`. The commands are constants of the code. No
-answer from outside, and no path of the computer, goes into them.
-`tests/update-commands.test.ts` holds them to those of the README, of the User
-Manual and of the installation notes.
+The app compares that version with the one that runs, as npm does, through
+the package `semver`. An answer is kept for `cacheMinutes`: 5 as shipped,
+in `config/defaults/updates.json`. The commands are constants of the code.
+No answer from outside, and no path of the computer, goes into them. A
+copy from a release's download has none: the dialog says to download the
+new version the same way. `tests/update-commands.test.ts` holds them to
+those of the README, of the User Manual and of the installation notes.
 
 ### The Page Helper Modules
 
@@ -1325,9 +1328,26 @@ none of the coin's shows nothing in the top row, and the token's text,
   `config/README.md`, `config/overrides/README.md`,
   `docs/configuration.md` and `docs/blockchain-contract-info.md`. npm adds
   the project's README and license by itself.
+- **The exact versions** of every package that the app uses, in the
+  package's own `package.json`, and `crypto-price-fetchers` whole, with
+  all that it needs. [Dependencies](#dependencies) says why.
 
 `bin` names one command, `gofurs-del-sol-staking-fun`, which is
 `app/staking/dist/launcher.js`.
+
+### What a GitHub Release Holds
+
+A release on GitHub has two files of the project's own, which
+`npm run build:release` makes (`scripts/build-release/`): a tarball, and
+the file with its SHA-256 hash. The tarball holds every file of the
+repository, and the three built files that the npm package has too. A
+person verifies it, unpacks it, and runs `npm ci --omit=dev` there, which
+installs the packages of `package-lock.json` and then builds the app.
+GitHub adds two archives of the source by itself, which have no such hash
+and nothing built.
+
+`publish.yml` adds the two files to a release once the gate has passed. It
+does so whether or not npm takes the package.
 
 ### The Launcher
 
@@ -1462,8 +1482,30 @@ has the command's options and exit codes.
 
 `package.json` gives every dependency as a range, never as one pinned
 version, and has no `overrides`. `package-lock.json` records the exact
-versions of one install. So an install takes each dependency's fixes
-within its range.
+versions of one install, which the gate and every workflow test. So a
+developer takes a dependency's fixes within its range by updating that
+file.
+
+**Whoever installs a release gets those exact versions, and no newer
+one.** The app prepares transactions. So a version that no test of the app
+has seen could do harm, and one that an attacker has put out would.
+
+- **From a GitHub release,** `npm ci` installs what the
+  `package-lock.json` in the tarball has.
+- **From npm,** the versions stand in the package's own `package.json`.
+  npm puts no lock file into a package. So `prepublishOnly`, which npm
+  runs before it packs the app to publish it, writes them there
+  (`scripts/pin-dependencies/`). It names every package that an install
+  brings along, also one that only another package asks for, and npm then
+  takes that version for both. Two versions of one package cannot both be
+  named. Where two are needed, the package that brings the second is
+  shipped inside the app's, by `bundleDependencies`. Today that is
+  `crypto-price-fetchers`, which needs `commander` 12, while the app uses 15.
+
+So a fix of a dependency reaches these people with the app's next release.
+The repository's own `package.json` keeps its ranges:
+`tests/pin-dependencies.test.ts` holds it to them, and the package to the
+exact versions. The install test checks what npm took.
 
 ### The Runtime Dependencies
 

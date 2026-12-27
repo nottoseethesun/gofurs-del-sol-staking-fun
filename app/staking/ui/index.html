@@ -1725,7 +1725,8 @@
           <span id="gofurs-updates-said"></span>
         </p>
         <!-- Shown once an update is out. A part with data-way is shown to a
-             copy that was installed that way alone: with npm, or with git. -->
+             copy that was installed that way alone: with npm, with git, or
+             from the download of a release, which has no command to run. -->
         <div class="gofurs-document gofurs-hidden" id="gofurs-updates-get">
           <section
             id="gofurs-updates-steps"
@@ -1747,7 +1748,12 @@
                   these commands. They fetch the new version, and build
                   it.</span
                 >
-                <div class="gofurs-address-item">
+                <span data-way="release"
+                  >Download both files of the new version into a new folder: the
+                  button below opens its page. Verify and install it there, as
+                  you did with this one.</span
+                >
+                <div class="gofurs-address-item" id="gofurs-updates-terminal">
                   <div class="gofurs-address-head">
                     <span class="gofurs-address-label">Terminal</span>
                     <span
@@ -1778,6 +1784,10 @@
                 <span data-way="git"
                   >Start the app again, with <code>npm start</code> or by its
                   icon, if you made one.</span
+                >
+                <span data-way="release"
+                  >Start the new version in its own folder, with
+                  <code>npm start</code>.</span
                 >
                 Then reload this tab.
               </li>

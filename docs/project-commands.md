@@ -21,6 +21,7 @@ has one command only, `gofurs-del-sol-staking-fun`
   - [Building the Page: npm run build](#building-the-page-npm-run-build)
   - [Making the Icon: npm run desktop-icon](#making-the-icon-npm-run-desktop-icon)
   - [Building the Site: npm run build:pages](#building-the-site-npm-run-buildpages)
+  - [Building a Release's Files: npm run build:release](#building-a-releases-files-npm-run-buildrelease)
 - [The Gate and Its Parts](#the-gate-and-its-parts)
 - [Lint](#lint)
 - [Format](#format)
@@ -49,6 +50,7 @@ work without `run`.
 | `build:page`          | Run and build | The same without the logos                                                           |
 | `desktop-icon`        | Run and build | Puts an icon on your desktop that starts the app from this checkout                  |
 | `build:pages`         | Run and build | Assembles the site that GitHub Pages serves, in `_site/`                             |
+| `build:release`       | Run and build | Makes the two files of a GitHub release: a tarball, and the file with its hash       |
 | `check`               | The gate      | The whole gate: `check:ci`, then the models when asked for                           |
 | `check:ci`            | The gate      | `lint`, `typecheck`, `format:check`, `test:folders-kept` and `audit`, in that order  |
 | `typecheck`           | The gate      | Checks the types of every TypeScript file                                            |
@@ -82,6 +84,7 @@ work without `run`.
 | `spec`                | The models    | Checks the six concurrency models with Spin                                          |
 | `postinstall`         | Other         | The build, then the icon of an installed app. npm runs it at the end of an install   |
 | `prepack`             | Other         | The build without the logos, with the installed command. npm runs it before it packs |
+| `prepublishOnly`      | Other         | Names the exact version of every package. npm runs it before it packs to publish     |
 | `prepare`             | Other         | Points git at the hooks in `.githooks/`. npm runs it at the end of `npm install`     |
 | `web-guidance`        | Other         | Runs the `modern-web-guidance` tool                                                  |
 
@@ -254,6 +257,27 @@ npm run build:pages
 The exit code is 0 when the site was built, and 1 for bad arguments, a
 missing file or a broken link.
 
+### Building a Release's Files: npm run build:release
+
+`npm run build:release` makes the two files that a GitHub release has, in
+the folder that it is given:
+
+- **The tarball**, `gofurs-del-sol-staking-fun-<version>.tar.gz`. It
+  holds every file of the repository, `package-lock.json` among them, and
+  what `prepack` built. It holds no logo of a token.
+- **The file with its hash**, which has the same name with `.sha256`
+  added. `sha256sum -c` reads it.
+
+```bash
+npm run build:release -- ~/a-new-folder
+```
+
+It runs `prepack`, and then `scripts/build-release/index.ts`. It takes no
+option but `--help`, and publishes nothing: `publish.yml` runs it for
+each release, and adds both files there. It needs GNU tar, which every
+Linux has. The exit code is 0 when both files are made, 1 for bad
+arguments, and 2 when the tarball could not be made.
+
 ## The Gate and Its Parts
 
 The gate is one command. The project's rule is that it passes on the
@@ -380,22 +404,23 @@ npm run check
 
 `npm run test-install` runs `scripts/test-install/index.ts`. It installs
 the app on each of three stock Linux systems
-([The Operating Systems](architecture.md#the-operating-systems)), in each of
-the two ways to install it, each time in a brand-new LXD container. It types
-the README's own commands for that system there, and checks that the app
-works. It is no part of the gate.
+([The Operating Systems](architecture.md#the-operating-systems)), in each
+of the three ways to install it, each time in a brand-new LXD container.
+It types the README's own commands for that system there, and checks that
+the app works. It is no part of the gate.
 
-| Argument or option | What it does                                                                                              |
-| ------------------ | --------------------------------------------------------------------------------------------------------- |
-| `npm` or `git`     | Tries this way only; without it, both, one after the other                                                |
-| `--system <name>`  | Installs on this system only: `ubuntu`, `almalinux` or `centos`; without it, on each, one after the other |
-| `--keep`           | Keeps each container until the next run, to look into it                                                  |
-| `--published`      | Installs what npm and GitHub hand out now, in place of this working copy                                  |
-| `-h`, `--help`     | Prints the help                                                                                           |
+| Argument or option        | What it does                                                                                                    |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `npm`, `release` or `git` | Tries this way only: from npm, from a release's download, or from source; without it, each, one after the other |
+| `--system <name>`         | Installs on this system only: `ubuntu`, `almalinux` or `centos`; without it, on each, one after the other       |
+| `--keep`                  | Keeps each container until the next run, to look into it                                                        |
+| `--published`             | Installs what npm and GitHub hand out now, in place of this working copy                                        |
+| `-h`, `--help`            | Prints the help                                                                                                 |
 
 ```bash
 npm run test-install
 npm run test-install -- npm --keep
+npm run test-install -- release --system ubuntu
 npm run test-install -- --system centos
 ```
 
@@ -511,10 +536,19 @@ fit the code.
   ([Making the Icon](#making-the-icon-npm-run-desktop-icon)). npm 12 and
   newer run the `postinstall` of an installed package only when told
   that they may ([docs/installation-notes.md](installation-notes.md)).
-- **`prepare`** runs `git config core.hooksPath .githooks`, so git uses
-  the project's `pre-push` hook. npm runs it at the end of
-  `npm install` in a checkout. When git cannot set the value, as outside
-  a git repository, the script prints nothing and still succeeds.
+- **`prepublishOnly`** runs `scripts/pin-dependencies/index.ts`. It
+  writes the exact versions of `package-lock.json` into `package.json`,
+  so that an install from npm brings the packages that the app was tested
+  with ([Dependencies](engineering.md#dependencies)). npm runs it before
+  `npm publish` and `npm stage publish`, and `npm pack` alone does not.
+  `package.json` stays changed, for publishing alone:
+  `git checkout package.json` brings the ranges back. It ends with exit
+  code 2, and changes nothing, when `node_modules/` holds other versions
+  than `package-lock.json` has: `npm ci` puts that right.
+- **`prepare`** runs `git config core.hooksPath .githooks` in a checkout,
+  so git uses the project's `pre-push` hook. npm runs it at the end of
+  `npm install` and `npm ci`. In the unpacked download of a release,
+  which is no checkout, it does nothing.
 - **`web-guidance`** runs `modern-web-guidance`, an outside party's
   tool that the project keeps as a development dependency. The
   project's rules use two of its commands before any work on the page:
@@ -568,23 +602,25 @@ the computer: fakes stand in for the chain, the rpc endpoints, the price service
 
 ## What Writes Files
 
-| Command                                               | What it writes                                                                                                                                                                     |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`, `postinstall`                                | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`, `app/staking/dist/staking-token-logo.png`                                            |
-| `build:page`                                          | `app/staking/dist/main.js`, `app/staking/dist/index.html`                                                                                                                          |
-| `prepack`                                             | The same two, and `app/staking/dist/launcher.js`                                                                                                                                   |
-| `lint:html`, `lint:apps`, `lint`, `check:ci`, `check` | The same two as `build:page`, which `lint:html` runs first                                                                                                                         |
-| `build:pages`                                         | `_site/`                                                                                                                                                                           |
-| `format`, `lint:fix`, `lint:js:fix`, `lint:css:fix`   | Source files, rewritten in place                                                                                                                                                   |
-| `spec`                                                | `logs/spec-report.txt`, and folders under the system's temp directory                                                                                                              |
-| `test`                                                | Folders of the tests' own under the system's temp directory                                                                                                                        |
-| `test:coverage`, `test:folders-kept`                  | The same, and `coverage/report.txt`                                                                                                                                                |
-| `npm start`                                           | `logs/`, and a note that it runs, in the account's data folder                                                                                                                     |
-| `build-and-start`                                     | What `build` writes, and then what `npm start` does                                                                                                                                |
-| `gofurs-del-sol-staking-fun`                          | The same files, in the account's own folders                                                                                                                                       |
-| `desktop-icon`, `postinstall` of a global install     | The icon, on the person's desktop, and on Linux in the applications menu                                                                                                           |
-| `test-install`                                        | The same as `prepack`, since it packs the app. And a folder under the system's temp directory, and LXD containers, which are all removed at the end; `--keep` keeps the containers |
-| `prepare`                                             | The checkout's git configuration: `core.hooksPath`                                                                                                                                 |
+| Command                                               | What it writes                                                                                                                                                                                                                        |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`, `postinstall`                                | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`, `app/staking/dist/staking-token-logo.png`                                                                                               |
+| `build:page`                                          | `app/staking/dist/main.js`, `app/staking/dist/index.html`                                                                                                                                                                             |
+| `prepack`                                             | The same two, and `app/staking/dist/launcher.js`                                                                                                                                                                                      |
+| `build:release`                                       | What `prepack` writes, and the two files of a release, in the folder it is given                                                                                                                                                      |
+| `prepublishOnly`                                      | `package.json`, with the exact versions, for publishing alone                                                                                                                                                                         |
+| `lint:html`, `lint:apps`, `lint`, `check:ci`, `check` | The same two as `build:page`, which `lint:html` runs first                                                                                                                                                                            |
+| `build:pages`                                         | `_site/`                                                                                                                                                                                                                              |
+| `format`, `lint:fix`, `lint:js:fix`, `lint:css:fix`   | Source files, rewritten in place                                                                                                                                                                                                      |
+| `spec`                                                | `logs/spec-report.txt`, and folders under the system's temp directory                                                                                                                                                                 |
+| `test`                                                | Folders of the tests' own under the system's temp directory                                                                                                                                                                           |
+| `test:coverage`, `test:folders-kept`                  | The same, and `coverage/report.txt`                                                                                                                                                                                                   |
+| `npm start`                                           | `logs/`, and a note that it runs, in the account's data folder                                                                                                                                                                        |
+| `build-and-start`                                     | What `build` writes, and then what `npm start` does                                                                                                                                                                                   |
+| `gofurs-del-sol-staking-fun`                          | The same files, in the account's own folders                                                                                                                                                                                          |
+| `desktop-icon`, `postinstall` of a global install     | The icon, on the person's desktop, and on Linux in the applications menu                                                                                                                                                              |
+| `test-install`                                        | The same as `prepack`, since it packs the app. Also `package.json`, which it puts back as it was. And a folder under the system's temp directory, and LXD containers, which are all removed at the end; `--keep` keeps the containers |
+| `prepare`                                             | The checkout's git configuration: `core.hooksPath`                                                                                                                                                                                    |
 
 The other steps of the gate only read. Git ignores `app/staking/dist/`,
 `_site/`, `coverage/` and `logs/`.

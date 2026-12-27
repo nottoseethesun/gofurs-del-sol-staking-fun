@@ -100,6 +100,9 @@ const FROM_THE_PAGE = [
   "--data '{}'",
 ];
 
+/** The folder of an app that was unpacked from a release's download. */
+export const UNPACKED = `/home/ubuntu/gofurs-download/${APP_PACKAGE}-1.2.3`;
+
 /** What each address of the running app answers with. */
 const SERVED: Readonly<Record<string, string>> = {
   "/": PAGE,
@@ -111,6 +114,23 @@ const SERVED: Readonly<Record<string, string>> = {
   "/user-manual.html": "<title>User Manual</title>",
 };
 
+/** Where GitHub tells of the latest release. */
+export const LATEST_RELEASE = "https://api.example/releases/latest";
+
+/** The packages that the app was tested with. */
+export const TESTED = ["ajv@8.20.0", "@solana/kit@8.5.0"];
+
+/** What `npm ls` writes of an install that took those. */
+export const LISTED = [
+  "/usr/lib:lib@",
+  `/usr/lib/node_modules/${APP_PACKAGE}:${APP_PACKAGE}@1.2.3`,
+  ...TESTED.map(
+    (one) => `/usr/lib/node_modules/${APP_PACKAGE}/node_modules/x:${one}`,
+  ),
+  "/usr/lib/node_modules/npm/node_modules/ajv:ajv@6.0.0",
+  "",
+].join("\n");
+
 /** The first line of a run's log. */
 const STARTS = `2026-10-07T12:00:00.000Z [staking] ${APP_NAME} 1.2.3 starts`;
 
@@ -119,6 +139,18 @@ const SHUT_DOWN = "2026-10-07T12:00:09.000Z [staking] shut down";
 
 /** A log of one orderly run, while which no other start was made. */
 export const LOG_OF_A_RUN = [STARTS, SHUT_DOWN, ""].join("\n");
+
+/** What a small question is answered with, by how it is asked. */
+const SMALL: ReadonlyArray<readonly [asked: RegExp, answer: string]> = [
+  [/^node --version/, "v26.15.1\n11.21.3\n"],
+  [/^npm ls /, LISTED],
+  [/^sha256sum /, `${APP_PACKAGE}-1.2.3.tar.gz: OK\n`],
+  [/^cd \S+-\*\/ && pwd$/, `${UNPACKED}\n`],
+  [/^git --version$/, "git version 2.43.0\n"],
+  [/\/etc\/os-release/, "A Linux System 1.2\n"],
+  [/^stat /, "ubuntu 755\n"],
+  [/^cat \/tmp\//, PAGE],
+];
 
 /** A text that starts the app. */
 const START = /^(?:gofurs-del-sol-staking-fun|npm start|eval )/;
@@ -156,7 +188,9 @@ export function subject(): Subject {
       version: SAYS.version,
       address: ADDRESS,
       node: ">=26",
+      packages: new Set(TESTED),
     },
+    latestRelease: LATEST_RELEASE,
   };
 }
 
@@ -211,20 +245,9 @@ function answered(
     }
     return ended(body === undefined ? curled("", 404) : curled(body));
   }
-  if (text.startsWith("node --version")) {
-    return ended("v26.15.1\n11.21.3\n");
-  }
-  if (text === "git --version") {
-    return ended("git version 2.43.0\n");
-  }
-  if (text.includes("/etc/os-release")) {
-    return ended("A Linux System 1.2\n");
-  }
-  if (text.startsWith("stat ")) {
-    return ended("ubuntu 755\n");
-  }
-  if (text.startsWith("cat /tmp/")) {
-    return ended(PAGE);
+  const small = SMALL.find(([asked]) => asked.test(text));
+  if (small !== undefined) {
+    return ended(small[1]);
   }
   if (text.startsWith("cat ")) {
     return ended([STARTS, ...again, SHUT_DOWN, ""].join("\n"));
@@ -325,6 +348,9 @@ export function fakeComputer(broken: Broken = {}): FakeComputer {
     },
     copyRepository: async (container, folder) => {
       events.push(`copied to ${container}:${folder}`);
+    },
+    handRelease: async (container, folder) => {
+      events.push(`release handed to ${container}:${folder}`);
     },
     servePackage: async (address) => {
       events.push(`served ${APP_PACKAGE} as ${address}`);

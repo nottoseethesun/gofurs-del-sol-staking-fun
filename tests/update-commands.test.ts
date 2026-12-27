@@ -7,8 +7,12 @@
  * @module
  */
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { describe, test } from "node:test";
-import { updateCommands } from "../lib/updates/update-commands.ts";
+import {
+  installWayOf,
+  updateCommands,
+} from "../lib/updates/update-commands.ts";
 import { readmeCommands } from "../scripts/test-install/readme.ts";
 import {
   partUnder,
@@ -35,6 +39,22 @@ function commandsInManual(): Array<string> {
     .map(textOf);
 }
 
+describe("how a copy of the app was installed", () => {
+  test("is told by its folder: npm's, a clone with git's own folder in it, or the download of a release", () => {
+    const clone = join("/home", "someone", "app");
+    const seen: Array<string> = [];
+    const exists = (path: string): boolean => {
+      seen.push(path);
+      return path === join(clone, ".git");
+    };
+    const inNpm = join("/usr", "lib", "node_modules", "app");
+    assert.equal(installWayOf(inNpm, exists), "npm");
+    assert.deepEqual(seen, [], "a copy of npm's is asked for no such folder");
+    assert.equal(installWayOf(clone, exists), "git");
+    assert.equal(installWayOf(join("/home", "other"), exists), "release");
+  });
+});
+
 describe("the commands that update the app", () => {
   test("installed from npm, are one: the install again, with sudo on Linux alone", () => {
     const [plain] = updateCommands("npm", "darwin");
@@ -52,6 +72,12 @@ describe("the commands that update the app", () => {
         "git pull",
         "npm install",
       ]);
+    }
+  });
+
+  test("from a release's download, are none: the new one is downloaded by hand", () => {
+    for (const system of ["linux", ...OWN_FOLDER] as const) {
+      assert.deepEqual(updateCommands("release", system), []);
     }
   });
 

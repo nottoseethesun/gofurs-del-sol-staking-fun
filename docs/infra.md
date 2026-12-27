@@ -169,8 +169,9 @@ holds only what it changes.
 1. **Choose the folder.** With the app installed from npm, the folder is
    one of the person's own, named when the app starts:
    `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`. In a
-   checkout, the folder is `config/overrides/`. Git ignores every file
-   there but its README, so the key cannot reach a commit.
+   checkout, or in the download of a release, the folder is
+   `config/overrides/`. Git ignores every file there but its README, so
+   the key cannot reach a commit.
 2. **List every endpoint.** A list in an override replaces the default's
    list whole. So the file names every endpoint to use under
    `solana-mainnet`, in failover order, the private one first. The
@@ -240,14 +241,15 @@ no other part of the app waits for a price.
 
 ## The Question for Updates
 
-The app asks for its latest version when a person opens **Help**, then **Check
-for Updates**, and at no other time. The question is one request, to an address
-in `config/defaults/updates.json`. A copy that npm installed asks npm's
-registry (`latestPackage`). A copy that runs from source asks GitHub
-(`latestRelease`). The request says nothing of the person, and does not name
-the version that runs. The app compares the version it is told with its own,
-and shows how to install a newer one. It never downloads or installs one. An
-answer is kept for `cacheMinutes`: 5 as shipped.
+The app asks for its latest version when a person opens **Help**, then
+**Check for Updates**, and at no other time. The question is one request,
+to an address in `config/defaults/updates.json`. A copy that npm installed
+asks npm's registry (`latestPackage`). A copy that came from GitHub, as
+source or as a release's download, asks GitHub (`latestRelease`). The
+request says nothing of the person, and does not name the version that
+runs. The app compares the version it is told with its own, and shows how
+to install a newer one. It never downloads or installs one. An answer is
+kept for `cacheMinutes`: 5 as shipped.
 
 ## The Logos' Hosts
 
@@ -283,13 +285,13 @@ The project's repository is on GitHub. A GitHub Actions workflow is a
 file that tells GitHub what to run, and when. Five of them run there,
 each a file in `.github/workflows/`:
 
-| Workflow             | When it runs                                                                                                                     | What it does                                                                                                                                                                                                                                      |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`             | On a pull request to `main`, on a push to `main`, and when started by hand                                                       | Two jobs, side by side, on Node 26. One installs zizmor and actionlint, then runs `npm run check:ci`, the gate without the optional Spin models. The other installs LXD, then runs [the install test](test-details.md#the-install-test) on Ubuntu |
-| `install-test.yml`   | When started by hand                                                                                                             | Runs [the install test](test-details.md#the-install-test) on Red Hat's two systems, side by side, each on a runner of its own                                                                                                                     |
-| `security-audit.yml` | On a pull request to `main`, on a push to `main`, and when started by hand                                                       | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own                                                                                                                                   |
-| `pages.yml`          | When one of the site's files, the script that builds the site or the workflow itself changes on `main`, and when started by hand | Builds the site with `npm run build:pages` and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves, and the Gallery                                                                              |
-| `publish.yml`        | When a GitHub release is published                                                                                               | Two jobs, one after the other. The first checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. The second stages the package on npm with provenance. The owner approves the staged release                 |
+| Workflow             | When it runs                                                                                                                     | What it does                                                                                                                                                                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`             | On a pull request to `main`, on a push to `main`, and when started by hand                                                       | Two jobs, side by side, on Node 26. One installs zizmor and actionlint, then runs `npm run check:ci`, the gate without the optional Spin models. The other installs LXD, then runs [the install test](test-details.md#the-install-test) on Ubuntu                                                                    |
+| `install-test.yml`   | When started by hand                                                                                                             | Runs [the install test](test-details.md#the-install-test) on Red Hat's two systems, side by side, each on a runner of its own                                                                                                                                                                                        |
+| `security-audit.yml` | On a pull request to `main`, on a push to `main`, and when started by hand                                                       | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own                                                                                                                                                                                                      |
+| `pages.yml`          | When one of the site's files, the script that builds the site or the workflow itself changes on `main`, and when started by hand | Builds the site with `npm run build:pages` and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves, and the Gallery                                                                                                                                                 |
+| `publish.yml`        | When a GitHub release is published                                                                                               | Three jobs. The first checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. After it, one stages the package on npm with provenance, and the owner approves the staged release. The other adds the download to the release on GitHub: the tarball, and the file with its hash |
 
 - **Every workflow** installs with `npm ci --ignore-scripts`. So on the
   runner itself no dependency's install script runs, and no logo is
@@ -316,7 +318,9 @@ each a file in `.github/workflows/`:
   [Donations](../README.md#donations), which shows the project's address on
   Solana. `.github/FUNDING.yml` holds that link, since GitHub takes the
   addresses of web pages there, and no address of a wallet.
-- **npm** holds the released package, `gofurs-del-sol-staking-fun`.
+- **npm** holds the released package, `gofurs-del-sol-staking-fun`, and
+  each **GitHub release** the same version as a tarball, with the file of
+  its hash.
 
 [docs/claude/CLAUDE-CI.md](claude/CLAUDE-CI.md) describes the gate and
 the workflows.
@@ -340,7 +344,7 @@ address of what asks it.
 | The rpc endpoint in use                                                                                                                                                  | The IP address. The addresses the app reads: the stake pool's accounts and, once a wallet is connected, that wallet's address and its accounts. Each signed transaction | While the app runs                                                                          |
 | The provider of the chain's past in use                                                                                                                                  | The IP address. The address of the stake pool, the accounts of a connected wallet's stakes, and the transactions read. The person's key, where the provider needs one   | When the Stats section or a wallet's past stakes are read, or a calendar file is made       |
 | GeckoTerminal                                                                                                                                                            | The IP address, and the addresses of the two tokens priced. No wallet's address                                                                                         | While the app runs: a round of requests when the kept prices are older than the time chosen |
-| npm, or GitHub for a copy from source                                                                                                                                    | The IP address                                                                                                                                                          | When the person opens **Check for Updates**                                                 |
+| npm, or GitHub for a copy that came from there                                                                                                                           | The IP address                                                                                                                                                          | When the person opens **Check for Updates**                                                 |
 | The coin logo's host                                                                                                                                                     | The IP address, and the token's mint in the address asked for                                                                                                           | Once, at build time                                                                         |
 | wsrv.nl, for the staking token's logo                                                                                                                                    | The IP address, and the address of the picture                                                                                                                          | Once, at build time                                                                         |
 | The block explorer, the site of the Buy link, that of the logo's link, the page where a provider gives its keys, and GitHub, for **Feedback** and the links of **About** | What a browser sends to any site, and the address or the transaction that an explorer's link names                                                                      | Only when the person follows a link                                                         |

@@ -6,7 +6,8 @@
  * gives each account for a program's logs and data, which `env-paths`
  * finds. The app's own folder is no place for either: an update
  * replaces it whole, and an ordinary account may not write there. A
- * checkout keeps its logs in a folder of its own, which git ignores.
+ * checkout keeps its logs in a folder of its own, which git ignores. The
+ * unpacked download of a GitHub release counts as one here.
  *
  * | The app              | Its logs                                        |
  * | -------------------- | ----------------------------------------------- |

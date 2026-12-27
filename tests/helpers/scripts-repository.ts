@@ -61,7 +61,9 @@ export function folderNames(folder: string): ReadonlyArray<string> {
  * @param file - The file, from the root.
  * @returns Its keys and values.
  */
-function jsonObject(file: string): Readonly<Record<string, unknown>> {
+export function repositoryJson(
+  file: string,
+): Readonly<Record<string, unknown>> {
   const parsed: unknown = JSON.parse(repositoryText(file));
   assert.ok(
     typeof parsed === "object" && parsed !== null && !Array.isArray(parsed),
@@ -77,7 +79,7 @@ function jsonObject(file: string): Readonly<Record<string, unknown>> {
  * @returns Its value, as parsed; `undefined` when it is not there.
  */
 export function packageField(name: string): unknown {
-  return jsonObject("package.json")[name];
+  return repositoryJson("package.json")[name];
 }
 
 /**
@@ -86,7 +88,7 @@ export function packageField(name: string): unknown {
  * @returns Each script's command line, by its name.
  */
 export function npmScripts(): Readonly<Record<string, string>> {
-  const { scripts } = jsonObject("package.json");
+  const { scripts } = repositoryJson("package.json");
   assert.ok(typeof scripts === "object" && scripts !== null);
   const found: Record<string, string> = {};
   for (const [name, script] of Object.entries(scripts)) {
@@ -102,7 +104,7 @@ export function npmScripts(): Readonly<Record<string, string>> {
  * @returns Each glob.
  */
 export function knipEntries(): ReadonlyArray<string> {
-  const { entry } = jsonObject("knip.json");
+  const { entry } = repositoryJson("knip.json");
   assert.ok(Array.isArray(entry), "knip.json's entry is a list");
   return entry.map((glob: unknown) => {
     assert.ok(typeof glob === "string", "each entry is a glob");

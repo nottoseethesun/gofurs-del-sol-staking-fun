@@ -330,7 +330,7 @@ describe("the permissions a workflow gives", () => {
     }
   });
 
-  test("let a job write only a deploy to Pages and an OpenID Connect token, never the repository", () => {
+  test("let a job write a deploy to Pages and an OpenID Connect token, and one job the files of a release", () => {
     const writes = workflows().flatMap(({ file, jobs }) =>
       jobs.flatMap(({ id, permissions }) =>
         (permissions ?? [])
@@ -341,6 +341,7 @@ describe("the permissions a workflow gives", () => {
     assert.deepEqual(writes.sort(), [
       "pages.yml, deploy: id-token: write",
       "pages.yml, deploy: pages: write",
+      "publish.yml, attach: contents: write",
       "publish.yml, stage: id-token: write",
     ]);
   });

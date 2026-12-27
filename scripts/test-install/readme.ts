@@ -23,16 +23,22 @@ export interface LogPlaces {
   readonly errors: string;
 }
 
-/** What the README says of one of the two ways to install the app. */
+/** What the README says of each way to install the app. */
 export interface WayCommands {
   /** Installs it. */
   readonly install: string;
   /** Starts it. */
   readonly start: string;
-  /** Replaces it with the newest version. */
-  readonly update: string;
   /** Where its logs are. */
   readonly logs: LogPlaces;
+}
+
+/** What it says of a way whose app is in a folder of the person's own. */
+export interface FolderCommands extends WayCommands {
+  /** The folder that the install goes into, as its `cd` names it. */
+  readonly folder: string;
+  /** Makes the icon, which such an install does not. */
+  readonly icon: string;
 }
 
 /** What the README says to a person on Linux. */
@@ -41,16 +47,21 @@ export interface ReadmeCommands {
   readonly prerequisites: Readonly<Record<Family, string>>;
   /** Asks Node.js for its version, then npm. */
   readonly check: string;
-  /** From npm, which can also remove the app. */
-  readonly npm: WayCommands & { readonly uninstall: string };
-  /** From source, with git. */
-  readonly git: WayCommands & {
+  /** From npm, which can also update the app, and remove it. */
+  readonly npm: WayCommands & {
+    readonly update: string;
+    readonly uninstall: string;
+  };
+  /** From the download of a GitHub release. */
+  readonly release: FolderCommands & {
+    /** Verifies the download. */
+    readonly verify: string;
+  };
+  /** From source, with git, which can also update the app. */
+  readonly git: FolderCommands & {
     /** Gets git itself, on a system of each family that lacks it. */
     readonly itself: Readonly<Record<Family, string>>;
-    /** The folder the app is cloned into, from where git is run. */
-    readonly folder: string;
-    /** Makes the icon, which an install from source does not. */
-    readonly icon: string;
+    readonly update: string;
   };
 }
 
@@ -60,6 +71,8 @@ const HEADINGS = {
   redhat: "#### Linux: Fedora and Red Hat",
   check: "#### Check",
   fromNpm: "### From npm (Recommended)",
+  fromRelease: "### From a GitHub Release",
+  verify: "#### Verify the Download",
   fromSource: "### From Source",
   run: "## Run",
   update: "## Update",
@@ -73,7 +86,7 @@ const GET_GIT: Readonly<Record<Family, RegExp>> = {
   redhat: /`([^`]+)` on Fedora and Red Hat/,
 };
 
-/** What starts the app from source. */
+/** What starts the app from its own folder. */
 const NPM_START = "npm start";
 
 /** The mark that opens and closes a block, and a block of commands. */
@@ -89,7 +102,7 @@ const COMMENT = /\s+#.*$/;
 /** The table's row on the logs of an app installed on Linux. */
 const LINUX_LOGS = /^\| Linux +\| `([^`]+)` +\| `([^`]+)` +\|$/;
 
-/** The logs of an app that runs from source, each named in the text. */
+/** The logs of an app in a folder of its own, each named in the text. */
 const SOURCE_LOG = /`(logs\/[^`]+)`/g;
 
 /**
@@ -176,50 +189,47 @@ function gitItself(readme: string, family: Family): string {
 }
 
 /**
- * Takes the last command off the steps from source: the one that starts
- * the app. The test starts it in a terminal of its own.
+ * Reads the steps that install the app into a folder. The last of them
+ * starts the app, and is taken off: the test starts it in a terminal of
+ * its own.
  *
  * @param block - The steps, as typed.
- * @returns The steps before it.
- * @throws {Error} When the last command is another.
+ * @param heading - The heading they stand under.
+ * @returns The steps before the last, and the folder that they go into.
+ * @throws {Error} When the last command is another, or they go into no
+ *   folder.
  */
-function withoutStart(block: string): string {
+function intoFolder(
+  block: string,
+  heading: string,
+): Pick<FolderCommands, "install" | "folder"> {
   const lines = block.split("\n");
   const last = lines.pop()?.replace(COMMENT, "");
   if (last !== NPM_START || lines.length === 0) {
     throw new Error(
-      `the README's steps from source must end with "${NPM_START}": the ` +
-        "install test starts the app in a terminal of its own",
+      `the README's steps under "${heading}" must end with "${NPM_START}": ` +
+        "the install test starts the app in a terminal of its own",
     );
   }
-  return lines.join("\n");
-}
-
-/**
- * Reads the folder that the steps from source go into.
- *
- * @param install - The steps, as typed.
- * @returns The folder's name.
- * @throws {Error} When they go into none.
- */
-function enteredFolder(install: string): string {
-  const folder = /^cd ([\w.-]+)$/m.exec(install)?.[1];
+  const install = lines.join("\n");
+  const folder = /^cd ([\w.*/-]+)$/m.exec(install)?.[1];
   if (folder === undefined) {
-    throw new Error("the README's steps from source go into no folder");
+    throw new Error(`the README's steps under "${heading}" go into no folder`);
   }
-  return folder;
+  return { install, folder };
 }
 
 /**
  * Reads where the README says the logs are.
  *
  * @param readme - The README's text.
- * @returns The places for an app from npm, and for one from source.
+ * @returns The places for an app from npm, and for one that is in a
+ *   folder of the person's own.
  * @throws {Error} When either is not told, or not as the test reads it.
  */
 function logPlaces(readme: string): {
   readonly npm: LogPlaces;
-  readonly git: LogPlaces;
+  readonly own: LogPlaces;
 } {
   const lines = linesUnder(readme, HEADINGS.logs);
   const [, regular, errors] =
@@ -237,12 +247,12 @@ function logPlaces(readme: string): {
   if (first === undefined || second === undefined || more.length > 0) {
     throw new Error(
       `the README must name two logs in logs/ under "${HEADINGS.logs}", for ` +
-        "an app that runs from source: the regular one, then the error log",
+        "an app in a folder of its own: the regular one, then the error log",
     );
   }
   return {
     npm: { regular, errors },
-    git: { regular: first, errors: second },
+    own: { regular: first, errors: second },
   };
 }
 
@@ -256,8 +266,11 @@ function logPlaces(readme: string): {
 export function readmeCommands(readme: string): ReadmeCommands {
   const block = (heading: keyof typeof HEADINGS, begins: string): string =>
     blockOf(readme, HEADINGS[heading], begins);
-  const fromSource = withoutStart(block("fromSource", "git clone "));
+  const steps = (heading: keyof typeof HEADINGS, begins: string) =>
+    intoFolder(block(heading, begins), HEADINGS[heading]);
   const logs = logPlaces(readme);
+  /*- What is the same for each app in a folder of its own. */
+  const own = { start: block("run", NPM_START), logs: logs.own };
   return {
     prerequisites: {
       debian: block("debian", "sudo apt "),
@@ -271,17 +284,21 @@ export function readmeCommands(readme: string): ReadmeCommands {
       uninstall: block("uninstall", "sudo npm uninstall "),
       logs: logs.npm,
     },
+    release: {
+      ...own,
+      ...steps("fromRelease", "tar "),
+      verify: block("verify", "sha256sum "),
+      icon: block("fromSource", "npm run desktop-icon"),
+    },
     git: {
+      ...own,
+      ...steps("fromSource", "git clone "),
       itself: {
         debian: gitItself(readme, "debian"),
         redhat: gitItself(readme, "redhat"),
       },
-      install: fromSource,
-      folder: enteredFolder(fromSource),
       icon: block("fromSource", "npm run desktop-icon"),
-      start: block("run", NPM_START),
       update: block("update", "git pull"),
-      logs: logs.git,
     },
   };
 }

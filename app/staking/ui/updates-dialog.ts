@@ -5,8 +5,8 @@
  * The app's server asks, each time the dialog is opened, and never
  * before that (`lib/updates/release-check.ts`): the client reaches its
  * own server alone. The steps fit the way this copy was installed, with
- * npm or from source, and the system it runs on. The app itself installs
- * nothing.
+ * npm, from source or from a release's download, and the system it runs
+ * on. The app itself installs nothing.
  *
  * A copy that someone hosts for others gets no steps: a visitor can
  * neither stop nor update it. The dialog says so instead.
@@ -81,6 +81,7 @@ export function setUpUpdatesDialog(copy: Copier): () => void {
   const spinner = byId("gofurs-updates-spinner", HTMLSpanElement);
   const get = byId("gofurs-updates-get", HTMLDivElement);
   const steps = byId("gofurs-updates-steps", HTMLElement);
+  const terminal = byId("gofurs-updates-terminal", HTMLDivElement);
   const commands = byId("gofurs-updates-commands", HTMLElement);
   const copied = byId("gofurs-updates-copied", HTMLSpanElement);
   const news = byId("gofurs-updates-news", HTMLAnchorElement);
@@ -100,6 +101,7 @@ export function setUpUpdatesDialog(copy: Copier): () => void {
     news.textContent = `What Is New in ${view.latest ?? "It"}`;
     toRun = view.commands;
     commands.textContent = toRun.join("\n");
+    setVisible(terminal, toRun.length > 0);
     /*- Each part that is about one way to install names that way. */
     for (const part of steps.querySelectorAll<HTMLElement>("[data-way]")) {
       setVisible(part, part.dataset.way === view.way);

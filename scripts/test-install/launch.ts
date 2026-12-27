@@ -27,9 +27,9 @@ export interface LaunchSteps {
 }
 
 /**
- * What cloud-init does at the first boot. The test itself unpacks this
- * copy of the app by `tar`, which every desktop has, and some of LXD's
- * images do not.
+ * What cloud-init does at the first boot. The README's steps unpack a
+ * release by `tar`, and the test itself this copy of the app. Every
+ * desktop has it, and some of LXD's images do not.
  */
 const FIRST_BOOT = `#cloud-config
 user:

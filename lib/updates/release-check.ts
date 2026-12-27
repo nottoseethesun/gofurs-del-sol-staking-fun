@@ -3,7 +3,8 @@
  *
  * The one asked is the one that this copy came from. A copy that npm
  * installed asks npm's registry for the package's latest version. A copy
- * that runs from source asks GitHub for the project's latest release. A
+ * from source, or from a release's download, asks GitHub for the
+ * project's latest release. A
  * release is on GitHub before npm has it: the workflow that publishes it
  * starts there, and the owner then approves it at npm
  * (`.github/workflows/publish.yml`). So an update that npm does not have
@@ -104,6 +105,14 @@ interface Source {
   readonly version: (answer: Answer) => unknown;
 }
 
+/** The one that a copy from source or from a download asks. */
+const GITHUB: Source = {
+  name: "GitHub",
+  address: (settings) => settings.latestRelease,
+  accept: "application/vnd.github+json",
+  version: (answer) => answer.tag_name,
+};
+
 /** Who is asked, by how the copy was installed. */
 const SOURCES: Readonly<Record<InstallWay, Source>> = {
   npm: {
@@ -112,12 +121,8 @@ const SOURCES: Readonly<Record<InstallWay, Source>> = {
     accept: "application/json",
     version: (answer) => answer.version,
   },
-  git: {
-    name: "GitHub",
-    address: (settings) => settings.latestRelease,
-    accept: "application/vnd.github+json",
-    version: (answer) => answer.tag_name,
-  },
+  git: GITHUB,
+  release: GITHUB,
 };
 
 /** The status of a refusal that is another service's doing. */
