@@ -576,9 +576,8 @@ icon that it finds.
 
 #### Mac
 
-Drag the icon from your desktop to the right side of the Dock, where files go.
-[Apple's page on the Dock](https://support.apple.com/guide/mac-help/open-apps-from-the-dock-mh35859/mac)
-shows how.
+On a Mac the icon cannot be pinned to the Dock. If you like, drag it from your
+desktop to your Applications folder instead.
 
 #### Windows
 
