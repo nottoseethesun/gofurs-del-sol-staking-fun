@@ -301,8 +301,8 @@ npm.cmd install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofu
 To pin the app to Start on Windows, once it is installed:
 
 1. Open the Start menu, and type `gofurs`.
-2. Next to "Gofurs del Sol Staking Fun", click _Options_, then choose _Show
-   File Location_.
+2. Next to "Gofurs del Sol Staking Fun", click _Options_, then choose _Open
+   file location_.
 3. In the folder that opens, right-click the app's icon, and choose _Pin to
    Start_.
 
