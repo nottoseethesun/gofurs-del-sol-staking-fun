@@ -1,9 +1,10 @@
 /**
  * Tests that the README (`README.md`) holds what a newcomer needs,
  * and that it agrees with the files it speaks of: its banner image and
- * the scene under it, its Install section and the Prerequisites that
- * section leads to, the document its Configure section leads to, and
- * the address it says the app opens at.
+ * the scene under it, its screenshot and the Gallery that has the rest,
+ * its Install section and the Prerequisites that section leads to, the
+ * document its Configure section leads to, and the address it says the
+ * app opens at.
  *
  * `docs-markdown.test.ts` holds the README's table of contents and
  * its links to the rules every document keeps. The examples in its
@@ -16,8 +17,9 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { loadServerSettings } from "../lib/config/settings.ts";
 import { shipped } from "./helpers/config.ts";
-import { docsPathKind } from "./helpers/docs-files.ts";
+import { docsPathKind, docsSiteAddress } from "./helpers/docs-files.ts";
 import {
+  CONTENTS_HEADING,
   docsCommands,
   docsHeadings,
   docsLinks,
@@ -34,6 +36,12 @@ const SCENE = "Dusk on the Row";
 
 /** The image the README opens with. */
 const BANNER = "assets/images/banner-image.jpg";
+
+/** The section that shows the app, by its heading. */
+const SCREENSHOTS = "Screenshots";
+
+/** The picture of the app in that section. */
+const SCREENSHOT = "assets/images/gallery/top-of-app_for-the-readme_0.jpg";
 
 /** The document that has every setting. */
 const SETTINGS = "docs/configuration.md";
@@ -144,6 +152,30 @@ describe("the README's opening", () => {
     assert.match(next ?? "", /^The burrow is the safe choice\b/);
     assert.ok(scene.endsWith("January 1945)._\n\n</details>"));
     assert.equal(scene.match(/<\/?(?:details|summary)\b/g)?.length, 4);
+  });
+});
+
+describe("the README's Screenshots", () => {
+  test("come right after the Table of Contents", () => {
+    const titles = docsHeadings(repositoryText(README))
+      .filter((one) => one.level === 2)
+      .map((one) => one.text);
+    assert.equal(
+      titles.indexOf(SCREENSHOTS) - 1,
+      titles.indexOf(CONTENTS_HEADING),
+    );
+  });
+
+  test("show the app, and then lead to the Gallery on the project's website", () => {
+    const text = repositoryText(README);
+    const links = docsLinks(docsSection(text, sectionNamed(text, SCREENSHOTS)));
+    assert.deepEqual(
+      links.map(({ image, target }) => [image, target]),
+      [
+        [true, SCREENSHOT],
+        [false, `${docsSiteAddress()}gallery.html`],
+      ],
+    );
   });
 });
 

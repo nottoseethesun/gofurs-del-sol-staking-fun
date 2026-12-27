@@ -3,8 +3,8 @@
  * GitHub Pages serves. It wires the command (`cli.ts`) to the site's
  * file list and link check (`site.ts`) and to the disk.
  *
- * The site's files are read from `app/staking/ui/` and written into
- * `_site/`, both found from this file. So the build is the same from
+ * The site's files are read from the project's folder and written into
+ * its `_site/`, both found from this file. So the build is the same from
  * any working directory, and no path comes from the command line. Each
  * file is written beside its place and then renamed into it
  * (`lib/storage/build-file.ts`). The command runs to completion, and a
@@ -20,9 +20,6 @@ import { BrokenSiteError, buildSite } from "./site.ts";
 /** The project's folder. */
 const PROJECT = new URL("../../", import.meta.url);
 
-/** Where the site's files come from. */
-const UI = new URL("app/staking/ui/", PROJECT);
-
 /** The site's folder, from the project's: the log names files by it. */
 const SITE_FOLDER = "_site/";
 
@@ -32,7 +29,7 @@ const SITE = new URL(SITE_FOLDER, PROJECT);
 /** Builds the site, and says what was written. */
 async function build(): Promise<void> {
   const written = await buildSite({
-    read: (from) => readIfPresent(new URL(from, UI)),
+    read: (from) => readIfPresent(new URL(from, PROJECT)),
     write: (to, content) => writeBuilt(new URL(to, SITE), content),
   });
   for (const { to, bytes } of written) {

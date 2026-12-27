@@ -1,11 +1,13 @@
-# Publishes the User Manual and the Disclosure on GitHub Pages.
+# Publishes the User Manual, the Disclosure and the Gallery on GitHub
+# Pages.
 #
-# The site is the same files the app serves, copied unchanged into
-# _site/ by `npm run build:pages` (scripts/build-pages-site): the manual,
-# which is also the site's first page, the Disclosure, their stylesheet
-# and their icon's files. The pages link to each other and to the
-# stylesheet by plain file names, so nothing is rewritten for the site's
-# address.
+# The site is files of the project, copied unchanged into _site/ by
+# `npm run build:pages` (scripts/build-pages-site). The app serves most of
+# them too: the manual, which is also the site's first page, the
+# Disclosure, their stylesheet and their icon's files. The site alone has
+# the Gallery's page and its screenshots. The pages link to each other, to
+# the stylesheet and to the screenshots by plain names, so nothing is
+# rewritten for the site's address.
 #
 # The workflow runs when one of those files changes on main, when the
 # builder or this file does, or when started by hand.
@@ -22,6 +24,7 @@ on:
       - "app/staking/ui/favicon.svg"
       - "app/staking/ui/favicon.ico"
       - "app/staking/ui/apple-touch-icon.png"
+      - "assets/images/gallery/**"
       - "scripts/build-pages-site/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:

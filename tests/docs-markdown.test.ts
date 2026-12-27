@@ -31,9 +31,6 @@ import {
 import { readMarkup } from "./helpers/page-markup.ts";
 import { repositoryText } from "./helpers/scripts-repository.ts";
 
-/** The folder the pages of the published site are written in. */
-const UI = "app/staking/ui";
-
 /** The folder of the notes kept for Claude, which no user reads. */
 const CLAUDE_NOTES = "docs/claude/";
 
@@ -106,11 +103,11 @@ function localLinks(
 /**
  * Collects the ids of one of the project's pages.
  *
- * @param page - The page's file, in the folder of the pages.
+ * @param page - The page's file, from the repository's root.
  * @returns Every id the page holds.
  */
 function idsOf(page: string): Set<string> {
-  const markup = readMarkup(repositoryText(`${UI}/${page}`));
+  const markup = readMarkup(repositoryText(page));
   return new Set(
     markup.elements.flatMap((element) => element.attributes.get("id") ?? []),
   );

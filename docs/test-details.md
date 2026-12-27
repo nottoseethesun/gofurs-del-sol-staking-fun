@@ -71,16 +71,16 @@ markdownlint-cli2 and knip are npm packages, installed with the project. zizmor
 and actionlint are not: a development computer installs both with Homebrew,
 `brew install zizmor actionlint`, and `npm run lint` fails without them.
 
-| Script                | The linter                                    | What it reads, and what fails                                                                                     | Its configuration                              |
-| --------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `lint:js`             | ESLint                                        | Every TypeScript and JavaScript file. A warning fails as an error does                                            | `eslint.config.ts`                             |
-| `lint:css`            | stylelint                                     | Every `.css` file                                                                                                 | `.stylelintrc.json`                            |
-| `lint:html`           | html-validate                                 | The HTML under `app/`. The script first builds the page, with `npm run build:page`, so the built page is read too | `.htmlvalidate.json`                           |
-| `lint:md`             | markdownlint-cli2                             | Every `.md` file                                                                                                  | `.markdownlint-cli2.jsonc`                     |
-| `lint:knip`           | knip                                          | The imports, from the entry points: a file that none reaches fails                                                | `knip.json`                                    |
-| `lint:unused-modules` | This project's own, `scripts/unused-modules/` | The same imports, the tests left out: a module that only tests load fails                                         | `knip.json`, and the scripts in `package.json` |
-| `lint:zizmor`         | zizmor                                        | The GitHub Actions workflows under `.github/`: a security finding of high severity fails                          | None                                           |
-| `lint:actionlint`     | actionlint                                    | The same workflows: any mistake fails                                                                             | None                                           |
+| Script                | The linter                                    | What it reads, and what fails                                                                                                    | Its configuration                              |
+| --------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `lint:js`             | ESLint                                        | Every TypeScript and JavaScript file. A warning fails as an error does                                                           | `eslint.config.ts`                             |
+| `lint:css`            | stylelint                                     | Every `.css` file                                                                                                                | `.stylelintrc.json`                            |
+| `lint:html`           | html-validate                                 | The HTML under `app/` and `scripts/`. The script first builds the page, with `npm run build:page`, so the built page is read too | `.htmlvalidate.json`                           |
+| `lint:md`             | markdownlint-cli2                             | Every `.md` file                                                                                                                 | `.markdownlint-cli2.jsonc`                     |
+| `lint:knip`           | knip                                          | The imports, from the entry points: a file that none reaches fails                                                               | `knip.json`                                    |
+| `lint:unused-modules` | This project's own, `scripts/unused-modules/` | The same imports, the tests left out: a module that only tests load fails                                                        | `knip.json`, and the scripts in `package.json` |
+| `lint:zizmor`         | zizmor                                        | The GitHub Actions workflows under `.github/`: a security finding of high severity fails                                         | None                                           |
+| `lint:actionlint`     | actionlint                                    | The same workflows: any mistake fails                                                                                            | None                                           |
 
 ESLint has a second pass, the security lint of `audit:security`. No TypeScript
 file that the project wrote is left out of either pass, and no comment in one

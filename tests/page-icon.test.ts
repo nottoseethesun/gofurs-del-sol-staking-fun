@@ -23,6 +23,7 @@ import { describe, test } from "node:test";
 import { inflateSync } from "node:zlib";
 import { pngSize } from "../lib/token-logo/png.ts";
 import { bytesAt } from "./helpers/base-disk.ts";
+import { docsPages } from "./helpers/docs-files.ts";
 import { readMarkup } from "./helpers/page-markup.ts";
 import { colorCodes, readStyles } from "./helpers/page-styles.ts";
 import { repositoryText } from "./helpers/scripts-repository.ts";
@@ -384,12 +385,9 @@ describe("the app's icon", () => {
   });
 
   test("is named by every page: the fallback first, then the one that stays sharp, then the home screen's", () => {
-    for (const [page, folder] of [
-      ["index.html", "/"],
-      ["user-manual.html", ""],
-      ["disclosure.html", ""],
-    ] as const) {
-      const links = readMarkup(repositoryText(`${UI}/${page}`))
+    for (const page of docsPages()) {
+      const folder = page === `${UI}/index.html` ? "/" : "";
+      const links = readMarkup(repositoryText(page))
         .elements.filter(({ name, attributes }) => {
           const rel = attributes.get("rel") ?? "";
           return name === "link" && rel.includes("icon");

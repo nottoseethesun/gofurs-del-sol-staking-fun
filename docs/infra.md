@@ -288,7 +288,7 @@ each a file in `.github/workflows/`:
 | `ci.yml`             | On a pull request to `main`, on a push to `main`, and when started by hand                                                       | Two jobs, side by side, on Node 26. One installs zizmor and actionlint, then runs `npm run check:ci`, the gate without the optional Spin models. The other installs LXD, then runs [the install test](test-details.md#the-install-test) on Ubuntu |
 | `install-test.yml`   | When started by hand                                                                                                             | Runs [the install test](test-details.md#the-install-test) on Red Hat's two systems, side by side, each on a runner of its own                                                                                                                     |
 | `security-audit.yml` | On a pull request to `main`, on a push to `main`, and when started by hand                                                       | Runs the dependency audit, the security lint, the secret scan and the Solana key scan, each as a job of its own                                                                                                                                   |
-| `pages.yml`          | When one of the site's files, the script that builds the site or the workflow itself changes on `main`, and when started by hand | Builds the site with `npm run build:pages` and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves                                                                                               |
+| `pages.yml`          | When one of the site's files, the script that builds the site or the workflow itself changes on `main`, and when started by hand | Builds the site with `npm run build:pages` and publishes it on GitHub Pages: the User Manual and the Disclosure, from the same files the app serves, and the Gallery                                                                              |
 | `publish.yml`        | When a GitHub release is published                                                                                               | Two jobs, one after the other. The first checks that the release's tag is the version in `package.json`, and runs `npm run check:ci`. The second stages the package on npm with provenance. The owner approves the staged release                 |
 
 - **Every workflow** installs with `npm ci --ignore-scripts`. So on the
@@ -306,11 +306,12 @@ each a file in `.github/workflows/`:
   ([spec/README.md](../spec/README.md)), run on the developer's computer
   only. No workflow runs them, since a free runner has too little RAM.
 - **GitHub Pages** serves the User Manual at
-  <https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html>
-  and the Disclosure at
-  <https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/disclosure.html>.
-  A running app serves the same two pages itself, so it does not need
-  the site.
+  <https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/user-manual.html>,
+  the Disclosure at
+  <https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/disclosure.html>,
+  and the Gallery, a page of screenshots of the app, at
+  <https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/gallery.html>.
+  A running app serves the first two itself, so it does not need the site.
 - **The Sponsor button** on the project's page leads to the README's
   [Donations](../README.md#donations), which shows the project's address on
   Solana. `.github/FUNDING.yml` holds that link, since GitHub takes the

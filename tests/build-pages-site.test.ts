@@ -20,9 +20,10 @@ import {
   type SiteDisk,
   type SiteFile,
 } from "../scripts/build-pages-site/site.ts";
+import { GALLERY } from "./helpers/docs-files.ts";
 
-/** The folder the site's real files come from. */
-const UI = new URL("../app/staking/ui/", import.meta.url);
+/** The project's folder, which the site's real files come from. */
+const PROJECT = new URL("../", import.meta.url);
 
 /**
  * A disk in memory.
@@ -140,25 +141,34 @@ test("a stylesheet's text is not read for links", async () => {
   assert.equal(written.size, 1);
 });
 
-test("the site is the manual, twice, the Disclosure, the stylesheet and the icon's three files", () => {
+test("the site is the manual, twice, the Disclosure, the stylesheet, the icon's three files, and the Gallery with its screenshots", () => {
+  const UI = "app/staking/ui";
+  const [screenshots, files] = [true, false].map((wanted) =>
+    SITE_FILES.filter(({ to }) => to.startsWith("gallery/") === wanted),
+  );
   assert.deepEqual(
-    SITE_FILES.map(({ from, to }) => `${from} -> ${to}`),
+    files?.map(({ from, to }) => `${from} -> ${to}`),
     [
-      "user-manual.html -> index.html",
-      "user-manual.html -> user-manual.html",
-      "disclosure.html -> disclosure.html",
-      "styles.css -> styles.css",
-      "favicon.svg -> favicon.svg",
-      "favicon.ico -> favicon.ico",
-      "apple-touch-icon.png -> apple-touch-icon.png",
+      `${UI}/user-manual.html -> index.html`,
+      `${UI}/user-manual.html -> user-manual.html`,
+      `${UI}/disclosure.html -> disclosure.html`,
+      `${UI}/styles.css -> styles.css`,
+      `${UI}/favicon.svg -> favicon.svg`,
+      `${UI}/favicon.ico -> favicon.ico`,
+      `${UI}/apple-touch-icon.png -> apple-touch-icon.png`,
+      `${GALLERY} -> gallery.html`,
     ],
   );
+  assert.ok(screenshots !== undefined && screenshots.length > 0);
+  for (const { from, to } of screenshots) {
+    assert.equal(from, `assets/images/${to}`);
+  }
 });
 
 test("the project's own pages link only to files the site holds", async () => {
   const written = new Map<string, number>();
   const result = await buildSite({
-    read: (from) => readIfPresent(new URL(from, UI)),
+    read: (from) => readIfPresent(new URL(from, PROJECT)),
     write: (to, content) => {
       written.set(to, content.length);
       return Promise.resolve();
@@ -178,7 +188,7 @@ test("a missing source file stops the build, nothing written", async () => {
     ]),
     (error: unknown) => {
       assert.ok(error instanceof BrokenSiteError);
-      assert.match(error.message, /^manual\.html is missing from /);
+      assert.match(error.message, /^manual\.html is missing, /);
       return true;
     },
   );

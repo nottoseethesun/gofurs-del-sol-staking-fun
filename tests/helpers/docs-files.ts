@@ -11,6 +11,9 @@
 import { folderReader } from "../../lib/storage/repository-files.ts";
 import { repositoryRoot, repositoryText } from "./scripts-repository.ts";
 
+/** The Gallery: the page of screenshots that the published site alone has. */
+export const GALLERY = "scripts/build-pages-site/gallery.html";
+
 /** The folders a walk of the repository never enters. */
 const NOT_WALKED: ReadonlySet<string> = new Set(["node_modules", ".git"]);
 
@@ -74,6 +77,16 @@ export function docsFilesIn(folder: string, ending: string): Array<string> {
     .map((name) => `${folder}/${name}`)
     .filter((file) => reader.state(file)?.kind === "file")
     .sort();
+}
+
+/**
+ * Lists the project's pages, as they are written: those that the app
+ * serves, and the Gallery.
+ *
+ * @returns Each page's file, from the repository's root.
+ */
+export function docsPages(): Array<string> {
+  return [...docsFilesIn("app/staking/ui", ".html"), GALLERY];
 }
 
 /**

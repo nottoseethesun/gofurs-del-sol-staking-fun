@@ -80,6 +80,7 @@ There are two ways to have it:
 
 - [Dusk on the Row](#dusk-on-the-row)
 - [Overview](#overview)
+- [Screenshots](#screenshots)
 - [Disclaimer](#disclaimer)
 - [Prerequisites](#prerequisites)
   - [A Computer and a Browser](#a-computer-and-a-browser)
@@ -107,6 +108,14 @@ There are two ways to have it:
   - [The Concurrency Models](#the-concurrency-models)
   - [Releases](#releases)
 - [License](#license)
+
+## Screenshots
+
+![The app before a wallet is connected, with the cards Your Stakes, Stake Gofurs del Sol, Your Transaction and The Staking Pool. An amount and a lock-up are entered, and the app shows what that stake would be.](assets/images/gallery/top-of-app_for-the-readme_0.jpg)
+
+The [Gallery](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/gallery.html)
+shows the rest of the app: its figures, its charts, its heat maps and its
+lists.
 
 ## Disclaimer
 
@@ -832,9 +841,10 @@ sets the most one search may use.
   with provenance. Nothing is public until the owner approves the staged
   version on npm. Each release's notes open with the block in
   [docs/release-notes-header.md](docs/release-notes-header.md).
-- **The User Manual and the Disclosure** are published on GitHub Pages by
-  `.github/workflows/pages.yml`, from the same files the app serves.
-  `npm run build:pages` assembles the same site in `_site/`.
+- **The User Manual, the Disclosure and the Gallery** are published on
+  GitHub Pages by `.github/workflows/pages.yml`, the first two from the same
+  files the app serves. `npm run build:pages` assembles the same site in
+  `_site/`.
 - **The social preview** of the repository is
   `assets/images/github-social-share_1280x640.jpg`. GitHub takes it by
   hand: the repository's Settings, General, Social preview.

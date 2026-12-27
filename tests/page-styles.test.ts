@@ -18,7 +18,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { docsFilesIn } from "./helpers/docs-files.ts";
+import { docsFilesIn, docsPages } from "./helpers/docs-files.ts";
 import { readMarkup } from "./helpers/page-markup.ts";
 import {
   classesNamed,
@@ -30,6 +30,9 @@ import { repositoryText } from "./helpers/scripts-repository.ts";
 
 /** The folder the pages and their stylesheet are written in. */
 const UI = "app/staking/ui";
+
+/** The app's page. */
+const APP_PAGE = `${UI}/index.html`;
 
 /** How every class of the project begins. */
 const CLASS_PREFIX = "gofurs-";
@@ -248,11 +251,11 @@ describe("the app's least width", () => {
   /**
    * Reads what a page tells a phone about its width.
    *
-   * @param page - The page's file.
+   * @param page - The page's file, from the repository's root.
    * @returns The text of its `viewport`; `undefined` when it has none.
    */
   const viewportOf = (page: string): string | undefined =>
-    readMarkup(repositoryText(`${UI}/${page}`))
+    readMarkup(repositoryText(page))
       .elements.find((one) => one.attributes.get("name") === "viewport")
       ?.attributes.get("content");
 
@@ -264,15 +267,15 @@ describe("the app's least width", () => {
       )
       .map(({ value }) => value);
     assert.deepEqual(least, ["750px"]);
-    assert.equal(viewportOf("index.html"), "width=750");
+    assert.equal(viewportOf(APP_PAGE), "width=750");
     assert.match(
       repositoryText(`${UI}/main.ts`),
       /^const LEAST_WIDTH = 750;$/m,
     );
   });
 
-  test("is asked of no other page: the manual and the Disclosure are text, which fits any screen", () => {
-    for (const page of ["user-manual.html", "disclosure.html"]) {
+  test("is asked of no other page: their text and their pictures fit any screen", () => {
+    for (const page of docsPages().filter((one) => one !== APP_PAGE)) {
       assert.equal(viewportOf(page), "width=device-width, initial-scale=1");
     }
   });
