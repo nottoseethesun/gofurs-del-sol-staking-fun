@@ -1,5 +1,8 @@
 # Gofurs del Sol Staking Fun
 
+**To install this app, follow the steps under [Install](#install).** The short
+command that npm's page shows is not enough.
+
 ![Dusk on the Row
 It is evening in Monterey, and the canneries have shut down for the night. The light is on in Lee Chong's grocery. In the vacant lot next door, weeds have grown up through a scatter of rusted pipe, and among them a gopher stands half out of his burrow.
 The burrow is the safe choice, and he built it well. The soil is firm, so the walls hold. The chambers are as dry and square as a bank vault, and the seed is stacked in even rows. At the entrance, a weathered sign promises that if the burrow ever caves in, his seed will be replaced, count for count. No cat hunts here, and no one sets traps. On the storeroom wall he has scratched a tally for each season, and the tally has never fallen.
