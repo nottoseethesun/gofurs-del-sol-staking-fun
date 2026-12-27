@@ -549,9 +549,9 @@ first. The security reference says
 2. Optionally, right-click on the launcher icon on your desktop, and pin it to
    your favorites there. On some systems, such as stock Ubuntu, you may have
    to pin it from the search (the Lens) instead: search for `gofurs` there,
-   and right-click on the icon that it finds. On Windows, to pin it to the
-   taskbar, right-click the icon on your desktop, choose _Show more options_,
-   then _Pin to taskbar_. Windows lets no install pin a program for you.
+   and right-click on the icon that it finds. On Windows, right-click the
+   icon on your desktop, and choose _Pin to Start_, or follow the steps under
+   [Install](#from-npm-recommended).
 
 A terminal window opens, in which the app's server runs, and the app opens in
 your default browser.
