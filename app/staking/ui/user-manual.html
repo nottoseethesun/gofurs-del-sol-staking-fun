@@ -2763,8 +2763,11 @@
         <dd>The stake's lock-up, in days.</dd>
         <dt>Staked On</dt>
         <dd>When the stake was made.</dd>
-        <dt>Unlocks</dt>
-        <dd>When its lock-up ends.</dd>
+        <dt>Unlocks On</dt>
+        <dd>
+          When its lock-up ends, with the day of the week in front. Once the
+          lock-up has ended, the label is <em>Unlocked</em>.
+        </dd>
         <dt>Projected Rewards</dt>
         <dd>
           What the stake is projected to have to claim when its lock-up ends, if
@@ -2823,7 +2826,7 @@
         <li>the amount staked, and the lock-up in days;</li>
         <li>
           when the stake was made and when it unlocks, each in UTC and in your
-          browser's time zone;
+          browser's time zone, and the second with the day of the week;
         </li>
         <li>the stake's weight and its shares;</li>
         <li>the staking tokens to return;</li>
@@ -3146,7 +3149,7 @@
           shares. They mark the stake, and are no reward. Unstaking takes them
           back.
         </dd>
-        <dt>Unlocks</dt>
+        <dt>Unlocks On</dt>
         <dd>
           When the lock-up would end if the stake were made now: the day of the
           week, the date and the time, in UTC and then in your browser's time
@@ -4280,7 +4283,7 @@
             shares. They mark the stake, and are no reward. Unstaking takes them
             back.
           </dd>
-          <dt>Unlocks</dt>
+          <dt>Unlocks On</dt>
           <dd>
             When the lock-up would end if the stake were made now: the day of
             the week, the date and the time, in UTC and then in your browser's
@@ -7063,7 +7066,10 @@
         </dt>
         <dd>There is nothing to claim, so no transaction is prepared.</dd>
         <dt>"This stake is still locked. It can be unstaked from &hellip;"</dt>
-        <dd>The lock-up has not ended. The line gives the time, in UTC.</dd>
+        <dd>
+          The lock-up has not ended. The line gives the day and the time, in
+          UTC.
+        </dd>
         <dt>
           "This stake is no longer there: it may have been unstaked already. The
           wallet's stakes have been read again."
@@ -7129,7 +7135,7 @@
           "This stake is still locked. It can be unstaked once its lock-up has
           ended." (6009)
         </dt>
-        <dd>Wait for the time under <em>Unlocks</em> on the stake.</dd>
+        <dd>Wait for the time under <em>Unlocks On</em> on the stake.</dd>
         <dt>
           "The lock-up is shorter than the shortest the stake pool allows.
           Choose a longer one." (6012)

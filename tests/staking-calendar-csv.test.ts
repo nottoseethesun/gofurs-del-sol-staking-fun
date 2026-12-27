@@ -257,7 +257,11 @@ describe("Google Calendar's CSV file", () => {
         ["Amount Staked", "12.5 GOPHER"],
         ["Lock-up", "365 days"],
         ["Staked", "2026-01-05 14:03 UTC / 2026-01-05 08:03 America/Chicago"],
-        ["Unlocks", "2027-01-05 14:03 UTC / 2027-01-05 08:03 America/Chicago"],
+        [
+          "Unlocks",
+          "Tuesday, 2027-01-05 14:03 UTC / " +
+            "Tuesday, 2027-01-05 08:03 America/Chicago",
+        ],
         ["Weight", "1.2947"],
         ["Shares", "16.183574"],
         ["Staking Tokens to Return", "16.18357 sGOPHER"],

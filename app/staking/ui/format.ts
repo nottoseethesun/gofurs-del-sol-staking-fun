@@ -5,14 +5,15 @@
  * Every time is written twice, in UTC and in the browser's own time
  * zone, each with its zone's code. The two lines that say when figures
  * were read are the exception, the one in Your Stakes and the one in
- * Stats: theirs is in local time alone. The time at which a stake would
- * unlock, in its preview, has the day of the week in front. A value the
- * page does not have is written as {@link MISSING}.
+ * Stats: theirs is in local time alone. A time at which a stake will
+ * unlock has the day of the week in front, to prepare the person for the
+ * unstaking. A value the page does not have is written as {@link MISSING}.
  *
  * @module
  */
 import { formatAmount, formatShare } from "../../../lib/format-amount.ts";
 import type { SizedShare } from "../../../lib/staking/view-types.ts";
+import { weekdayOf } from "../../../lib/weekday.ts";
 
 /** What stands for a value the page does not have. */
 export const MISSING = "---";
@@ -29,19 +30,19 @@ export const DAY_SECONDS = 86_400;
 /** How many lamports one SOL is: nine decimal places. */
 const SOL_DECIMALS = 9;
 
-/** A time in one zone, in its parts. */
-interface TimeParts {
-  /** The day of the week, by its full name, such as `Friday`. */
-  readonly weekday: string;
-  /** The date, such as `2026-12-25`. */
-  readonly date: string;
-  /** The time of day with its zone's code, such as `15:42 UTC`. */
-  readonly clock: string;
+/** How a time is written. */
+export interface TimeOptions {
+  /** Whether to write the seconds. */
+  readonly seconds?: boolean;
+  /** Whether the day of the week stands in front, by its full name. */
+  readonly weekday?: boolean;
+  /** The local zone; the browser's own when omitted. */
+  readonly timeZone?: string;
 }
 
-/** A time that names the day of the week, in the two parts of its text. */
+/** A time in one zone, in the two parts of its text. */
 export interface DayAndClock {
-  /** The day of the week and the date, such as `Friday, 2026-12-25`. */
+  /** The date, such as `2026-12-25` or `Friday, 2026-12-25`. */
   readonly day: string;
   /** The time of day with its zone's code, such as `15:42 UTC`. */
   readonly clock: string;
@@ -68,22 +69,20 @@ export function elide(address: string): string {
 }
 
 /**
- * Works out what a clock and a calendar on the wall would show in one
- * zone.
+ * Writes a time in one zone, in two parts.
  *
  * @param ms - The time, in milliseconds since 1970.
  * @param timeZone - The zone; the browser's own when omitted.
- * @param seconds - Whether to write the seconds.
- * @returns The time's parts.
+ * @param options - Whether to write the seconds, and the day of the week.
+ * @returns The two parts.
  */
-function timeParts(
+function dayAndClock(
   ms: number,
   timeZone: string | undefined,
-  seconds: boolean,
-): TimeParts {
+  { seconds = false, weekday = false }: TimeOptions,
+): DayAndClock {
   const parts = new Intl.DateTimeFormat("en-US", {
     ...(timeZone === undefined ? {} : { timeZone }),
-    weekday: "long",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -98,9 +97,9 @@ function timeParts(
   const clock = seconds
     ? `${part("hour")}:${part("minute")}:${part("second")}`
     : `${part("hour")}:${part("minute")}`;
+  const date = `${part("year")}-${part("month")}-${part("day")}`;
   return {
-    weekday: part("weekday"),
-    date: `${part("year")}-${part("month")}-${part("day")}`,
+    day: weekday ? `${weekdayOf(ms, timeZone)}, ${date}` : date,
     clock: `${clock} ${part("timeZoneName")}`,
   };
 }
@@ -110,16 +109,17 @@ function timeParts(
  *
  * @param ms - The time, in milliseconds since 1970.
  * @param timeZone - The zone; the browser's own when omitted.
- * @param seconds - Whether to write the seconds.
- * @returns Such as `2026-12-25 15:42 UTC`.
+ * @param options - Whether to write the seconds, and the day of the week.
+ * @returns Such as `2026-12-25 15:42 UTC`, and with the day of the week
+ *   `Friday, 2026-12-25 15:42 UTC`.
  */
 function stamp(
   ms: number,
   timeZone: string | undefined,
-  seconds: boolean,
+  options: TimeOptions,
 ): string {
-  const { date, clock } = timeParts(ms, timeZone, seconds);
-  return `${date} ${clock}`;
+  const { day, clock } = dayAndClock(ms, timeZone, options);
+  return `${day} ${clock}`;
 }
 
 /**
@@ -127,35 +127,29 @@ function stamp(
  * as two texts: for a place too narrow to hold both on one line.
  *
  * @param ms - The time, in milliseconds since 1970.
- * @param options - `seconds` writes the seconds; `timeZone` names the
- *   local zone, which is the browser's own when omitted.
+ * @param options - How they are written.
  * @returns The time in UTC and then in local time, such as
  *   `2026-12-25 15:42 UTC` and `2026-12-25 10:42 EST`; `null` for a
  *   time that is no number.
  */
 export function utcAndLocal(
   ms: number,
-  options: { readonly seconds?: boolean; readonly timeZone?: string } = {},
+  options: TimeOptions = {},
 ): readonly [string, string] | null {
   if (!Number.isFinite(ms)) {
     return null;
   }
-  const seconds = options.seconds === true;
-  return [stamp(ms, "UTC", seconds), stamp(ms, options.timeZone, seconds)];
+  return [stamp(ms, "UTC", options), stamp(ms, options.timeZone, options)];
 }
 
 /**
  * Writes a time in UTC and in local time, each with its zone's code.
  *
  * @param ms - The time, in milliseconds since 1970.
- * @param options - `seconds` writes the seconds; `timeZone` names the
- *   local zone, which is the browser's own when omitted.
+ * @param options - How they are written.
  * @returns Such as `2026-12-25 15:42 UTC · 2026-12-25 10:42 EST`.
  */
-export function bothTimes(
-  ms: number,
-  options: { readonly seconds?: boolean; readonly timeZone?: string } = {},
-): string {
+export function bothTimes(ms: number, options: TimeOptions = {}): string {
   return utcAndLocal(ms, options)?.join(DOT) ?? MISSING;
 }
 
@@ -163,20 +157,16 @@ export function bothTimes(
  * Writes a time in local time alone, with its zone's code.
  *
  * @param ms - The time, in milliseconds since 1970.
- * @param options - `seconds` writes the seconds; `timeZone` names the
- *   local zone, which is the browser's own when omitted.
+ * @param options - How it is written.
  * @returns Such as `2026-12-25 10:42 EST`.
  */
-export function localTime(
-  ms: number,
-  options: { readonly seconds?: boolean; readonly timeZone?: string } = {},
-): string {
+export function localTime(ms: number, options: TimeOptions = {}): string {
   return utcAndLocal(ms, options)?.[1] ?? MISSING;
 }
 
 /**
  * Writes a time in UTC and in local time, each with the day of the week
- * in front.
+ * in front and in two parts.
  *
  * @param ms - The time, in milliseconds since 1970.
  * @param timeZone - The local zone; the browser's own when omitted.
@@ -191,10 +181,8 @@ export function daysAndClocks(
   if (!Number.isFinite(ms)) {
     return null;
   }
-  const inZone = (zone: string | undefined): DayAndClock => {
-    const { weekday, date, clock } = timeParts(ms, zone, false);
-    return { day: `${weekday}, ${date}`, clock };
-  };
+  const inZone = (zone: string | undefined): DayAndClock =>
+    dayAndClock(ms, zone, { weekday: true });
   return [inZone("UTC"), inZone(timeZone)];
 }
 

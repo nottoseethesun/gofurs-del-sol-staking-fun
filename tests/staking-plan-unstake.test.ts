@@ -49,9 +49,9 @@ const ENDED = modelStake(0, {
 
 /** What is said of a stake of a year, made on 2026-06-01. */
 const STILL_LOCKED =
-  "This stake is still locked. It can be unstaked from 2027-06-01 " +
+  "This stake is still locked. It can be unstaked from Tuesday, 2027-06-01 " +
   "00:00:00 UTC. Your Stakes shows that moment in your local time too, " +
-  "under Unlocks.";
+  "under Unlocks On.";
 
 /** The staking tokens {@link ENDED} minted, and its withdrawal burns. */
 const MINTED = 1_000_000n;

@@ -1,5 +1,5 @@
 /**
- * Amounts of tokens, as the page writes them.
+ * Lines of text with amounts of tokens, as the page writes them.
  *
  * An amount of the staked token has the token's mark in front of it:
  * the coin's logo where the page has one (`token-logos.ts`), and the
@@ -16,10 +16,15 @@
  * aloud, there is no logo. A table names the token once, in the heading
  * of a column, and its cells hold numbers alone.
  *
+ * A line can hold a time still to come as well, such as the one at which
+ * a stake unlocks. It has the day of the week in front (`time-mark.ts`).
+ *
  * @module
  */
 import { formatAmount } from "../../../lib/format-amount.ts";
 import { cloneTemplate, part } from "../../../lib/ui/template.ts";
+import { bothTimes } from "./format.ts";
+import { timeMarks } from "./time-mark.ts";
 
 /** A token, as far as writing an amount of it needs. */
 export interface AmountToken {
@@ -42,8 +47,14 @@ export interface Amount {
 /** The space between a number and its token, which never breaks. */
 const TIED = "\u00a0";
 
-/** A piece of a line: text as it is, or an amount. */
-export type Piece = string | Amount;
+/** A time still to come. */
+export interface TimeAhead {
+  /** The time, in milliseconds since 1970. */
+  readonly ahead: number;
+}
+
+/** A piece of a line: text as it is, an amount, or a time still to come. */
+export type Piece = string | Amount | TimeAhead;
 
 /** The pool's tokens whose amounts have a logo in front. */
 export interface PoolTokens {
@@ -118,6 +129,9 @@ export function tokenMarks(text: string): TokenMarks {
     if (typeof piece === "string") {
       return piece;
     }
+    if ("ahead" in piece) {
+      return bothTimes(piece.ahead, { weekday: true });
+    }
     /*- A space that does not break: a number stays on the line of
         its token. */
     return isSame(piece.token, pool?.token)
@@ -149,9 +163,12 @@ export function tokenMarks(text: string): TokenMarks {
     return root;
   };
 
-  const shown = (piece: Piece): Element | string => {
+  const shown = (piece: Piece): Element | string | Array<Element | string> => {
     if (typeof piece === "string") {
       return piece;
+    }
+    if ("ahead" in piece) {
+      return timeMarks(piece.ahead);
     }
     if (isSame(piece.token, pool?.token)) {
       return marked(piece);
@@ -166,7 +183,7 @@ export function tokenMarks(text: string): TokenMarks {
       pool = tokens;
     },
     put: (element, ...pieces) => {
-      element.replaceChildren(...pieces.map(shown));
+      element.replaceChildren(...pieces.flatMap(shown));
     },
     head: (heading) => {
       mark(heading, `(${text})`);

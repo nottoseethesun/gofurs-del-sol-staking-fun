@@ -29,6 +29,7 @@ import { stringify } from "csv-stringify/sync";
 import ical, { ICalAlarmType } from "ical-generator";
 import { formatAmount } from "../format-amount.ts";
 import { UserError } from "../user-error.ts";
+import { weekdayOf } from "../weekday.ts";
 import type { CalendarFormat } from "./api-paths.ts";
 import type { CalendarFileView, StakeView, TokenView } from "./view-types.ts";
 
@@ -164,13 +165,19 @@ function clockAt(at: number, zone: string): Clock {
  *
  * @param at - The moment, in milliseconds since 1970.
  * @param zone - The page's time zone.
+ * @param options - `weekday` puts the day of the week in front of each.
  * @returns Both, such as `2027-01-05 14:03 UTC / 2027-01-05 08:03
  *   America/Chicago`.
  */
-function bothTimes(at: number, zone: string): string {
+function bothTimes(
+  at: number,
+  zone: string,
+  { weekday = false }: { readonly weekday?: boolean } = {},
+): string {
   const written = (name: string) => {
     const clock = clockAt(at, name);
     return (
+      (weekday ? `${weekdayOf(at, name)}, ` : "") +
       `${clock.year}-${clock.month}-${clock.day} ` +
       `${clock.hour}:${clock.minute} ${name}`
     );
@@ -305,7 +312,7 @@ function noteOf(
     `Amount Staked: ${amountOf(entry, input)}`,
     `Lock-up: ${lockupOf(stake.lockupSeconds)}`,
     `Staked: ${bothTimes(stake.depositedAt, zone)}`,
-    `Unlocks: ${bothTimes(stake.unlocksAt, zone)}`,
+    `Unlocks: ${bothTimes(stake.unlocksAt, zone, { weekday: true })}`,
     `Weight: ${stake.weight.toFixed(4)}`,
     `Shares: ${formatAmount(BigInt(stake.shares), token.decimals)}`,
     "Staking Tokens to Return: " +

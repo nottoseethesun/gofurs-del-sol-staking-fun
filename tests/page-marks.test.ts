@@ -107,6 +107,15 @@ describe("tokenMarks, writing text", () => {
     assert.equal(marks.text(), "");
   });
 
+  test("writes a time still to come with the day of the week in front, in both zones", () => {
+    const marks = tokenMarks("$gofurs");
+    const text = marks.text("Unlocks ", { ahead: Date.UTC(2026, 11, 25, 15) });
+    assert.match(
+      text,
+      /^Unlocks Friday, 2026-12-25 15:00 UTC\u00a0· [A-Z][a-z]+day, 2026-12-2/,
+    );
+  });
+
   test("writes all of an amount's digits unless told how many places to keep", () => {
     const marks = tokenMarks("$gofurs");
     marks.setPool(POOL);

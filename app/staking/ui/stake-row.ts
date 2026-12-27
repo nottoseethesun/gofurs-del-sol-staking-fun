@@ -110,7 +110,8 @@ export function hasRewards(stake: StakeView): boolean {
 export function unstakeBlock(facts: RowFacts): string | null {
   const { stake, pool, wallet } = facts;
   if (!stake.unlocked && !pool.flags.escapeHatch) {
-    return `Unstaking opens when the lock-up ends, on ${bothTimes(stake.unlocksAt)}.`;
+    const opens = bothTimes(stake.unlocksAt, { weekday: true });
+    return `Unstaking opens when the lock-up ends, on ${opens}.`;
   }
   const lacks =
     !pool.flags.withdrawIgnoresStakeTokens &&
@@ -198,8 +199,13 @@ export function createStakeRow(
     );
     at("lockup").textContent = daysText(stake.lockupSeconds);
     at("deposited").textContent = bothTimes(stake.depositedAt);
-    at("unlocks-label").textContent = stake.unlocked ? "Unlocked" : "Unlocks";
-    at("unlocks").textContent = bothTimes(stake.unlocksAt);
+    at("unlocks-label").textContent = stake.unlocked
+      ? "Unlocked"
+      : "Unlocks On";
+    marks.put(
+      at("unlocks"),
+      stake.unlocked ? bothTimes(stake.unlocksAt) : { ahead: stake.unlocksAt },
+    );
     marks.put(at("projected"), ...claimablePieces(stake.claimable, pool));
     at("weight").textContent = weightText(stake.weight);
     at("share").textContent = formatShare(stake.poolShare);

@@ -145,6 +145,7 @@ describe("the app's buttons and labels", () => {
       "Pool Authority",
       "Sign in Your Wallet",
       "Unlocked",
+      "Unlocks On",
       "View on 1",
     ]);
   });

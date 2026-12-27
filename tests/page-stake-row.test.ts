@@ -157,11 +157,12 @@ describe("unstakeBlock", () => {
   test("says when unstaking opens, in UTC and in local time, while the lock-up runs", () => {
     const reason = unstakeBlock(factsOf({ stake: pageStake() }));
     const lead =
-      "Unstaking opens when the lock-up ends, on 2026-08-30 12:00 UTC\u00a0· ";
+      "Unstaking opens when the lock-up ends, on " +
+      "Sunday, 2026-08-30 12:00 UTC\u00a0· ";
     assert.ok(reason !== null && reason.startsWith(lead), String(reason));
     assert.match(
       reason.slice(lead.length),
-      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\.$/,
+      /^[A-Z][a-z]+day, \d{4}-\d{2}-\d{2} \d{2}:\d{2} \S+\.$/,
     );
   });
 

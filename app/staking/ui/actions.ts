@@ -23,7 +23,7 @@ import type {
 } from "../../../lib/staking/view-types.ts";
 import type { ClientInfo } from "./client-info.ts";
 import type { Confirm, ConfirmFact } from "./confirm.ts";
-import { MISSING, bothTimes, daysText, weightText } from "./format.ts";
+import { MISSING, daysText, weightText } from "./format.ts";
 import type { StakeRequest } from "./stake-form.ts";
 import { claimablePieces, hasRewards } from "./stake-row.ts";
 import type { PreparePath } from "./tx-flow.ts";
@@ -167,7 +167,7 @@ export function createActions(deps: ActionsDeps): Actions {
         { label: "Lock-up", value: [daysText(request.lockupSeconds)] },
         {
           label: "Unlocks About",
-          value: [preview === null ? MISSING : bothTimes(preview.unlocksAt)],
+          value: [preview === null ? MISSING : { ahead: preview.unlocksAt }],
         },
         {
           label: "Weight",

@@ -107,6 +107,17 @@ describe("utcAndLocal", () => {
     ]);
   });
 
+  test("writes each zone's own day of the week in front when asked to", () => {
+    assert.deepEqual(
+      utcAndLocal(SUMMER, { ...NEW_YORK, seconds: true, weekday: true }),
+      ["Saturday, 2026-07-04 00:05:09 UTC", "Friday, 2026-07-03 20:05:09 EDT"],
+    );
+    assert.equal(
+      bothTimes(WINTER, { ...NEW_YORK, weekday: true }),
+      "Friday, 2026-12-25 15:42 UTC\u00a0· Friday, 2026-12-25 10:42 EST",
+    );
+  });
+
   test("gives the local day, which can be the day before UTC's, and the summer's code", () => {
     assert.deepEqual(utcAndLocal(SUMMER, { ...NEW_YORK, seconds: true }), [
       "2026-07-04 00:05:09 UTC",
@@ -209,29 +220,11 @@ describe("daysAndClocks", () => {
     ]);
   });
 
-  test("names every day of the week by its full name", () => {
-    const names = Array.from(
-      { length: 7 },
-      (_, days) => daysAndClocks(WINTER + days * DAY)?.[0].day.split(",")[0],
-    );
-    assert.deepEqual(names, [
-      "Friday",
-      "Saturday",
-      "Sunday",
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-    ]);
-  });
-
-  test("agrees with both times, but for the day's name", () => {
-    const [utc, local] = daysAndClocks(WINTER) ?? [];
+  test("says what both times say with the day of the week", () => {
+    const parts = daysAndClocks(WINTER) ?? [];
     assert.deepEqual(
-      [utc, local].map((time) =>
-        `${time?.day ?? ""} ${time?.clock ?? ""}`.replace(/^[A-Z][a-z]+, /, ""),
-      ),
-      utcAndLocal(WINTER),
+      parts.map((time) => `${time.day} ${time.clock}`),
+      utcAndLocal(WINTER, { weekday: true }),
     );
   });
 

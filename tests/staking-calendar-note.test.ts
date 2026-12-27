@@ -89,7 +89,8 @@ describe("an entry's note", () => {
         "Amount Staked: 12.5 GOPHER",
         "Lock-up: 365 days",
         "Staked: 2026-01-05 14:03 UTC / 2026-01-05 08:03 America/Chicago",
-        "Unlocks: 2027-01-05 14:03 UTC / 2027-01-05 08:03 America/Chicago",
+        "Unlocks: Tuesday, 2027-01-05 14:03 UTC / " +
+          "Tuesday, 2027-01-05 08:03 America/Chicago",
         "Weight: 1.2947",
         "Shares: 16.183574",
         "Staking Tokens to Return: 16.18357 sGOPHER",
@@ -118,7 +119,11 @@ describe("an entry's note", () => {
         ["Lock-up", "60 days"],
         /*- 03:30 UTC is 22:30 the day before in Chicago's summer. */
         ["Staked", "2026-05-11 03:30 UTC / 2026-05-10 22:30 America/Chicago"],
-        ["Unlocks", "2026-07-10 03:30 UTC / 2026-07-09 22:30 America/Chicago"],
+        [
+          "Unlocks",
+          "Friday, 2026-07-10 03:30 UTC / " +
+            "Thursday, 2026-07-09 22:30 America/Chicago",
+        ],
         ["Weight", "1.0000"],
         ["Shares", "250"],
         ["Staking Tokens to Return", "250 sGOPHER"],
@@ -141,7 +146,7 @@ describe("an entry's note", () => {
     );
     assert.equal(
       facts.get("Unlocks"),
-      "2027-01-05 14:03 UTC / 2027-01-05 19:33 Asia/Kolkata",
+      "Tuesday, 2027-01-05 14:03 UTC / Tuesday, 2027-01-05 19:33 Asia/Kolkata",
     );
     assert.ok(
       note.includes(
@@ -158,7 +163,7 @@ describe("an entry's note", () => {
     const note = firstNote({ stakes: [stake], zone: "Asia/Kolkata" });
     assert.equal(
       noteFacts(note).get("Unlocks"),
-      "2026-07-09 18:30 UTC / 2026-07-10 00:00 Asia/Kolkata",
+      "Thursday, 2026-07-09 18:30 UTC / Friday, 2026-07-10 00:00 Asia/Kolkata",
     );
   });
 
@@ -166,7 +171,7 @@ describe("an entry's note", () => {
     const note = firstNote({ zone: "UTC" });
     const facts = noteFacts(note);
     assert.equal(facts.get("Staked"), "2026-01-05 14:03 UTC");
-    assert.equal(facts.get("Unlocks"), "2027-01-05 14:03 UTC");
+    assert.equal(facts.get("Unlocks"), "Tuesday, 2027-01-05 14:03 UTC");
     assert.ok(
       note.endsWith(
         "\n\nWritten by Gopher Staking on 2026-06-15 09:30 UTC. A reminder " +

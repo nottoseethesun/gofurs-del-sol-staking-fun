@@ -35,7 +35,7 @@ import {
   weightText,
 } from "./format.ts";
 import { showAddress, showTransaction } from "./links.ts";
-import type { Amount, TokenMarks } from "./marks.ts";
+import type { Amount, Piece, TokenMarks } from "./marks.ts";
 import {
   NOT_UNSTAKED,
   STATE_WORDS,
@@ -97,8 +97,8 @@ export interface StakeDetail {
   readonly deposited: string;
   /** What the end of its lock-up is called: ahead, or gone by. */
   readonly unlocksLabel: string;
-  /** When its lock-up ends. */
-  readonly unlocks: string;
+  /** When its lock-up ends: a time still to come, or one gone by. */
+  readonly unlocks: Piece;
   /** When it was unstaked. */
   readonly ended: string;
   /** How many transactions claimed its rewards. */
@@ -228,7 +228,10 @@ export function detailOf(
         : `${formatAmount(BigInt(stake.shares), pool.token.decimals)} shares`,
     deposited: bothTimes(stake.depositedAt),
     unlocksLabel: facts.state === "locked" ? "Unlocks On" : "Unlocked On",
-    unlocks: bothTimes(stake.unlocksAt),
+    unlocks:
+      facts.state === "locked"
+        ? { ahead: stake.unlocksAt }
+        : bothTimes(stake.unlocksAt),
     ended: unstakedText(stake),
     claims: stake.claims === null ? MISSING : countText(stake.claims),
     receipt: stake.receipt,
@@ -312,7 +315,7 @@ export function createStakeDetail(
     at("shares").textContent = detail.shares;
     at("deposited").textContent = detail.deposited;
     at("unlocks-label").textContent = detail.unlocksLabel;
-    at("unlocks").textContent = detail.unlocks;
+    marks.put(at("unlocks"), detail.unlocks);
     at("ended").textContent = detail.ended;
     at("claims").textContent = detail.claims;
     link("receipt", detail.receipt, MISSING, showAddress);

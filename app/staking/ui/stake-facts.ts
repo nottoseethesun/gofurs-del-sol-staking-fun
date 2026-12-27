@@ -33,7 +33,14 @@ import type {
 import type { TableView } from "./chart-figure.ts";
 import { stakesText } from "./chart-words.ts";
 import type { ClientInfo } from "./client-info.ts";
-import { MISSING, bothTimes, elide, unitText, utcAndLocal } from "./format.ts";
+import {
+  MISSING,
+  bothTimes,
+  elide,
+  unitText,
+  utcAndLocal,
+  type TimeOptions,
+} from "./format.ts";
 import { addressPage } from "./links.ts";
 import {
   WORTH_CAPTION,
@@ -304,12 +311,17 @@ export function earnedWord(drawn: DrawnStakes): string {
  * @param label - What the time is, such as `Staked On`.
  * @param at - The time, in milliseconds since 1970; `null` when it is
  *   not known.
+ * @param options - How the time is written.
  * @returns The label with the time in UTC, then the time in local
  *   time; the label with the sign of a missing value, for a time that
  *   is not known.
  */
-export function timeLines(label: string, at: number | null): Array<string> {
-  const pair = at === null ? null : utcAndLocal(at);
+export function timeLines(
+  label: string,
+  at: number | null,
+  options: TimeOptions = {},
+): Array<string> {
+  const pair = at === null ? null : utcAndLocal(at, options);
   return pair === null
     ? [`${label} ${MISSING}`]
     : [`${label} ${pair[0]}`, `· ${pair[1]}`];
@@ -325,7 +337,7 @@ export function timeLines(label: string, at: number | null): Array<string> {
 function endLines(facts: StakeFacts): Array<string> {
   const { stake } = facts;
   if (facts.state === "locked") {
-    return timeLines("Unlocks On", stake.unlocksAt);
+    return timeLines("Unlocks On", stake.unlocksAt, { weekday: true });
   }
   if (facts.state === "unlocked") {
     return timeLines("Unlocked On", stake.unlocksAt);
@@ -487,7 +499,7 @@ export function tableOf(
             : [earned(facts, earnedText(facts.other, words.otherNumber))]),
           ...(paysNone ? [] : [earned(facts, earnedWorth(valued, prices))]),
           bothTimes(stake.depositedAt),
-          bothTimes(stake.unlocksAt),
+          bothTimes(stake.unlocksAt, { weekday: facts.state === "locked" }),
           unstakedText(stake),
           {
             lead: "",

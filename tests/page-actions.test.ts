@@ -167,7 +167,10 @@ describe("staking", () => {
       ],
     );
     const unlocks = facts.find(([label]) => label === "Unlocks About");
-    assert.match(unlocks?.[1] ?? "", /^2026-08-30 12:00 UTC\u00a0· /);
+    assert.match(
+      unlocks?.[1] ?? "",
+      /^Sunday, 2026-08-30 12:00 UTC\u00a0· [A-Z][a-z]+day, 2026-08-/,
+    );
     const [question] = outcome.asked;
     assert.equal(question?.title, "Confirm Your Stake");
     assert.match(
