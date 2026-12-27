@@ -1,11 +1,12 @@
 /**
  * Tests for one endpoint's transport (`lib/rpc/endpoint-transport.ts`).
  * The rpc decider sends each attempt through it: one JSON-RPC request,
- * bounded in time. The tests cover the request the transport sends, and
- * large integers kept intact. They cover the time limit on an attempt,
- * and the caller's abort. They cover an HTTP error, an answer that
- * sends the app on to another address, and one that is no JSON. They
- * also cover an api key kept out of messages.
+ * bounded in time and in the size of its answer. The tests cover the
+ * request the transport sends, and large integers kept intact. They
+ * cover the time limit on an attempt, and the caller's abort. They cover
+ * an HTTP error, an answer that sends the app on to another address, one
+ * that is no JSON, and one that is too large. They also cover an api key
+ * kept out of messages.
  *
  * Each test runs against a JSON-RPC server of its own, on a loopback
  * port the system picks.
@@ -25,6 +26,7 @@ import {
 import {
   createEndpointTransport,
   redact,
+  type AttemptLimits,
 } from "../lib/rpc/endpoint-transport.ts";
 import { NOT_RPC } from "../lib/rpc/rpc-errors.ts";
 
@@ -47,6 +49,9 @@ const LARGEST = 18446744073709551615n;
 /** A key made up for these tests, with no real one's look. */
 const KEY = "a-made-up-key";
 
+/** What an attempt is kept within, unless a test says otherwise. */
+const LIMITS: AttemptLimits = { timeoutMs: 5_000, maxAnswerBytes: 1_000 };
+
 /** What the server answers a request it serves. */
 const ANSWER = `{"jsonrpc":"2.0","id":1,"result":{"slot":${LARGEST}}}`;
 
@@ -54,7 +59,8 @@ const ANSWER = `{"jsonrpc":"2.0","id":1,"result":{"slot":${LARGEST}}}`;
  * Runs a test against a server of its own. The server answers a
  * request for `/silent` never, `/down` with 503, `/limited` with 429
  * and a `Retry-After`, `/moved/STATUS` by sending on to `/ok`,
- * `/html` with a page that repeats a key, `/empty` with no body, and
+ * `/html` with a page that repeats a key, `/empty` with no body,
+ * `/endless` with an answer that goes on until the asker hangs up, and
  * any other with {@link ANSWER}. It is closed when the test ends,
  * passed or failed.
  *
@@ -90,6 +96,17 @@ async function withServer(
           .end(request.url === "/html" ? `<p>${KEY} is blocked</p>` : "");
         return;
       }
+      if (request.url === "/endless") {
+        const goOn = (): void => {
+          response.write(" ".repeat(1_000), (error) => {
+            if (error === null || error === undefined) {
+              setImmediate(goOn);
+            }
+          });
+        };
+        goOn();
+        return;
+      }
       if (request.url === "/limited") {
         response.writeHead(429, { "retry-after": "3" }).end("slow down");
         return;
@@ -116,7 +133,7 @@ async function withServer(
 describe("createEndpointTransport", () => {
   test("posts the payload, and keeps a large integer intact", async () => {
     await withServer(async (base, received) => {
-      const attempt = createEndpointTransport(`${base}/ok`, 5_000);
+      const attempt = createEndpointTransport(`${base}/ok`, LIMITS);
       const answer = (await attempt(PAYLOAD, undefined)) as {
         readonly result: { readonly slot: bigint };
       };
@@ -129,7 +146,7 @@ describe("createEndpointTransport", () => {
 
   test("writes a large integer of the payload as a number", async () => {
     await withServer(async (base, received) => {
-      const attempt = createEndpointTransport(`${base}/ok`, 5_000);
+      const attempt = createEndpointTransport(`${base}/ok`, LIMITS);
       await attempt(
         { ...PAYLOAD, params: [{ minContextSlot: LARGEST }] },
         undefined,
@@ -143,14 +160,14 @@ describe("createEndpointTransport", () => {
 
   test("asks for a compressed answer", async () => {
     await withServer(async (base, received) => {
-      await createEndpointTransport(`${base}/ok`, 5_000)(PAYLOAD, undefined);
+      await createEndpointTransport(`${base}/ok`, LIMITS)(PAYLOAD, undefined);
       assert.equal(received[0]?.acceptEncoding, "br,gzip,deflate");
     });
   });
 
   test("makes one HTTP request for each call, alike or not", async () => {
     await withServer(async (base, received) => {
-      const attempt = createEndpointTransport(`${base}/ok`, 5_000);
+      const attempt = createEndpointTransport(`${base}/ok`, LIMITS);
       await Promise.all([
         attempt(PAYLOAD, undefined),
         attempt(PAYLOAD, undefined),
@@ -161,7 +178,10 @@ describe("createEndpointTransport", () => {
 
   test("gives up on an endpoint that never answers, after its time limit", async () => {
     await withServer(async (base) => {
-      const attempt = createEndpointTransport(`${base}/silent`, 10);
+      const attempt = createEndpointTransport(`${base}/silent`, {
+        ...LIMITS,
+        timeoutMs: 10,
+      });
       await assert.rejects(attempt(PAYLOAD, undefined), (error: unknown) => {
         assert.ok(error instanceof Error);
         assert.equal(error.name, "TimeoutError");
@@ -172,7 +192,10 @@ describe("createEndpointTransport", () => {
 
   test("the time limit holds when the caller gives a signal too", async () => {
     await withServer(async (base) => {
-      const attempt = createEndpointTransport(`${base}/silent`, 10);
+      const attempt = createEndpointTransport(`${base}/silent`, {
+        ...LIMITS,
+        timeoutMs: 10,
+      });
       const caller = new AbortController();
       await assert.rejects(
         attempt(PAYLOAD, caller.signal),
@@ -188,7 +211,10 @@ describe("createEndpointTransport", () => {
 
   test("stops at once when the caller aborts", async () => {
     await withServer(async (base) => {
-      const attempt = createEndpointTransport(`${base}/silent`, 60_000);
+      const attempt = createEndpointTransport(`${base}/silent`, {
+        ...LIMITS,
+        timeoutMs: 60_000,
+      });
       const caller = new AbortController();
       const pending = attempt(PAYLOAD, caller.signal);
       caller.abort(new Error("caller gave up"));
@@ -198,7 +224,7 @@ describe("createEndpointTransport", () => {
 
   test("reports an HTTP error with its status", async () => {
     await withServer(async (base) => {
-      const attempt = createEndpointTransport(`${base}/down`, 5_000);
+      const attempt = createEndpointTransport(`${base}/down`, LIMITS);
       await assert.rejects(attempt(PAYLOAD, undefined), (error: unknown) => {
         assert.ok(
           isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR),
@@ -211,7 +237,7 @@ describe("createEndpointTransport", () => {
 
   test("tells an HTTP error by its standard name, and not in the endpoint's own words, which can repeat the key", async () => {
     await withServer(async (base) => {
-      const attempt = createEndpointTransport(`${base}/down`, 5_000);
+      const attempt = createEndpointTransport(`${base}/down`, LIMITS);
       await assert.rejects(attempt(PAYLOAD, undefined), (error: unknown) => {
         assert.ok(error instanceof Error);
         assert.match(error.message, /503.*Service Unavailable/);
@@ -226,7 +252,7 @@ describe("createEndpointTransport", () => {
       await withServer(async (base, received) => {
         const attempt = createEndpointTransport(
           `${base}/moved/${status}`,
-          5_000,
+          LIMITS,
         );
         await assert.rejects(attempt(PAYLOAD, undefined), (error: unknown) => {
           assert.ok(
@@ -247,7 +273,7 @@ describe("createEndpointTransport", () => {
   test("says that no rpc service answers where the answer is no JSON, and does not quote it", async () => {
     await withServer(async (base) => {
       for (const path of ["/html", "/empty"]) {
-        const attempt = createEndpointTransport(`${base}${path}`, 5_000);
+        const attempt = createEndpointTransport(`${base}${path}`, LIMITS);
         await assert.rejects(attempt(PAYLOAD, undefined), (error: unknown) => {
           assert.ok(error instanceof Error);
           assert.equal(error.message, NOT_RPC);
@@ -258,9 +284,35 @@ describe("createEndpointTransport", () => {
     });
   });
 
+  test("reads an answer of the most bytes allowed, and gives up on one a byte longer", async () => {
+    await withServer(async (base) => {
+      const readWithin = (maxAnswerBytes: number): Promise<unknown> =>
+        createEndpointTransport(`${base}/ok`, { ...LIMITS, maxAnswerBytes })(
+          PAYLOAD,
+          undefined,
+        );
+      await readWithin(ANSWER.length);
+      await assert.rejects(readWithin(ANSWER.length - 1), {
+        message: "its answer is larger than 0 MB",
+      });
+    });
+  });
+
+  test("stops reading an answer that does not end, and says how large it may be", async () => {
+    await withServer(async (base) => {
+      const attempt = createEndpointTransport(`${base}/endless`, {
+        ...LIMITS,
+        maxAnswerBytes: 3_000_000,
+      });
+      await assert.rejects(attempt(PAYLOAD, undefined), {
+        message: "its answer is larger than 3 MB",
+      });
+    });
+  });
+
   test("reports a rate limit with the wait the endpoint asked for", async () => {
     await withServer(async (base) => {
-      const attempt = createEndpointTransport(`${base}/limited`, 5_000);
+      const attempt = createEndpointTransport(`${base}/limited`, LIMITS);
       await assert.rejects(attempt(PAYLOAD, undefined), (error: unknown) => {
         assert.ok(
           isSolanaError(error, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR),
@@ -322,6 +374,18 @@ describe("redact", () => {
     assert.equal(
       redact("a-made-up+key is not known; a-made-up%2Bkey", inQuery, "mine"),
       "mine is not known; mine",
+    );
+  });
+
+  test("replaces a key of the path that the endpoint repeats decoded, and passes over a piece that stands for nothing", () => {
+    const encoded = "https://rpc.example/v2/a-made%2Fup%2Bkey/%zz";
+    assert.equal(
+      redact("a-made/up+key is not known", encoded, "mine"),
+      "mine is not known",
+    );
+    assert.equal(
+      redact("a-made%2Fup%2Bkey is not known", encoded, "mine"),
+      "mine is not known",
     );
   });
 

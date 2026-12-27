@@ -141,6 +141,7 @@ export function createPoolReads(deps: PoolReadsDeps): PoolReads {
         );
       },
       deps.walletsKept,
+      (reads) => reads.isReading(),
     );
 
   /**

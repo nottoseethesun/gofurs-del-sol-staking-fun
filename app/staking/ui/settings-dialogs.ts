@@ -66,7 +66,7 @@ export function createSettingsDialogs(deps: SettingsDeps): SettingsDialogs {
         const copied = part(item, "copied", HTMLSpanElement);
         part(item, "label", HTMLSpanElement).textContent = account.label;
         part(item, "copy-what", HTMLSpanElement).textContent =
-          ` the address of ${account.label}`;
+          ` the Address of ${account.label}`;
         part(item, "copy", HTMLButtonElement).addEventListener("click", () => {
           void deps.copy(account.address, "Address", copied);
         });

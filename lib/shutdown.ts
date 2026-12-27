@@ -184,8 +184,8 @@ export function watchForShutdown(
     askedAt = host.now();
     counted = counts ? 1 : 0;
     /*- Only someone at the terminal pressed Ctrl+C, and only they can
-     *  press it again. A SIGTERM comes from a program, such as a
-     *  stack's stop. Then no one is there to read a hint. */
+     *  press it again. A SIGTERM comes from a program, such as the one
+     *  that runs a computer's services. No one reads a hint then. */
     const hint =
       signal === "SIGINT" ? " Press Ctrl+C again to quit at once." : "";
     log.info(`[${tag}] ${nameOf(signal)}: shutting down.${hint}`);

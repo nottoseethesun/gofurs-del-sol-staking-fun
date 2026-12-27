@@ -118,10 +118,10 @@ describe("worthLines", () => {
   test("the earnings are called what the chart calls them", () => {
     const earned = [{ amount: 0n, token: gofurs() }];
     const lines = worthLines(
-      { staked, earned, verb: "To claim now" },
+      { staked, earned, verb: "To Claim Now" },
       pricesToday(),
     );
-    assert.equal(lines[2], "To claim now ≈ $0.00");
+    assert.equal(lines[2], "To Claim Now ≈ $0.00");
   });
 
   test("a pool that pays no reward has no line of earnings", () => {
@@ -171,7 +171,7 @@ describe("pricesUsed", () => {
 
   test("with no price at all, the sentence says that no value is shown", () => {
     const said =
-      "No price could be read, so no value in US dollars is shown. " +
+      "No price has been read yet, so no value in US dollars is shown. " +
       "Staking works the same without it.";
     assert.equal(pricesUsed(POOL, {}), said);
     /*- A price of a token the pool does not have is no price here. */

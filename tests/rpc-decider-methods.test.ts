@@ -61,8 +61,9 @@ async function assertUnserved(
     assert.equal(error.status, 503);
     assert.equal(
       error.message,
-      `No rpc endpoint in use serves ${method} right now. Try again ` +
-        "later, or add an endpoint that does, in an override of rpc.json.",
+      `None of the rpc endpoints that can be used now serves ${method}. ` +
+        "Try again later. If you run the app yourself, you can also add an " +
+        "endpoint that does, in an override of rpc.json.",
     );
     return true;
   });

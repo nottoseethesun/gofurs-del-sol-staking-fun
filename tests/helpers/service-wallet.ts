@@ -66,11 +66,14 @@ export interface WalletWorld {
 /**
  * Builds the hand-worked wallet's world on a chain held in memory.
  *
+ * @param wallet - The wallet's address; one that no key belongs to when
+ *   omitted. A test whose wallet signs names the address of its key.
  * @returns The world, the wallet and its accounts.
  */
-export async function walletWorld(): Promise<WalletWorld> {
+export async function walletWorld(
+  wallet: Address = dummyAddress(50),
+): Promise<WalletWorld> {
   const burn = dummyAddress(200);
-  const wallet = dummyAddress(50);
   const world = serviceWorld({ burnAddresses: [burn] });
   const { mint } = world.pool;
   const stakedAt = WORLD_TIME - 100n * DAY;

@@ -279,6 +279,7 @@ export function createWalletPasts(deps: WalletPastsDeps): WalletPasts {
           deps.now,
         ),
       deps.walletsKept,
+      (read) => read.isReading(),
     );
 
   return {

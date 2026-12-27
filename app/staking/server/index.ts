@@ -153,10 +153,11 @@ function openPastLists(
   return createPastLists({
     settings: rpc,
     most: settings.history.listsKept,
-    deciderFor: (endpoints, say) =>
+    deciderFor: (endpoints, records, say) =>
       createRpcDecider({
         settings: { ...rpc, endpoints },
         genesisHash: network.genesisHash,
+        records,
         past: {
           address: staking.stakePool,
           firstTransactions: staking.firstTransactions,

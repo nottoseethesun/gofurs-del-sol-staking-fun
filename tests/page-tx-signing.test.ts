@@ -301,7 +301,7 @@ describe("a wallet that did not sign", () => {
           kind: "warning",
           message:
             "Your wallet did not sign: The wallet is locked. Nothing was " +
-            "sent. Press Sign in your wallet to try again, or cancel the " +
+            "sent. Press Sign in Your Wallet to try again, or cancel the " +
             "transaction.",
         });
         bench.flow.sign();

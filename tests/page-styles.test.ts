@@ -181,6 +181,31 @@ describe("a menu's place", () => {
   });
 });
 
+describe("a title", () => {
+  /**
+   * Finds what a rule of the stylesheets sets.
+   *
+   * @param rule - The rule's selectors.
+   * @param property - The property.
+   * @returns Its value; `undefined` when the rule sets none.
+   */
+  const setIn = (rule: string, property: string): string | undefined =>
+    declarations().find(
+      ({ property: set, within }) =>
+        set === property && within.length === 1 && within[0] === rule,
+    )?.value;
+
+  test("of a card, of a dialog and of a part of one is tawny brown, and so is the app's name", () => {
+    const heading = "var(--gofurs-heading)";
+    assert.equal(setIn("h1, h2, h3, h4, h5", "color"), heading);
+    assert.equal(setIn(".gofurs-brand-name", "color"), heading);
+    assert.equal(
+      setIn(":root", "--gofurs-heading"),
+      "var(--gofurs-tawny-brown)",
+    );
+  });
+});
+
 describe("the pages' one theme", () => {
   test("is dark, and the stylesheet says so", () => {
     const schemes = declarations()

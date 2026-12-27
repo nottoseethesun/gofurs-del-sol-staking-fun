@@ -32,6 +32,7 @@ import { fakeClock, settle } from "./fake-clock.ts";
 export const FOLLOW_SETTINGS: FollowSettings = {
   resendMs: 300,
   statusMs: 100,
+  answerMs: 2_000,
   settleChecks: 3,
   validBlocks: 120,
   finalityMs: 1_000,
@@ -46,6 +47,11 @@ export interface FollowBench {
    * clock, running each wait as it comes due.
    */
   readonly advance: (ms: number) => Promise<void>;
+  /**
+   * How many waits there are now: the time a call to the network has
+   * counts as one, for as long as the call goes unanswered.
+   */
+  readonly waits: () => number;
   /** Every piece of news, in order. */
   readonly news: Array<Progress>;
   /** Every outcome the follower gave: one at most, by its rule. */
@@ -151,7 +157,7 @@ export function followed(
  */
 export function followBench(options: FollowBenchOptions = {}): FollowBench {
   const chain = fakeChain();
-  const { clock, advance: move } = fakeClock();
+  const { clock, advance: move, pendingTimers } = fakeClock();
   const start = clock.now();
   /*- A follower just started has not reached its first wait yet. Were
       the clock moved before it does, that wait would start late. */
@@ -179,6 +185,7 @@ export function followBench(options: FollowBenchOptions = {}): FollowBench {
   return {
     chain,
     advance,
+    waits: pendingTimers,
     news,
     outcomes,
     finalAt,

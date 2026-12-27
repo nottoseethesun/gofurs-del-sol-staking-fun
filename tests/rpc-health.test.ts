@@ -126,12 +126,16 @@ describe("checkHealth", () => {
     );
   });
 
-  test("a node whose health is anything but ok is unhealthy", async () => {
-    const { ask } = endpoint({ ...HEALTHY, getHealth: "behind" });
-    assert.deepEqual((await checkHealth(ask, expect(), null)).health, {
-      kind: "unhealthy",
-      reason: "getHealth answered behind",
-    });
+  test("a node whose health is anything but ok is unhealthy, and what it answered is not repeated", async () => {
+    for (const getHealth of ["behind", "", null, { status: "ok" }]) {
+      const { ask } = endpoint({ ...HEALTHY, getHealth });
+      const { health, reading } = await checkHealth(ask, expect(), null);
+      assert.deepEqual(health, {
+        kind: "unhealthy",
+        reason: "it does not call itself healthy",
+      });
+      assert.equal(reading, null);
+    }
   });
 
   test("a gateway that does not serve getHealth still passes", async () => {
@@ -215,42 +219,58 @@ describe("checkHealth", () => {
     });
   });
 
-  test("a slot that has not moved in a second or more is stuck", async () => {
+  test("an answer that names no slot makes it unhealthy, and is not repeated", async () => {
+    for (const getSlot of [null, "1000", -1, 0, { slot: 1_000 }]) {
+      const { ask } = endpoint({ ...HEALTHY, getSlot });
+      const { health, reading } = await checkHealth(ask, expect(), null);
+      assert.deepEqual(health, {
+        kind: "unhealthy",
+        reason: "it does not say which slot it has got to",
+      });
+      assert.equal(reading, null);
+    }
+  });
+
+  test("a node that has shown no newer slot for a minute is stuck", async () => {
     const { ask } = endpoint(HEALTHY);
-    const stale = { slot: 1_000n, atMs: CLOCK_START - 1_000 };
-    const { health, reading } = await checkHealth(ask, expect(), stale);
+    const first = { slot: 1_000n, atMs: CLOCK_START - 60_000 };
+    const { health, reading } = await checkHealth(ask, expect(), first);
     assert.deepEqual(health, {
       kind: "unhealthy",
       reason: "slot stuck at 1000",
     });
-    assert.deepEqual(reading, { slot: 1_000n, atMs: CLOCK_START });
+    /*- What is kept is when it first showed that slot: checks that
+        follow one another do not start the minute again. */
+    assert.deepEqual(reading, first);
   });
 
-  test("a slot that went back in a second or more is stuck too", async () => {
+  test("a node that went back stays at the highest slot it has shown, and is stuck there after a minute", async () => {
     const { ask } = endpoint(HEALTHY);
-    const ahead = { slot: 1_003n, atMs: CLOCK_START - 5_000 };
-    assert.deepEqual((await checkHealth(ask, expect(), ahead)).health, {
+    const highest = { slot: 1_003n, atMs: CLOCK_START - 60_000 };
+    const { health, reading } = await checkHealth(ask, expect(), highest);
+    assert.deepEqual(health, {
       kind: "unhealthy",
-      reason: "slot stuck at 1000",
+      reason: "slot stuck at 1003",
     });
+    assert.deepEqual(reading, highest);
   });
 
-  test("a slot read again within a second need not have moved", async () => {
+  test("in less than a minute, a slot that has not moved or went back says nothing of the node", async () => {
     const { ask } = endpoint(HEALTHY);
-    const recent = { slot: 1_000n, atMs: CLOCK_START - 999 };
-    assert.deepEqual((await checkHealth(ask, expect(), recent)).health, {
-      kind: "healthy",
-      slot: 1_000n,
-    });
+    for (const slot of [1_000n, 1_003n]) {
+      const recent = { slot, atMs: CLOCK_START - 59_999 };
+      const { health, reading } = await checkHealth(ask, expect(), recent);
+      assert.deepEqual(health, { kind: "healthy", slot: 1_000n });
+      assert.deepEqual(reading, recent);
+    }
   });
 
-  test("a slot that moved since its last check passes", async () => {
+  test("a slot that has moved passes however long ago the last check was, and is the one kept", async () => {
     const { ask } = endpoint(HEALTHY);
-    const earlier = { slot: 997n, atMs: CLOCK_START - 1_200 };
-    assert.deepEqual((await checkHealth(ask, expect(), earlier)).health, {
-      kind: "healthy",
-      slot: 1_000n,
-    });
+    const earlier = { slot: 999n, atMs: CLOCK_START - 3_600_000 };
+    const { health, reading } = await checkHealth(ask, expect(), earlier);
+    assert.deepEqual(health, { kind: "healthy", slot: 1_000n });
+    assert.deepEqual(reading, { slot: 1_000n, atMs: CLOCK_START });
   });
 });
 

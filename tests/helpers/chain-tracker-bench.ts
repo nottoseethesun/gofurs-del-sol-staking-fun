@@ -11,12 +11,7 @@
  */
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
-import {
-  AccountRole,
-  type Address,
-  type Base64EncodedWireTransaction,
-  type Instruction,
-} from "@solana/kit";
+import { AccountRole, type Address, type Instruction } from "@solana/kit";
 import type { Built } from "../../lib/chain/build.ts";
 import type { StatusRead } from "../../lib/chain/chain-client.ts";
 import {
@@ -34,7 +29,7 @@ import {
   followClock,
 } from "./chain-follow-bench.ts";
 import {
-  signWire,
+  signView,
   signedBytes,
   testWallet,
   unsignedWire,
@@ -47,6 +42,7 @@ import { fakeOrders, type FakeOrders } from "./fake-orders.ts";
 /** How the bench's tracker runs: no figure is the shipped one. */
 const TRACKER_SETTINGS: TrackerSettings = {
   ...FOLLOW_SETTINGS,
+  signatureMs: 900_000,
   waitMs: 60_000,
   remembered: 5,
 };
@@ -217,10 +213,8 @@ export async function trackerBench(
   });
   const open = (by: TestWallet = wallet, kind: TxKind = "stake"): TxView =>
     tracker.open(by.address, summaryOf(kind), builtFor(by.address));
-  const sign = (view: TxView, by: TestWallet = wallet): Promise<Uint8Array> => {
-    assert.ok(view.unsigned !== null, "the transaction is not to be signed");
-    return signWire(by, view.unsigned as Base64EncodedWireTransaction);
-  };
+  const sign = (view: TxView, by: TestWallet = wallet): Promise<Uint8Array> =>
+    signView(by, view);
   return {
     tracker,
     chain,

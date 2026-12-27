@@ -12,8 +12,13 @@
  */
 import type { Address } from "@solana/kit";
 import type { DeciderFor, PastReads } from "../../lib/chain/past-chain.ts";
+import type { PastListsDeps } from "../../lib/chain/past-lists.ts";
 import type { Log } from "../../lib/log/log.ts";
-import { createRpcDecider } from "../../lib/rpc/rpc-decider.ts";
+import type { QueueClock } from "../../lib/rpc/lanes.ts";
+import {
+  createRpcDecider,
+  type RpcDeciderDeps,
+} from "../../lib/rpc/rpc-decider.ts";
 import { dummyAddress } from "./addresses.ts";
 import { logInto } from "./base-log.ts";
 import { dummySignature } from "./chain-signing.ts";
@@ -47,8 +52,15 @@ const WHOLE = { before: null, until: null };
 
 /** Fake providers of the past, and what a test reads and changes. */
 export interface PastProviders {
-  /** Builds the decider of a list, as the app's entry point does. */
+  /** Builds the decider of one list, which shares nothing. */
   readonly deciderFor: DeciderFor;
+  /**
+   * Builds the decider of a list that shares what is known of the
+   * providers with others, as the app's entry point does.
+   */
+  readonly sharingFor: PastListsDeps["deciderFor"];
+  /** The clock they all read. */
+  readonly clock: QueueClock;
   /** Finds a provider by the first part of its host's name. */
   readonly fake: (name: string) => FakeEndpoint;
   /** The log the reads write to. */
@@ -104,27 +116,39 @@ export function pastProviders(): PastProviders {
   const lines: Array<string> = [];
   const pauses: Array<number> = [];
   const tips = new Map<string, bigint>();
+  /*- What each decider is built from, but for its list and its log. */
+  const common: Omit<RpcDeciderDeps, "settings" | "log"> = {
+    genesisHash: genesisHash(),
+    past: {
+      address: POOL,
+      firstTransactions: FIRST_TWO,
+      page: { asked: 1_000, fewest: 1 },
+    },
+    attemptFor: (url, limits) => {
+      const attempt = attemptFor(url, limits);
+      const name = new URL(url).hostname.split(".")[0] ?? "";
+      const provider = fake(name);
+      provider.handle ??= (payload) =>
+        wholePast(payload, tips.get(name) ?? TIP);
+      return attempt;
+    },
+  };
   return {
     deciderFor: (endpoints, log) =>
       createRpcDecider({
+        ...common,
         settings: settingsOver(endpoints),
-        genesisHash: genesisHash(),
-        past: {
-          address: POOL,
-          firstTransactions: FIRST_TWO,
-          page: { asked: 1_000, fewest: 1 },
-        },
         log,
         clock,
-        attemptFor: (url, timeoutMs) => {
-          const attempt = attemptFor(url, timeoutMs);
-          const name = new URL(url).hostname.split(".")[0] ?? "";
-          const provider = fake(name);
-          provider.handle ??= (payload) =>
-            wholePast(payload, tips.get(name) ?? TIP);
-          return attempt;
-        },
       }),
+    sharingFor: (endpoints, records, log) =>
+      createRpcDecider({
+        ...common,
+        settings: settingsOver(endpoints),
+        log,
+        records,
+      }),
+    clock,
     fake,
     log: logInto(lines),
     lines,

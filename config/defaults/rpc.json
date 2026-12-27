@@ -31,9 +31,14 @@
     "lists are paced apart: an endpoint in both may be asked at twice",
     "`rateLimits`, which the public endpoint allows (100 requests in ten",
     "seconds, 40 of one method).",
+    "`urgentMethods` go ahead of the others that wait for their turn at",
+    "an endpoint. They are those of a transaction, which can land for",
+    "about a minute only: it must not wait behind the reads of the pages",
+    "that are open.",
     "`failover` says when an endpoint is given up on: the share of",
     "failed requests, judged over a window, and how long the next one is",
-    "kept. `requests` paces and retries one request. `health.maxSlotLag`",
+    "kept. `requests` paces and retries one request, and says how long",
+    "it may take, and how large its answer may be. `health.maxSlotLag`",
     "is how far an endpoint may trail the newest slot seen."
   ],
   "heavyMethods": [
@@ -43,6 +48,14 @@
     "getSignaturesForAddress",
     "getTransaction"
   ],
+  "urgentMethods": [
+    "getLatestBlockhash",
+    "getRecentPrioritizationFees",
+    "simulateTransaction",
+    "sendTransaction",
+    "getSignatureStatuses",
+    "getEpochInfo"
+  ],
   "failover": {
     "ratePercentage": 50,
     "rateDurationMinutes": 5,
@@ -51,6 +64,7 @@
   },
   "requests": {
     "timeoutMs": 20000,
+    "maxAnswerBytes": 32000000,
     "retryDelayMs": 500,
     "pacingMarginPercent": 10,
     "retryAfterFallbackSeconds": 5,

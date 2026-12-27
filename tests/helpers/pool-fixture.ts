@@ -54,12 +54,12 @@ export interface PoolFixture {
 
 /** The labels the fixture gives the pool's accounts. */
 export const POOL_LABELS = {
-  pool: "Stake pool",
-  token: "GOFURS token",
-  stakeToken: "sGOFURS staking token",
-  vault: "Stake vault",
-  tokenRewards: "Reward vault 1 (GOFURS)",
-  solRewards: "Reward vault 2 (SOL)",
+  pool: "Stake Pool",
+  token: "GOFURS Token",
+  stakeToken: "sGOFURS Staking Token",
+  vault: "Stake Vault",
+  tokenRewards: "Reward Vault 1 (GOFURS)",
+  solRewards: "Reward Vault 2 (SOL)",
 } as const;
 
 /** Where the fixture file is. */

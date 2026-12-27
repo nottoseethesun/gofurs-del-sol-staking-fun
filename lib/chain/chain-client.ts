@@ -4,8 +4,8 @@
  * chain.
  *
  * Every read asks for the `confirmed` state, and for an answer at
- * least as new as any the app has seen. So a read never goes back in
- * time when the decider moves to another endpoint. Each read's answer
+ * least as new as any this client was given. So a read never goes back
+ * in time when the decider moves to another endpoint. Each read's answer
  * says which slot it is from.
  *
  * A send hands the signed transaction to the network and waits for no
@@ -159,8 +159,6 @@ export interface SignatureRange {
 
 /** The app's reads of the chain and its sends to it. */
 export interface ChainClient {
-  /** The network's genesis hash, which tells the networks apart. */
-  readonly genesisHash: () => Promise<string>;
   /** Reads up to 100 accounts in one request. */
   readonly accounts: (
     addresses: ReadonlyArray<Address>,
@@ -196,6 +194,7 @@ export interface ChainClient {
   readonly simulate: (
     wire: Base64EncodedWireTransaction,
     mode: SimulationMode,
+    signal?: AbortSignal,
   ) => Promise<Simulation>;
   /** Hands a signed transaction to the network. */
   readonly send: (
@@ -229,7 +228,8 @@ export const MAX_ACCOUNTS_PER_READ = 100;
  * Builds the chain client over a kit RPC.
  *
  * @param rpc - The RPC every request goes through.
- * @param slotFloor - The highest slot the app has seen in an answer.
+ * @param slotFloor - The slot that no read may go behind: the highest one
+ *   seen in an answer of the endpoints that the RPC asks.
  * @returns The client.
  */
 export function chainClientFromRpc(
@@ -251,7 +251,6 @@ export function chainClientFromRpc(
     Uint8Array.from(getBase64Encoder().encode(base64));
 
   return {
-    genesisHash: async () => rpc.getGenesisHash().send(),
     accounts: async (addresses, signal) => {
       if (addresses.length > MAX_ACCOUNTS_PER_READ) {
         throw new RangeError(
@@ -311,7 +310,7 @@ export function chainClientFromRpc(
       const { value } = await rpc.getLatestBlockhash(confirmed()).send();
       return value;
     },
-    simulate: async (wire, mode) => {
+    simulate: async (wire, mode, signal) => {
       const { context, value } = await rpc
         .simulateTransaction(wire, {
           encoding: "base64",
@@ -320,7 +319,7 @@ export function chainClientFromRpc(
             : { sigVerify: true, replaceRecentBlockhash: false }),
           ...confirmed(),
         })
-        .send();
+        .send({ abortSignal: signal });
       return {
         slot: context.slot,
         err: value.err,

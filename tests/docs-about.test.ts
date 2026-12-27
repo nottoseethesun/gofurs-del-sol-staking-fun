@@ -122,8 +122,8 @@ describe("the About dialog", () => {
     const [, title] = /^# (.+)$/m.exec(repositoryText("README.md")) ?? [];
     assert.ok(title, "the README has no title");
     const place = `${project()}/tree/main#${anchorOf(title)}`;
-    assert.equal(aboutLink("The project on GitHub"), place);
-    assert.equal(aboutLink("The vignette, “Dusk on the Row”"), place);
+    assert.equal(aboutLink("The Project on GitHub"), place);
+    assert.equal(aboutLink("The Vignette, “Dusk on the Row”"), place);
     assert.match(repositoryText("README.md"), /Dusk on the Row/);
   });
 

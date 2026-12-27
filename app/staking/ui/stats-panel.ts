@@ -142,7 +142,7 @@ const NOT_READ_YET = "The figures are not read yet.";
 
 /** What a failure says when the server gave no sentence of its own. */
 const COULD_NOT_READ =
-  "The figures could not be read. Use “Read again now” to try once more.";
+  "The figures could not be read. Use “Read Again Now” to try once more.";
 
 /** What stands in each chart's place before the first read. */
 const WAITING = "Reading…";

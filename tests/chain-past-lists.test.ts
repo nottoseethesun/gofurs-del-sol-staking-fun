@@ -6,7 +6,8 @@
  *
  * Lists never mix. Of the people's own, the most recently used stay
  * open, up to a set number, and a list its person changed is let go at
- * once. A single provider is checked before it joins a list.
+ * once. A single provider is checked before it joins a list. What all of
+ * them share is each provider's pace, and the rest it asks for.
  *
  * The providers are fakes under the real rpc decider
  * (`tests/helpers/past-providers.ts`). An address holds a key, so a test
@@ -23,6 +24,7 @@ import {
   type PastLists,
 } from "../lib/chain/past-lists.ts";
 import type { OwnProvider } from "../lib/config/own-settings.ts";
+import type { RateLimits } from "../lib/config/rpc-settings.ts";
 import { PastListEndedError, RpcStoppedError } from "../lib/rpc/rpc-errors.ts";
 import { UserError } from "../lib/user-error.ts";
 import { settleAll } from "./helpers/fake-clock.ts";
@@ -38,7 +40,11 @@ import {
   UNLIMITED,
   assertNoKeys,
   endpointNamed,
+  failOnce,
+  gapsOf,
+  httpError,
   linesWith,
+  settingsOver,
   soon,
 } from "./helpers/rpc-fakes.ts";
 
@@ -56,11 +62,12 @@ interface Bench extends PastProviders {
  * named `a`, and a service named `keyed`, which needs a key.
  *
  * @param most - How many lists of people's own stay open.
+ * @param limits - What each provider allows; anything when omitted.
  * @returns The lists, and what a test reads and changes.
  */
-function bench(most = 2): Bench {
+function bench(most = 2, limits: RateLimits = UNLIMITED): Bench {
   const providers = pastProviders();
-  const { deciderFor, log, pause } = providers;
+  const { sharingFor, clock, log, pause } = providers;
   const lists = createPastLists({
     settings: {
       historyEndpoints: [
@@ -68,20 +75,22 @@ function bench(most = 2): Bench {
           name: "a",
           url: endpointNamed("a").url,
           keyPage: null,
-          limits: UNLIMITED,
+          limits,
         },
         {
           name: "keyed",
           url: "https://keyed.example/{key}",
           keyPage: "https://keyed.example/keys",
-          limits: UNLIMITED,
+          limits,
         },
       ],
-      limits: UNLIMITED,
+      limits,
+      requests: settingsOver([]).requests,
     },
     most,
-    deciderFor,
+    deciderFor: sharingFor,
     log,
+    clock,
     pause,
   });
   return { ...providers, lists };
@@ -274,7 +283,83 @@ describe("a list that its person changed", () => {
   });
 });
 
+describe("what the lists and the checks share of a provider", () => {
+  /** Two requests in a second, so one each 500 ms. */
+  const LIMITS: RateLimits = {
+    ...UNLIMITED,
+    shortBurst: { windowSeconds: 1, maxRequests: 2 },
+  };
+
+  test("is its pace: together they stay under its limits", async () => {
+    const { lists, fake, later } = bench(2, LIMITS);
+    const { signal } = new AbortController();
+    const all = Promise.all([
+      lists.use([added("b")], async (past) => readPast(past)),
+      lists.use([added("b"), added("c")], async (past) => readPast(past)),
+      lists.check(endpointNamed("b", LIMITS), signal),
+    ]);
+    await later(60_000);
+    await soon(all);
+    const gaps = gapsOf(fake("b").seen.map(({ atMs }) => atMs));
+    /*- Three checks of six requests each, and two reads. The heavy ones
+        among them are further apart. */
+    assert.equal(gaps.length, 3 * 6 + 2 - 1);
+    assert.equal(Math.min(...gaps), 500);
+  });
+
+  test("is the rest it asks for: told to one, it is taken by all", async () => {
+    const { lists, fake } = bench();
+    await readThrough(lists, [added("b")]);
+    fake("b").handle = failOnce(
+      httpError(429, { "Retry-After": "1800" }),
+      "getSignaturesForAddress",
+    );
+    await readThrough(lists, [added("b")]);
+    const asked = fake("b").seen.length;
+    /*- Another list that names it first, and a check of it. */
+    await readThrough(lists, [added("b"), added("c")]);
+    assert.equal(listsRead(fake("c")), 1);
+    await assert.rejects(
+      soon(lists.check(endpointNamed("b"), new AbortController().signal)),
+      {
+        name: "UserError",
+        status: 422,
+        message:
+          "b cannot be used: it asks for a rest of 30 min. Check the " +
+          "address or the key. Nothing was changed.",
+      },
+    );
+    assert.equal(fake("b").seen.length, asked);
+  });
+});
+
 describe("the check of one provider", () => {
+  test("waits for no one: the ninth at once is refused, until one of the others is over", async () => {
+    const { lists, fake } = bench();
+    await readThrough(lists, [added("b")]);
+    fake("b").handle = () => new Promise(() => undefined);
+    const gaveUp = new AbortController();
+    const { signal } = new AbortController();
+    const first = lists.check(endpointNamed("b"), gaveUp.signal);
+    const others = Array.from({ length: 7 }, async () =>
+      lists.check(endpointNamed("b"), signal),
+    );
+    const heard = Promise.allSettled([first, ...others]);
+    await settleAll();
+    await assert.rejects(soon(lists.check(endpointNamed("c"), signal)), {
+      name: "UserError",
+      status: 503,
+      message:
+        "The app is checking other history providers right now. Try again " +
+        "in a moment. Nothing was changed.",
+    });
+    gaveUp.abort();
+    await settleAll();
+    await soon(lists.check(endpointNamed("c"), signal));
+    lists.stopWaiting();
+    await soon(heard);
+  });
+
   test("that keeps the whole past passes, and joins no list by it", async () => {
     const { lists, lines, fake } = bench();
     await soon(lists.check(endpointNamed("b"), new AbortController().signal));

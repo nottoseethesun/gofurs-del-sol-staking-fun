@@ -16,6 +16,7 @@ import {
   type Lanes,
   type Pacing,
   type QueueClock,
+  type TurnAsk,
 } from "../lib/rpc/lanes.ts";
 import {
   createRequestQueue,
@@ -33,6 +34,17 @@ const PACED: Pacing = {
 
 /** A lane with no pacing at all. */
 const OPEN: Pacing = { intervalMs: 0, heavyIntervalMs: 0, maxInFlight: null };
+
+/**
+ * A light request that is not urgent, and whose caller waits for it.
+ *
+ * @param lane - The endpoint's id.
+ * @param pacing - The endpoint's pacing.
+ * @returns What its queue is asked for.
+ */
+function ask(lane: string, pacing: Pacing): Omit<TurnAsk, "heldMs"> {
+  return { lane, pacing, heavy: false, urgent: false, signal: undefined };
+}
 
 /** A queue on a fake clock. */
 interface Fixture {
@@ -71,22 +83,18 @@ function fixture(): Fixture {
 
 describe("createRequestQueue: the hold", () => {
   test("a hold stops every lane, then lifts once, in order", async () => {
-    const { queue, lanes, advance, lifted } = fixture();
+    const { queue, advance, lifted } = fixture();
     queue.hold(60_000);
     const [one, two] = [
-      track(queue.acquire("a", PACED, false)),
-      track(queue.acquire("b", PACED, false)),
+      track(queue.acquire(ask("a", PACED))),
+      track(queue.acquire(ask("b", PACED))),
     ];
     await advance(59_999);
-    assert.deepEqual(
-      [one.granted, two.granted, lanes.waiting()],
-      [false, false, 2],
-    );
+    assert.deepEqual([one.granted, two.granted], [false, false]);
     assert.equal(lifted(), 0);
     await advance(1);
     assert.deepEqual([one.granted, two.granted], [true, true]);
     assert.equal(lifted(), 1);
-    assert.equal(lanes.waiting(), 0);
   });
 
   test("requests held in one lane leave in the order they came", async () => {
@@ -94,7 +102,7 @@ describe("createRequestQueue: the hold", () => {
     queue.hold(5_000);
     const order: Array<string> = [];
     for (const name of ["first", "second", "third"]) {
-      void queue.acquire("a", OPEN, false).then((release) => {
+      void queue.acquire(ask("a", OPEN)).then((release) => {
         order.push(name);
         release();
       });
@@ -138,7 +146,7 @@ describe("createRequestQueue: the hold", () => {
   test("stop ends a hold at once, and refuses new ones", async () => {
     const { queue, pendingTimers, lifted } = fixture();
     queue.hold(3_600_000);
-    const held = track(queue.acquire("a", PACED, false));
+    const held = track(queue.acquire(ask("a", PACED)));
     await settle();
     assert.equal(held.granted, false);
     queue.stop();
@@ -153,8 +161,8 @@ describe("createRequestQueue: the hold", () => {
   test("after a stop, requests are still paced and served", async () => {
     const { queue, advance } = fixture();
     queue.stop();
-    const first = track(queue.acquire("a", PACED, false));
-    const second = track(queue.acquire("a", PACED, false));
+    const first = track(queue.acquire(ask("a", PACED)));
+    const second = track(queue.acquire(ask("a", PACED)));
     await settle();
     assert.deepEqual([first.granted, second.granted], [true, false]);
     await advance(100);
@@ -167,9 +175,9 @@ describe("createRequestQueue: two queues at the same endpoints", () => {
     const { queue, lanes, clock, advance } = fixture();
     const other = createRequestQueue(clock, () => {}, lanes);
     const turns = [
-      track(queue.acquire("a", PACED, false)),
-      track(other.acquire("a", PACED, false)),
-      track(queue.acquire("a", PACED, false)),
+      track(queue.acquire(ask("a", PACED))),
+      track(other.acquire(ask("a", PACED))),
+      track(queue.acquire(ask("a", PACED))),
     ];
     const granted = (): ReadonlyArray<boolean> =>
       turns.map((turn) => turn.granted);
@@ -196,8 +204,8 @@ describe("createRequestQueue: two queues at the same endpoints", () => {
       lanes,
     );
     queue.hold(60_000);
-    const held = track(queue.acquire("a", PACED, false));
-    const free = track(other.acquire("a", PACED, false));
+    const held = track(queue.acquire(ask("a", PACED)));
+    const free = track(other.acquire(ask("a", PACED)));
     await settle();
     assert.deepEqual([held.granted, free.granted], [false, true]);
     assert.equal(other.holdRemainingMs(), 0);
@@ -211,8 +219,8 @@ describe("createRequestQueue: two queues at the same endpoints", () => {
     const other = createRequestQueue(clock, () => {}, lanes);
     queue.hold(60_000);
     other.hold(60_000);
-    const mine = track(queue.acquire("a", OPEN, false));
-    const theirs = track(other.acquire("a", OPEN, false));
+    const mine = track(queue.acquire(ask("a", OPEN)));
+    const theirs = track(other.acquire(ask("a", OPEN)));
     queue.stop();
     await settle();
     assert.deepEqual([mine.granted, theirs.granted], [true, false]);
@@ -223,7 +231,7 @@ describe("createRequestQueue: two queues at the same endpoints", () => {
   test("a queue that is given no lanes has some of its own", async () => {
     const { clock } = fakeClock();
     const turns = [1, 2].map(() =>
-      track(createRequestQueue(clock, () => {}).acquire("a", PACED, false)),
+      track(createRequestQueue(clock, () => {}).acquire(ask("a", PACED))),
     );
     await settle();
     assert.deepEqual(

@@ -172,8 +172,8 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
     error.id = `${input.id}-error`;
     input.setAttribute("aria-describedby", `${hint.id} ${error.id}`);
     part(item, "name", HTMLSpanElement).textContent = name;
-    label.textContent = `Your key to ${name}`;
-    page.textContent = `Get a key from ${name}`;
+    label.textContent = `Your Key to ${name}`;
+    page.textContent = `Get a Key From ${name}`;
     nameMoves(item, name);
     for (const what of ["drop-what", "key-what"]) {
       part(item, what, HTMLSpanElement).textContent = `: ${name}`;

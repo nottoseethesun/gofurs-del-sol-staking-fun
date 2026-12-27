@@ -3,8 +3,9 @@
  * (`lib/chain/tx-tracker.ts`) as the page follows it: the wait for
  * news, which answers at once when there is some and is otherwise held
  * until there is; the stop that a shutdown calls, which answers every
- * wait and ends every follower; how many transactions the record
- * keeps; and the tracker on the computer's own clock. Preparing,
+ * wait and ends every follower; how long a transaction waits for its
+ * signature; how many ended ones the record keeps; and the tracker on
+ * the computer's own clock. Preparing,
  * signing and declining are tested in `chain-tx-tracker.test.ts`, and
  * what the chain makes of a transaction in
  * `chain-tx-tracker-settled.test.ts`.
@@ -20,12 +21,16 @@ import {
   trackerBench,
   type TrackerBench,
 } from "./helpers/chain-tracker-bench.ts";
-import { settleAll } from "./helpers/fake-clock.ts";
+import { CLOCK_START, settleAll } from "./helpers/fake-clock.ts";
 import { soon } from "./helpers/rpc-fakes.ts";
 
 /** What an id the tracker does not know is answered with. */
 const FORGOTTEN =
   "The app no longer remembers this transaction. It may have been restarted. The list under Your Stakes shows what the network holds.";
+
+/** What a transaction says that waited too long for its signature. */
+const UNSIGNED =
+  "The transaction waited too long for its signature, so it was not sent. Nothing was changed. You can try again.";
 
 /**
  * A page's request that stays open.
@@ -230,6 +235,27 @@ describe("createTxTracker: the stop a shutdown calls", () => {
     assert.deepEqual([view.state, view.done], ["sending", false]);
   });
 
+  test("says in the log of each signed transaction whether it was sent, and nothing of one that waits for its signature", async (t) => {
+    const bench = await trackerBench(t);
+    const [second, third] = [await testWallet(9), await testWallet(11)];
+    const sent = await bench.send();
+    await bench.advance(0);
+    /*- The other's check is not answered before the app stops. */
+    bench.chain.state.silent = (method) => method === "simulate";
+    const unsent = await bench.send(second);
+    bench.open(third);
+    assert.deepEqual(bench.trouble, []);
+    bench.tracker.stop();
+    assert.deepEqual(bench.trouble, [
+      "[tx] on its way as the app stops, so the wallet's own history " +
+        `shows what becomes of it: stake for ${bench.wallet.address}, ` +
+        `signature= ${sent.signature}`,
+      "[tx] signed, and not known to be sent as the app stops, so it may " +
+        `never land: stake for ${second.address}, ` +
+        `signature= ${unsent.signature}`,
+    ]);
+  });
+
   test("leaves no wait held afterward", async (t) => {
     const bench = await trackerBench(t);
     const view = bench.open();
@@ -241,57 +267,111 @@ describe("createTxTracker: the stop a shutdown calls", () => {
   });
 });
 
-describe("createTxTracker: how many transactions it remembers", () => {
-  test("forgets the oldest ended ones past the number configured", async (t) => {
+describe("createTxTracker: a transaction that no one signs", () => {
+  test("ends as expired, unsent, once another is prepared after it has waited longer than the time configured", async (t) => {
+    const bench = await trackerBench(t);
+    const other = await testWallet(9);
+    const left = bench.open();
+    const bytes = await bench.sign(left);
+    const news = bench.tracker.wait(left.id, left.version, open());
+    await bench.advance(900_000);
+    bench.open(other);
+    /*- It has waited for exactly as long as it may. */
+    assert.deepEqual(bench.tracker.latest(bench.wallet.address), left);
+    await bench.advance(1);
+    bench.open(other);
+    assert.deepEqual(await soon(news), {
+      ...left,
+      state: "expired",
+      version: 2,
+      done: true,
+      status: UNSIGNED,
+      unsigned: null,
+      changedAt: CLOCK_START + 900_001,
+    });
+    assert.ok(
+      bench.lines.includes(
+        "[tx] never signed, and waited for no longer: stake for " +
+          `${bench.wallet.address}, id= ${left.id}`,
+      ),
+    );
+    /*- Its signature comes too late, and is not sent. */
+    assert.throws(() => bench.tracker.signed(left.id, bytes), {
+      name: "UserError",
+      status: 409,
+      message: `This transaction is no longer waiting for a signature. ${UNSIGNED}`,
+    });
+    await bench.advance(1_000);
+    assert.deepEqual(bench.chain.asked, []);
+  });
+
+  test("tells no one who asked to hear of settled ones: it changed nothing on the chain", async (t) => {
+    const bench = await trackerBench(t);
+    const other = await testWallet(9);
+    const told: Array<string> = [];
+    bench.tracker.whenSettled((wallet) => told.push(wallet));
+    const left = bench.open();
+    await bench.advance(900_001);
+    bench.open(other);
+    assert.equal((await peek(bench, left.id)).state, "expired");
+    assert.deepEqual(told, []);
+  });
+
+  test("is another matter once it is signed: one on its way is followed for as long as it takes", async (t) => {
+    const bench = await trackerBench(t, { settings: { signatureMs: 1_000 } });
+    const other = await testWallet(9);
+    await bench.send();
+    await bench.advance(2_000);
+    bench.open(other);
+    assert.equal(bench.tracker.latest(bench.wallet.address)?.state, "sending");
+  });
+});
+
+describe("createTxTracker: how many ended transactions it remembers", () => {
+  test("forgets the oldest past the number configured, as the next one is prepared", async (t) => {
     const bench = await trackerBench(t, { settings: { remembered: 2 } });
     const first = bench.tracker.declined(bench.open().id);
     const second = bench.tracker.declined(bench.open().id);
-    /*- Two are remembered, and two there are. */
+    const third = bench.tracker.declined(bench.open().id);
     assert.deepEqual(await peek(bench, first.id), first);
-    const third = bench.open();
+    const fourth = bench.open();
     await assertForgotten(bench, first.id);
     assert.deepEqual(await peek(bench, second.id), second);
     assert.deepEqual(await peek(bench, third.id), third);
-    bench.tracker.declined(third.id);
-    const fourth = bench.open();
-    await assertForgotten(bench, second.id);
-    assert.equal((await peek(bench, third.id)).state, "declined");
     assert.deepEqual(await peek(bench, fourth.id), fourth);
   });
 
-  test("keeps as many as the number configured", async (t) => {
-    const bench = await trackerBench(t, { settings: { remembered: 3 } });
+  test("does not count one that can still change", async (t) => {
+    const bench = await trackerBench(t, { settings: { remembered: 2 } });
     const first = bench.tracker.declined(bench.open().id);
     bench.tracker.declined(bench.open().id);
     bench.open();
+    bench.open(await testWallet(9));
     assert.deepEqual(await peek(bench, first.id), first);
   });
 
-  test("keeps no more ended transactions than the number configured, whichever wallets they are for", async (t) => {
+  test("counts them whichever wallets they are for: a wallet whose latest is forgotten has none", async (t) => {
     const bench = await trackerBench(t, { settings: { remembered: 1 } });
     const second = await testWallet(9);
     const third = await testWallet(11);
     const mine = bench.tracker.declined(bench.open().id);
     const theirs = bench.tracker.declined(bench.open(second).id);
     const waiting = bench.open(third);
-    /*- Three wallets have a transaction each, and the app keeps one
-        in memory: the one that has not ended. */
     await assertForgotten(bench, mine.id);
-    await assertForgotten(bench, theirs.id);
-    assert.deepEqual(await peek(bench, waiting.id), waiting);
     assert.equal(bench.tracker.latest(bench.wallet.address), null);
-    assert.equal(bench.tracker.latest(second.address), null);
+    assert.deepEqual(bench.tracker.latest(second.address), theirs);
     assert.deepEqual(bench.tracker.latest(third.address), waiting);
   });
 
   test("never forgets a transaction that can still change", async (t) => {
     const bench = await trackerBench(t, { settings: { remembered: 1 } });
-    const ended = bench.tracker.declined(bench.open().id);
     const landing = await bench.send();
     bench.chainSays(landing, "confirmed");
     await bench.advance(100);
     /*- It has landed, and is watched until its block is final. The
-        wallet prepares another meanwhile. */
+        wallet prepares others meanwhile. */
+    const ended = bench.tracker.declined(bench.open().id);
+    bench.tracker.declined(bench.open().id);
     const newer = bench.open();
     await assertForgotten(bench, ended.id);
     assert.equal((await peek(bench, landing.id)).state, "landed");

@@ -6,7 +6,8 @@
  * What is held is the order of the two, and what is shown when one of them
  * fails: the copy at once and with no request, the server's in its place
  * where it is another picture, and never a picture that the browser cannot
- * decode. Without either, nothing is shown.
+ * decode. Without either, nothing is shown, and the logo's room is given
+ * up.
  *
  * No browser is used. A stand-in decodes and shows, and notes what it was
  * given. The pictures are made-up bytes.
@@ -30,6 +31,9 @@ const ADDRESS = "/token-logo.png";
 
 /** What the server says in place of an address when it has none. */
 const TEXT = "$gofurs";
+
+/** The step that gives up the logo's room. */
+const HIDDEN = "no logo";
 
 /** A picture, and another one. */
 const PICTURE = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 1, 2, 3);
@@ -62,7 +66,10 @@ interface VisitOptions {
 
 /** What came of a visit. */
 interface Visit {
-  /** Each step, in order: a picture shown, or the server asked. */
+  /**
+   * Each step, in order: a picture shown, the server asked, or the logo's
+   * room given up.
+   */
   readonly steps: ReadonlyArray<string>;
   /** Each value the browser was given to store. */
   readonly stored: ReadonlyArray<unknown>;
@@ -113,6 +120,9 @@ async function visit(options: VisitOptions): Promise<Visit> {
     },
     show: (address) => {
       steps.push(`shown ${address}`);
+    },
+    hide: () => {
+      steps.push(HIDDEN);
     },
   });
   return { steps, stored };
@@ -170,7 +180,7 @@ describe("the coin's logo, at the first visit", () => {
   test("is not there when the request fails: nothing is shown, and the log says why", async () => {
     for (const server of FAILURES) {
       const { steps, stored } = await visit({ server });
-      assert.deepEqual(steps, [`asked ${ADDRESS}`]);
+      assert.deepEqual(steps, [`asked ${ADDRESS}`, HIDDEN]);
       assert.deepEqual(stored, []);
     }
     assert.deepEqual(
@@ -184,7 +194,7 @@ describe("the coin's logo, at the first visit", () => {
 
   test("is not there when the app has none saved: it is not asked for, and nothing is shown", async () => {
     const visited = await visit({ mark: TEXT, server: PICTURE });
-    assert.deepEqual(visited, { steps: [], stored: [] });
+    assert.deepEqual(visited, { steps: [HIDDEN], stored: [] });
     assert.deepEqual(logged(), [
       ["log", "[page] the app has no logo of the coin saved"],
     ]);
@@ -274,7 +284,10 @@ describe("a picture that the browser cannot show", () => {
 
   test("leaves nothing to show when both are damaged", async () => {
     const visited = await visit({ stored, damaged, server: PICTURE });
-    assert.deepEqual(visited, { steps: [`asked ${ADDRESS}`], stored: [] });
+    assert.deepEqual(visited, {
+      steps: [`asked ${ADDRESS}`, HIDDEN],
+      stored: [],
+    });
   });
 });
 
@@ -291,7 +304,11 @@ describe("what the browser stores under the logo's key", () => {
       { png: base64Of(PICTURE) },
     ]) {
       const { steps } = await visit({ stored, server: new Error("silent") });
-      assert.deepEqual(steps, [`asked ${ADDRESS}`], JSON.stringify(stored));
+      assert.deepEqual(
+        steps,
+        [`asked ${ADDRESS}`, HIDDEN],
+        JSON.stringify(stored),
+      );
     }
   });
 

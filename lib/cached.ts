@@ -53,6 +53,8 @@ export interface Cached<T, Using extends ReadonlyArray<unknown> = []> {
    * read that begins after this call.
    */
   readonly forget: () => void;
+  /** Whether a read is under way. */
+  readonly isReading: () => boolean;
 }
 
 /** The requests that wait for a read that has yet to begin. */
@@ -85,7 +87,8 @@ function waitingFor<T, Using>(using: Using): Waiting<T, Using> {
  *
  * @param load - Reads the value, with what the request brought.
  * @param maxAgeMs - How long a value is kept, in milliseconds.
- * @param now - The time, in milliseconds; tests pass their own.
+ * @param now - The time, in milliseconds; tests pass their own. Once it
+ *   is set back, a value kept from later than now is not young.
  * @returns The kept value.
  */
 export function cached<T, Using extends ReadonlyArray<unknown> = []>(
@@ -106,6 +109,10 @@ export function cached<T, Using extends ReadonlyArray<unknown> = []>(
     null;
   /*- The requests that wait for the read after the one under way. */
   let next: Waiting<T, Using> | null = null;
+  const isYoung = (at: number): boolean => {
+    const ageMs = now() - at;
+    return ageMs >= 0 && ageMs < maxAgeMs;
+  };
   const start = (using: Using): Promise<T> => {
     const began = age;
     /*- A `load` that throws outright fails the read like any other. */
@@ -135,7 +142,7 @@ export function cached<T, Using extends ReadonlyArray<unknown> = []>(
       if (fresh) {
         age += 1;
       }
-      if (kept !== null && kept.age === age && now() - kept.at < maxAgeMs) {
+      if (kept !== null && kept.age === age && isYoung(kept.at)) {
         return kept.value;
       }
       if (running === null) {
@@ -152,5 +159,6 @@ export function cached<T, Using extends ReadonlyArray<unknown> = []>(
     forget: () => {
       age += 1;
     },
+    isReading: () => running !== null,
   };
 }

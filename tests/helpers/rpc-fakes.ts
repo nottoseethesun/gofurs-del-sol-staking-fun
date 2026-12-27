@@ -156,6 +156,7 @@ const FAILOVER: FailoverSettings = {
 /** The fixture's request settings, none of them the shipped value. */
 const REQUESTS: RequestSettings = {
   timeoutMs: 8_000,
+  maxAnswerBytes: 5_000_000,
   retryDelayMs: 250,
   pacingMarginPercent: 0,
   retryAfterFallbackSeconds: 4,
@@ -278,6 +279,7 @@ export function settingsOver(
     historyEndpoints: [],
     limits: UNLIMITED,
     heavyMethods: new Set(["sendTransaction", "simulateTransaction"]),
+    urgentMethods: new Set(["getLatestBlockhash", "sendTransaction"]),
     failover: { ...FAILOVER, ...options.failover },
     requests: { ...REQUESTS, ...options.requests },
     health: { maxSlotLag: 50 },

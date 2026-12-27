@@ -238,6 +238,27 @@ describe("createWalletPasts: a read", () => {
     assert.deepEqual(pasts.progress(AT.wallet), IDLE);
   });
 
+  test("a read under way is not let go, however many wallets are asked about meanwhile: the wallet's next request shares it", async () => {
+    const { bench, read } = keeper();
+    await staked(bench);
+    let caughtUp: () => void = () => undefined;
+    bench.watch.reach = () =>
+      new Promise((resolve) => {
+        caughtUp = resolve;
+      });
+    const slow = read(AT.wallet, false);
+    await settleAll();
+    bench.watch.reach = null;
+    /*- Two wallets' reads are kept here, and four are asked for. */
+    for (const n of [71, 72, 73]) {
+      await read(dummyAddress(n), false);
+    }
+    const again = read(AT.wallet, false);
+    caughtUp();
+    assert.equal(await again, await slow);
+    assert.deepEqual(bench.read, ["made"]);
+  });
+
   test("a read that fails holds nothing, is no longer under way, and the next one asks again", async () => {
     const { bench, pasts, read } = keeper();
     await staked(bench);

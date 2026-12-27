@@ -75,7 +75,7 @@ describe("the real pool's accounts, named", () => {
 
   test("the staking program is the fixture's", async () => {
     const list = await realList();
-    assert.deepEqual(addressesOf(list, "Staking program"), [
+    assert.deepEqual(addressesOf(list, "Staking Program"), [
       poolFixture().program,
     ]);
   });
@@ -84,15 +84,15 @@ describe("the real pool's accounts, named", () => {
     /*- The contract document lists them as one account: "Pool
         authority, and creator". */
     const list = await realList();
-    const authority = addressesOf(list, "Pool authority");
+    const authority = addressesOf(list, "Pool Authority");
     assert.equal(authority.length, 1);
-    assert.deepEqual(addressesOf(list, "Pool creator"), authority);
+    assert.deepEqual(addressesOf(list, "Pool Creator"), authority);
   });
 
   test("each shipped burn address is listed", async () => {
     const list = await realList();
     assert.deepEqual(
-      addressesOf(list, "Burn address"),
+      addressesOf(list, "Burn Address"),
       poolSettings().burnAddresses,
     );
   });
@@ -103,64 +103,64 @@ describe("a pool's accounts, named", () => {
     const burner = dummyAddress(90);
     assert.deepEqual(namedAccounts(modelSnapshot(), [burner]), [
       {
-        label: "Staking program",
+        label: "Staking Program",
         address: AT.program,
         about:
           "The on-chain program that holds the rules of staking. Every " +
           "transaction this app prepares calls it.",
       },
       {
-        label: "Stake pool",
+        label: "Stake Pool",
         address: AT.stakePool,
         about:
           "The program's account for GOPHER staking: its settings and " +
           "its running totals.",
       },
       {
-        label: "GOPHER token",
+        label: "GOPHER Token",
         address: AT.token.mint,
         about: "The token that is staked: its mint.",
       },
       {
-        label: "sGOPHER staking token",
+        label: "sGOPHER Staking Token",
         address: AT.stakeToken.mint,
         about:
           "The token a staker receives for a stake, and returns to " +
           "unstake: its mint.",
       },
       {
-        label: "Stake vault",
+        label: "Stake Vault",
         address: AT.vault,
         about: "The pool's token account that holds every staked GOPHER.",
       },
       {
-        label: "Reward vault 1 (GOPHER)",
+        label: "Reward Vault 1 (GOPHER)",
         address: AT.tokenRewards,
         about:
           "The pool's token account that pays rewards in GOPHER. " +
           "Whatever arrives here is shared among the stakers.",
       },
       {
-        label: "Reward vault 2 (wSOL)",
+        label: "Reward Vault 2 (wSOL)",
         address: AT.solRewards,
         about:
           "The pool's token account that pays rewards in wSOL. " +
           "Whatever arrives here is shared among the stakers.",
       },
       {
-        label: "Pool authority",
+        label: "Pool Authority",
         address: AT.authority,
         about:
           "The wallet that may change the pool's settings: add a reward " +
           "vault, switch deposits off, or allow early withdrawals.",
       },
       {
-        label: "Pool creator",
+        label: "Pool Creator",
         address: AT.creator,
         about: "The wallet that created the pool.",
       },
       {
-        label: "Burn address",
+        label: "Burn Address",
         address: burner,
         about:
           "No one holds this address's key. GOPHER sent to it is gone " +
@@ -175,24 +175,24 @@ describe("a pool's accounts, named", () => {
       creator: dummyAddress(49),
     });
     const list = namedAccounts(modelSnapshot({ pool }), []);
-    assert.deepEqual(addressesOf(list, "Pool authority"), [dummyAddress(48)]);
-    assert.deepEqual(addressesOf(list, "Pool creator"), [dummyAddress(49)]);
+    assert.deepEqual(addressesOf(list, "Pool Authority"), [dummyAddress(48)]);
+    assert.deepEqual(addressesOf(list, "Pool Creator"), [dummyAddress(49)]);
   });
 
   test("every burn address is listed, in the order given, after the pool's", () => {
     const burners = [dummyAddress(91), dummyAddress(90)];
     const list = namedAccounts(modelSnapshot(), burners);
-    assert.deepEqual(addressesOf(list, "Burn address"), burners);
+    assert.deepEqual(addressesOf(list, "Burn Address"), burners);
     assert.deepEqual(
       list.slice(-3).map((account) => account.label),
-      ["Pool creator", "Burn address", "Burn address"],
+      ["Pool Creator", "Burn Address", "Burn Address"],
     );
   });
 
   test("with no burn address, none is listed", () => {
     const list = namedAccounts(modelSnapshot(), []);
-    assert.deepEqual(addressesOf(list, "Burn address"), []);
-    assert.equal(list.at(-1)?.label, "Pool creator");
+    assert.deepEqual(addressesOf(list, "Burn Address"), []);
+    assert.equal(list.at(-1)?.label, "Pool Creator");
     assert.equal(list.length, 9);
   });
 
@@ -229,12 +229,12 @@ describe("a pool's accounts, named", () => {
     const list = namedAccounts(snapshot, []);
     assert.deepEqual(
       list
-        .filter((account) => account.label.startsWith("Reward vault"))
+        .filter((account) => account.label.startsWith("Reward Vault"))
         .map((account) => [account.label, account.address]),
       [
-        ["Reward vault 1 (GOPHER)", AT.tokenRewards],
-        ["Reward vault 2 (wSOL)", AT.solRewards],
-        ["Reward vault 3 (ACORN)", third],
+        ["Reward Vault 1 (GOPHER)", AT.tokenRewards],
+        ["Reward Vault 2 (wSOL)", AT.solRewards],
+        ["Reward Vault 3 (ACORN)", third],
       ],
     );
     assert.equal(
@@ -253,13 +253,13 @@ describe("a pool's accounts, named", () => {
     assert.deepEqual(
       namedAccounts(snapshot, []).map((account) => account.label),
       [
-        "Staking program",
-        "Stake pool",
-        "GOPHER token",
-        "sGOPHER staking token",
-        "Stake vault",
-        "Pool authority",
-        "Pool creator",
+        "Staking Program",
+        "Stake Pool",
+        "GOPHER Token",
+        "sGOPHER Staking Token",
+        "Stake Vault",
+        "Pool Authority",
+        "Pool Creator",
       ],
     );
   });

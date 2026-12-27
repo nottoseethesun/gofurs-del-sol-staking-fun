@@ -9,9 +9,14 @@
  * `intervalMs` apart. Heavy ones leave at least `heavyIntervalMs`
  * apart. Public endpoints cap those separately (`sendTransaction`,
  * `simulateTransaction`, `getProgramAccounts`). Never more than
- * `maxInFlight` requests are in flight at once. A lane is first in,
- * first out. A request that finds its lane idle and its interval passed
- * leaves at once. So an occasional request never waits.
+ * `maxInFlight` requests are in flight at once. A request that finds its
+ * lane idle and its interval passed leaves at once. So an occasional
+ * request never waits.
+ *
+ * A lane is first in, first out, but for the urgent requests: those go
+ * ahead of the others, in the order they came. They are the ones of a
+ * transaction, which can land for about a minute only. Behind the reads
+ * of many people it could wait for longer than that.
  *
  * Several queues can share the lanes (`request-queue.ts`), each with a
  * hold of its own. A request whose queue is held is passed over, and
@@ -26,6 +31,7 @@
  * @module
  */
 import type { RateLimits } from "../config/rpc-settings.ts";
+import { steadyClock } from "../steady-clock.ts";
 
 /** How one endpoint's requests are spaced. */
 export interface Pacing {
@@ -52,6 +58,8 @@ export interface TurnAsk {
   readonly pacing: Pacing;
   /** Whether the request is a heavy method. */
   readonly heavy: boolean;
+  /** Whether it goes ahead of those that are not urgent. */
+  readonly urgent: boolean;
   /** How long its queue is still held, in milliseconds; 0 for no hold. */
   readonly heldMs: () => number;
   /** The caller's signal; aborting leaves the lane. */
@@ -68,13 +76,12 @@ export interface Lanes {
   readonly acquire: (ask: TurnAsk) => Promise<() => void>;
   /** Looks at every lane anew, as when a hold has ended early. */
   readonly look: () => void;
-  /** How many requests are waiting, in every lane. */
-  readonly waiting: () => number;
 }
 
 /** A request waiting for its turn. */
 interface Waiter {
   readonly heavy: boolean;
+  readonly urgent: boolean;
   readonly heldMs: () => number;
   readonly grant: (release: () => void) => void;
 }
@@ -116,12 +123,20 @@ export function pacingFor(limits: RateLimits, marginPercent: number): Pacing {
   };
 }
 
-/** The real clock and timers. */
-export const SYSTEM_CLOCK: QueueClock = {
-  now: () => Date.now(),
-  setTimer: (run, ms) => setTimeout(run, ms),
-  clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
-};
+/**
+ * Makes the real clock, with its timers. Its time never goes back
+ * (`lib/steady-clock.ts`): a request would otherwise wait for as long as
+ * the computer's clock was set back.
+ *
+ * @returns The clock. Whoever compares times takes them from one clock.
+ */
+export function systemClock(): QueueClock {
+  return {
+    now: steadyClock(),
+    setTimer: (run, ms) => setTimeout(run, ms),
+    clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+  };
+}
 
 /**
  * Makes the lanes.
@@ -235,7 +250,7 @@ export function createLanes(clock: QueueClock): Lanes {
   };
 
   return {
-    acquire: ({ lane: id, pacing, heavy, heldMs, signal }) =>
+    acquire: ({ lane: id, pacing, heavy, urgent, heldMs, signal }) =>
       new Promise((resolve, reject) => {
         if (signal?.aborted === true) {
           reject(signal.reason);
@@ -253,6 +268,7 @@ export function createLanes(clock: QueueClock): Lanes {
         };
         const waiter: Waiter = {
           heavy,
+          urgent,
           heldMs,
           grant: (done) => {
             signal?.removeEventListener("abort", onAbort);
@@ -260,7 +276,14 @@ export function createLanes(clock: QueueClock): Lanes {
           },
         };
         signal?.addEventListener("abort", onAbort, { once: true });
-        lane.waiters.push(waiter);
+        const before = urgent
+          ? lane.waiters.findIndex((other) => !other.urgent)
+          : -1;
+        lane.waiters.splice(
+          before === -1 ? lane.waiters.length : before,
+          0,
+          waiter,
+        );
         drain(lane);
       }),
     look: () => {
@@ -268,7 +291,5 @@ export function createLanes(clock: QueueClock): Lanes {
         lookAgain(lane);
       }
     },
-    waiting: () =>
-      [...lanes.values()].reduce((sum, lane) => sum + lane.waiters.length, 0),
   };
 }

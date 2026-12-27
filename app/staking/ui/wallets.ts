@@ -342,11 +342,10 @@ export function createWallets(deps: WalletsDeps): Wallets {
       drawList();
     }
   });
-  /*- These three are gone from the page once a wallet is connected, or
-      stand in the closed menu of the wallet's own button. */
+  /*- The first is gone from the page once a wallet is connected, and the
+      other stands in the closed menu of the wallet's own button. */
   for (const opener of [
     connect,
-    byId("gofurs-connect-inline", HTMLButtonElement),
     byId("gofurs-wallet-change", HTMLButtonElement),
   ]) {
     opener.addEventListener("click", () => {

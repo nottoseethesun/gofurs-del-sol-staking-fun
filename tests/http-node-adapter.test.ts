@@ -19,7 +19,6 @@ import {
   closeServer,
   startClosing,
   toRequest,
-  type ClientInfo,
 } from "../lib/http/node-adapter.ts";
 import { json } from "../lib/http/respond.ts";
 import {
@@ -180,12 +179,10 @@ describe("toRequest", () => {
 });
 
 describe("a served handler", () => {
-  test("is handed each request and who sent it, and its answer is carried back", async () => {
-    const clients: Array<ClientInfo | undefined> = [];
+  test("is handed each request, and its answer is carried back", async () => {
     const signals: Array<AbortSignal> = [];
     await withServer(
-      () => async (request, client) => {
-        clients.push(client);
+      () => async (request) => {
         signals.push(request.signal);
         const url = new URL(request.url);
         return json(
@@ -219,7 +216,6 @@ describe("a served handler", () => {
           header: "yes",
           text: "hello",
         });
-        assert.deepEqual(clients, [{ address: "127.0.0.1" }]);
         assert.equal(
           signals[0]?.aborted,
           false,

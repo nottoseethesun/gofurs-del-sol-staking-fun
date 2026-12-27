@@ -3,7 +3,7 @@
  * (`lib/rpc/endpoint.ts`). An endpoint's id is a hash of its URL, so
  * the URL, which can carry a key, is in no map and no message, not even
  * where the endpoint's own answer repeats it. Its pacing comes from its
- * own limits. Its transport is built with the configured time limit.
+ * own limits. Its transport is built with the configured limits.
  *
  * @module
  */
@@ -15,15 +15,18 @@ import type {
   RequestSettings,
 } from "../lib/config/rpc-settings.ts";
 import { createEndpointTransport } from "../lib/rpc/endpoint-transport.ts";
+import type { AttemptLimits } from "../lib/rpc/endpoint-transport.ts";
 import {
   HTTP_ATTEMPTS,
   endpointFrom,
+  endpointId,
   type AttemptFactory,
 } from "../lib/rpc/endpoint.ts";
 
 /** Request settings, none of them the shipped value. */
 const REQUESTS: RequestSettings = {
   timeoutMs: 8_000,
+  maxAnswerBytes: 5_000_000,
   retryDelayMs: 250,
   pacingMarginPercent: 20,
   retryAfterFallbackSeconds: 4,
@@ -66,7 +69,7 @@ describe("endpointFrom", () => {
     assert.match(made.id, /^[0-9a-f]{64}$/);
     assert.ok(!made.id.includes("secret"));
     assert.ok(!made.id.includes("hidden"));
-    assert.equal(made.url, KEYED);
+    assert.equal(JSON.stringify(made).includes("the-secret-key"), false);
     assert.equal(made.name, "keyed");
   });
 
@@ -80,21 +83,32 @@ describe("endpointFrom", () => {
     );
     assert.equal(renamed.id, made.id);
     assert.notEqual(other.id, made.id);
+    assert.equal(endpointId(KEYED), made.id);
+    assert.equal(
+      endpointId(KEYED.replace("rpc.example", "RPC.Example")),
+      made.id,
+      "the same address, written in another way",
+    );
   });
 
-  test("builds its transport for its url, with the configured time limit, and sends through it", async () => {
-    const built: Array<{ readonly url: string; readonly timeoutMs: number }> =
-      [];
+  test("builds its transport for its url, with the configured limits, and sends through it", async () => {
+    const built: Array<AttemptLimits & { readonly url: string }> = [];
     const sent: Array<ReadonlyArray<unknown>> = [];
     const answer = { jsonrpc: "2.0", id: 1n, result: 7n };
-    const made = endpointFrom(config("keyed", KEYED), REQUESTS, (url, ms) => {
-      built.push({ url, timeoutMs: ms });
-      return async (...given) => {
-        sent.push(given);
-        return answer;
-      };
-    });
-    assert.deepEqual(built, [{ url: KEYED, timeoutMs: 8_000 }]);
+    const made = endpointFrom(
+      config("keyed", KEYED),
+      REQUESTS,
+      (url, { timeoutMs, maxAnswerBytes }) => {
+        built.push({ url, timeoutMs, maxAnswerBytes });
+        return async (...given) => {
+          sent.push(given);
+          return answer;
+        };
+      },
+    );
+    assert.deepEqual(built, [
+      { url: KEYED, timeoutMs: 8_000, maxAnswerBytes: 5_000_000 },
+    ]);
     const { signal } = new AbortController();
     assert.equal(await made.attempt("a request", signal), answer);
     assert.deepEqual(sent, [["a request", signal]]);
@@ -129,6 +143,27 @@ describe("endpointFrom", () => {
       answers.push(answer);
       assert.equal(await made.attempt("a request", undefined), answer);
     }
+  });
+
+  test("cuts what an answer says is wrong when it is long, once the key is out of it", async () => {
+    const answers: Array<unknown> = [];
+    const made = endpointFrom(
+      config("keyed", KEYED),
+      REQUESTS,
+      () => async () => answers.shift(),
+    );
+    const messageOf = async (message: string): Promise<unknown> => {
+      answers.push({ jsonrpc: "2.0", id: 1n, error: { code: 1n, message } });
+      const answer = (await made.attempt("a request", undefined)) as {
+        readonly error: { readonly message: string };
+      };
+      return answer.error.message;
+    };
+    assert.equal(await messageOf("x".repeat(300)), "x".repeat(300));
+    assert.equal(await messageOf("x".repeat(301)), `${"x".repeat(300)}…`);
+    /*- The cut would fall into the key, and leave its beginning. */
+    const before = "y".repeat(295);
+    assert.equal(await messageOf(`${before}the-secret-key`), `${before}keyed`);
   });
 
   test("paces by its own limits, the configured margin under them", () => {

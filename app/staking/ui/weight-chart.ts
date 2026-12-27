@@ -65,7 +65,7 @@ export interface WeightChart {
 }
 
 /** The figure's title. */
-const TITLE = "Weight by Lock-Up";
+const TITLE = "Weight by Lock-up";
 
 /** The sentence under the title. */
 const NOTE =
@@ -269,7 +269,7 @@ function configOf(
           border: { color: theme.grid },
           title: {
             display: true,
-            text: "Lock-up, in days",
+            text: "Lock-up, in Days",
             color: theme.text,
             font: ticks.font,
           },

@@ -13,6 +13,7 @@
  *
  * @module
  */
+import assert from "node:assert/strict";
 import {
   appendTransactionMessageInstructions,
   blockhash as toBlockhash,
@@ -38,6 +39,7 @@ import {
   type Instruction,
   type Transaction,
 } from "@solana/kit";
+import type { TxView } from "../../lib/chain/tx-tracker.ts";
 import { dummyAddress } from "./addresses.ts";
 
 /** A key pair, as kit makes one. */
@@ -180,20 +182,20 @@ export async function signedBytes(
 }
 
 /**
- * Signs a transaction as it was handed to the wallet, changing
- * nothing.
+ * Signs a transaction as the app prepared it, changing nothing.
  *
  * @param wallet - The wallet, which the transaction names as its payer.
- * @param wire - The unsigned transaction, in base64.
+ * @param view - The transaction, as the page is given it.
  * @returns The signed bytes.
  */
-export async function signWire(
+export async function signView(
   wallet: TestWallet,
-  wire: Base64EncodedWireTransaction,
+  { unsigned }: Pick<TxView, "unsigned">,
 ): Promise<Uint8Array> {
+  assert.ok(unsigned !== null, "the transaction waits for no signature");
   const signed = await signTransaction(
     [wallet.keys],
-    getTransactionDecoder().decode(getBase64Encoder().encode(wire)),
+    getTransactionDecoder().decode(getBase64Encoder().encode(unsigned)),
   );
   return Uint8Array.from(getTransactionEncoder().encode(signed));
 }

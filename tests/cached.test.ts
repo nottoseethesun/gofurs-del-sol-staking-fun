@@ -99,6 +99,25 @@ describe("a kept value", () => {
     assert.equal(reads.begun(), 1);
   });
 
+  test("kept from later than now, as by a clock that was set back since, is read again: how old it is cannot be told", async () => {
+    const reads = heldReads<string>();
+    let time = 60_000;
+    const pool = cached(reads.load, MAX_AGE_MS, () => time);
+    const first = pool.get();
+    await settle();
+    reads.end(0, "a");
+    await first;
+    time -= 1;
+    const later = pool.get();
+    await settle();
+    assert.equal(reads.begun(), 2);
+    reads.end(1, "b");
+    assert.equal(await later, "b");
+    /*- That one was kept by the clock as it is now. */
+    assert.equal(await pool.get(), "b");
+    assert.equal(reads.begun(), 2);
+  });
+
   test("is timed by the system's own clock when the caller gives none", async () => {
     const reads = heldReads<string>();
     const pool = cached(reads.load, HOUR_MS);
@@ -128,6 +147,23 @@ describe("one read at a time", () => {
       "a",
     ]);
     assert.equal(reads.begun(), 1);
+  });
+
+  test("a read is told to be under way from its beginning to its end, and so is the one after it", async () => {
+    const reads = heldReads<string>();
+    const pool = cached(reads.load, MAX_AGE_MS, fakeClock().clock.now);
+    assert.equal(pool.isReading(), false);
+    const first = pool.get();
+    assert.equal(pool.isReading(), true);
+    const fresh = pool.get(true);
+    await settle();
+    reads.end(0, "a");
+    await first;
+    assert.equal(pool.isReading(), true);
+    await settle();
+    reads.fail(1, new Error("the endpoint is down"));
+    await assert.rejects(fresh);
+    assert.equal(pool.isReading(), false);
   });
 
   test("requests share a read under way even when its value will not be kept", async () => {

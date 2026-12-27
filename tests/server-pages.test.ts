@@ -21,7 +21,7 @@ import {
   rawStatus,
 } from "./helpers/http-listening.ts";
 import { PAGE_POLICY, SHARED_HEADERS } from "./helpers/http-requests.ts";
-import { SMALL_PAGE, withApp } from "./helpers/server-app.ts";
+import { SMALL_PAGE, withApp, type TestApp } from "./helpers/server-app.ts";
 import { pngBytes } from "./helpers/server-png.ts";
 
 /** Each page's address, and the name of the file it is served from. */
@@ -94,16 +94,16 @@ describe("the page's files, as the app serves them", () => {
     });
   });
 
-  test("the coin's logo is served as a PNG, byte for byte, once one is saved", async () => {
-    await withApp({}, async ({ origin, folder }) => {
-      const logo = pngBytes(64, 64, 40);
-      await folder.write("token-logo.png", logo);
+  test("the coin's logo is served as a PNG, byte for byte, when the build saved one", async () => {
+    const logo = pngBytes(64, 64, 40);
+    const use = async ({ origin }: TestApp): Promise<void> => {
       const response = await fetch(`${origin}/token-logo.png`);
       assert.equal(response.status, 200);
       assert.equal(response.headers.get("content-type"), "image/png");
       assert.equal(response.headers.get("x-content-type-options"), "nosniff");
       assert.deepEqual(new Uint8Array(await response.arrayBuffer()), logo);
-    });
+    };
+    await withApp({}, use, logo);
   });
 
   test("the logo's address is a 404 while no logo is saved, and no fault", async () => {

@@ -221,17 +221,17 @@ function keyItems(shown: Shown, staked: string): Array<Element> {
   const verb = earnedWord(drawn);
   const symbol = drawn.places.otherToken?.symbol;
   return timelineKey({
-    staked: `${staked} staked`,
+    staked: `${staked} Staked`,
     earned: drawn.places.same === null ? null : `${staked} ${verb}`,
     other:
       symbol === undefined || shown.pins.length === 0
         ? null
         : {
             swatch: "gofurs-legend-swatch-pin",
-            label: `${symbol} ${verb} (right-hand scale)`,
+            label: `${symbol} ${verb} (Right-Hand Scale)`,
           },
     planned: shown.pieces.some((piece) => piece.planned)
-      ? "Days still to come"
+      ? "Days Still to Come"
       : null,
   });
 }
@@ -366,7 +366,7 @@ export function createStakeTimeline(deps: StakeTimelineDeps): StakeTimeline {
     title: TITLE,
     note: NOTE,
     info: {
-      label: "About the timeline of your stakes",
+      label: "About the Timeline of Your Stakes",
       open: () => {
         deps.help("timeline");
       },

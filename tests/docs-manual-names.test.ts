@@ -40,8 +40,15 @@ const COMMENT = /\/\*[\s\S]*?\*\//g;
 /** Where a text is broken over two lines of code. */
 const JOINED = /["`]\s*\+\s*["`]/g;
 
-/** An example of a stake's name, which the page makes from a stake. */
-const STAKE_NAME = /^Stake \d/;
+/**
+ * Names that the page puts together from a value, each an example in the
+ * manual: how the text begins in the code, and what the example is.
+ */
+const PUT_TOGETHER: ReadonlyMap<string, RegExp> = new Map([
+  ["`Stake ${", /^Stake \d/],
+  ["`View on ${", /^View on \S+$/],
+  ["`Get a Key From ${", /^Get a Key From \S+$/],
+]);
 
 /** The controls of other programs that the manual names. */
 const ELSEWHERE: ReadonlyMap<string, string> = new Map([
@@ -109,6 +116,19 @@ function namesInManual(): Map<string, Array<number>> {
   return names;
 }
 
+/**
+ * Whether the page puts a name together from a value.
+ *
+ * @param name - The name.
+ * @param page - The words the page can show.
+ * @returns Whether it does.
+ */
+function isPutTogether(name: string, page: string): boolean {
+  return [...PUT_TOGETHER].some(
+    ([lead, example]) => example.test(name) && page.includes(lead),
+  );
+}
+
 describe("the names in the User Manual", () => {
   test("are those the app shows, but for the names of other programs' controls", () => {
     const page = wordsOfPage();
@@ -119,7 +139,7 @@ describe("the names in the User Manual", () => {
         ([name]) =>
           !page.includes(name) &&
           !ELSEWHERE.has(name) &&
-          !STAKE_NAME.test(name),
+          !isPutTogether(name, page),
       )
       .map(([name, lines]) => `"${name}" (line ${lines.join(", ")})`);
     assert.deepEqual(unknown, [], "names that the app does not show");

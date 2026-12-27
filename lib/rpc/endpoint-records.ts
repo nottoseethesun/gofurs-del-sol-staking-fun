@@ -7,12 +7,13 @@
  * for every one of them, and is kept here once:
  *
  * - the turns at it, paced by its limits (`lanes.ts`);
- * - the wait it asked for with a rate limit;
- * - its slot at its last check;
+ * - the rest it asked for with a rate limit (`rests.ts`);
+ * - the highest slot that its checks have read;
  * - what was found wrong with it when it was last asked;
  * - whether it serves another network;
  *
- * and the highest slot any of them has answered from.
+ * and the highest slot any of them has answered from. The clock that all
+ * of these times are read from is here too.
  *
  * What a decider decides is its own, and is not here: which endpoint it
  * uses, how many of its requests failed, its hold, and the slot its
@@ -26,14 +27,7 @@
  */
 import type { SlotReading } from "./health.ts";
 import { createLanes, type Lanes, type QueueClock } from "./lanes.ts";
-
-/** The wait an endpoint asked for with a rate limit. */
-export interface Penalty {
-  /** The refusals in a row, each after the wait of the one before. */
-  readonly streak: number;
-  /** When the wait is over, in the clock's milliseconds. */
-  readonly until: number;
-}
+import { createRests, type RestSettings, type Rests } from "./rests.ts";
 
 /** How each endpoint was found to stand, by its id. */
 export interface EndpointStanding {
@@ -48,11 +42,13 @@ export interface EndpointStanding {
 
 /** What is known of the endpoints. */
 export interface EndpointRecords {
+  /** The clock and timers of whoever shares the records. */
+  readonly clock: QueueClock;
   /** The turns at each endpoint. */
   readonly lanes: Lanes;
-  /** The wait each endpoint asked for, by its id. */
-  readonly penalties: Map<string, Penalty>;
-  /** Each endpoint's slot at its last check, by its id. */
+  /** The rest each endpoint asked for. */
+  readonly rests: Rests;
+  /** The highest slot each endpoint has shown a check, by its id. */
   readonly readings: Map<string, SlotReading>;
   /** How each endpoint was found to stand. */
   readonly standing: EndpointStanding;
@@ -74,14 +70,19 @@ export function newStanding(): EndpointStanding {
 /**
  * Begins the records.
  *
- * @param clock - The clock and timers of the lanes.
+ * @param clock - The clock and timers.
+ * @param settings - How long an endpoint's rest is.
  * @returns The records, with nothing in them.
  */
-export function createEndpointRecords(clock: QueueClock): EndpointRecords {
+export function createEndpointRecords(
+  clock: QueueClock,
+  settings: RestSettings,
+): EndpointRecords {
   let seen = 0n;
   return {
+    clock,
     lanes: createLanes(clock),
-    penalties: new Map(),
+    rests: createRests(settings, clock.now),
     readings: new Map(),
     standing: newStanding(),
     slotSeen: () => seen,

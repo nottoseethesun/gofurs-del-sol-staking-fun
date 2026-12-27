@@ -446,7 +446,7 @@ function detailOf(
  * path's length once absolute. It reads as the schema's own refusals
  * do.
  *
- * @param file - The file's name, such as `database.json`.
+ * @param file - The file's name, such as `staking.json`.
  * @param path - The key, dotted.
  * @param text - What is wrong with it.
  * @returns An error naming the file and the key.

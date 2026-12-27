@@ -1,6 +1,6 @@
 /**
- * Tests of the page's links to the block explorer
- * (`app/staking/ui/links.ts`).
+ * Tests of the page's links to other websites (`app/staking/ui/links.ts`):
+ * to the block explorer, and to a page that a setting names whole.
  *
  * Which explorer the page links to is a setting, which the server
  * passes on with the two patterns of its addresses: one with
@@ -19,6 +19,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   addressPage,
+  leadTo,
   showAddress,
   showTransaction,
   transactionPage,
@@ -182,5 +183,23 @@ describe("showTransaction", () => {
       link.title,
       `${SIGNATURE}: opens on Test Explorer, in a new tab`,
     );
+  });
+});
+
+describe("leadTo", () => {
+  test("makes a link without words lead to a page, and names it for a pointer and for a screen reader: what it is, and on which website", () => {
+    const named = new Map<string, string>();
+    const link = {
+      ...blankLink(),
+      setAttribute: (name: string, value: string) => {
+        named.set(name, value);
+      },
+    } as HTMLAnchorElement;
+    leadTo(link, INFO.liquidityPool);
+    assert.equal(link.href, "https://market.test/pool");
+    const name = "The Pool: opens on market.test, in a new tab";
+    assert.equal(link.title, name);
+    assert.deepEqual([...named], [["aria-label", name]]);
+    assert.equal(link.textContent, "");
   });
 });

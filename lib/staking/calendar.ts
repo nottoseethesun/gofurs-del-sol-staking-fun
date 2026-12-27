@@ -301,19 +301,19 @@ function noteOf(
     "",
     `Blockchain: ${input.blockchain} (${input.network})`,
     `Token: ${token.name} (${token.symbol})`,
-    `Token contract address: ${token.mint}`,
-    `Amount staked: ${amountOf(entry, input)}`,
+    `Token Contract Address: ${token.mint}`,
+    `Amount Staked: ${amountOf(entry, input)}`,
     `Lock-up: ${lockupOf(stake.lockupSeconds)}`,
     `Staked: ${bothTimes(stake.depositedAt, zone)}`,
     `Unlocks: ${bothTimes(stake.unlocksAt, zone)}`,
     `Weight: ${stake.weight.toFixed(4)}`,
     `Shares: ${formatAmount(BigInt(stake.shares), token.decimals)}`,
-    "Staking tokens to return: " +
+    "Staking Tokens to Return: " +
       `${formatAmount(BigInt(stake.stakeTokens), stakeToken.decimals)} ` +
       stakeToken.symbol,
-    `Stake number: ${stake.nonce + 1}`,
-    `Stake receipt: ${stake.receipt}`,
-    `Staking transaction: ${entry.signature ?? MISSING}`,
+    `Stake Number: ${stake.nonce + 1}`,
+    `Stake Receipt: ${stake.receipt}`,
+    `Staking Transaction: ${entry.signature ?? MISSING}`,
     `Wallet: ${input.wallet}`,
     "",
     `Written by ${input.app} on ${bothTimes(input.generatedAt, zone)}. ` +

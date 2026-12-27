@@ -26,6 +26,7 @@ const SHARED_BOUNDS: ReadonlyArray<WholeBounds> = [
   ["failover.stickyMinutes", 1, 1_440],
   ["failover.allEndpointsDownPauseMinutes", 0, 2_880],
   ["requests.timeoutMs", 1_000, 120_000],
+  ["requests.maxAnswerBytes", 1_000_000, 1_000_000_000],
   ["requests.retryDelayMs", 0, 60_000],
   ["requests.pacingMarginPercent", 0, 90],
   ["requests.retryAfterFallbackSeconds", 1, 3_600],
@@ -96,7 +97,13 @@ describe("loadRpcSettings refuses", () => {
   });
 
   test("a shared key, or a name every object has, asked for as a network", () => {
-    const names = ["heavyMethods", "failover", "requests", "health"];
+    const names = [
+      "heavyMethods",
+      "urgentMethods",
+      "failover",
+      "requests",
+      "health",
+    ];
     for (const name of [...names, "constructor", "toString"]) {
       assert.equal(
         refusalOf(() => loadRpcSettings(name, shipped)),
@@ -218,6 +225,10 @@ describe("loadRpcSettings refuses", () => {
     assert.equal(
       refusal({ heavyMethods: ["getBalance", "getSlot", "getBalance"] }),
       'config rpc.json: "heavyMethods[2]" repeats heavyMethods[0]: getBalance',
+    );
+    assert.equal(
+      refusal({ urgentMethods: ["getSlot", "getSlot"] }),
+      'config rpc.json: "urgentMethods[1]" repeats urgentMethods[0]: getSlot',
     );
     assert.equal(
       refusal({ heavyMethods: ["getBalance", ""] }),

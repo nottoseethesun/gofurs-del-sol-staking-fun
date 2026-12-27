@@ -36,38 +36,38 @@ export function namedAccounts(
   const stakeToken = shape.stakeToken.symbol;
   return [
     {
-      label: "Staking program",
+      label: "Staking Program",
       address: shape.program,
       about:
         "The on-chain program that holds the rules of staking. Every " +
         "transaction this app prepares calls it.",
     },
     {
-      label: "Stake pool",
+      label: "Stake Pool",
       address: shape.stakePool,
       about:
         `The program's account for ${token} staking: its settings and ` +
         "its running totals.",
     },
     {
-      label: `${token} token`,
+      label: `${token} Token`,
       address: shape.token.mint,
       about: "The token that is staked: its mint.",
     },
     {
-      label: `${stakeToken} staking token`,
+      label: `${stakeToken} Staking Token`,
       address: shape.stakeToken.mint,
       about:
         "The token a staker receives for a stake, and returns to " +
         "unstake: its mint.",
     },
     {
-      label: "Stake vault",
+      label: "Stake Vault",
       address: shape.vault,
       about: `The pool's token account that holds every staked ${token}.`,
     },
     ...shape.rewards.map((reward, at) => ({
-      label: `Reward vault ${at + 1} (${reward.token.symbol})`,
+      label: `Reward Vault ${at + 1} (${reward.token.symbol})`,
       address: reward.vault,
       about:
         `The pool's token account that pays rewards in ` +
@@ -75,19 +75,19 @@ export function namedAccounts(
         "the stakers.",
     })),
     {
-      label: "Pool authority",
+      label: "Pool Authority",
       address: pool.authority,
       about:
         "The wallet that may change the pool's settings: add a reward " +
         "vault, switch deposits off, or allow early withdrawals.",
     },
     {
-      label: "Pool creator",
+      label: "Pool Creator",
       address: pool.creator,
       about: "The wallet that created the pool.",
     },
     ...burnAddresses.map((address) => ({
-      label: "Burn address",
+      label: "Burn Address",
       address,
       about:
         `No one holds this address's key. ${token} sent to it is gone ` +

@@ -40,7 +40,6 @@ import {
   DAY_SECONDS,
   bothTimes,
   countText,
-  daysText,
   shareText,
   sizeText,
   tokenText,
@@ -52,6 +51,7 @@ import {
   amountAsTyped,
   daysRange,
   presetDays,
+  presetLabel,
   previewAsked,
   readAmount,
   readDays,
@@ -167,20 +167,21 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
   const slider = byId("gofurs-lockup-slider", HTMLInputElement);
   const max = byId("gofurs-amount-max", HTMLButtonElement);
   const submit = byId("gofurs-stake-submit", HTMLButtonElement);
+  const connectInfo = byId("gofurs-stake-connect-info", HTMLButtonElement);
   const presets = at("lockup-presets");
   const previewStatus = at("preview-status");
   const previewFacts = at("preview-facts");
   const amount: Field = {
     input: byId("gofurs-amount", HTMLInputElement),
     error: byId("gofurs-amount-error", HTMLParagraphElement),
-    label: "Amount to stake",
+    label: "Amount to Stake",
     touched: false,
     shown: "",
   };
   const days: Field = {
     input: byId("gofurs-lockup-days", HTMLInputElement),
     error: byId("gofurs-lockup-error", HTMLParagraphElement),
-    label: "Lock-up, in days",
+    label: "Lock-up, in Days",
     touched: false,
     shown: "",
   };
@@ -345,6 +346,7 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
         it is off, and does nothing. */
     submit.setAttribute("aria-disabled", String(isWaiting || held !== null));
     submit.textContent = words?.button ?? "Stake";
+    setVisible(connectInfo, wallet === null && unread === "none");
     at("stake-hint").textContent =
       held ??
       (closed
@@ -379,7 +381,7 @@ export function createStakeForm(deps: StakeFormDeps): StakeForm {
           "gofurs-preset-template",
           HTMLButtonElement,
         );
-        button.textContent = daysText(value * DAY_SECONDS);
+        button.textContent = presetLabel(value);
         button.addEventListener("click", () => {
           days.touched = true;
           setDays(value);

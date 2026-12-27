@@ -45,7 +45,7 @@ export const UNREAD_WORDS: Readonly<Record<WalletUnread, UnreadWords>> = {
   none: {
     card: "",
     amount: "Connect a wallet to see how much you can stake.",
-    button: "Connect a wallet to stake",
+    button: "Connect a Wallet to Stake",
     stake: "",
     size: "connect a wallet to see it",
     timeline: "Connect a wallet to see its stakes over time.",

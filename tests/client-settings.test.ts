@@ -14,6 +14,7 @@ import { describe, test } from "node:test";
 import { loadClientSettings } from "../lib/config/client-settings.ts";
 import { loadDonationAddress } from "../lib/config/feature-settings.ts";
 import type { ReadConfigText } from "../lib/config/load.ts";
+import { loadStakingSettings } from "../lib/config/staking-settings.ts";
 import { overriding, shipped } from "./helpers/config.ts";
 
 /** Every setting the client starts with, by name. */
@@ -22,6 +23,7 @@ const NAMES = [
   "donationAddress",
   "explorer",
   "keptPast",
+  "liquidityPool",
   "lockupPresetDays",
   "network",
   "previewDelayMs",
@@ -52,7 +54,7 @@ describe("loadClientSettings", () => {
   });
 
   test("ships what the files say, each time in milliseconds", () => {
-    const { buy, donationAddress, explorer, ...rest } =
+    const { buy, donationAddress, explorer, liquidityPool, ...rest } =
       loadClientSettings(shipped);
     assert.deepEqual(rest, {
       network: "Solana Mainnet",
@@ -67,6 +69,7 @@ describe("loadClientSettings", () => {
       prices: { updateMinutes: 10, updateChoices: [5, 10, 60] },
     });
     assert.match(buy.url, /^https:\/\/raydium\.io\//);
+    assert.deepEqual(liquidityPool, loadStakingSettings(shipped).liquidityPool);
     assert.equal(explorer.name, "Solscan");
     assert.equal(donationAddress, loadDonationAddress(shipped));
   });

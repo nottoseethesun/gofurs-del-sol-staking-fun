@@ -50,6 +50,8 @@ export interface ClientSettings {
   readonly tokenText: string;
   /** Where the token can be bought: the link's label and its address. */
   readonly buy: PageLink;
+  /** A page about the token's pool on a decentralized exchange. */
+  readonly liquidityPool: PageLink;
   /** The mint whose rewards can be unwrapped to SOL. */
   readonly wrappedSolMint: string;
   /** How often the client reads the pool and the wallet again, in ms. */
@@ -86,6 +88,7 @@ export function loadClientSettings(read: ReadConfigText): ClientSettings {
     explorer: loadExplorer(staking.network, read),
     tokenText: loadLogoSettings(staking.mint, read).text,
     buy: staking.buy,
+    liquidityPool: staking.liquidityPool,
     wrappedSolMint: staking.wrappedSolMint,
     refreshMs: page.refreshMs,
     statsRefreshMs: loadStatsSettings(read).cacheMs,

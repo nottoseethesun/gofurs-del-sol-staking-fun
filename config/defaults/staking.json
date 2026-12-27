@@ -17,7 +17,10 @@
     "`receiptSlots` is how many stake slots are looked up for a wallet.",
     "`holderLabels` names well-known accounts in the holder charts.",
     "`buy` is the link the page offers for buying the token: its label,",
-    "and an https address holding {address} where the token's mint goes."
+    "and an https address holding {address} where the token's mint goes.",
+    "`liquidityPool` is the link that the coin's logo in the top row is:",
+    "its label, and the https address of a page about the token's pool on",
+    "a decentralized exchange."
   ],
   "network": "solana-mainnet",
   "program": "STAKEGztX7S1MUHxcQHieZhELCntb9Ys9BgUbeEtMu1",
@@ -31,6 +34,10 @@
   "buy": {
     "label": "Buy Gofurs del Sol",
     "url": "https://raydium.io/swap/?inputMint=sol&outputMint={address}"
+  },
+  "liquidityPool": {
+    "label": "DEX Liquidity Pool",
+    "url": "https://www.dextools.io/app/solana/pair-explorer/8iNzALPxrcHQeftHxRkRJGnDF4vBSChN35F5xyN6mSfy"
   },
   "tokens": {
     "4xnxNjLkeVoJEAUFjj5xTvkdTLGYHtrdyyXThGDFhwmr": {
@@ -49,7 +56,7 @@
   "burnAddresses": ["1nc1nerator11111111111111111111111111111111"],
   "receiptSlots": 64,
   "holderLabels": {
-    "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1": "Raydium liquidity pools (AMM v4 authority)",
-    "F8ySGs1wuPycTCiz9PD56j1njGj96An3Aa6kxhxgnZ1T": "Raydium concentrated-liquidity pool"
+    "5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1": "Raydium Liquidity Pools (AMM v4 Authority)",
+    "F8ySGs1wuPycTCiz9PD56j1njGj96An3Aa6kxhxgnZ1T": "Raydium Concentrated-Liquidity Pool"
   }
 }

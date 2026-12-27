@@ -23,7 +23,7 @@ export interface RowWords extends DotWords {
   /** Whether it waits for the person's key. */
   readonly asksKey: boolean;
   /** What its last button takes away; `null` when nothing can be. */
-  readonly takesAway: "Remove" | "Remove key" | null;
+  readonly takesAway: "Remove" | "Remove Key" | null;
 }
 
 /**
@@ -121,14 +121,14 @@ export function rowWords(
   return {
     ...endpointWords(provider),
     tag: asksKey
-      ? "no key yet"
+      ? "No Key Yet"
       : choiceTag(askedOf(view).indexOf(provider.name) + 1),
     asksKey,
     takesAway:
       provider.kind === "own"
         ? "Remove"
         : provider.kind === "keyed" && !asksKey
-          ? "Remove key"
+          ? "Remove Key"
           : null,
   };
 }

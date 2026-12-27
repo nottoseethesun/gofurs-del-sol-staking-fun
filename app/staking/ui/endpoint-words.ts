@@ -132,10 +132,11 @@ export function placeWord(place: number): string {
  * Words the rank of an endpoint, for the tag on its row.
  *
  * @param place - Its place among those that can be asked.
- * @returns Such as `first choice`.
+ * @returns Such as `First Choice`.
  */
 export function choiceTag(place: number): string {
-  return `${placeWord(place)} choice`;
+  const word = placeWord(place);
+  return `${word.charAt(0).toUpperCase()}${word.slice(1)} Choice`;
 }
 
 /**
@@ -147,7 +148,7 @@ export function choiceTag(place: number): string {
 export function nameMoves(row: Element, name: string): void {
   for (const way of ["up", "down"]) {
     const button = part(row, way, HTMLButtonElement);
-    button.title = `Move ${name} ${way}`;
+    button.title = `Move ${name} ${way === "up" ? "Up" : "Down"}`;
     button.setAttribute("aria-label", button.title);
   }
 }

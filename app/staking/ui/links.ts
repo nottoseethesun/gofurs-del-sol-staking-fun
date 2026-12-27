@@ -1,10 +1,15 @@
 /**
- * Links to the block explorer, which shows what the network holds of
- * an account or a transaction. Which explorer, and how its addresses
- * are written, is a setting the server passes on (`ClientInfo.explorer`).
+ * Links to other websites, each opened in a new tab. Where they lead is a
+ * setting the server passes on.
+ *
+ * - **The block explorer** (`ClientInfo.explorer`) shows what the network
+ *   holds of an account or a transaction.
+ * - **The coin's logo** in the top row leads to a page about the token's
+ *   pool on a decentralized exchange (`ClientInfo.liquidityPool`).
  *
  * @module
  */
+import type { PageLink } from "../../../lib/config/staking-settings.ts";
 import type { ClientInfo } from "./client-info.ts";
 import { elide } from "./format.ts";
 
@@ -72,4 +77,18 @@ export function showTransaction(
   link.href = transactionPage(info, signature);
   link.textContent = elide(signature);
   link.title = `${signature}: opens on ${info.explorer.name}, in a new tab`;
+}
+
+/**
+ * Makes a link that has a picture, and no words, lead to a page. Its name,
+ * for a pointer and for a screen reader, says what the page is and which
+ * website has it.
+ *
+ * @param link - The link.
+ * @param page - What the page is, and its address.
+ */
+export function leadTo(link: HTMLAnchorElement, page: PageLink): void {
+  link.href = page.url;
+  link.title = `${page.label}: opens on ${new URL(page.url).host}, in a new tab`;
+  link.setAttribute("aria-label", link.title);
 }

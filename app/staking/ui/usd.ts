@@ -157,8 +157,8 @@ export function samePrices(one: Prices, other: Prices): boolean {
  *
  * @param tokens - The tokens to name, in order.
  * @param prices - The prices.
- * @returns Such as `1 GOFURS ≈ $0.00001234 (GeckoTerminal) · read …`,
- *   or a sentence saying that no price could be read.
+ * @returns Such as `1 GOFURS ≈ $0.00001234 (GeckoTerminal) · prices from …`,
+ *   or a sentence saying that no price has been read yet.
  */
 export function pricesText(
   tokens: ReadonlyArray<TokenView>,
@@ -177,7 +177,7 @@ export function pricesText(
   }
   if (oldest === null) {
     return (
-      "No price could be read, so no value in US dollars is shown. " +
+      "No price has been read yet, so no value in US dollars is shown. " +
       "Staking works the same without it."
     );
   }

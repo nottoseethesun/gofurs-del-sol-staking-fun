@@ -110,7 +110,7 @@ export function createActions(deps: ActionsDeps): Actions {
     const { pool, wallet } = read;
     const number = stake.nonce + 1;
     const rewards: ConfirmFact = {
-      label: kind === "claim" ? "You claim" : "Rewards paid with it",
+      label: kind === "claim" ? "You Claim" : "Rewards Paid With It",
       value: hasRewards(stake)
         ? claimablePieces(stake.claimable, pool)
         : ["Nothing"],
@@ -120,12 +120,12 @@ export function createActions(deps: ActionsDeps): Actions {
         ? [rewards]
         : [
             {
-              label: "You receive back",
+              label: "You Receive Back",
               value: [{ amount: stake.amount, token: pool.token }],
             },
             rewards,
             {
-              label: "You return",
+              label: "You Return",
               value: pool.flags.withdrawIgnoresStakeTokens
                 ? ["Nothing"]
                 : [{ amount: stake.stakeTokens, token: pool.stakeToken }],
@@ -161,12 +161,12 @@ export function createActions(deps: ActionsDeps): Actions {
       title: "Confirm Your Stake",
       facts: [
         {
-          label: "You stake",
+          label: "You Stake",
           value: [{ amount: request.amount, token: pool.token }],
         },
         { label: "Lock-up", value: [daysText(request.lockupSeconds)] },
         {
-          label: "Unlocks about",
+          label: "Unlocks About",
           value: [preview === null ? MISSING : bothTimes(preview.unlocksAt)],
         },
         {
@@ -174,13 +174,16 @@ export function createActions(deps: ActionsDeps): Actions {
           value: [preview === null ? MISSING : weightText(preview.weight)],
         },
         {
-          label: "You receive",
+          label: "Staking Tokens",
           value:
             preview === null
               ? [MISSING]
-              : [{ amount: preview.stakeTokens, token: pool.stakeToken }],
+              : [
+                  { amount: preview.stakeTokens, token: pool.stakeToken },
+                  ": they mark the stake, and are no reward",
+                ],
         },
-        { label: "It becomes", value: [`stake ${nonce + 1} of this wallet`] },
+        { label: "It Becomes", value: [`stake ${nonce + 1} of this wallet`] },
       ],
       warning: LOCKED,
     });

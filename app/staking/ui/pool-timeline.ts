@@ -276,7 +276,7 @@ export function frameOf(
   return {
     range: timeRange(Math.min(first, shown.now), Math.max(last, shown.now)),
     top: bars.reduce((top, bar) => Math.max(top, bar.staked + bar.earned), 0),
-    other: most > 0 ? { title: `${symbol} to claim now`, top: most } : null,
+    other: most > 0 ? { title: `${symbol} to Claim Now`, top: most } : null,
   };
 }
 
@@ -297,7 +297,7 @@ function valuedOf(stretch: Stretch, shown: Shown): Valued {
       sumOf(stretch, CLAIM),
       sumOf(stretch, OTHER_CLAIM),
     ),
-    verb: "To claim now",
+    verb: "To Claim Now",
   };
 }
 
@@ -320,10 +320,10 @@ export function tipOf(stretch: Stretch, shown: Shown): TimelineTip {
       `Staked ${words.staked(sumOf(stretch, STAKED))}`,
       ...(places.same === null
         ? []
-        : [`To claim now ${words.staked(sumOf(stretch, CLAIM))}`]),
+        : [`To Claim Now ${words.staked(sumOf(stretch, CLAIM))}`]),
       ...(places.other === null
         ? []
-        : [`To claim now ${words.other(sumOf(stretch, OTHER_CLAIM))}`]),
+        : [`To Claim Now ${words.other(sumOf(stretch, OTHER_CLAIM))}`]),
     ],
     worth: worthLines(valuedOf(stretch, shown), shown.prices),
     more: [...timeLines("From", stretch.from), ...timeLines("To", stretch.to)],
@@ -367,13 +367,13 @@ export function tableOf(shown: Shown, staked: string): TableView {
       { heading: "Staked, in USD", numeric: true, usd: true },
       ...(places.same === null
         ? []
-        : [{ heading: `${staked} to claim now`, numeric: true }]),
+        : [{ heading: `${staked} to Claim Now`, numeric: true }]),
       ...(places.other === null
         ? []
-        : [{ heading: `${symbol} to claim now`, numeric: true }]),
+        : [{ heading: `${symbol} to Claim Now`, numeric: true }]),
       ...(paysNone
         ? []
-        : [{ heading: "To claim now, in USD", numeric: true, usd: true }]),
+        : [{ heading: "To Claim Now, in USD", numeric: true, usd: true }]),
     ],
     rows: moments.map(({ at, stretch }) => {
       const { staked: held, earned } = valuedOf(stretch, shown);
@@ -471,17 +471,17 @@ function locksOfMany(
 function keyItems(shown: Shown, frame: Frame, staked: string): Array<Element> {
   const symbol = shown.places.otherToken?.symbol ?? "";
   return timelineKey({
-    staked: `${staked} staked`,
-    earned: shown.places.same === null ? null : `${staked} to claim now`,
+    staked: `${staked} Staked`,
+    earned: shown.places.same === null ? null : `${staked} to Claim Now`,
     other:
       frame.other === null
         ? null
         : {
             swatch: "gofurs-legend-swatch-step",
-            label: `${symbol} to claim now (right-hand scale)`,
+            label: `${symbol} to Claim Now (Right-Hand Scale)`,
           },
     planned: shown.stretches.some((stretch) => stretch.from >= shown.now)
-      ? "Days still to come"
+      ? "Days Still to Come"
       : null,
   });
 }
@@ -501,7 +501,7 @@ export function createPoolTimeline(deps: PoolTimelineDeps): PoolTimeline {
     title: TITLE,
     note: NOTE,
     info: {
-      label: "About the timeline of the pool's open stakes",
+      label: "About the Timeline of the Pool's Open Stakes",
       open: () => {
         deps.help("chart-pool-timeline");
       },

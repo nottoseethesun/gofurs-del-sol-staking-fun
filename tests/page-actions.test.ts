@@ -154,16 +154,19 @@ describe("staking", () => {
     });
     const facts = factsIn(outcome);
     assert.deepEqual(
-      facts.filter(([label]) => label !== "Unlocks about"),
+      facts.filter(([label]) => label !== "Unlocks About"),
       [
-        ["You stake", `$gofurs${TIED}1,000`],
+        ["You Stake", `$gofurs${TIED}1,000`],
         ["Lock-up", "365 days"],
         ["Weight", "×1.2947"],
-        ["You receive", `1,294.68599${TIED}sGOFURS`],
-        ["It becomes", "stake 2 of this wallet"],
+        [
+          "Staking Tokens",
+          `1,294.68599${TIED}sGOFURS: they mark the stake, and are no reward`,
+        ],
+        ["It Becomes", "stake 2 of this wallet"],
       ],
     );
-    const unlocks = facts.find(([label]) => label === "Unlocks about");
+    const unlocks = facts.find(([label]) => label === "Unlocks About");
     assert.match(unlocks?.[1] ?? "", /^2026-08-30 12:00 UTC · /);
     const [question] = outcome.asked;
     assert.equal(question?.title, "Confirm Your Stake");
@@ -197,7 +200,7 @@ describe("staking", () => {
     const missing = factsIn(outcome).filter(([, value]) => value === "---");
     assert.deepEqual(
       missing.map(([label]) => label),
-      ["Unlocks about", "Weight", "You receive"],
+      ["Unlocks About", "Weight", "Staking Tokens"],
     );
   });
 
@@ -218,7 +221,7 @@ describe("claiming", () => {
       actions.claim(EARNING);
     });
     assert.deepEqual(factsIn(outcome), [
-      ["You claim", `$gofurs${TIED}7 · 0.00000042${TIED}SOL`],
+      ["You Claim", `$gofurs${TIED}7 · 0.00000042${TIED}SOL`],
     ]);
     const [question] = outcome.asked;
     assert.equal(question?.title, "Claim the Rewards of Stake 1");
@@ -258,9 +261,9 @@ describe("unstaking", () => {
       actions.unstake(EARNING);
     });
     assert.deepEqual(factsIn(outcome), [
-      ["You receive back", `$gofurs${TIED}1,500`],
-      ["Rewards paid with it", `$gofurs${TIED}7 · 0.00000042${TIED}SOL`],
-      ["You return", `1,500${TIED}sGOFURS`],
+      ["You Receive Back", `$gofurs${TIED}1,500`],
+      ["Rewards Paid With It", `$gofurs${TIED}7 · 0.00000042${TIED}SOL`],
+      ["You Return", `1,500${TIED}sGOFURS`],
     ]);
     const [question] = outcome.asked;
     assert.equal(question?.title, "Unstake Stake 1");
@@ -274,7 +277,7 @@ describe("unstaking", () => {
     const outcome = await acting({}, (actions) => {
       actions.unstake(pageStake({ unlocked: true }));
     });
-    assert.deepEqual(factsIn(outcome)[1], ["Rewards paid with it", "Nothing"]);
+    assert.deepEqual(factsIn(outcome)[1], ["Rewards Paid With It", "Nothing"]);
   });
 
   test("says that nothing is given back while the pool waives the staking tokens", async () => {
@@ -282,7 +285,7 @@ describe("unstaking", () => {
     const outcome = await acting({ read }, (actions) => {
       actions.unstake(EARNING);
     });
-    assert.deepEqual(factsIn(outcome)[2], ["You return", "Nothing"]);
+    assert.deepEqual(factsIn(outcome)[2], ["You Return", "Nothing"]);
   });
 
   test("warns that the lock-up still runs, when the pool lets a stake out early", async () => {

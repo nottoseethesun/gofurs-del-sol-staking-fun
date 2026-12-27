@@ -23,7 +23,6 @@ import type {
   UpdateView,
 } from "../../lib/updates/release-check.ts";
 import type { OwnSettings } from "../../lib/config/own-settings.ts";
-import { MAX_JSON_BYTES } from "../../lib/http/body.ts";
 import type { Handler } from "../../lib/http/node-adapter.ts";
 import { createPageHandler } from "../../lib/http/page-handler.ts";
 import type { RpcStatus } from "../../lib/rpc/rpc-decider.ts";
@@ -54,9 +53,9 @@ const AMPLE_MS = 60_000;
 
 /**
  * The most characters a browser keeps of the past, unless a test says
- * otherwise: four times what a small body may hold.
+ * otherwise: more than any body without a past may hold.
  */
-const AMPLE_KEPT_CHARACTERS = 4 * MAX_JSON_BYTES;
+const AMPLE_KEPT_CHARACTERS = 64 * 1_024;
 
 /** One call a route made to the service or to the tracker. */
 export interface Call {
@@ -259,7 +258,6 @@ function sampleTransaction(): TxView {
     },
     feeLamports: "5000",
     unsigned: "AAAA",
-    openedAt: MOMENT,
     changedAt: MOMENT,
   };
 }

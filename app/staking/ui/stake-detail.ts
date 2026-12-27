@@ -80,7 +80,7 @@ export interface StakeWorth {
 
 /** One stake in full, as text. */
 export interface StakeDetail {
-  /** The stake's name, such as `Stake 3, staked 2026-11-20`. */
+  /** The stake's name, such as `Stake 3, Staked 2026-11-20`. */
   readonly title: string;
   /** Where it stands. */
   readonly state: StakeState;
@@ -226,7 +226,7 @@ export function detailOf(
         ? MISSING
         : `${formatAmount(BigInt(stake.shares), pool.token.decimals)} shares`,
     deposited: bothTimes(stake.depositedAt),
-    unlocksLabel: facts.state === "locked" ? "Unlocks on" : "Unlocked on",
+    unlocksLabel: facts.state === "locked" ? "Unlocks On" : "Unlocked On",
     unlocks: bothTimes(stake.unlocksAt),
     ended: unstakedText(stake),
     claims: stake.claims === null ? MISSING : countText(stake.claims),

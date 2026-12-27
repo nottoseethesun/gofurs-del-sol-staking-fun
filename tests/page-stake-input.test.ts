@@ -19,6 +19,7 @@ import {
   amountAsTyped,
   daysRange,
   presetDays,
+  presetLabel,
   previewAsked,
   readAmount,
   readDays,
@@ -364,6 +365,16 @@ describe("daysRange", () => {
   test("never gives a longest lock-up below the shortest", () => {
     const range = daysRange(30 * DAY + 1, 31 * DAY - 1);
     assert.ok(range.max >= range.min);
+  });
+});
+
+describe("presetLabel", () => {
+  test("writes a lock-up as the title of its button", () => {
+    assert.deepEqual([1, 90, 1_095].map(presetLabel), [
+      "1 Day",
+      "90 Days",
+      "1,095 Days",
+    ]);
   });
 });
 

@@ -105,42 +105,42 @@ function summaryFor(
 describe("the words of a stake's state", () => {
   test("each state is written in plain words", () => {
     assert.deepEqual(STATE_WORDS, {
-      locked: "Open, locked",
-      unlocked: "Open, unlocked",
+      locked: "Open, Locked",
+      unlocked: "Open, Unlocked",
       unstaked: "Unstaked",
     });
-    assert.equal(NOT_UNSTAKED, "Not unstaked");
+    assert.equal(NOT_UNSTAKED, "Not Unstaked");
   });
 });
 
 describe("timeLines", () => {
   test("a time is two lines: the label with the time in UTC, then the local time", () => {
-    const lines = timeLines("Staked on", Date.UTC(2026, 11, 25, 15, 42));
+    const lines = timeLines("Staked On", Date.UTC(2026, 11, 25, 15, 42));
     assert.deepEqual(steadyLines(lines), [
-      "Staked on 2026-12-25 15:42 UTC",
+      "Staked On 2026-12-25 15:42 UTC",
       LOCAL_LINE,
     ]);
   });
 
   test("a time that is not known is one line, with the sign of a missing value", () => {
-    assert.deepEqual(timeLines("Unstaked on", null), ["Unstaked on ---"]);
-    assert.deepEqual(timeLines("Staked on", Number.NaN), ["Staked on ---"]);
+    assert.deepEqual(timeLines("Unstaked On", null), ["Unstaked On ---"]);
+    assert.deepEqual(timeLines("Staked On", Number.NaN), ["Staked On ---"]);
   });
 });
 
 describe("tipOf", () => {
   test("an unstaked stake says what it earned, when it was made and when it was unstaked", () => {
     const tip = tipOfFirst([PAST, UNLOCKED, LOCKED]);
-    assert.deepEqual(tip.title, ["Stake 1, staked 2024-11-25", "Unstaked"]);
+    assert.deepEqual(tip.title, ["Stake 1, Staked 2024-11-25", "Unstaked"]);
     assert.deepEqual(tip.amounts, [
       `Staked ${staked("2")}`,
       `Earned ${staked("0.25")}`,
       `Earned ${solOf("0.003")}`,
     ]);
     assert.deepEqual(steadyLines(tip.more), [
-      "Staked on 2024-11-25 15:42 UTC",
+      "Staked On 2024-11-25 15:42 UTC",
       LOCAL_LINE,
-      "Unstaked on 2025-03-05 09:30 UTC",
+      "Unstaked On 2025-03-05 09:30 UTC",
       LOCAL_LINE,
     ]);
   });
@@ -148,8 +148,8 @@ describe("tipOf", () => {
   test("an open stake whose lock-up is over says when it was unlocked", () => {
     const tip = tipOfFirst([UNLOCKED]);
     assert.deepEqual(tip.title, [
-      "Stake 2, staked 2026-06-01",
-      "Open, unlocked",
+      "Stake 2, Staked 2026-06-01",
+      "Open, Unlocked",
     ]);
     assert.deepEqual(tip.amounts, [
       `Staked ${staked("3.5")}`,
@@ -157,25 +157,25 @@ describe("tipOf", () => {
       `Earned ${solOf("0.0001")}`,
     ]);
     assert.deepEqual(steadyLines(tip.more), [
-      "Staked on 2026-06-01 08:00 UTC",
+      "Staked On 2026-06-01 08:00 UTC",
       LOCAL_LINE,
-      "Unlocked on 2026-07-01 08:00 UTC",
+      "Unlocked On 2026-07-01 08:00 UTC",
       LOCAL_LINE,
     ]);
   });
 
   test("a locked stake says when it unlocks, and a small reward is not written as nothing", () => {
     const tip = tipOfFirst([LOCKED]);
-    assert.deepEqual(tip.title, ["Stake 3, staked 2026-12-10", "Open, locked"]);
+    assert.deepEqual(tip.title, ["Stake 3, Staked 2026-12-10", "Open, Locked"]);
     assert.deepEqual(tip.amounts, [
       `Staked ${staked("2")}`,
       `Earned ${staked("0.0041")}`,
       `Earned ${solOf("0.00000042")}`,
     ]);
     assert.deepEqual(steadyLines(tip.more), [
-      "Staked on 2026-12-10 20:15 UTC",
+      "Staked On 2026-12-10 20:15 UTC",
       LOCAL_LINE,
-      "Unlocks on 2027-01-09 20:15 UTC",
+      "Unlocks On 2027-01-09 20:15 UTC",
       LOCAL_LINE,
     ]);
   });
@@ -184,13 +184,13 @@ describe("tipOf", () => {
     const tip = tipOfFirst([UNREAD, PAST]);
     assert.deepEqual(tip.amounts, [
       `Staked ${staked("2")}`,
-      `To claim now ${staked("0.06")}`,
-      `To claim now ${solOf("0.0001")}`,
+      `To Claim Now ${staked("0.06")}`,
+      `To Claim Now ${solOf("0.0001")}`,
     ]);
     assert.deepEqual(tip.worth, [
       "At today's prices, in USD:",
       "Staked ≈ $4.00",
-      "To claim now ≈ $0.13",
+      "To Claim Now ≈ $0.13",
     ]);
   });
 
@@ -233,7 +233,7 @@ describe("tipOf", () => {
 
   test("an unstake that is not read leaves its time and what the stake earned missing, and not at nothing", () => {
     const tip = tipOfFirst([lostStake(), PAST]);
-    assert.deepEqual(tip.title, ["Stake 5, staked 2025-01-10", "Unstaked"]);
+    assert.deepEqual(tip.title, ["Stake 5, Staked 2025-01-10", "Unstaked"]);
     assert.deepEqual(tip.amounts, [
       `Staked ${staked("2")}`,
       "Earned ---",
@@ -245,9 +245,9 @@ describe("tipOf", () => {
       "Earned ---",
     ]);
     assert.deepEqual(steadyLines(tip.more), [
-      "Staked on 2025-01-10 08:30 UTC",
+      "Staked On 2025-01-10 08:30 UTC",
       LOCAL_LINE,
-      "Unstaked on ---",
+      "Unstaked On ---",
     ]);
   });
 
@@ -275,9 +275,9 @@ describe("tipOf", () => {
       "Staked ≈ $4.00",
     ]);
     assert.deepEqual(steadyLines(tip.more), [
-      "Staked on 2026-12-10 20:15 UTC",
+      "Staked On 2026-12-10 20:15 UTC",
       LOCAL_LINE,
-      "Unlocks on 2027-01-09 20:15 UTC",
+      "Unlocks On 2027-01-09 20:15 UTC",
       LOCAL_LINE,
     ]);
   });
@@ -285,8 +285,8 @@ describe("tipOf", () => {
 
 describe("unstakedText", () => {
   test("an open stake is not unstaked", () => {
-    assert.equal(unstakedText(LOCKED), "Not unstaked");
-    assert.equal(unstakedText(UNLOCKED), "Not unstaked");
+    assert.equal(unstakedText(LOCKED), "Not Unstaked");
+    assert.equal(unstakedText(UNLOCKED), "Not Unstaked");
   });
 
   test("an unstaked stake has the time of its unstake, in UTC and in local time", () => {

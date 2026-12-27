@@ -28,6 +28,7 @@ const SHIPPED_LIMITS = {
 /** The shared keys of an `rpc.json` of the tests' own. */
 const SHARED = {
   heavyMethods: ["getProgramAccounts"],
+  urgentMethods: ["getEpochInfo"],
   failover: {
     ratePercentage: 25,
     rateDurationMinutes: 2,
@@ -36,6 +37,7 @@ const SHARED = {
   },
   requests: {
     timeoutMs: 5_000,
+    maxAnswerBytes: 1_000_000,
     retryDelayMs: 0,
     pacingMarginPercent: 0,
     retryAfterFallbackSeconds: 2,
@@ -125,7 +127,7 @@ describe("loadRpcSettings, on the shipped file", () => {
     }
   });
 
-  test("ships what every network shares: the heavy methods, the failover, the pacing", () => {
+  test("ships what every network shares: the heavy methods, those that go ahead, the failover, the pacing", () => {
     const settings = loadRpcSettings(MAINNET, shipped);
     assert.deepEqual(
       [...settings.heavyMethods],
@@ -137,6 +139,17 @@ describe("loadRpcSettings, on the shipped file", () => {
         "getTransaction",
       ],
     );
+    assert.deepEqual(
+      [...settings.urgentMethods],
+      [
+        "getLatestBlockhash",
+        "getRecentPrioritizationFees",
+        "simulateTransaction",
+        "sendTransaction",
+        "getSignatureStatuses",
+        "getEpochInfo",
+      ],
+    );
     assert.deepEqual(settings.failover, {
       ratePercentage: 50,
       rateDurationMinutes: 5,
@@ -145,6 +158,7 @@ describe("loadRpcSettings, on the shipped file", () => {
     });
     assert.deepEqual(settings.requests, {
       timeoutMs: 20_000,
+      maxAnswerBytes: 32_000_000,
       retryDelayMs: 500,
       pacingMarginPercent: 10,
       retryAfterFallbackSeconds: 5,
@@ -214,6 +228,7 @@ describe("loadRpcSettings, on a file of the tests' own", () => {
         concurrentConnections: null,
       },
       heavyMethods: new Set(["getProgramAccounts"]),
+      urgentMethods: new Set(["getEpochInfo"]),
       failover: SHARED.failover,
       requests: SHARED.requests,
       health: SHARED.health,

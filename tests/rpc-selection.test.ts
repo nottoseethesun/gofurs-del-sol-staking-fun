@@ -66,7 +66,6 @@ describe("createSelection: the start", () => {
       "[rpc] c: healthy, slot 100",
       "[rpc] using b",
     ]);
-    assert.deepEqual(namesOf(selection.endpoints()), ["a", "b", "c"]);
     assert.deepEqual(namesOf(selection.usable()), ["b", "c"]);
     assert.deepEqual(selection.status(), [
       { name: "a", primary: true, state: "other network", why: null },
@@ -161,6 +160,22 @@ describe("createSelection: moving off a failing endpoint", () => {
       "[rpc] FAILOVER: a failed 2 of 5 requests (40%) in 3 min; now using b for 30 min",
     );
     assert.deepEqual(holds, []);
+  });
+
+  test("moves at the first report off an endpoint that asks for a long rest, whatever its rate, and says for how long", async () => {
+    const { selection, window, byName, fail, rests, lines } =
+      selectionFixture();
+    await selection.start();
+    for (let n = 0; n < 9; n += 1) {
+      window.note(byName("a").id, true);
+    }
+    rests.set("a", "asks for a rest of 60 min");
+    await fail("a");
+    assert.equal(selection.current().name, "b");
+    assert.equal(
+      lines.at(-1),
+      "[rpc] FAILOVER: a asks for a rest of 60 min; now using b for 30 min",
+    );
   });
 
   test("the endpoint left is judged afresh when it is used again", async () => {

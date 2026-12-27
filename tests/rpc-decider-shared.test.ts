@@ -110,6 +110,12 @@ describe("createRpcDecider: a start with the first request", () => {
     for (const end of refused) {
       assert.ok(end.status === "rejected");
       assert.ok(end.reason instanceof RpcUnavailableError);
+      assert.equal(
+        end.reason.message,
+        "None of the network's rpc endpoints answers as it should right " +
+          "now. Settings, Network Connection, says what is wrong with each. " +
+          "They are asked again with the next request.",
+      );
     }
     assert.deepEqual(askedOf(fake("b")), ["getGenesisHash"], "one start");
     fake("b").down = false;

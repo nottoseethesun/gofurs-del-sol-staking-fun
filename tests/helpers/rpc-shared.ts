@@ -57,13 +57,14 @@ export function sharedFixture(
 ): SharedFixture {
   const { clock, advance } = fakeClock();
   const { attemptFor, fake } = fakeEndpoints(clock);
-  const records = createEndpointRecords(clock);
   const endpoints = (options.names ?? ["a", "b"]).map((name) =>
     endpointNamed(name, options.limits, options.unserved?.get(name)),
   );
+  const { requests } = settingsOver(endpoints, options);
+  const records = createEndpointRecords(clock, requests);
   /*- Each fake is there from the start, for a test to set up. */
   for (const { url } of endpoints) {
-    attemptFor(url, 0);
+    attemptFor(url, requests);
   }
   return {
     records,

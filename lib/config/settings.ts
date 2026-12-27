@@ -77,10 +77,14 @@ export interface TxSettings {
   /** Added on top, for instructions a wallet adds before it signs. */
   readonly unitHeadroom: number;
   readonly priorityFee: PriorityFeeSettings;
+  /** How long a transaction may wait for its signature, in ms. */
+  readonly signatureMs: number;
   /** How often a signed transaction is sent again, in milliseconds. */
   readonly resendMs: number;
   /** How often its status is read, in milliseconds. */
   readonly statusMs: number;
+  /** How long a call to the network may go unanswered, in milliseconds. */
+  readonly answerMs: number;
   /**
    * How many reads must find no trace of a transaction, once it can
    * no longer land, before it is called expired.
@@ -92,7 +96,7 @@ export interface TxSettings {
   readonly finalityMs: number;
   /** How long the page's wait for news is held open, in milliseconds. */
   readonly waitMs: number;
-  /** How many transactions the app remembers. */
+  /** How many transactions the app remembers once they have ended. */
   readonly remembered: number;
 }
 
@@ -167,9 +171,11 @@ export function transactionsFileSchema(): SchemaObject {
     }),
     resendSeconds: whole(1, 30),
     statusSeconds: whole(1, 30),
+    answerSeconds: whole(1, 120),
     settleChecks: whole(1, 100),
     validBlocks: whole(50, 300),
     finalitySeconds: whole(0, 300),
+    signatureMinutes: whole(2, 1_440),
     waitSeconds: whole(1, 60),
     remembered: whole(1, 1_000),
   });
@@ -182,9 +188,11 @@ interface TransactionsFile {
   readonly priorityFee: PriorityFeeSettings;
   readonly resendSeconds: number;
   readonly statusSeconds: number;
+  readonly answerSeconds: number;
   readonly settleChecks: number;
   readonly validBlocks: number;
   readonly finalitySeconds: number;
+  readonly signatureMinutes: number;
   readonly waitSeconds: number;
   readonly remembered: number;
 }
@@ -360,9 +368,11 @@ export function loadTxSettings(read: ReadConfigText): TxSettings {
     priorityFee: file.priorityFee,
     resendMs: file.resendSeconds * 1_000,
     statusMs: file.statusSeconds * 1_000,
+    answerMs: file.answerSeconds * 1_000,
     settleChecks: file.settleChecks,
     validBlocks: file.validBlocks,
     finalityMs: file.finalitySeconds * 1_000,
+    signatureMs: file.signatureMinutes * 60_000,
     waitMs: file.waitSeconds * 1_000,
     remembered: file.remembered,
   };

@@ -191,7 +191,7 @@ function monthBars(
 ): Array<Bar> {
   return groups.map((group): Bar => {
     const name =
-      group.month === null ? "Unlocked already" : monthName(group.month);
+      group.month === null ? "Unlocked Already" : monthName(group.month);
     const tokens = words.amount(group.tokens);
     return {
       name,
@@ -358,19 +358,19 @@ function stakerBars(stats: StatsView, words: Words): BarView {
 export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
   {
     key: "chart-lockups",
-    title: "Staked Tokens by Length of Lock-Up",
-    about: "About staked tokens by length of lock-up",
+    title: "Staked Tokens by Length of Lock-up",
+    about: "About Staked Tokens by Length of Lock-up",
     note:
       "How the staked tokens are spread, from the shortest lock-ups to " +
       "the longest.",
     sideways: false,
     counts: false,
-    axis: "Lock-up, in days",
+    axis: "Lock-up, in Days",
     columns: [
       { heading: "Lock-up", numeric: false },
       { heading: "Tokens", numeric: true },
-      { heading: "Share of staked tokens", numeric: true },
-      { heading: "Share of the pool's shares", numeric: true },
+      { heading: "Share of Staked Tokens", numeric: true },
+      { heading: "Share of the Pool's Shares", numeric: true },
       { heading: "Stakes", numeric: true },
     ],
     view: lockupBars,
@@ -378,7 +378,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
   {
     key: "chart-unlocks",
     title: "When Stakes Unlock",
-    about: "About when stakes unlock",
+    about: "About When Stakes Unlock",
     note:
       "The staked tokens, by the month their lock-up ends. Months are " +
       "in UTC.",
@@ -391,7 +391,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
   {
     key: "chart-deposits",
     title: "Open Stakes by the Month They Were Made",
-    about: "About open stakes by the month they were made",
+    about: "About Open Stakes by the Month They Were Made",
     note:
       "The tokens of the stakes open today, by the month each was made. " +
       "Months are in UTC.",
@@ -404,7 +404,7 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
   {
     key: "chart-sizes",
     title: "Stakers by Sea Creature Size",
-    about: "About stakers by Sea Creature size",
+    about: "About Stakers by Sea Creature Size",
     note:
       "How many stakers are of each size, by their share of the staking " +
       "pool.",
@@ -414,14 +414,14 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     columns: [
       { heading: "Size", numeric: false },
       { heading: "Stakers", numeric: true },
-      { heading: "Share of all stakers", numeric: true },
+      { heading: "Share of All Stakers", numeric: true },
     ],
     view: sizeBars,
   },
   {
     key: "chart-top-stakers",
     title: "The Largest Stakers",
-    about: "About the largest stakers",
+    about: "About the Largest Stakers",
     note:
       "The stakers with the largest shares of the staking pool, the " +
       "largest first. A bar is the tokens a staker has staked.",
@@ -430,9 +430,9 @@ export const BAR_CHARTS: ReadonlyArray<BarSpec> = [
     axis: null,
     columns: [
       { heading: "Staker", numeric: false },
-      { heading: "Tokens staked", numeric: true },
+      { heading: "Tokens Staked", numeric: true },
       { heading: "Stakes", numeric: true },
-      { heading: "Share of the pool's shares", numeric: true },
+      { heading: "Share of the Pool's Shares", numeric: true },
     ],
     view: stakerBars,
   },

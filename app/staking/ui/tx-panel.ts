@@ -229,10 +229,10 @@ export function createTxPanel(
     }
     signPress.setOff(local.prompting);
     sign.textContent = local.kept
-      ? "Hand the signed transaction to the app again"
+      ? "Hand the Signed Transaction to the App Again"
       : local.prompting
-        ? "Waiting for your wallet…"
-        : "Sign in your wallet";
+        ? "Waiting for Your Wallet…"
+        : "Sign in Your Wallet";
   };
 
   return {

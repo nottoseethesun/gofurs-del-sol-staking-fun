@@ -26,7 +26,6 @@ import {
   isEndpointUrl,
   isProviderKey,
 } from "../config/provider-shape.ts";
-import { MAX_JSON_BYTES } from "../http/body.ts";
 import { validBody } from "../http/schema-body.ts";
 import {
   CALENDAR_FORMATS,
@@ -49,10 +48,16 @@ import {
 } from "./api-paths.ts";
 
 /**
- * The largest body of a request that brings a person's settings along,
- * in bytes.
+ * The most bytes a request asks for things with: a stake to make, or a
+ * transaction as the wallet signed it, which is the longest.
  */
-export const WITH_OWN_BYTES = MAX_JSON_BYTES + OWN_SETTINGS_BYTES;
+const REQUEST_BYTES = 16 * 1_024;
+
+/**
+ * The largest body of a request, in bytes: each can bring a person's
+ * settings along.
+ */
+export const WITH_OWN_BYTES = REQUEST_BYTES + OWN_SETTINGS_BYTES;
 
 /** A wallet's address, before it is checked as one. */
 const WALLET = { type: "string", minLength: 32, maxLength: 44 } as const;

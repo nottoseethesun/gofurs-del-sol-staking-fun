@@ -224,8 +224,8 @@ export function createStakeRow(
         ? "The lock-up has ended."
         : `${spanText(pool.chainTime, stake.unlocksAt)} left of ` +
           daysText(stake.lockupSeconds);
-      at("claim-what").textContent = ` of stake ${number}`;
-      at("unstake-what").textContent = ` stake ${number}`;
+      at("claim-what").textContent = ` of Stake ${number}`;
+      at("unstake-what").textContent = ` Stake ${number}`;
       const rewards = hasRewards(stake);
       claim.disabled = !rewards;
       unstake.disabled = unstakeBlock(facts) !== null;

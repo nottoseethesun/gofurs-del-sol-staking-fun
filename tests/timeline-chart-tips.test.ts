@@ -18,10 +18,10 @@ import { chartTheme } from "./helpers/timeline-theme.ts";
 describe("tipWriter", () => {
   /** The tooltip of the mark at place 4 of set 2; no other has one. */
   const tip = {
-    title: ["A stake", "Open, locked"],
+    title: ["A stake", "Open, Locked"],
     amounts: ["Staked 2", "Earned 1"],
     worth: ["At today's prices, in USD:", "Staked ≈ $4.00"],
-    more: ["Staked on a day"],
+    more: ["Staked On a day"],
   };
   const writer = tipWriter(chartTheme(), (item) =>
     item?.datasetIndex === 2 && item.dataIndex === 4 ? tip : null,

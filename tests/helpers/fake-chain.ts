@@ -50,6 +50,11 @@ export interface FakeChainState {
    * or `null` to let it answer. `null` for a chain that never fails.
    */
   failure: ((method: keyof ChainClient) => Error | null) | null;
+  /**
+   * Whether a method stays unanswered: such a call ends only once its
+   * caller gives it up. `null` for a chain that answers every call.
+   */
+  silent: ((method: keyof ChainClient) => boolean) | null;
 }
 
 /** One simulation the code under test asked for. */
@@ -152,20 +157,30 @@ export function fakeChain(
     simulation: { err: null, logs: [], units: 50_000n },
     fees: [],
     failure: null,
+    silent: null,
   };
   /*- A promise's executor turns a throw into a rejection, so a method
       made to fail rejects as the real client's does. */
-  const answer = <T>(method: keyof ChainClient, make: () => T): Promise<T> =>
-    new Promise((resolve) => {
+  const answer = <T>(
+    method: keyof ChainClient,
+    make: () => T,
+    signal?: AbortSignal,
+  ): Promise<T> =>
+    new Promise((resolve, reject) => {
       asked.push(method);
       const error = state.failure?.(method) ?? null;
       if (error !== null) {
         throw error;
       }
+      if (state.silent?.(method) === true) {
+        signal?.addEventListener("abort", () => {
+          reject(signal.reason);
+        });
+        return;
+      }
       resolve(make());
     });
   const client: ChainClient = {
-    genesisHash: () => answer("genesisHash", () => state.genesisHash),
     accounts: (addresses) =>
       answer("accounts", () => {
         if (addresses.length > MAX_ACCOUNTS_PER_READ) {
@@ -199,25 +214,38 @@ export function fakeChain(
     transaction: (signature) =>
       answer("transaction", () => transactions.get(signature) ?? null),
     lifetime: () => answer("lifetime", () => state.lifetime),
-    simulate: (wire, mode) =>
-      answer("simulate", () => {
-        simulated.push({ wire, mode });
-        return { slot: state.slot, ...state.simulation };
-      }),
-    send: (wire) =>
-      answer("send", () => {
-        sent.push(wire);
-      }),
-    status: (signature) =>
-      answer("status", () => ({
-        slot: state.slot,
-        status: statuses.get(signature) ?? null,
-      })),
-    tip: () =>
-      answer("tip", () => ({
-        slot: state.slot,
-        blockHeight: state.blockHeight,
-      })),
+    simulate: (wire, mode, signal) =>
+      answer(
+        "simulate",
+        () => {
+          simulated.push({ wire, mode });
+          return { slot: state.slot, ...state.simulation };
+        },
+        signal,
+      ),
+    send: (wire, signal) =>
+      answer(
+        "send",
+        () => {
+          sent.push(wire);
+        },
+        signal,
+      ),
+    status: (signature, signal) =>
+      answer(
+        "status",
+        () => ({
+          slot: state.slot,
+          status: statuses.get(signature) ?? null,
+        }),
+        signal,
+      ),
+    tip: (_commitment, signal) =>
+      answer(
+        "tip",
+        () => ({ slot: state.slot, blockHeight: state.blockHeight }),
+        signal,
+      ),
     recentFees: () => answer("recentFees", () => state.fees),
   };
   return {

@@ -4,7 +4,8 @@
  * endpoint, those in the queue already too. The wait grows with each
  * refusal in a row, up to a cap, and an answer to a request sent after
  * it ends it. Requests to an endpoint are spaced by the limits it
- * publishes, heavy methods by a cap of their own.
+ * publishes, heavy methods by a cap of their own. A wait too long for
+ * that is tested in `rpc-decider-rests.test.ts`.
  *
  * Fake endpoints answer each JSON-RPC payload, and record when each
  * request reached them. A fake clock moves time.

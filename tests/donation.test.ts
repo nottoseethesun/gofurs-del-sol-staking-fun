@@ -121,7 +121,7 @@ describe("Donate", () => {
     assert.ok(!dialog.some(({ name }) => name === "a"));
     assert.equal(
       textOf(theElement(PAGE, "gofurs-donate-copy")),
-      "Copy the address",
+      "Copy the Address",
     );
     const said = theElement(PAGE, "gofurs-donate-copied");
     assert.equal(said.attributes.get("role"), "status");

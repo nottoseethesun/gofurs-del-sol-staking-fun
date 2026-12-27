@@ -287,7 +287,7 @@ describe("the lines of the iCalendar file", () => {
     assert.ok(unfolded(content).length < lines.length);
     /*- Unfolded, a signature of 88 characters is whole again. */
     assert.equal(
-      noteFacts(firstNote()).get("Staking transaction"),
+      noteFacts(firstNote()).get("Staking Transaction"),
       madeUpSignature(1),
     );
   });
@@ -303,7 +303,7 @@ describe("the lines of the iCalendar file", () => {
     }
     const facts = noteFacts(firstNote({ token }));
     assert.equal(facts.get("Token"), `Göpher Gøld 𝔾 (${symbol})`);
-    assert.equal(facts.get("Amount staked"), `12.5 ${symbol}`);
+    assert.equal(facts.get("Amount Staked"), `12.5 ${symbol}`);
   });
 
   test("every line break is a carriage return and a line feed", () => {

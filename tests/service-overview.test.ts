@@ -137,15 +137,15 @@ describe("overview: the pool", () => {
     assert.deepEqual(
       view.accounts.map(({ label, address }) => [label, address]),
       [
-        ["Staking program", world.fixture.program],
+        ["Staking Program", world.fixture.program],
         [POOL_LABELS.pool, world.pool.stakePool],
         [POOL_LABELS.token, world.pool.mint],
         [POOL_LABELS.stakeToken, world.stakeMint],
         [POOL_LABELS.vault, world.vault],
         [POOL_LABELS.tokenRewards, world.tokenRewards.vault],
         [POOL_LABELS.solRewards, world.solRewards.vault],
-        ["Pool authority", pool.authority],
-        ["Pool creator", pool.creator],
+        ["Pool Authority", pool.authority],
+        ["Pool Creator", pool.creator],
       ],
     );
     for (const { about } of view.accounts) {
@@ -158,7 +158,7 @@ describe("overview: the pool", () => {
     const { service } = serviceHarness(world);
     const view = await service.overview(null, false);
     assert.deepEqual(view.accounts.at(-1), {
-      label: "Burn address",
+      label: "Burn Address",
       address: burn,
       about:
         "No one holds this address's key. GOFURS sent to it is gone for good, so the app leaves it out of the circulating supply.",

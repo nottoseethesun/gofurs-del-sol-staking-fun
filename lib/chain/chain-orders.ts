@@ -34,7 +34,7 @@ import {
   createEndpointRecords,
   type EndpointRecords,
 } from "../rpc/endpoint-records.ts";
-import { SYSTEM_CLOCK, type QueueClock } from "../rpc/lanes.ts";
+import { systemClock, type QueueClock } from "../rpc/lanes.ts";
 import { ranked } from "../rpc/ranked.ts";
 import type { RpcDecider, RpcStatus } from "../rpc/rpc-decider.ts";
 import { settledWithin } from "../settled-within.ts";
@@ -121,7 +121,10 @@ const TAG = "[rpc] ";
  */
 export function createChainOrders(deps: ChainOrdersDeps): ChainOrders {
   const { settings, log } = deps;
-  const records = createEndpointRecords(deps.clock ?? SYSTEM_CLOCK);
+  const records = createEndpointRecords(
+    deps.clock ?? systemClock(),
+    settings.requests,
+  );
   /*- The slot that no read in any order may go behind. */
   let floor = 0n;
   let stopped = false;

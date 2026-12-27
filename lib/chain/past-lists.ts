@@ -9,10 +9,13 @@
  * lists at once: one for each browser that has set its own.
  *
  * - **Lists never mix.** What is worked out from the reads of a list is
- *   kept for that list alone (`lib/staking/pasts.ts`). So a provider
- *   that one person added never tells another person anything, and one
- *   person's key is never used for another. Two who set the very same
- *   list, with no key or the same ones, share it.
+ *   kept for that list alone (`lib/staking/pasts.ts`). And one person's
+ *   key is never used for another. Two who set the very same list, with
+ *   no key or the same ones, share it.
+ * - **They share one pace for each provider.** A provider's limits count
+ *   the requests of this computer, whichever list they are made for. So
+ *   the turns at a provider, and the rests it asks for, are shared by
+ *   every list, and by the checks (`lib/rpc/endpoint-records.ts`).
  * - **The list of `rpc.json` is always open.** It is opened as the app
  *   starts, for everyone who set none.
  * - **Of the others, the most recently used stay open**, up to a set
@@ -22,18 +25,26 @@
  *   under way through it is ended, with a word to try again. So a
  *   provider that was taken out is asked nothing more, but for a request
  *   that was on its way as the list changed: it opens the list before
- *   once more, for that one read.
+ *   once more, for that one read. Another person who set the very same
+ *   list has a read ended with it, and is told to try again too.
  *
- * A single provider can also be checked before it joins a list.
+ * A single provider can also be checked before it joins a list, a few of
+ * them at a time.
  *
  * The log names a list by its providers' names. Their addresses, which
- * can hold a key, stay in here.
+ * can hold a key, stay in the list's own endpoints.
  *
  * @module
  */
 import type { OwnProvider } from "../config/own-settings.ts";
-import type { EndpointConfig } from "../config/rpc-settings.ts";
+import type { EndpointConfig, RpcSettings } from "../config/rpc-settings.ts";
 import { throughLog, type Log } from "../log/log.ts";
+import {
+  createEndpointRecords,
+  type EndpointRecords,
+} from "../rpc/endpoint-records.ts";
+import { endpointId } from "../rpc/endpoint.ts";
+import { systemClock, type QueueClock } from "../rpc/lanes.ts";
 import {
   composeProviders,
   endpointsOf,
@@ -50,7 +61,6 @@ import {
   HISTORY_TAG,
   createPastChain,
   whyUnusable,
-  type DeciderFor,
   type EndingReads,
   type PastChain,
 } from "./past-chain.ts";
@@ -97,14 +107,23 @@ export interface PastLists {
 
 /** What the lists are made from. */
 export interface PastListsDeps {
-  /** The providers `rpc.json` lists. */
-  readonly settings: ProviderSettings;
+  /** The providers `rpc.json` lists, and how a request is paced. */
+  readonly settings: ProviderSettings & Pick<RpcSettings, "requests">;
   /** How many lists stay open besides the one of `rpc.json`. */
   readonly most: number;
-  /** Builds the rpc decider of a list, which logs through `log`. */
-  readonly deciderFor: DeciderFor;
+  /**
+   * Builds the rpc decider of a list, or of a check, which shares
+   * `records` with the others, and logs through `log`.
+   */
+  readonly deciderFor: (
+    endpoints: ReadonlyArray<EndpointConfig>,
+    records: EndpointRecords,
+    log: Log,
+  ) => RpcDecider;
   /** The log. */
   readonly log: Log;
+  /** The clock and timers; tests pass their own. */
+  readonly clock?: QueueClock;
   /** Waits, in milliseconds; tests pass their own. */
   readonly pause?: (ms: number) => Promise<unknown>;
 }
@@ -119,15 +138,23 @@ interface Open {
 /** The status of a refusal: what was asked for cannot be done. */
 const REFUSED = 422;
 
+/** The status of an answer that says to try again in a moment. */
+const BUSY = 503;
+
+/** How many providers are checked at once, whoever asked for it. */
+const CHECKS_AT_ONCE = 8;
+
 /**
- * Tells a list apart from every other, by its providers' names and
- * addresses, in their order. It can hold a key, and is never logged.
+ * Tells a list apart from every other, by its providers' names and ids,
+ * in their order. An id is a hash, so nothing here holds a key.
  *
  * @param endpoints - The list's endpoints.
- * @returns The list's key.
+ * @returns What the list is kept under.
  */
 function keyOf(endpoints: ReadonlyArray<EndpointConfig>): string {
-  return JSON.stringify(endpoints.map(({ name, url }) => [name, url]));
+  return JSON.stringify(
+    endpoints.map(({ name, url }) => [name, endpointId(url)]),
+  );
 }
 
 /**
@@ -138,6 +165,10 @@ function keyOf(endpoints: ReadonlyArray<EndpointConfig>): string {
  */
 export function createPastLists(deps: PastListsDeps): PastLists {
   const { settings, log } = deps;
+  const records = createEndpointRecords(
+    deps.clock ?? systemClock(),
+    settings.requests,
+  );
   /*- The open lists, by their keys, the most recently used last. */
   const lists = new Map<string, Open>();
   /*- The checks of single providers under way: a stop ends them. */
@@ -176,7 +207,7 @@ export function createPastLists(deps: PastListsDeps): PastLists {
     }
     const past = createPastChain({
       endpoints,
-      deciderFor: deps.deciderFor,
+      deciderFor: (providers, say) => deps.deciderFor(providers, records, say),
       log,
       ...(deps.pause === undefined ? {} : { pause: deps.pause }),
     });
@@ -223,10 +254,18 @@ export function createPastLists(deps: PastListsDeps): PastLists {
       }
     },
     check: async (endpoint, gaveUp) => {
+      if (trials.size >= CHECKS_AT_ONCE) {
+        throw new UserError(
+          "The app is checking other history providers right now. Try again " +
+            "in a moment. Nothing was changed.",
+          BUSY,
+        );
+      }
       /*- The check's own lines are left out: the two below say what
           came of it. */
       const trial = deps.deciderFor(
         [endpoint],
+        records,
         throughLog(log, () => null),
       );
       const end = (): void => {

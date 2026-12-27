@@ -289,9 +289,9 @@ describe("pricesText", () => {
     assert.ok(text.startsWith(lead), text);
   });
 
-  test("says that no value is shown when no price could be read", () => {
+  test("says that no value is shown when no price has been read yet", () => {
     const sentence =
-      "No price could be read, so no value in US dollars is shown. Staking works the same without it.";
+      "No price has been read yet, so no value in US dollars is shown. Staking works the same without it.";
     assert.equal(pricesText([GOFURS, SOL], {}), sentence);
     assert.equal(pricesText([], pricesOf(2.5, 0.25)), sentence);
   });

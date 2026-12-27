@@ -122,8 +122,8 @@ describe("a place in the list", () => {
   });
 
   test("names the choice an endpoint is", () => {
-    assert.equal(choiceTag(1), "first choice");
-    assert.equal(choiceTag(3), "third choice");
+    assert.equal(choiceTag(1), "First Choice");
+    assert.equal(choiceTag(3), "Third Choice");
   });
 });
 
@@ -215,14 +215,14 @@ describe("a provider's row", () => {
     assert.deepEqual(rowWords(first, view), {
       dot: "gofurs-dot-good",
       says: "In use: it answers.",
-      tag: "first choice",
+      tag: "First Choice",
       asksKey: false,
       takesAway: null,
     });
     assert.deepEqual(rowWords(second, view), {
       dot: "gofurs-dot-good",
       says: "Ready to take over.",
-      tag: "second choice",
+      tag: "Second Choice",
       asksKey: false,
       takesAway: null,
     });
@@ -237,14 +237,14 @@ describe("a provider's row", () => {
     ];
     assert.deepEqual(
       rows.map((row) => rowWords(row, listOf(...rows)).tag),
-      ["no key yet", "first choice", "no key yet", "second choice"],
+      ["No Key Yet", "First Choice", "No Key Yet", "Second Choice"],
     );
   });
 
   test("of a service that lacks its key asks for one, and offers nothing else", () => {
     const keyless = provider("Keyless", "needs a key", "keyed");
     const row = rowWords(keyless, listOf(provider("A", "in use"), keyless));
-    assert.equal(row.tag, "no key yet");
+    assert.equal(row.tag, "No Key Yet");
     assert.equal(row.asksKey, true);
     assert.equal(row.takesAway, null);
   });
@@ -254,7 +254,7 @@ describe("a provider's row", () => {
     const keyed = provider("Keyed", "standby", "keyed");
     const view = listOf(own, keyed, provider("Open", "standby"));
     assert.equal(rowWords(own, view).takesAway, "Remove");
-    assert.equal(rowWords(keyed, view).takesAway, "Remove key");
+    assert.equal(rowWords(keyed, view).takesAway, "Remove Key");
   });
 });
 

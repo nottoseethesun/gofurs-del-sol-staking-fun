@@ -240,7 +240,7 @@ export function stepOf(
  *
  * @param step - The step, from 1 to 4.
  * @param bounds - The least count of each step ({@link boundsOf}).
- * @returns Such as `4 to 11`, or `38 or more` for the highest step.
+ * @returns Such as `4 to 11`, or `38 or More` for the highest step.
  */
 export function stepText(step: number, bounds: ReadonlyArray<number>): string {
   const least = bounds[step - 1];
@@ -249,7 +249,7 @@ export function stepText(step: number, bounds: ReadonlyArray<number>): string {
     return "";
   }
   if (next === undefined) {
-    return `${countText(least)} or more`;
+    return `${countText(least)} or More`;
   }
   return next - 1 === least
     ? countText(least)

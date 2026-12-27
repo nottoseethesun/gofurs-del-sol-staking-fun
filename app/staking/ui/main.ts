@@ -63,6 +63,7 @@ import { setUpCharts } from "./charts.ts";
 import { clientSettings, type ClientInfo } from "./client-info.ts";
 import {
   decodePicture,
+  hideCoinLogo,
   LOGO_KEY,
   readCoinLogo,
   showCoinLogo,
@@ -78,6 +79,7 @@ import { createHistoryLoader } from "./history-loader.ts";
 import { setUpHomeLink } from "./home-link.ts";
 import { setUpKeptDialog } from "./kept-dialog.ts";
 import { createPastKeeper, KEPT_KEY, type PastKeeper } from "./kept-past.ts";
+import { leadTo } from "./links.ts";
 import {
   createLocalSettings,
   SETTINGS_KEY,
@@ -539,12 +541,14 @@ async function main(): Promise<void> {
   const keeper = pastKeeper(info, storage, local, notices);
   await storingAllowed(info, storage, words);
   keeper.allow();
+  leadTo(byId("gofurs-liquidity-pool", HTMLAnchorElement), info.liquidityPool);
   void readCoinLogo({
     mark: info.tokenMark,
     load: getBytes,
     store: browserStore(storage, LOGO_KEY),
     decode: decodePicture,
     show: showCoinLogo,
+    hide: hideCoinLogo,
   });
   run({ info, notices, help, disclosure, local, keeper });
 }

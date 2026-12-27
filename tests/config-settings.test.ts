@@ -54,8 +54,10 @@ const TX_FILE = {
   unitMarginPercent: 35,
   unitHeadroom: 1_500,
   priorityFee: { percentile: 75, minMicroLamports: 10, maxMicroLamports: 20 },
-  resendSeconds: 4,
+  signatureMinutes: 2,
+  resendSeconds: 3,
   statusSeconds: 6,
+  answerSeconds: 8,
   settleChecks: 7,
   validBlocks: 60,
   finalitySeconds: 0,
@@ -72,8 +74,10 @@ const TX_BOUNDS: ReadonlyArray<WholeBounds> = [
   ["unitMarginPercent", 0, 100],
   ["unitHeadroom", 0, 200_000],
   ["priorityFee.percentile", 0, 100],
+  ["signatureMinutes", 2, 1_440],
   ["resendSeconds", 1, 30],
   ["statusSeconds", 1, 30],
+  ["answerSeconds", 1, 120],
   ["settleChecks", 1, 100],
   ["validBlocks", 50, 300],
   ["finalitySeconds", 0, 300],
@@ -282,8 +286,10 @@ describe("loadTxSettings", () => {
         minMicroLamports: 1_000,
         maxMicroLamports: 250_000,
       },
-      resendMs: 3_000,
+      signatureMs: 3_600_000,
+      resendMs: 4_000,
       statusMs: 2_000,
+      answerMs: 20_000,
       settleChecks: 5,
       validBlocks: 150,
       finalityMs: 45_000,
@@ -292,7 +298,7 @@ describe("loadTxSettings", () => {
     });
   });
 
-  test("turns each time given in seconds into milliseconds", () => {
+  test("turns each time given in seconds or minutes into milliseconds", () => {
     assert.deepEqual(loadTxSettings(onlyFile("transactions.json", TX_FILE)), {
       unitMarginPercent: 35,
       unitHeadroom: 1_500,
@@ -301,8 +307,10 @@ describe("loadTxSettings", () => {
         minMicroLamports: 10,
         maxMicroLamports: 20,
       },
-      resendMs: 4_000,
+      signatureMs: 120_000,
+      resendMs: 3_000,
       statusMs: 6_000,
+      answerMs: 8_000,
       settleChecks: 7,
       validBlocks: 60,
       finalityMs: 0,

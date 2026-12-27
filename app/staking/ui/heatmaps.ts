@@ -169,19 +169,19 @@ const HOLDINGS: MapSpec = {
   high: "heatHoldings",
   low: "heatHoldingsLow",
   swatch: "gofurs-legend-swatch-holdings",
-  none: "No tokens",
+  none: "No Tokens",
   of: "of the circulating supply",
   share: (cell) => cell.supplyShare,
   columns: [
-    { heading: "All its tokens", numeric: true },
-    { heading: "Share of the circulating supply", numeric: true },
+    { heading: "All Its Tokens", numeric: true },
+    { heading: "Share of the Circulating Supply", numeric: true },
   ],
   cells: (cell, words) => [
     words.amount(cell.total),
     formatShare(cell.supplyShare),
   ],
   more: (cell, words) => [
-    `All its tokens: ${words.amount(cell.total)}`,
+    `All Its Tokens: ${words.amount(cell.total)}`,
     `Staked: ${words.amount(cell.staked)}`,
     `${formatShare(cell.poolShare)} of the staking pool`,
   ],
@@ -196,12 +196,12 @@ const POOL: MapSpec = {
   high: "heatPool",
   low: "heatPoolLow",
   swatch: "gofurs-legend-swatch-pool",
-  none: "No stake",
+  none: "No Stake",
   of: "of the staking pool",
   share: (cell) => cell.poolShare,
   columns: [
-    { heading: "Tokens staked", numeric: true },
-    { heading: "Share of the staking pool", numeric: true },
+    { heading: "Tokens Staked", numeric: true },
+    { heading: "Share of the Staking Pool", numeric: true },
   ],
   cells: (cell, words) => [
     words.amount(cell.staked),
@@ -209,7 +209,7 @@ const POOL: MapSpec = {
   ],
   more: (cell, words) => [
     `Staked: ${words.amount(cell.staked)}`,
-    `All its tokens: ${words.amount(cell.total)}`,
+    `All Its Tokens: ${words.amount(cell.total)}`,
     `${formatShare(cell.supplyShare)} of the circulating supply`,
   ],
 };
@@ -575,7 +575,7 @@ function legendOf(
   }
   if (shown.found !== null) {
     items.push(
-      legendItem(["gofurs-legend-swatch-found"], "The wallet you searched for"),
+      legendItem(["gofurs-legend-swatch-found"], "The Wallet You Searched For"),
     );
   }
   return items;

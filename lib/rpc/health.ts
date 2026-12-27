@@ -18,8 +18,9 @@
  *    nothing about the node, and passes.
  * 3. **Is it current?** Its confirmed slot comes from `getSlot`. It
  *    must be within `maxSlotLag` of the highest confirmed slot the
- *    app has seen. It must have moved when read a second or more
- *    after the endpoint's last check.
+ *    app has seen. And it must go on: an endpoint that has shown no
+ *    newer slot for a minute is stuck. In less time that says nothing.
+ *    There can be several nodes behind one address, some slots apart.
  * 4. **Does it keep the whole past?** Many endpoints keep only its last
  *    days. Asked for more, one may answer with nothing and no error, so
  *    what is missing would never show. So the endpoint must list an
@@ -35,10 +36,14 @@
  * are never retried and never counted toward the failure rate. They ask
  * about the endpoint. They are not work a caller asked for.
  *
+ * What an endpoint answers in place of an "ok" or of a slot is never
+ * repeated: it can be of any length, and can hold the endpoint's key.
+ *
  * @module
  */
 import { isAddress } from "@solana/kit";
 import { messageOf } from "../error-message.ts";
+import { slotOf } from "./answer-slot.ts";
 import { NOT_RPC } from "./rpc-errors.ts";
 
 /** What a check found. */
@@ -48,7 +53,7 @@ export type Health =
   | { readonly kind: "unhealthy"; readonly reason: string }
   | { readonly kind: "unreachable"; readonly reason: string };
 
-/** An endpoint's slot at its last check, and when. */
+/** The highest slot an endpoint has shown a check, and when it first did. */
 export interface SlotReading {
   readonly slot: bigint;
   readonly atMs: number;
@@ -106,6 +111,9 @@ export class RpcAnswerError extends Error {
   }
 }
 
+/** How long an endpoint's slot may stand still, in milliseconds. */
+const STUCK_AFTER_MS = 60_000;
+
 /** The code a gateway answers for a method it does not serve. */
 const METHOD_NOT_FOUND = -32601;
 
@@ -120,7 +128,7 @@ async function nodeHealth(ask: Ask): Promise<Health | null> {
     const answer = await ask("getHealth", []);
     return answer === "ok"
       ? null
-      : { kind: "unhealthy", reason: `getHealth answered ${String(answer)}` };
+      : { kind: "unhealthy", reason: "it does not call itself healthy" };
   } catch (error) {
     if (error instanceof RpcAnswerError) {
       return error.code === METHOD_NOT_FOUND
@@ -247,8 +255,10 @@ async function keepsPast(ask: Ask, past: PastCheck): Promise<Health | null> {
  * @param ask - Sends one request to it.
  * @param expect - The genesis hash, the slot floor, the lag allowed,
  *   and what it must keep of the past.
- * @param previous - Its slot at its last check, if any.
- * @returns What the check found, and its slot now, when it read one.
+ * @param previous - The highest slot its checks have read so far, if
+ *   any.
+ * @returns What the check found, and the highest slot read now; `null`
+ *   when this check read none.
  */
 export async function checkHealth(
   ask: Ask,
@@ -280,14 +290,25 @@ export async function checkHealth(
   }
   let slot: bigint;
   try {
-    slot = BigInt(String(await ask("getSlot", [{ commitment: "confirmed" }])));
+    slot = slotOf(await ask("getSlot", [{ commitment: "confirmed" }]));
   } catch (error) {
     return {
       health: { kind: "unreachable", reason: messageOf(error) },
       reading: null,
     };
   }
-  const reading = { slot, atMs: expect.now() };
+  if (slot === 0n) {
+    return {
+      health: {
+        kind: "unhealthy",
+        reason: "it does not say which slot it has got to",
+      },
+      reading: null,
+    };
+  }
+  const atMs = expect.now();
+  const reading =
+    previous !== null && slot <= previous.slot ? previous : { slot, atMs };
   const behind = expect.floor - slot;
   if (behind > BigInt(expect.maxSlotLag)) {
     return {
@@ -295,13 +316,9 @@ export async function checkHealth(
       reading,
     };
   }
-  if (
-    previous !== null &&
-    reading.atMs - previous.atMs >= 1_000 &&
-    slot <= previous.slot
-  ) {
+  if (atMs - reading.atMs >= STUCK_AFTER_MS) {
     return {
-      health: { kind: "unhealthy", reason: `slot stuck at ${slot}` },
+      health: { kind: "unhealthy", reason: `slot stuck at ${reading.slot}` },
       reading,
     };
   }

@@ -24,11 +24,13 @@ import { createStakingService, walletAddress } from "../lib/staking/service.ts";
 import { UserError } from "../lib/user-error.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { noLog } from "./helpers/base-log.ts";
+import { settleAll } from "./helpers/fake-clock.ts";
 import { fakeOrders } from "./helpers/fake-orders.ts";
 import {
   fakeCreatures,
   fakeHistory,
   fakeTracker,
+  gate,
   oneList,
   pastReadsOf,
   serviceHarness,
@@ -345,6 +347,43 @@ describe("how long a read is kept", () => {
   });
 });
 
+describe("a wallet's read under way", () => {
+  test("is shared by the wallet's next request, however many wallets are looked at meanwhile", async () => {
+    const { world, wallet } = await walletWorld();
+    const slow = gate();
+    const { accounts } = world.chain.client;
+    let held = false;
+    const { service } = serviceHarness(world, {
+      chain: {
+        ...world.chain.client,
+        accounts: async (addresses, signal) => {
+          const answer = await accounts(addresses, signal);
+          if (held) {
+            held = false;
+            await slow.opened;
+          }
+          return answer;
+        },
+      },
+    });
+    /*- The pool's own accounts are read, and kept, with this one. */
+    await service.overview(null, false);
+    held = true;
+    const first = service.overview(wallet, false);
+    await settleAll();
+    /*- The reads of three wallets are kept here. */
+    for (const n of [51, 52, 53, 54]) {
+      await service.overview(dummyAddress(n), false);
+    }
+    const asked = world.chain.asked.length;
+    const second = service.overview(wallet, false);
+    await settleAll();
+    slow.open();
+    assert.deepEqual((await second).wallet, (await first).wallet);
+    assert.deepEqual(askedSince(world, asked), []);
+  });
+});
+
 describe("when the chain does not answer as before", () => {
   test("a pool that names one more reward vault has its accounts read again, and the log says so", async () => {
     const world = serviceWorld();
@@ -380,12 +419,12 @@ describe("when the chain does not answer as before", () => {
     });
     assert.deepEqual(
       after.accounts
-        .filter(({ label }) => label.startsWith("Reward vault"))
+        .filter(({ label }) => label.startsWith("Reward Vault"))
         .map(({ label, address }) => [label, address]),
       [
-        ["Reward vault 1 (GOFURS)", world.tokenRewards.vault],
-        ["Reward vault 2 (SOL)", world.solRewards.vault],
-        ["Reward vault 3 (SOL)", added],
+        ["Reward Vault 1 (GOFURS)", world.tokenRewards.vault],
+        ["Reward Vault 2 (SOL)", world.solRewards.vault],
+        ["Reward Vault 3 (SOL)", added],
       ],
     );
     assert.deepEqual(logs, [

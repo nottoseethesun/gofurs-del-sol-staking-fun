@@ -51,18 +51,16 @@ function isConfirmed(commitment: unknown): boolean {
   return commitment === "confirmed" || commitment === "finalized";
 }
 
-/** Whether a number is a whole one that JavaScript holds exactly. */
-const isWhole = (value: number): boolean => Number.isSafeInteger(value);
-
 /**
  * Reads a slot.
  *
  * @param slot - What stands where a slot is expected.
  * @returns The slot; 0 when it is none.
  */
-function slotOf(slot: unknown): bigint {
+export function slotOf(slot: unknown): bigint {
   const isSlot =
-    typeof slot === "bigint" || (typeof slot === "number" && isWhole(slot));
+    typeof slot === "bigint" ||
+    (typeof slot === "number" && Number.isSafeInteger(slot));
   return isSlot && slot > 0 ? BigInt(slot) : 0n;
 }
 

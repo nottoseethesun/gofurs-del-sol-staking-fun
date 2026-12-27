@@ -474,7 +474,7 @@ export function createTxFlow(deps: TxFlowDeps): TxFlow {
       "warning",
       inOne(
         `Your wallet did not sign: ${messageOf(error)}`,
-        "Nothing was sent. Press Sign in your wallet to try again, or " +
+        "Nothing was sent. Press Sign in Your Wallet to try again, or " +
           "cancel the transaction.",
       ),
       "sign",

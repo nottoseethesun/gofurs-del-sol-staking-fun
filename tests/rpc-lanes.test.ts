@@ -1,19 +1,20 @@
 /**
  * Tests for the turns at each rpc endpoint (`lib/rpc/lanes.ts`). They
  * cover pacing from an endpoint's published limits, and heavy methods
- * spaced apart. They cover the cap on requests in flight, and requests
- * that their queue's hold keeps waiting while others pass them. They
- * also cover a caller that gives up. A fake clock moves time; the lanes
- * run no real timer.
+ * spaced apart. They cover the cap on requests in flight, and urgent
+ * requests, which go ahead of the others. They cover requests that their
+ * queue's hold keeps waiting while others pass them. They also cover a
+ * caller that gives up. A fake clock moves time; the lanes run no real
+ * timer.
  *
  * @module
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
-  SYSTEM_CLOCK,
   createLanes,
   pacingFor,
+  systemClock,
   type Lanes,
   type Pacing,
   type QueueClock,
@@ -65,6 +66,7 @@ function fixture(): Fixture {
           lane,
           pacing: OPEN,
           heavy: false,
+          urgent: false,
           heldMs: () => 0,
           signal: undefined,
           ...ask,
@@ -152,23 +154,21 @@ describe("pacingFor", () => {
 
 describe("createLanes: pacing", () => {
   test("an idle lane grants at once, and leaves no timer", async () => {
-    const { lanes, turnAt, pendingTimers } = fixture();
+    const { turnAt, pendingTimers } = fixture();
     const one = turnAt("a", { pacing: PACED });
     await settle();
     assert.equal(one.granted, true);
-    assert.equal(lanes.waiting(), 0);
     one.release();
     assert.equal(pendingTimers(), 0);
   });
 
   test("spaces requests by the interval, first come first served", async () => {
-    const { lanes, turnAt, advance } = fixture();
+    const { turnAt, advance } = fixture();
     const [one, two, three] = [1, 2, 3].map(() =>
       turnAt("a", { pacing: PACED }),
     );
     await settle();
     assert.deepEqual([one?.granted, two?.granted], [true, false]);
-    assert.equal(lanes.waiting(), 2);
     one?.release();
     await advance(99);
     assert.equal(two?.granted, false);
@@ -266,15 +266,55 @@ describe("createLanes: pacing", () => {
   });
 });
 
+describe("createLanes: urgent requests", () => {
+  /** A lane paced 100 ms apart, with no cap on what is in flight. */
+  const UNCAPPED: Pacing = { ...PACED, maxInFlight: null };
+
+  test("go ahead of the others that wait, in the order they came", async () => {
+    const { turnAt, advance } = fixture();
+    const first = turnAt("a", { pacing: UNCAPPED });
+    const reads = [1, 2].map(() => turnAt("a", { pacing: UNCAPPED }));
+    const urgent = [1, 2].map(() =>
+      turnAt("a", { pacing: UNCAPPED, urgent: true }),
+    );
+    const inTurn = [first, ...urgent, ...reads];
+    await settle();
+    for (let turns = 1; turns <= inTurn.length; turns += 1) {
+      assert.deepEqual(
+        inTurn.map(({ granted }) => granted),
+        inTurn.map((_, at) => at < turns),
+        `after ${turns} turns`,
+      );
+      await advance(100);
+    }
+  });
+
+  test("are paced like the others, and one that is held is passed over", async () => {
+    const { turnAt, clock, advance } = fixture();
+    turnAt("a", { pacing: UNCAPPED });
+    const read = turnAt("a", { pacing: UNCAPPED });
+    const held = turnAt("a", {
+      pacing: UNCAPPED,
+      urgent: true,
+      heldMs: holdFor(clock, 150).left,
+    });
+    await advance(99);
+    assert.deepEqual([held.granted, read.granted], [false, false]);
+    await advance(1);
+    assert.deepEqual([held.granted, read.granted], [false, true]);
+    await advance(100);
+    assert.equal(held.granted, true);
+  });
+});
+
 describe("createLanes: requests that are held", () => {
   test("a held request is passed over, and keeps its place", async () => {
-    const { lanes, turnAt, clock, advance } = fixture();
+    const { turnAt, clock, advance } = fixture();
     const hold = holdFor(clock, 500);
     const held = turnAt("a", { pacing: PACED, heldMs: hold.left });
     const free = turnAt("a", { pacing: PACED });
     await settle();
     assert.deepEqual([held.granted, free.granted], [false, true]);
-    assert.equal(lanes.waiting(), 1);
     free.release();
     await advance(450);
     /*- This one comes later, and is held no longer than the first. */
@@ -346,7 +386,7 @@ describe("createLanes: requests that are held", () => {
 
 describe("createLanes: a caller that gives up", () => {
   test("a caller that aborts leaves its lane; the rest are served", async () => {
-    const { lanes, turnAt, clock, advance } = fixture();
+    const { turnAt, clock, advance } = fixture();
     const heldMs = holdFor(clock, 1_000).left;
     const controller = new AbortController();
     const leaving = turnAt("a", {
@@ -359,14 +399,13 @@ describe("createLanes: a caller that gives up", () => {
     controller.abort(reason);
     await settle();
     assert.equal(leaving.error, reason);
-    assert.equal(lanes.waiting(), 1);
     await advance(1_000);
     assert.equal(staying.granted, true);
     assert.equal(leaving.granted, false);
   });
 
   test("the last waiter to abort takes the lane's timer with it", async () => {
-    const { lanes, turnAt, clock, pendingTimers } = fixture();
+    const { turnAt, clock, pendingTimers } = fixture();
     const heldMs = holdFor(clock, 3_600_000).left;
     const controller = new AbortController();
     const leaving = turnAt("a", {
@@ -381,7 +420,6 @@ describe("createLanes: a caller that gives up", () => {
     await settle();
     assert.equal(leaving.error, reason);
     assert.equal(pendingTimers(), 0);
-    assert.equal(lanes.waiting(), 0);
   });
 
   test("one that waits behind it then waits for its own turn alone", async () => {
@@ -404,7 +442,7 @@ describe("createLanes: a caller that gives up", () => {
   });
 
   test("a caller that had given up before asking joins no lane", async () => {
-    const { lanes, turnAt } = fixture();
+    const { turnAt, pendingTimers } = fixture();
     const reason = new Error("gave up before asking");
     const refused = turnAt("a", {
       pacing: PACED,
@@ -413,7 +451,7 @@ describe("createLanes: a caller that gives up", () => {
     await settle();
     assert.equal(refused.error, reason);
     assert.equal(refused.granted, false);
-    assert.equal(lanes.waiting(), 0);
+    assert.equal(pendingTimers(), 0);
     const next = turnAt("a", { pacing: PACED });
     await settle();
     assert.equal(next.granted, true);
@@ -435,17 +473,23 @@ describe("createLanes: a caller that gives up", () => {
   });
 });
 
-describe("SYSTEM_CLOCK", () => {
-  test("reads the system's time", () => {
+describe("systemClock", () => {
+  test("reads the system's time, and goes on when that is set back", () => {
     /*-
      *  TEST-ONLY global swap: the real clock reads `Date.now` itself,
      *  so there is no seam under it. Restored pristine in the `finally`
-     *  below, immediately after the call that needed it.
+     *  below, immediately after the calls that needed it.
      */
     const realNow = Date.now;
-    Date.now = () => 1_234_567;
+    let time = 1_234_567;
+    Date.now = () => time;
     try {
-      assert.equal(SYSTEM_CLOCK.now(), 1_234_567);
+      const { now } = systemClock();
+      assert.equal(now(), 1_234_567);
+      time = 1_000_000;
+      assert.equal(now(), 1_234_567);
+      time = 1_000_250;
+      assert.equal(now(), 1_234_817);
     } finally {
       Date.now = realNow;
     }
@@ -453,10 +497,11 @@ describe("SYSTEM_CLOCK", () => {
 
   test("runs a timer, and clears one before it runs", async () => {
     const ran: Array<string> = [];
+    const clock = systemClock();
     await new Promise<void>((resolve) => {
-      const cleared = SYSTEM_CLOCK.setTimer(() => ran.push("cleared"), 1);
-      SYSTEM_CLOCK.clearTimer(cleared);
-      SYSTEM_CLOCK.setTimer(() => {
+      const cleared = clock.setTimer(() => ran.push("cleared"), 1);
+      clock.clearTimer(cleared);
+      clock.setTimer(() => {
         ran.push("kept");
         resolve();
       }, 2);

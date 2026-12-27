@@ -1,8 +1,8 @@
 /**
  * Tests of how the app's page (`app/staking/ui/index.html`) is laid out:
- * the header's link, the place of the coin's logo and the two icons, the
- * line above the cards, the line of the Stats section, and the order of
- * the cards.
+ * the header's link, the place of the coin's logo, of the wallet's button
+ * and of the two icons, the Buy button above the cards, the two lines that
+ * say when figures were read, and the order of the cards.
  *
  * The page is read as text and never changed. No browser is used.
  *
@@ -13,6 +13,7 @@ import { describe, test } from "node:test";
 import {
   classesOf,
   descendantsOf,
+  elementsIn,
   readMarkup,
   textOf,
   theElement,
@@ -71,14 +72,16 @@ describe("the header", () => {
     );
   });
 
-  test("has the coin's logo between the link and the buttons: no image that could be missing, and nothing that is read aloud", () => {
+  test("has the coin's logo between that link and the buttons: a link to another website in a new tab, with no image that could be missing", () => {
     const [header] = withClass("gofurs-header");
     assert.ok(header);
     const [logo, ...others] = withClass("gofurs-header-coin");
     assert.ok(logo);
     assert.equal(others.length, 0);
-    assert.equal(logo.name, "span");
-    assert.equal(logo.attributes.get("aria-hidden"), "true");
+    assert.equal(logo, theElement(PAGE, "gofurs-liquidity-pool"));
+    assert.equal(logo.name, "a");
+    assert.equal(logo.attributes.get("target"), "_blank");
+    assert.equal(logo.attributes.get("rel"), "noopener noreferrer");
     assert.equal(textOf(logo), "");
     const inner = descendantsOf(header);
     const link = inner.indexOf(theElement(PAGE, "gofurs-home"));
@@ -91,6 +94,36 @@ describe("the header", () => {
       inner.filter((one) => one.name === "img"),
       [],
     );
+  });
+
+  test("has the page's one button that connects a wallet, with the circled i about it to its right", () => {
+    const named = PAGE.elements.filter(
+      (one) => one.name === "button" && textOf(one) === "Connect Wallet",
+    );
+    const connect = theElement(PAGE, "gofurs-connect");
+    assert.deepEqual(named, [connect]);
+    const [tools] = withClass("gofurs-header-tools");
+    assert.ok(tools);
+    const inner = descendantsOf(tools);
+    const at = inner.findIndex(
+      (one) => one.attributes.get("data-help") === "wallet",
+    );
+    assert.ok(inner.indexOf(connect) < at, "it stands before the button");
+    assert.ok(
+      inner.indexOf(theElement(PAGE, "gofurs-wallet-chip")) < at,
+      "it stands before the button of a connected wallet",
+    );
+    assert.ok(at < inner.indexOf(theElement(PAGE, "gofurs-help-button")));
+  });
+
+  test("has the same circled i beside the stake form's button, hidden until that button is one that connects a wallet", () => {
+    const submit = theElement(PAGE, "gofurs-stake-submit");
+    const circle = theElement(PAGE, "gofurs-stake-connect-info");
+    const row = PAGE.elements.find((one) => one.children.includes(submit));
+    assert.ok(row);
+    assert.deepEqual(elementsIn(row), [submit, circle]);
+    assert.equal(circle.attributes.get("data-help"), "wallet");
+    assert.ok(classesOf(circle).includes("gofurs-hidden"));
   });
 
   test("names each icon for a screen reader and for a pointer, and the icon itself is read by neither", () => {
@@ -113,28 +146,69 @@ describe("the header", () => {
   });
 });
 
-describe("the line that says when figures were read", () => {
-  test("stands above the cards, to the left of the Buy button, with its own button between them", () => {
-    const parts = ["gofurs-read-status", "gofurs-refresh", "gofurs-buy"];
-    const [row, ...others] = withClass("gofurs-top-row");
-    assert.deepEqual(idsIn(row, parts), parts);
-    assert.equal(others.length, 0, "the page has more than one such row");
-  });
-
-  test("stands in Stats on the title's row, to the right of the title and its circled i", () => {
-    const parts = [
+/** The heads of the cards that say when their figures were read. */
+const READINGS: ReadonlyArray<{
+  /** The card's circled i. */
+  readonly help: string;
+  /** The title, the line and the button that reads again, by their ids. */
+  readonly parts: ReadonlyArray<string>;
+}> = [
+  {
+    help: "stakes",
+    parts: ["gofurs-stakes-title", "gofurs-read-status", "gofurs-refresh"],
+  },
+  {
+    help: "stats",
+    parts: [
       "gofurs-stats-title",
       "gofurs-stats-status",
       "gofurs-stats-refresh",
-    ];
-    const [head] = withClass("gofurs-card-head-reading");
-    assert.deepEqual(idsIn(head, parts), parts);
-    const inner = descendantsOf(head ?? theElement(PAGE, "gofurs-stats-title"));
-    const at = (found: (element: MarkupElement) => boolean): number =>
-      inner.findIndex(found);
-    const circle = at((one) => one.attributes.get("data-help") === "stats");
-    assert.ok(circle > at((one) => one.attributes.get("id") === parts[0]));
-    assert.ok(circle < at((one) => one.attributes.get("id") === parts[1]));
+    ],
+  },
+];
+
+describe("the line that says when figures were read", () => {
+  test("stands in Your Stakes and in Stats alike: on the title's row, to the right of the title and its circled i", () => {
+    const heads = withClass("gofurs-card-head-reading");
+    assert.equal(heads.length, READINGS.length);
+    for (const [place, { help, parts }] of READINGS.entries()) {
+      const head = heads[place];
+      assert.ok(head);
+      assert.deepEqual(idsIn(head, parts), parts);
+      const inner = descendantsOf(head);
+      const at = (found: (element: MarkupElement) => boolean): number =>
+        inner.findIndex(found);
+      const circle = at((one) => one.attributes.get("data-help") === help);
+      assert.ok(circle > at((one) => one.attributes.get("id") === parts[0]));
+      assert.ok(circle < at((one) => one.attributes.get("id") === parts[1]));
+      /*- The style that puts the line at the row's end. */
+      const [reading] = inner.filter((one) =>
+        classesOf(one).includes("gofurs-reading"),
+      );
+      assert.deepEqual(idsIn(reading, parts), parts.slice(1));
+    }
+  });
+});
+
+describe("above the cards", () => {
+  test("stands the Buy button, with its circled i", () => {
+    const [row, ...others] = withClass("gofurs-buy");
+    assert.ok(row);
+    assert.equal(others.length, 0);
+    const [button, circle, ...rest] = descendantsOf(row);
+    assert.equal(button, theElement(PAGE, "gofurs-buy"));
+    assert.equal(circle?.attributes.get("data-help"), "buy");
+    assert.equal(rest.length, 0);
+  });
+});
+
+describe("the words to a person with no wallet connected", () => {
+  test("name the button that connects one, and say where it is", () => {
+    const button = textOf(theElement(PAGE, "gofurs-connect"));
+    const start = `Connect a Solana wallet (click the "${button}" button at top-right) to see your stakes, `;
+    assert.ok(
+      textOf(theElement(PAGE, "gofurs-wallet-empty")).startsWith(start),
+    );
   });
 });
 

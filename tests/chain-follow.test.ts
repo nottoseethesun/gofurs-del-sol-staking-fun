@@ -6,7 +6,8 @@
  * never sent; the same bytes are sent again until the chain settles
  * the transaction; and only the chain settles it. A network that
  * cannot be reached, a shutdown, and the watch for a final block are
- * tested in `chain-follow-faults.test.ts`.
+ * tested in `chain-follow-faults.test.ts`, and calls that go unanswered
+ * in `chain-follow-answers.test.ts`.
  *
  * The chain is one held in memory, and the clock one each test moves.
  * The bench reads the transaction's status every 100 milliseconds,

@@ -97,7 +97,7 @@ export function setUpUpdatesDialog(copy: Copier): () => void {
 
   const drawSteps = (view: UpdateView): void => {
     news.href = view.page;
-    news.textContent = `What is new in ${view.latest ?? "it"}`;
+    news.textContent = `What Is New in ${view.latest ?? "It"}`;
     toRun = view.commands;
     commands.textContent = toRun.join("\n");
     /*- Each part that is about one way to install names that way. */

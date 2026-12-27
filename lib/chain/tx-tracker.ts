@@ -8,7 +8,8 @@
  * - `awaiting-signature`: prepared, and with the wallet.
  * - `sending`: signed. It is checked, then sent until the chain
  *   settles it (`follow.ts`).
- * - `landed`, `failed`, `expired`: what the chain said became of it.
+ * - `landed`, `failed`, `expired`: what the chain said became of it. One
+ *   that waits for its signature for too long is `expired` too.
  * - `declined`: it was turned down before it was signed: the person
  *   said no in the wallet or canceled it on the page, or the page
  *   dropped it because another wallet was connected.
@@ -22,10 +23,10 @@
  *   `sending`, no other is prepared for it: {@link TxTracker.open}
  *   refuses. The refusal is decided in the same step that would
  *   register the new one, since the chain reads before it take time.
- * - **Only a waiting transaction is signed, declined or replaced.**
- *   Each of those applies only in `awaiting-signature`. So a late
- *   "declined" cannot undo a transaction that is on its way, and a
- *   replaced one can never be sent.
+ * - **Only a waiting transaction is signed, declined or replaced, or
+ *   waited for no longer.** Each of those applies only in
+ *   `awaiting-signature`. So a late "declined" cannot undo a transaction
+ *   that is on its way, and a replaced one can never be sent.
  * - **One follower.** The signed bytes arriving a second time, as when
  *   the page repeats a request whose answer was lost, start nothing
  *   new and get the same answer. It asks the rpc endpoints in the order
@@ -42,9 +43,10 @@
  * Each step is said in the log, with what the transaction is and for
  * which wallet. The log is no record the app reads.
  *
- * Nothing here is kept on disk. A transaction in flight when the app
- * stops is still settled by the chain, where the wallet's own history
- * shows it.
+ * Nothing here is kept on disk. A transaction that the network has when
+ * the app stops is still settled by the chain, where the wallet's own
+ * history shows it. One that was still being checked then is not sent,
+ * and the log says so.
  *
  * @module
  */
@@ -110,17 +112,17 @@ export interface TxView {
   readonly feeLamports: string;
   /** The unsigned transaction, while the wallet is to sign it. */
   readonly unsigned: string | null;
-  /** When it was prepared, in milliseconds since 1970. */
-  readonly openedAt: number;
-  /** When it last changed. */
+  /** When it last changed, in milliseconds since 1970. */
   readonly changedAt: number;
 }
 
 /** How transactions are followed and remembered. */
 export interface TrackerSettings extends FollowSettings {
+  /** How long a transaction may wait for its signature, in ms. */
+  readonly signatureMs: number;
   /** How long the page's wait for news is held open, in milliseconds. */
   readonly waitMs: number;
-  /** How many transactions the app remembers. */
+  /** How many transactions the app remembers once they have ended. */
   readonly remembered: number;
 }
 
@@ -206,6 +208,11 @@ const STATUS: Readonly<Record<TxState, string>> = {
     "A newer transaction was prepared in this one's place. Nothing was sent.",
 };
 
+/** What one says that was not signed in time. */
+const UNSIGNED =
+  "The transaction waited too long for its signature, so it was not " +
+  "sent. Nothing was changed. You can try again.";
+
 /** What a landed transaction says once it is watched no longer. */
 const UNWATCHED =
   "Landed, in a confirmed block. The app has stopped watching for the " +
@@ -217,12 +224,18 @@ const UNREACHABLE =
   "nothing is lost: the transaction stays open until the network says " +
   "what became of it.";
 
+/** What to say while it cannot be reached for the check before sending. */
+const UNCHECKED =
+  "The network cannot be reached right now to check the transaction. " +
+  "Nothing was sent yet. The app tries a few times more.";
+
 /** The app's own record of one transaction. */
 interface Entry {
   readonly id: string;
   readonly wallet: Address;
   readonly summary: TxSummary;
   readonly built: Built;
+  /** When it was prepared. */
   readonly openedAt: number;
   state: TxState;
   version: number;
@@ -279,7 +292,6 @@ function viewOf(entry: Entry): TxView {
     summary: entry.summary,
     feeLamports: entry.built.feeLamports.toString(),
     unsigned: entry.state === "awaiting-signature" ? entry.built.wire : null,
-    openedAt: entry.openedAt,
     changedAt: entry.changedAt,
   };
 }
@@ -306,10 +318,7 @@ function statusOf(outcome: Outcome): string {
       ? "The transaction was not sent. Nothing was paid."
       : "The transaction was not sent: it would have failed. Nothing was paid.";
   }
-  return outcome.sent
-    ? STATUS.expired
-    : "The transaction waited too long for its signature, so it was not " +
-        "sent. Nothing was changed. You can try again.";
+  return outcome.sent ? STATUS.expired : UNSIGNED;
 }
 
 /**
@@ -384,32 +393,39 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
   /** What is told when a transaction settles. */
   const settledListeners: Array<(wallet: string) => void> = [];
 
-  /**
-   * Forgets the oldest ended transactions past the number kept. One
-   * that can still change is never forgotten, so a transaction on its
-   * way always stays its wallet's latest.
-   */
-  const prune = (): void => {
-    for (const [id, entry] of entries) {
-      if (entries.size <= deps.settings.remembered) {
-        return;
-      }
-      if (entry.done) {
-        entries.delete(id);
-        /*- A wallet whose latest is forgotten has none. */
-        if (latestOf.get(entry.wallet) === entry) {
-          latestOf.delete(entry.wallet);
-        }
-      }
-    }
-  };
-
   /** Ends a transaction that will not change again. */
   const finish = (entry: Entry, state: TxState, status: string): void => {
     entry.state = state;
     entry.status = status;
     entry.done = true;
     changed(entry);
+  };
+
+  /**
+   * Ends the transactions that have waited too long for a signature, as
+   * those of pages that were closed. Then it forgets the oldest ended
+   * ones past the number kept. One that can still change is never
+   * forgotten, so a transaction on its way always stays its wallet's
+   * latest.
+   */
+  const prune = (): void => {
+    const all = [...entries.values()];
+    const oldest = clock.now() - deps.settings.signatureMs;
+    for (const entry of all) {
+      if (entry.state === "awaiting-signature" && entry.openedAt < oldest) {
+        finish(entry, "expired", UNSIGNED);
+        deps.log.info(lineOf(entry, "never signed, and waited for no longer"));
+      }
+    }
+    const ended = all.filter(({ done }) => done);
+    const spare = Math.max(0, ended.length - deps.settings.remembered);
+    for (const entry of ended.slice(0, spare)) {
+      entries.delete(entry.id);
+      /*- A wallet whose latest is forgotten has none. */
+      if (latestOf.get(entry.wallet) === entry) {
+        latestOf.delete(entry.wallet);
+      }
+    }
   };
 
   const onProgress = (entry: Entry, news: Progress): void => {
@@ -420,9 +436,11 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
       const reachable = news.step === "reachable";
       if (entry.reachable !== reachable) {
         entry.reachable = reachable;
-        entry.problem = reachable ? null : UNREACHABLE;
-        if (reachable) {
+        if (news.step === "reachable") {
+          entry.problem = null;
           deps.log.info(lineOf(entry, "the network can be reached again"));
+        } else {
+          entry.problem = news.checked ? UNREACHABLE : UNCHECKED;
         }
         changed(entry);
       }
@@ -617,6 +635,18 @@ export function createTxTracker(deps: TrackerDeps): TxTracker {
     stop: () => {
       stopping.abort();
       for (const entry of entries.values()) {
+        if (entry.state === "sending") {
+          deps.log.warn(
+            lineOf(
+              entry,
+              entry.sent
+                ? "on its way as the app stops, so the wallet's own history " +
+                    "shows what becomes of it"
+                : "signed, and not known to be sent as the app stops, so it " +
+                    "may never land",
+            ),
+          );
+        }
         const waiting = [...entry.waiters];
         entry.waiters.clear();
         waiting.forEach((wake) => wake());

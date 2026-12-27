@@ -273,6 +273,7 @@ export function appInfo(): ClientInfo {
     tokenMark: STAKED_TEXT,
     tokenText: STAKED_TEXT,
     buy: { label: "Buy", url: "https://buy.example/" },
+    liquidityPool: { label: "Pool", url: "https://pool.example/" },
     wrappedSolMint: dummyAddress(2),
     refreshMs: 30_000,
     statsRefreshMs: 300_000,

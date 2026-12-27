@@ -113,13 +113,13 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
     assert.deepEqual(tip.title, ["3 of today's open stakes"]);
     assert.deepEqual(tip.amounts, [
       `Staked ${staked("10")}`,
-      `To claim now ${staked("0.75")}`,
-      `To claim now ${solOf("0.003")}`,
+      `To Claim Now ${staked("0.75")}`,
+      `To Claim Now ${solOf("0.003")}`,
     ]);
     assert.deepEqual(tip.worth, [
       "At today's prices, in USD:",
       "Staked ≈ $20.00",
-      "To claim now ≈ $1.80",
+      "To Claim Now ≈ $1.80",
     ]);
     assert.deepEqual(steadyLines(tip.more), [
       "From 2026-12-10 00:00 UTC",
@@ -135,13 +135,13 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
     assert.deepEqual(tip.title, ["2 stakes still locked"]);
     assert.deepEqual(tip.amounts, [
       `Staked ${staked("8")}`,
-      `To claim now ${staked("0.25")}`,
-      `To claim now ${solOf("0.002")}`,
+      `To Claim Now ${staked("0.25")}`,
+      `To Claim Now ${solOf("0.002")}`,
     ]);
     assert.deepEqual(tip.worth, [
       "At today's prices, in USD:",
       "Staked ≈ $16.00",
-      "To claim now ≈ $0.70",
+      "To Claim Now ≈ $0.70",
     ]);
     assert.deepEqual(steadyLines(tip.more), [
       "From 2026-12-25 12:00 UTC",
@@ -157,12 +157,12 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
     assert.deepEqual(tip.title, ["1 stake still locked"]);
     assert.deepEqual(tip.amounts, [
       `Staked ${staked("5")}`,
-      `To claim now ${staked("0")}`,
-      `To claim now ${solOf("0")}`,
+      `To Claim Now ${staked("0")}`,
+      `To Claim Now ${solOf("0")}`,
     ]);
     assert.deepEqual(tip.worth.slice(1), [
       "Staked ≈ $10.00",
-      "To claim now ≈ $0.00",
+      "To Claim Now ≈ $0.00",
     ]);
   });
 
@@ -171,11 +171,11 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
     const first = tipOf(stretchOf(same, 0), same);
     assert.deepEqual(first.amounts, [
       `Staked ${staked("2")}`,
-      `To claim now ${staked("0.5")}`,
+      `To Claim Now ${staked("0.5")}`,
     ]);
     assert.deepEqual(first.worth.slice(1), [
       "Staked ≈ $4.00",
-      "To claim now ≈ $1.00",
+      "To Claim Now ≈ $1.00",
     ]);
     /*- With SOL in the pool's first vault, the stake's first figure is
         500,000 lamports. */
@@ -183,11 +183,11 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
     const second = tipOf(stretchOf(other, 0), other);
     assert.deepEqual(second.amounts, [
       `Staked ${staked("2")}`,
-      `To claim now ${solOf("0.0005")}`,
+      `To Claim Now ${solOf("0.0005")}`,
     ]);
     assert.deepEqual(second.worth.slice(1), [
       "Staked ≈ $4.00",
-      "To claim now ≈ $0.05",
+      "To Claim Now ≈ $0.05",
     ]);
   });
 
@@ -198,7 +198,7 @@ describe("tipOf, of a stretch of the pool's timeline", () => {
     assert.deepEqual(tip.worth, [
       "At today's prices, in USD:",
       "Staked ---",
-      "To claim now ---",
+      "To Claim Now ---",
     ]);
   });
 
@@ -232,9 +232,9 @@ describe("tableOf, of the pool", () => {
       { heading: "Stakes", numeric: true },
       { heading: "Staked", numeric: true },
       { heading: "Staked, in USD", numeric: true, usd: true },
-      { heading: "$gofurs to claim now", numeric: true },
-      { heading: "SOL to claim now", numeric: true },
-      { heading: "To claim now, in USD", numeric: true, usd: true },
+      { heading: "$gofurs to Claim Now", numeric: true },
+      { heading: "SOL to Claim Now", numeric: true },
+      { heading: "To Claim Now, in USD", numeric: true, usd: true },
     ]);
   });
 
@@ -353,8 +353,8 @@ describe("tableOf, of the pool", () => {
         "Stakes",
         "Staked",
         "Staked, in USD",
-        "$gofurs to claim now",
-        "To claim now, in USD",
+        "$gofurs to Claim Now",
+        "To Claim Now, in USD",
       ],
     );
     assert.deepEqual(same.rows[0]?.cells.slice(1), [
@@ -372,8 +372,8 @@ describe("tableOf, of the pool", () => {
         "Stakes",
         "Staked",
         "Staked, in USD",
-        "SOL to claim now",
-        "To claim now, in USD",
+        "SOL to Claim Now",
+        "To Claim Now, in USD",
       ],
     );
     assert.deepEqual(other.rows[0]?.cells.slice(1), [

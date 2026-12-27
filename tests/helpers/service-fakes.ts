@@ -11,7 +11,6 @@
  * @module
  */
 import type { Address } from "@solana/kit";
-import { bytesOfBase64 } from "../../lib/base64.ts";
 import type { Built } from "../../lib/chain/build.ts";
 import type { ChainClient } from "../../lib/chain/chain-client.ts";
 import type { FollowClock } from "../../lib/chain/follow.ts";
@@ -141,7 +140,6 @@ export function fakeTracker(): FakeTracker {
           summary,
           feeLamports: built.feeLamports.toString(),
           unsigned: built.wire,
-          openedAt: 0,
           changedAt: 0,
         };
         opened.push({ wallet, summary, built, view });
@@ -448,8 +446,10 @@ export function heldTracker(
   const tracker = createTxTracker({
     orders: fakeOrders(chain).orders,
     settings: {
+      signatureMs: 600_000,
       resendMs: 2_000,
       statusMs: 500,
+      answerMs: 30_000,
       settleChecks: 2,
       validBlocks: 150,
       finalityMs: 10_000,
@@ -476,29 +476,6 @@ export function heldTracker(
       });
     },
   };
-}
-
-/**
- * The bytes a wallet would hand back for a prepared transaction: the
- * same transaction, with the paying wallet's signature filled in. The
- * signature is made up. The app checks that one is there, and leaves
- * its checking to the network.
- *
- * @param unsigned - The prepared transaction, as its view gives it.
- * @param mark - The byte the signature is made of; not 0.
- * @returns The signed bytes.
- * @throws {Error} When the view holds no unsigned transaction.
- */
-export function signedBytes(unsigned: string | null, mark = 7): Uint8Array {
-  if (unsigned === null) {
-    throw new Error("the transaction is not waiting for a signature");
-  }
-  const bytes = bytesOfBase64(unsigned);
-  /*- A transaction's bytes open with how many signatures it has, in
-      one byte here, and then hold each in sixty-four. The paying
-      wallet's is the first. */
-  bytes.fill(mark, 1, 65);
-  return bytes;
 }
 
 /** Something a test holds shut, and opens when it chooses. */

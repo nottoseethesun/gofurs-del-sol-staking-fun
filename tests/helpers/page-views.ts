@@ -69,6 +69,7 @@ export function pageInfo(changes: Partial<ClientInfo> = {}): ClientInfo {
     tokenMark: "$gofurs",
     tokenText: "$gofurs",
     buy: { label: "Buy", url: "https://market.test/buy" },
+    liquidityPool: { label: "The Pool", url: "https://market.test/pool" },
     wrappedSolMint: dummyAddress(3),
     refreshMs: 15_000,
     statsRefreshMs: 60_000,
@@ -241,7 +242,6 @@ export function pageTx(
     summary,
     feeLamports: "5000",
     unsigned: null,
-    openedAt: PAGE_DEPOSITED,
     changedAt: PAGE_DEPOSITED,
     ...changes,
   };

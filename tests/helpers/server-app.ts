@@ -47,10 +47,7 @@ export interface TestApp extends Listening {
   readonly world: ApiWorld;
   /** The fakes behind the routes of the Settings menu, with their notes. */
   readonly settings: SettingsWorld;
-  /**
-   * The folder the page's files are read from. It holds the small
-   * page, and no coin logo until a test saves one as `token-logo.png`.
-   */
+  /** The folder that the page's files were read from at the start. */
   readonly folder: TempFolder;
 }
 
@@ -61,15 +58,20 @@ export interface TestApp extends Listening {
  * @param options - What the test sets of the fakes behind the API.
  * @param use - The test's work. Every request it sends must be
  *   answered before it returns.
+ * @param logo - The coin's logo that the build saved; none when left out.
  * @returns What the work returned.
  */
 export async function withApp<T>(
   options: ApiWorldOptions,
   use: (app: TestApp) => Promise<T>,
+  logo?: Uint8Array,
 ): Promise<T> {
   return withTempFolder("server-app", async (folder) => {
     for (const [name, text] of Object.entries(SMALL_PAGE)) {
       await folder.write(name, text);
+    }
+    if (logo !== undefined) {
+      await folder.write("token-logo.png", logo);
     }
     const places: Record<string, URL> = {};
     for (const served of SERVED.values()) {

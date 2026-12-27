@@ -17,9 +17,10 @@
  *    selection once the rate says so. Then the transport asks the same
  *    endpoint again, `retryDelayMs` later. If selection moved, it asks
  *    the new endpoint without that delay. It asks until it is answered
- *    or the caller gives up. A rate limit waits out the endpoint's
- *    `Retry-After`, for every caller: one that waits its turn in the
- *    queue already, too. A method the endpoint cannot
+ *    or the caller gives up. After a rate limit the endpoint rests, for
+ *    every caller (`rests.ts`): for one that waits its turn in the queue
+ *    already, too, and for a health check. When it asks for a long rest,
+ *    the next endpoint is asked. A method the endpoint cannot
  *    serve tries the next endpoint, for this request alone. So does a
  *    method `rpc.json` says the endpoint does not serve, before it is
  *    asked. When no endpoint in use serves the
@@ -89,7 +90,7 @@ import {
   type Health,
   type PastCheck,
 } from "./health.ts";
-import { SYSTEM_CLOCK, type QueueClock } from "./lanes.ts";
+import { systemClock, type QueueClock } from "./lanes.ts";
 import { createOutcomeWindow } from "./outcome-window.ts";
 import { createRequestQueue } from "./request-queue.ts";
 import {
@@ -125,7 +126,10 @@ export interface RpcDeciderDeps {
   readonly records?: EndpointRecords;
   /** The log. */
   readonly log: Log;
-  /** The clock and timers; tests pass their own. */
+  /**
+   * The clock and timers of records of its own; tests pass theirs. Shared
+   * records bring their clock along.
+   */
   readonly clock?: QueueClock;
   /** Builds how a request is sent; tests pass fakes. */
   readonly attemptFor?: AttemptFactory;
@@ -163,7 +167,6 @@ export interface RpcDecider {
 interface Run {
   readonly payload: unknown;
   readonly method: string;
-  readonly heavy: boolean;
   readonly signal: AbortSignal | undefined;
   failures: number;
   lastFailed: Endpoint | null;
@@ -176,6 +179,12 @@ type Outcome = { readonly askedAt: number; readonly verdict: Verdict } & (
   | { readonly kind: "response"; readonly response: unknown }
   | { readonly kind: "error"; readonly error: unknown }
 );
+
+/**
+ * How often a request looks for another endpoint, in milliseconds, while
+ * the one in use takes a long rest and no other can be used.
+ */
+const LONGEST_PAUSE_MS = 60_000;
 
 /** Failed attempts logged one by one; after these, one in fifty. */
 const ATTEMPTS_LOGGED = 5;
@@ -212,13 +221,14 @@ function later(one: bigint, other: bigint): bigint {
  */
 export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
   const { settings, log } = deps;
-  const clock = deps.clock ?? SYSTEM_CLOCK;
   const attemptFor = deps.attemptFor ?? HTTP_ATTEMPTS;
   const endpoints = settings.endpoints.map((config) =>
     endpointFrom(config, settings.requests, attemptFor),
   );
-  const records = deps.records ?? createEndpointRecords(clock);
-  const { penalties, readings } = records;
+  const records =
+    deps.records ??
+    createEndpointRecords(deps.clock ?? systemClock(), settings.requests);
+  const { clock, readings, rests } = records;
   const queue = createRequestQueue(
     clock,
     () => {
@@ -271,6 +281,67 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
       signal?.addEventListener("abort", onAbort, { once: true });
     });
 
+  /*- Waits while an endpoint rests. It answers whether there was such
+   *  a wait. A long rest is waited for bit by bit: another endpoint may
+   *  be in use meanwhile. */
+  const rested = async (
+    endpoint: Endpoint,
+    signal: AbortSignal | undefined,
+  ): Promise<boolean> => {
+    const left = rests.leftMs(endpoint.id);
+    if (left <= 0) {
+      return false;
+    }
+    await pause(Math.min(left, LONGEST_PAUSE_MS), signal);
+    return true;
+  };
+
+  /*- Waits for a request's turn at an endpoint. The rate limit can come
+   *  while the request stands in the queue, so the rest is looked for
+   *  again once the turn has come. After a rest there is no turn
+   *  (`null`): selection may have moved meanwhile, so the endpoint is
+   *  to be picked again. */
+  const turnAt = async (
+    endpoint: Endpoint,
+    method: string,
+    signal: AbortSignal | undefined,
+  ): Promise<(() => void) | null> => {
+    if (await rested(endpoint, signal)) {
+      return null;
+    }
+    const release = await queue.acquire({
+      lane: endpoint.id,
+      pacing: endpoint.pacing,
+      heavy: settings.heavyMethods.has(method),
+      urgent: settings.urgentMethods.has(method),
+      signal,
+    });
+    if (rests.leftMs(endpoint.id) <= 0) {
+      return release;
+    }
+    release();
+    await rested(endpoint, signal);
+    return null;
+  };
+
+  /*- The turn of a health check's request. An endpoint that asks for a
+   *  long rest fails its check, and is asked nothing. */
+  const turnToCheck = async (
+    endpoint: Endpoint,
+    method: string,
+  ): Promise<() => void> => {
+    for (;;) {
+      const rest = rests.long(endpoint.id);
+      if (rest !== null) {
+        throw new Error(`it ${rest}`);
+      }
+      const release = await turnAt(endpoint, method, stopping.signal);
+      if (release !== null) {
+        return release;
+      }
+    }
+  };
+
   /*- One paced request for a health check: not counted, not retried. */
   const ask =
     (endpoint: Endpoint) =>
@@ -278,18 +349,20 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
       method: string,
       params: ReadonlyArray<unknown>,
     ): Promise<unknown> => {
-      const release = await queue.acquire(
-        endpoint.id,
-        endpoint.pacing,
-        settings.heavyMethods.has(method),
-        stopping.signal,
-      );
+      const release = await turnToCheck(endpoint, method);
+      const askedAt = clock.now();
+      const noteLimit = (verdict: Verdict): void => {
+        if (verdict.kind === "rate-limited") {
+          rests.refused(endpoint.id, verdict.retryAfterMs, askedAt);
+        }
+      };
       try {
         probeId += 1;
         const response = await endpoint.attempt(
           { jsonrpc: "2.0", id: probeId, method, params },
           stopping.signal,
         );
+        noteLimit(classifyResponse(response));
         const refusal = rpcErrorOf(response);
         if (refusal !== null) {
           const { code, message } = refusal;
@@ -301,11 +374,14 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
         if (!holdsResult(response)) {
           throw new Error(NOT_RPC);
         }
+        rests.answered(endpoint.id, askedAt);
         return response.result;
       } catch (error) {
-        throw error instanceof RpcAnswerError
-          ? error
-          : new Error(endpoint.redact(thrownText(error)));
+        if (error instanceof RpcAnswerError) {
+          throw error;
+        }
+        noteLimit(classifyThrown(error, stopped, clock.now));
+        throw new Error(endpoint.redact(thrownText(error)));
       } finally {
         release();
       }
@@ -325,9 +401,9 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
     );
     if (reading !== null) {
       readings.set(endpoint.id, reading);
-      if (health.kind === "healthy") {
-        reached(reading.slot);
-      }
+    }
+    if (health.kind === "healthy") {
+      reached(health.slot);
     }
     return health;
   };
@@ -337,6 +413,7 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
     window,
     queue,
     probe,
+    longRest: (endpoint) => rests.long(endpoint.id),
     standing: records.standing,
     failover: settings.failover,
     now: clock.now,
@@ -378,53 +455,30 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
 
   /*- The endpoint for the next attempt. It is the one in use, unless
    *  that one cannot serve this method. Then it is the first usable
-   *  endpoint that can. It is `null` when none can: `rpc.json` says
-   *  so, or each endpoint said so itself. */
+   *  endpoint that can, and best one that takes no long rest. It is
+   *  `null` when none can: `rpc.json` says so, or each endpoint said so
+   *  itself. */
   const next = (run: Run): Endpoint | null => {
     const current = selection.current();
     if (!cannotServe(current, run)) {
       return current;
     }
-    return (
-      selection.usable().find((endpoint) => !cannotServe(endpoint, run)) ?? null
-    );
+    const able = selection
+      .usable()
+      .filter((endpoint) => !cannotServe(endpoint, run));
+    return able.find(({ id }) => rests.long(id) === null) ?? able[0] ?? null;
   };
 
-  /*- Waits out what an endpoint asked for with a rate limit. It
-   *  answers whether there was such a wait. */
-  const waitedOut = async (endpoint: Endpoint, run: Run): Promise<boolean> => {
-    const left = (penalties.get(endpoint.id)?.until ?? 0) - clock.now();
-    if (left <= 0) {
+  /*- Has selection move off an endpoint that asks for a long rest, as
+   *  another order's request may have found it. It answers whether there
+   *  is another one to ask. */
+  const passedOver = async (endpoint: Endpoint, run: Run): Promise<boolean> => {
+    const rest = rests.long(endpoint.id);
+    if (rest === null) {
       return false;
     }
-    await pause(left, run.signal);
-    return true;
-  };
-
-  /*- Waits for a request's turn at an endpoint. The rate limit can come
-   *  while the request stands in the queue, so it is looked for again
-   *  once the turn has come. After such a wait there is no turn
-   *  (`null`): selection may have moved meanwhile, so the endpoint is
-   *  to be picked again. */
-  const turnAt = async (
-    endpoint: Endpoint,
-    run: Run,
-  ): Promise<(() => void) | null> => {
-    if (await waitedOut(endpoint, run)) {
-      return null;
-    }
-    const release = await queue.acquire(
-      endpoint.id,
-      endpoint.pacing,
-      run.heavy,
-      run.signal,
-    );
-    if ((penalties.get(endpoint.id)?.until ?? 0) <= clock.now()) {
-      return release;
-    }
-    release();
-    await waitedOut(endpoint, run);
-    return null;
+    await selection.reportFailure(endpoint, `it ${rest}`);
+    return next(run) !== endpoint;
   };
 
   /*- One attempt, once its turn has come. */
@@ -454,30 +508,6 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
     }
   };
 
-  /*- Makes every caller of an endpoint wait, after a rate limit. The
-   *  wait doubles with each refusal in a row. Requests sent together
-   *  can be refused together, and that is one refusal: the next in a
-   *  row is one that comes after the wait. */
-  const penalize = (
-    endpoint: Endpoint,
-    retryAfter: number | null,
-    askedAt: number,
-  ): void => {
-    const { retryAfterFallbackSeconds, maxRateLimitPenaltyMs } =
-      settings.requests;
-    const before = penalties.get(endpoint.id) ?? { streak: 0, until: 0 };
-    const streak = askedAt < before.until ? before.streak : before.streak + 1;
-    const base = retryAfter ?? retryAfterFallbackSeconds * 1000;
-    const wait = Math.min(
-      base * 2 ** (streak - 1),
-      Math.max(base, maxRateLimitPenaltyMs),
-    );
-    penalties.set(endpoint.id, {
-      streak,
-      until: Math.max(before.until, clock.now() + wait),
-    });
-  };
-
   /*- What a request's own answer, or a result, hands back. */
   const handBack = (outcome: Outcome): unknown => {
     if (outcome.kind === "error") {
@@ -489,11 +519,7 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
   const succeeded = (endpoint: Endpoint, run: Run, outcome: Outcome) => {
     window.note(endpoint.id, true);
     selection.reportAnswer(endpoint);
-    /*- An answer to a request that was sent before the rate limit's
-     *  wait was over says nothing of it. */
-    if (outcome.askedAt >= (penalties.get(endpoint.id)?.until ?? 0)) {
-      penalties.delete(endpoint.id);
-    }
+    rests.answered(endpoint.id, outcome.askedAt);
     if (outcome.kind === "response") {
       reached(confirmedSlotOf(run.payload, outcome.response));
     }
@@ -518,7 +544,7 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
     const { verdict } = outcome;
     const reason = "reason" in verdict ? endpoint.redact(verdict.reason) : "";
     if (verdict.kind === "rate-limited") {
-      penalize(endpoint, verdict.retryAfterMs, outcome.askedAt);
+      rests.refused(endpoint.id, verdict.retryAfterMs, outcome.askedAt);
     }
     if (run.failures <= ATTEMPTS_LOGGED || run.failures % LOG_EVERY === 0) {
       log.warn(
@@ -554,11 +580,9 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
     payload: unknown,
     signal?: AbortSignal,
   ): Promise<unknown> => {
-    const method = methodOf(payload);
     const run: Run = {
       payload,
-      method,
-      heavy: settings.heavyMethods.has(method),
+      method: methodOf(payload),
       signal,
       failures: 0,
       lastFailed: null,
@@ -575,7 +599,10 @@ export function createRpcDecider(deps: RpcDeciderDeps): RpcDecider {
       if (endpoint === null) {
         throw new RpcMethodUnservedError(run.method);
       }
-      const release = await turnAt(endpoint, run);
+      if (await passedOver(endpoint, run)) {
+        continue;
+      }
+      const release = await turnAt(endpoint, run.method, run.signal);
       if (release === null) {
         continue;
       }

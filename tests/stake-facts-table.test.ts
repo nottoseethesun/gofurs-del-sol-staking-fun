@@ -85,12 +85,12 @@ describe("tableOf", () => {
       { heading: "State", numeric: false },
       { heading: "Staked", numeric: true },
       { heading: "Staked, in USD", numeric: true, usd: true },
-      { heading: "$gofurs earned", numeric: true },
-      { heading: "SOL earned", numeric: true },
+      { heading: "$gofurs Earned", numeric: true },
+      { heading: "SOL Earned", numeric: true },
       { heading: "Earned, in USD", numeric: true, usd: true },
-      { heading: "Staked on", numeric: false },
-      { heading: "Lock-up ends on", numeric: false },
-      { heading: "Unstaked on", numeric: false },
+      { heading: "Staked On", numeric: false },
+      { heading: "Lock-up Ends On", numeric: false },
+      { heading: "Unstaked On", numeric: false },
       { heading: "Receipt", numeric: false },
     ]);
   });
@@ -101,7 +101,7 @@ describe("tableOf", () => {
       table.rows.map((row) => row.cells.slice(0, 7)),
       [
         [
-          "Stake 1, staked 2024-11-25",
+          "Stake 1, Staked 2024-11-25",
           "Unstaked",
           staked("2"),
           "≈ $4.00",
@@ -110,8 +110,8 @@ describe("tableOf", () => {
           "≈ $0.80",
         ],
         [
-          "Stake 2, staked 2026-06-01",
-          "Open, unlocked",
+          "Stake 2, Staked 2026-06-01",
+          "Open, Unlocked",
           staked("3.5"),
           "≈ $7.00",
           staked("0.16"),
@@ -119,8 +119,8 @@ describe("tableOf", () => {
           "≈ $0.33",
         ],
         [
-          "Stake 3, staked 2026-12-10",
-          "Open, locked",
+          "Stake 3, Staked 2026-12-10",
+          "Open, Locked",
           staked("2"),
           "≈ $4.00",
           staked("0.0041"),
@@ -146,7 +146,7 @@ describe("tableOf", () => {
 
   test("an open stake is said not to be unstaked, and an unstake not found leaves its time and what it paid missing", () => {
     const [open, missing] = tableFor([LOCKED, lostStake()]).rows;
-    assert.equal(textAt(open, 9), "Not unstaked");
+    assert.equal(textAt(open, 9), "Not Unstaked");
     assert.equal(textAt(missing, 9), "---");
     assert.deepEqual(missing?.cells.slice(2, 7), [
       staked("2"),
@@ -181,7 +181,7 @@ describe("tableOf", () => {
     );
     assert.deepEqual(
       table.columns.slice(4, 7).map((column) => column.heading),
-      ["$gofurs to claim now", "SOL to claim now", "To claim now, in USD"],
+      ["$gofurs to Claim Now", "SOL to Claim Now", "To Claim Now, in USD"],
     );
     assert.deepEqual(table.rows[0]?.cells.slice(4, 7), [
       staked("0.06"),
@@ -199,7 +199,7 @@ describe("tableOf", () => {
     );
     assert.deepEqual(
       table.columns.slice(4, 7).map((column) => column.heading),
-      ["$gofurs earned", "SOL earned", "Earned, in USD"],
+      ["$gofurs Earned", "SOL Earned", "Earned, in USD"],
     );
     assert.deepEqual(
       table.rows.map((row) => row.cells.slice(4, 7)),
@@ -223,27 +223,27 @@ describe("tableOf", () => {
         "State",
         "Staked",
         "Staked, in USD",
-        "Staked on",
-        "Lock-up ends on",
-        "Unstaked on",
+        "Staked On",
+        "Lock-up Ends On",
+        "Unstaked On",
         "Receipt",
       ],
     );
     assert.equal(table.rows[0]?.cells.length, 8);
     assert.equal(textAt(table.rows[0], 3), "≈ $4.00");
-    assert.equal(textAt(table.rows[0], 6), "Not unstaked");
+    assert.equal(textAt(table.rows[0], 6), "Not Unstaked");
   });
 
   test("a pool that pays one reward token has that token's column alone", () => {
     const same = tableFor([LOCKED], poolOf([gofurs()]));
     assert.deepEqual(
       same.columns.slice(4, 7).map((column) => column.heading),
-      ["$gofurs earned", "Earned, in USD", "Staked on"],
+      ["$gofurs Earned", "Earned, in USD", "Staked On"],
     );
     const other = tableFor([LOCKED], poolOf([sol()]));
     assert.deepEqual(
       other.columns.slice(4, 7).map((column) => column.heading),
-      ["SOL earned", "Earned, in USD", "Staked on"],
+      ["SOL Earned", "Earned, in USD", "Staked On"],
     );
   });
 

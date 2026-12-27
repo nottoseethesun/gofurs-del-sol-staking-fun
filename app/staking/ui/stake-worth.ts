@@ -120,7 +120,7 @@ export function worthLines(valued: Valued, prices: Prices): Array<string> {
  *   tokens.
  * @param prices - Today's prices.
  * @returns The sentence, with each price and when it was read; or that
- *   no price could be read.
+ *   no price has been read yet.
  */
 export function pricesUsed(pool: PoolView, prices: Prices): string {
   const tokens = pricedTokens(pool);

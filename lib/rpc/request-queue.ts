@@ -21,8 +21,8 @@
 import {
   createLanes,
   type Lanes,
-  type Pacing,
   type QueueClock,
+  type TurnAsk,
 } from "./lanes.ts";
 
 /** The queue. */
@@ -30,18 +30,9 @@ export interface RequestQueue {
   /**
    * Waits for a request's turn on an endpoint.
    *
-   * @param lane - The endpoint's id.
-   * @param pacing - Its pacing; the latest given is used.
-   * @param heavy - Whether the request is a heavy method.
-   * @param signal - The caller's signal; aborting leaves the queue.
    * @returns A release, to call once the request has its answer.
    */
-  readonly acquire: (
-    lane: string,
-    pacing: Pacing,
-    heavy: boolean,
-    signal?: AbortSignal,
-  ) => Promise<() => void>;
+  readonly acquire: (ask: Omit<TurnAsk, "heldMs">) => Promise<() => void>;
   /**
    * Holds every request for `ms`, unless a longer hold already runs.
    *
@@ -84,8 +75,7 @@ export function createRequestQueue(
     return 0;
   };
   return {
-    acquire: (lane, pacing, heavy, signal) =>
-      lanes.acquire({ lane, pacing, heavy, heldMs: holdLeft, signal }),
+    acquire: (ask) => lanes.acquire({ ...ask, heldMs: holdLeft }),
     hold: (ms) => {
       if (stopped || !Number.isFinite(ms) || ms <= 0) {
         return holdUntil;

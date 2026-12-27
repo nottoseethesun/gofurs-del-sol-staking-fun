@@ -326,9 +326,9 @@ describe("the Stored History dialog", () => {
     assert.deepEqual(
       [...labels],
       [
-        ["gofurs-kept-pool", "The pool's history"],
-        ["gofurs-kept-wallets", "Wallets' past stakes"],
-        ["gofurs-kept-space", "Space used"],
+        ["gofurs-kept-pool", "The Pool's History"],
+        ["gofurs-kept-wallets", "Wallets' Past Stakes"],
+        ["gofurs-kept-space", "Space Used"],
       ],
     );
     assert.deepEqual(inside(topic(), "dt").map(textOf), [...labels.values()]);
@@ -338,7 +338,7 @@ describe("the Stored History dialog", () => {
     const forget = theElement(appPage(), "gofurs-kept-forget");
     assert.equal(forget.name, "button");
     assert.equal(forget.attributes.get("type"), "button");
-    assert.equal(textOf(forget), "Delete stored history");
+    assert.equal(textOf(forget), "Delete Stored History");
   });
 
   test("has a button that closes it", () => {

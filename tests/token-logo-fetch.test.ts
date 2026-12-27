@@ -48,7 +48,7 @@ const BAD_ANSWERS: ReadonlyArray<readonly [string, () => Response, string]> = [
     () => new Response(null),
     "the answer has no content",
   ],
-  ["an empty file", () => new Response(""), "it is not a PNG image"],
+  ["an empty file", () => new Response(""), "the answer has no content"],
   [
     "an SVG image",
     () => new Response('<svg xmlns="http://www.w3.org/2000/svg"/>'),

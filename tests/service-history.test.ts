@@ -436,11 +436,11 @@ describe("calendar", () => {
       '"Unlock: 10 GOFURS stake (stake 1)","10/06/2029","08:00 AM","10/06/2029","08:15 AM","False","True","10/06/2029","02:00 AM"',
       "Blockchain: Solana (a test network)",
       "Token: Gofurs for tests (GOFURS)",
-      `Token contract address: ${world.pool.mint}`,
+      `Token Contract Address: ${world.pool.mint}`,
       "Unlocks: 2029-10-06 08:00 UTC",
-      "Staking tokens to return: 20 sGOFURS",
-      `Stake receipt: ${made.receipt}`,
-      "Staking transaction: made-stake-0",
+      "Staking Tokens to Return: 20 sGOFURS",
+      `Stake Receipt: ${made.receipt}`,
+      "Staking Transaction: made-stake-0",
       `Wallet: ${wallet}`,
       "Written by Staking under test on 2026-10-07 12:00 UTC. A reminder is set 6 hours before.",
     ];
@@ -496,7 +496,7 @@ describe("calendar", () => {
     const file = await service.calendar(wallet, "outlook-csv", "UTC");
     assert.equal(file.stakes, 1);
     assert.equal(file.withoutTransaction, 1);
-    assert.ok(file.content.includes("Staking transaction: ---"));
+    assert.ok(file.content.includes("Staking Transaction: ---"));
     assert.ok(file.content.includes("Unlocks: 2029-10-06 08:00 UTC"));
     assert.deepEqual(trouble, [
       `[staking] could not read the transactions that made the stakes of ${wallet}: the endpoint is down`,
@@ -509,7 +509,7 @@ describe("calendar", () => {
     const file = await service.calendar(wallet, "outlook-csv", "UTC");
     assert.equal(file.stakes, 1);
     assert.equal(file.withoutTransaction, 1);
-    assert.ok(file.content.includes("Staking transaction: ---"));
+    assert.ok(file.content.includes("Staking Transaction: ---"));
     assert.deepEqual(trouble, []);
   });
 });

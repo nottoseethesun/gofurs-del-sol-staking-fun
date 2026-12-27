@@ -20,8 +20,9 @@ import { UserError } from "../user-error.ts";
 export const NOT_RPC = "it does not answer as an rpc service does";
 
 /**
- * No endpoint answered at startup as a healthy node, with the network's
- * genesis hash.
+ * No endpoint answered as a healthy node, with the network's genesis
+ * hash: as the app started, or as the first request was made in an order
+ * that a person set.
  */
 export class RpcUnavailableError extends UserError {
   override readonly name = "RpcUnavailableError";
@@ -73,8 +74,9 @@ export class RpcMethodUnservedError extends UserError {
    */
   constructor(readonly method: string) {
     super(
-      `No rpc endpoint in use serves ${method} right now. Try again ` +
-        "later, or add an endpoint that does, in an override of rpc.json.",
+      `None of the rpc endpoints that can be used now serves ${method}. ` +
+        "Try again later. If you run the app yourself, you can also add an " +
+        "endpoint that does, in an override of rpc.json.",
       503,
     );
   }

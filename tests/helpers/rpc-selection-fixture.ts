@@ -56,6 +56,11 @@ export interface SelectionFixture {
   readonly selection: Selection;
   /** Each endpoint's health, by name; a test sets it. */
   readonly health: Map<string, Health>;
+  /**
+   * What is said of each endpoint that asked for a long rest, by name; a
+   * test sets it.
+   */
+  readonly rests: Map<string, string>;
   /** The name of each endpoint checked, in order. */
   readonly probed: Array<string>;
   /** The length of each hold engaged, in milliseconds. */
@@ -77,13 +82,12 @@ export interface SelectionFixture {
 /**
  * A fake endpoint; selection never sends through it.
  *
- * @param name - Its name, which its id and url are made from.
+ * @param name - Its name, which its id is made from.
  * @returns The endpoint.
  */
 function scripted(name: string): Endpoint {
   return {
     id: `id-${name}`,
-    url: `https://${name}.example`,
     name,
     pacing: { intervalMs: 0, heavyIntervalMs: 0, maxInFlight: null },
     unserved: new Set(),
@@ -108,6 +112,7 @@ export function selectionFixture(
 ): SelectionFixture {
   const { clock, advance } = fakeClock();
   const health = new Map<string, Health>(names.map((name) => [name, HEALTHY]));
+  const rests = new Map<string, string>();
   const waiting = new Map<
     string,
     { readonly begin: () => void; readonly until: Promise<void> }
@@ -141,6 +146,7 @@ export function selectionFixture(
       }
       return health.get(endpoint.name) ?? DOWN;
     },
+    longRest: ({ name }) => rests.get(name) ?? null,
     failover: {
       ratePercentage: 40,
       rateDurationMinutes: 3,
@@ -174,6 +180,7 @@ export function selectionFixture(
   return {
     selection,
     health,
+    rests,
     probed,
     holds,
     lines,

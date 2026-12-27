@@ -599,8 +599,7 @@ ready. So the page can be opened as soon as the app has its port, as the
 icon does.
 
 One read keeps the page current: the overview. The page asks for it when
-it starts, when the wallet changes, when the person presses "Read again
-now", after every action, and otherwise once in every `refreshSeconds`
+it starts, when the wallet changes, when the person presses "Read Again Now", after every action, and otherwise once in every `refreshSeconds`
 while the page is in view: 30 seconds as shipped, in
 `config/defaults/page.json`. The Stats section has a read of its own,
 once in every `cacheSeconds` of `config/defaults/stats.json`: 300
@@ -851,8 +850,7 @@ starts with the first read of the Stats figures, which a page asks for
 after it has handed its copy over. In the browser, each write reads the
 storage again in the same step and joins the two readings, part by part.
 Every stored value is whole by itself, so two tabs that write in any order
-leave a past that holds. A press on
-_Delete stored history_ is heard by the other tabs, and each stores
+leave a past that holds. A press on _Delete Stored History_ is heard by the other tabs, and each stores
 nothing more until it is reloaded or opened again. A tab that wrote before
 it heard removes what it wrote.
 

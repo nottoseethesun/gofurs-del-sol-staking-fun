@@ -41,6 +41,9 @@ const BASE58_32_BYTES = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 /** Where the shipped buy link goes, before the token's address. */
 const SHIPPED_BUY_URL = "https://raydium.io/swap/?inputMint=sol&outputMint=";
 
+/** Where the coin's logo leads, before the address of the token's pool. */
+const SHIPPED_POOL_PAGES = "https://www.dextools.io/app/solana/pair-explorer/";
+
 /**
  * A whole `staking.json` of the tests' own, every address made up.
  *
@@ -55,6 +58,7 @@ function stakingFile(): Readonly<Record<string, unknown>> {
     wrappedSolMint: dummyAddress(12),
     firstTransactions: [dummySignature(1), dummySignature(2)],
     buy: { label: "Buy it", url: "https://swap.example/?out={address}" },
+    liquidityPool: { label: "A pool", url: "https://pools.example/7" },
     tokens: {
       [dummyAddress(11)]: { symbol: "TEST", name: "Test Token" },
       [dummyAddress(12)]: { symbol: "wSOL", name: "Wrapped SOL" },
@@ -135,6 +139,13 @@ describe("loadStakingSettings, on the shipped file", () => {
     });
   });
 
+  test("ships the link to a page about the token's pool on an exchange", () => {
+    const { label, url } = loadStakingSettings(shipped).liquidityPool;
+    assert.equal(label, "DEX Liquidity Pool");
+    assert.ok(url.startsWith(SHIPPED_POOL_PAGES), url);
+    assert.match(url.slice(SHIPPED_POOL_PAGES.length), BASE58_32_BYTES);
+  });
+
   test("ships the pool's first two transactions, by which a provider of the past is told", () => {
     const [oldest, second] = loadStakingSettings(shipped).firstTransactions;
     assert.equal(isSignature(oldest), true);
@@ -149,8 +160,8 @@ describe("loadStakingSettings, on the shipped file", () => {
     assert.deepEqual(
       [...settings.holderLabels.values()],
       [
-        "Raydium liquidity pools (AMM v4 authority)",
-        "Raydium concentrated-liquidity pool",
+        "Raydium Liquidity Pools (AMM v4 Authority)",
+        "Raydium Concentrated-Liquidity Pool",
       ],
     );
     const addresses = [
@@ -177,6 +188,7 @@ describe("loadStakingSettings, on a file of the tests' own", () => {
         label: "Buy it",
         url: `https://swap.example/?out=${dummyAddress(11)}`,
       },
+      liquidityPool: { label: "A pool", url: "https://pools.example/7" },
       tokens: new Map([
         [dummyAddress(11), { symbol: "TEST", name: "Test Token" }],
         [dummyAddress(12), { symbol: "wSOL", name: "Wrapped SOL" }],
@@ -386,6 +398,19 @@ describe("loadStakingSettings refuses", () => {
     );
   });
 
+  test("a pool's page whose address is not https, or holds a slot", () => {
+    for (const url of [
+      "http://pools.example/7",
+      "https://pools.example/{address}",
+      "pools.example/7",
+    ]) {
+      assert.equal(
+        stakingRefusal({ liquidityPool: { url } }),
+        `config staking.json: "liquidityPool.url" must be an https URL, without a slot: ${url}`,
+      );
+    }
+  });
+
   test("a buy link that is not https, or does not hold {address} exactly once", () => {
     const refused = [
       "http://swap.example/?out={address}",
@@ -401,17 +426,22 @@ describe("loadStakingSettings refuses", () => {
     }
   });
 
-  test("a buy link's label that is empty, or longer than 40 characters", () => {
-    const read = overriding("staking.json", { buy: { label: textOf(40) } });
-    assert.equal(loadStakingSettings(read).buy.label, textOf(40));
-    assert.equal(
-      stakingRefusal({ buy: { label: textOf(41) } }),
-      'config staking.json: "buy.label" must be at most 40 characters',
-    );
-    assert.equal(
-      stakingRefusal({ buy: { label: "" } }),
-      'config staking.json: "buy.label" must be a non-empty string',
-    );
+  test("a link's label that is empty, or longer than 40 characters", () => {
+    for (const link of ["buy", "liquidityPool"] as const) {
+      const labeled = (label: string): Record<string, unknown> => ({
+        [link]: { label },
+      });
+      const read = overriding("staking.json", labeled(textOf(40)));
+      assert.equal(loadStakingSettings(read)[link].label, textOf(40));
+      assert.equal(
+        stakingRefusal(labeled(textOf(41))),
+        `config staking.json: "${link}.label" must be at most 40 characters`,
+      );
+      assert.equal(
+        stakingRefusal(labeled("")),
+        `config staking.json: "${link}.label" must be a non-empty string`,
+      );
+    }
   });
 
   test("a token's ticker longer than 12 characters, and a name longer than 60", () => {

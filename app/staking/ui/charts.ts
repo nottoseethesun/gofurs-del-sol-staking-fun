@@ -265,7 +265,7 @@ export function createCharts(deps: ChartsDeps): Charts {
     chart: barChart(deps, spec),
   }));
   const weight = createWeightChart(deps.host, deps.theme, {
-    label: "About weight by lock-up",
+    label: "About Weight by Lock-up",
     open: () => deps.help("chart-weight-curve"),
   });
   return {

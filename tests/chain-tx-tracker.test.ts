@@ -101,7 +101,6 @@ describe("createTxTracker: a prepared transaction", () => {
       summary: summaryOf("stake"),
       feeLamports: "5015",
       unsigned: builtFor(bench.wallet.address).wire,
-      openedAt: CLOCK_START + 1_500,
       changedAt: CLOCK_START + 1_500,
     });
     assert.deepEqual(bench.chain.asked, []);
@@ -304,6 +303,21 @@ describe("createTxTracker: the signed bytes", () => {
       "The wallet signed with another account than the one connected. Nothing was sent.",
     );
     assert.deepEqual(bench.tracker.latest(bench.wallet.address), view);
+  });
+
+  test("with a made-up signature are refused, and do not stand in the way of the wallet's own", async (t) => {
+    const bench = await trackerBench(t);
+    const view = bench.open();
+    const bytes = await bench.sign(view);
+    /*- The payer's signature is the first thing after its count. */
+    const madeUp = Uint8Array.from(bytes).fill(7, 1, 65);
+    assertRefused(
+      () => bench.tracker.signed(view.id, madeUp),
+      422,
+      "The signature on the transaction is not the wallet's. Nothing was sent.",
+    );
+    assert.deepEqual(bench.tracker.latest(bench.wallet.address), view);
+    assert.equal(bench.tracker.signed(view.id, bytes).state, "sending");
   });
 
   test("arriving a second time start no second follower, and get the same answer", async (t) => {

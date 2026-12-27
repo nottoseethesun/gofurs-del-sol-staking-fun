@@ -376,7 +376,7 @@ function rewardVaults(): Array<Array<string>> {
     assert.ok(token, `the settings name no token ${mint}`);
     /*- SOL is the network's own coin. What a vault takes is the token. */
     const takes = token.symbol === "SOL" ? token.name : token.symbol;
-    return [`Reward vault ${at + 1}`, takes, place.rewardVault];
+    return [`Reward Vault ${at + 1}`, takes, place.rewardVault];
   });
 }
 
@@ -401,7 +401,7 @@ describe("the User Manual's part on sending tokens to the reward vaults", () => 
       )
       .map((cells) => cells.map(textOf));
     assert.deepEqual(rows, [
-      ["Reward vault", "Takes", "Address"],
+      ["Reward Vault", "Takes", "Address"],
       ...rewardVaults(),
     ]);
     assert.deepEqual(
