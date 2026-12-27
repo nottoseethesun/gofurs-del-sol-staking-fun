@@ -341,11 +341,11 @@ npm starts each command through a small file in a folder on `PATH`. For
 For the app, a global install puts them in `%APPDATA%\npm\`. Each command
 has three:
 
-| File                                        | What runs it            |
-| ------------------------------------------- | ----------------------- |
-| `npm`, `gofurs-del-sol-staking-fun`         | A Unix shell, as in WSL |
-| `npm.cmd`, `gofurs-del-sol-staking-fun.cmd` | Command Prompt          |
-| `npm.ps1`, `gofurs-del-sol-staking-fun.ps1` | PowerShell              |
+| File                                        | What runs it                               |
+| ------------------------------------------- | ------------------------------------------ |
+| `npm`, `gofurs-del-sol-staking-fun`         | A Unix shell for Windows, such as Git Bash |
+| `npm.cmd`, `gofurs-del-sol-staking-fun.cmd` | Command Prompt                             |
+| `npm.ps1`, `gofurs-del-sol-staking-fun.ps1` | PowerShell                                 |
 
 When a person types the bare name in PowerShell, PowerShell runs the
 `.ps1` one. Whether it may is up to its execution policy:

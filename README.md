@@ -306,6 +306,9 @@ To pin the app to Start on Windows, once it is installed:
 3. In the folder that opens, right-click the app's icon, and choose _Pin to
    Start_.
 
+Right-clicking the icon on your desktop and choosing _Pin to Start_ does the
+same.
+
 On Linux, put `sudo` in front if Node.js came from `apt` or `dnf`, as in the
 steps [above](#nodejs-and-npm). The folder for global packages then belongs to
 the system:
