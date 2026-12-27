@@ -835,25 +835,24 @@
         Homebrew or nvm that folder is your own, so leave <code>sudo</code> out.
       </p>
       <p>
-        The app comes built, so nothing is built on your computer. At the end of
-        the install, the app's install script fetches the logos of GOFURS and of
-        sGOFURS, the staking token, and puts an icon on your desktop that starts
-        the app. On Linux the icon is in the applications menu as well. The app
-        shows the logo of GOFURS at its top, and each logo in front of its
-        token's amounts. If they cannot be fetched, the install still succeeds:
-        the app then has no logo at its top, and writes <code>$gofurs</code> in
-        front of each GOFURS amount.
+        Nothing is built on your computer. At the end of the install, the app's
+        install script fetches the logos of GOFURS and of sGOFURS, the staking
+        token, and puts an icon on your desktop that starts the app. On Linux
+        the icon is in the applications menu as well. The app shows the logo of
+        GOFURS at its top, and each logo in front of its token's amounts. If
+        they cannot be fetched, the install still succeeds: the app then has no
+        logo at its top, and writes <code>$gofurs</code> in front of each GOFURS
+        amount.
       </p>
       <p>
-        <code>--allow-scripts</code> is what lets that script run. npm 12 and
-        newer run no package's install script unless told that they may. The
-        option names two packages: this app, and <code>esbuild</code>, a tool
-        that the app uses. The script of <code>esbuild</code> only sets up its
-        own program, and npm would warn of it if it were not named. Without the
-        option the app still installs and runs, but no logo is fetched and no
-        icon is made. On macOS npm may still warn of one package,
-        <code>fsevents</code>. That is a false alarm: the package has no install
-        script, so there is nothing to do.
+        npm 12 and newer run a package's install script only if you allow it,
+        and warn you of each one that you did not allow.
+        <code>--allow-scripts</code> allows two: that of this app, and that of
+        <code>esbuild</code>, a tool that the app's server needs to run. Without
+        the option the app still works, but it has no logos and no icon. On
+        macOS npm may still warn of one package, <code>fsevents</code>. That is
+        a false alarm: the package has no install script, so there is nothing to
+        do.
       </p>
       <p>
         npm installs the exact version of every package that the app was tested

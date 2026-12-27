@@ -287,21 +287,18 @@ sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gof
 With Node.js from Homebrew or nvm that folder is your own, so leave `sudo`
 out. On Linux it would not even find npm: `sudo: npm: command not found`.
 
-The app comes built, so nothing is built on your computer. At the end of the
-install, the app's install script fetches the logos of the coin and of the
-staking token, and puts an icon on your desktop that starts the app. The app
-shows the coin's logo at its top, and each logo in front of its token's
-amounts. The logos come from the addresses in
-`config/defaults/token-logo.json`. If they cannot be fetched, the install
-still succeeds: the app then has no logo at its top, and writes `$gofurs` in
-front of an amount.
+Nothing is built on your computer. At the end of the install, the app's
+install script fetches the logos of the coin and of the staking token, and
+puts an icon on your desktop that starts the app. The app shows the coin's
+logo at its top, and each logo in front of its token's amounts. The logos come
+from the addresses in `config/defaults/token-logo.json`. If they cannot be
+fetched, the install still succeeds: the app then has no logo at its top, and
+writes `$gofurs` in front of an amount.
 
-`--allow-scripts` is what lets that script run. npm 12 and newer run no
-package's install script unless told that they may. The option names two
-packages: this app, and `esbuild`, a tool that the app uses. The script of
-`esbuild` only sets up its own program, and npm would warn of it if it were
-not named. Without the option the app still installs and runs, but no logo is
-fetched, and no icon is made.
+npm 12 and newer run a package's install script only if you allow it, and warn
+you of each one that you did not allow. `--allow-scripts` allows two: that of
+this app, and that of `esbuild`, a tool that the app's server needs to run.
+Without the option the app still works, but it has no logos and no icon.
 
 On macOS npm may still warn of one package, `fsevents`. That is a
 [false alarm](docs/infra.md#install-scripts-and-npms-warnings): the package
@@ -337,8 +334,7 @@ npm start            # serves the app
 The download has `package-lock.json` in it, which names the exact version of
 every package that the app was tested with. `npm ci` installs those, and
 `npm install` may take others. `--omit=dev` leaves out the packages that only
-the app's developers need. The app comes built in the download too, so nothing
-is built on your computer.
+the app's developers need. Here too, nothing is built on your computer.
 
 Like an install from source, this one puts no icon on your desktop by itself:
 `npm run desktop-icon` makes one.

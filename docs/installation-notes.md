@@ -144,7 +144,7 @@ files.
 npm 12 and newer run no package's install script unless told that they
 may. The option `--allow-scripts` tells npm so, and names each package
 that may. The README's install command carries it, with two names: this
-app, and `esbuild`, a tool that the app uses:
+app, and `esbuild`, a tool that the app's server needs to run:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun

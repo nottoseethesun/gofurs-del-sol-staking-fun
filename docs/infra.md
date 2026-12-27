@@ -287,76 +287,51 @@ each amount of the coin. An amount of the staking token has its ticker,
 
 ## Installation Infrastructure
 
-The client side is the part of the app that runs in the browser. It is
-built from source code into one script and one page. Who builds it depends
-on the way to install the app:
+The app has two sides:
 
-- **From npm, or from a GitHub release: GitHub builds it.** That happens
-  once, when the release is published. The package on npm holds the built
-  files, and so does the release's download. Nothing is built on the
-  person's computer.
+- **The client side** runs in the browser. It is built: its source files
+  become one script and one page.
+- **The server side** runs on the computer where the app is installed. It
+  is not built. It runs straight from its TypeScript, with a tool named
+  `tsx`, and `tsx` needs another tool, `esbuild`. So every install of the
+  app has both tools.
+
+Who builds the client side depends on the way to install the app:
+
+- **From npm, or from a GitHub release: GitHub builds it,** once, when the
+  release is published. The package on npm and the release's download both
+  hold the built files.
 - **From source: the person's own computer builds it,** at the end of the
-  install, since git holds no built files.
+  install.
 
-The package and the download hold the source code too, since the server
-runs from it. They do not hold the logos of the two tokens, which the
-project does not redistribute. So every install ends with the app's own
-install script, which npm runs on the person's computer. It fetches the
-logos from [their hosts](#the-logos-hosts), and for an install from npm it
-makes the icon.
+Every install ends with the app's own install script. It fetches the logos
+of the two tokens from [their hosts](#the-logos-hosts), since the project
+does not redistribute them. For an install from npm it also makes the
+icon.
 
 The README's [Install](../README.md#install) has the commands, and
 [docs/installation-notes.md](installation-notes.md) explains what they do.
 
 ### Install Scripts and npm's Warnings
 
-Any package can have an install script: a command that npm runs on the
-person's computer when it installs the package. npm 12 and newer run such
-a script only if they are told to allow it. At the end of an install they
-warn of each script that was neither allowed nor refused: "install scripts
-blocked because they are not covered by allowScripts".
+An install script is a command that npm runs when it installs a package.
+npm 12 and newer run one only if it is allowed, and warn of each one that
+is not. For an install from npm, that concerns three packages:
 
-The app needs only its own install script. But two of the packages that it
-uses can also cause that warning. Both come with `tsx`, which runs the
-app's TypeScript:
+| Package                                      | Its install script                                                                                      | What npm does                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `gofurs-del-sol-staking-fun`, the app itself | Fetches the logos, and makes the icon                                                                   | Runs it, since the install command allows it                                   |
+| `esbuild`, which the server side needs       | Sets up `esbuild`                                                                                       | Runs it, since the install command allows it                                   |
+| `fsevents`, which comes with `tsx` on macOS  | It has none, but npm's registry [says that it has one](https://github.com/fsevents/fsevents/issues/410) | Warns of it, on macOS alone. That is a false alarm, and there is nothing to do |
 
-| Package                                                   | Its install script                                                                                                                                               | Where npm installs it |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `esbuild`, which `tsx` needs to read the app's TypeScript | Puts esbuild's own program in its place, and checks that it runs. The packaged app doesn't need it                                                               | On every system       |
-| `fsevents`, an optional package of `tsx`                  | It has none. Its entry in npm's registry says that it has one ([fsevents#410](https://github.com/fsevents/fsevents/issues/410)), so the warning is a false alarm | On macOS alone        |
+The install command allows the first two with
+`--allow-scripts=gofurs-del-sol-staking-fun,esbuild`.
 
-The README has three ways to install the app. How npm learns which scripts
-it may run depends on the way:
+An install from a GitHub release, or from source, shows no such warning.
+There npm goes by the field `allowScripts` in the app's `package.json`.
 
-- **[From npm](../README.md#from-npm-recommended).** The person runs
-  `npm install --global`, and npm goes by that command's option
-  `--allow-scripts`. The option can allow a script, but it cannot refuse
-  one.
-  - The command allows the script of `esbuild`, so npm does not warn of
-    it. This adds no risk, since the app runs esbuild on the same computer
-    anyway, each time that `tsx` reads its TypeScript.
-  - The command does not allow `fsevents`, so on macOS npm warns of it.
-    There is nothing to do about that. If it were allowed, npm would try
-    to compile `fsevents` on the person's Mac, and fail, since that
-    package holds no source code to compile.
-- **[From a GitHub Release](../README.md#from-a-github-release).** The
-  person downloads the release's file, unpacks it, and runs `npm ci` in
-  its folder. npm reads the `package.json` in that folder. Its field
-  `allowScripts` can refuse a script, and it refuses those of both
-  packages. So npm runs neither, and warns of neither.
-- **[From Source](../README.md#from-source-eg-git-clone-).** The person
-  clones the repository with git, and runs `npm install` in its folder.
-  npm reads the same `package.json` there, with the same result.
-
-A release of the app cannot remove a script from another package. It can
-only leave that package out. So on macOS the warning stays until the
-registry's entry for `fsevents` is corrected, or until the app no longer
-uses `tsx`.
-
-`tests/update-commands.test.ts` checks the names in the command and in
-`package.json` against the packages that have an install script in
-`package-lock.json`. So the gate fails when a dependency brings another
-such script.
+`tests/update-commands.test.ts` fails when the app gets another package
+that has an install script.
 
 ## What GitHub Does
 

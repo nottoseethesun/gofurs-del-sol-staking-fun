@@ -21,9 +21,9 @@ export type InstallWay = "npm" | "git" | "release";
 
 /**
  * The packages whose install script the command lets npm run. The app's
- * own fetches the tokens' logos and makes the icon. The one of esbuild,
- * which the app uses, only sets up esbuild's own program. npm warns of
- * each script that it did not run, so the command names this one too.
+ * own fetches the tokens' logos and makes the icon. The other is that of
+ * esbuild, which the app needs: tsx uses it to run the server. npm warns
+ * of each script that is not allowed, so the command names this one too.
  */
 export const SCRIPTS_ALLOWED: ReadonlyArray<string> = [APP_PACKAGE, "esbuild"];
 
