@@ -32,7 +32,11 @@ import type { UpdateSettings } from "../config/feature-settings.ts";
 import { messageOf } from "../error-message.ts";
 import type { Log } from "../log/log.ts";
 import { UserError } from "../user-error.ts";
-import { updateCommands, type InstallWay } from "./update-commands.ts";
+import {
+  startCommand,
+  updateCommands,
+  type InstallWay,
+} from "./update-commands.ts";
 
 /** What a check found. */
 export interface UpdateView {
@@ -48,6 +52,8 @@ export interface UpdateView {
   readonly way: InstallWay;
   /** What to type in a terminal to install the latest version. */
   readonly commands: ReadonlyArray<string>;
+  /** What to type in a terminal to start an app that npm installed. */
+  readonly start: string;
 }
 
 /** The part of `fetch` the check uses; tests pass their own. */
@@ -66,6 +72,8 @@ export interface ReleaseCheckDeps {
   readonly way: InstallWay;
   /** Whether npm needs `sudo` to replace it. */
   readonly sudo: boolean;
+  /** The system it runs on, as Node.js names it. */
+  readonly system: NodeJS.Platform;
   /** Aborts once the app stops, and ends a question under way. */
   readonly stopping: AbortSignal;
   /** The log. */
@@ -244,7 +252,7 @@ async function latestVersion(
  * @returns It. It asks nothing until it is first called.
  */
 export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
-  const { settings, running, way, sudo, log } = deps;
+  const { settings, running, way, sudo, system, log } = deps;
   const source = SOURCES[way];
   const latest = cached(
     async () => latestVersion(deps, source),
@@ -265,7 +273,8 @@ export function createReleaseCheck(deps: ReleaseCheckDeps): ReleaseCheck {
         newer: version !== null && gt(version, running),
         page: settings.releasePage,
         way,
-        commands: updateCommands(way, sudo),
+        commands: updateCommands(way, sudo, system),
+        start: startCommand(system),
       };
     },
   };

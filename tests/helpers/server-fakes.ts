@@ -381,6 +381,7 @@ export function sampleViews(): Views {
       page: "https://releases.example/latest",
       way: "npm",
       commands: ["npm install the-app@latest"],
+      start: "the-app",
     },
   };
 }

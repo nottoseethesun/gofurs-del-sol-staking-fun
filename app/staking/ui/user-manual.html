@@ -820,7 +820,7 @@
       </p>
 
       <h3 id="install">Install</h3>
-      <p>In a terminal:</p>
+      <p>On Mac and Linux, in a terminal:</p>
       <p>
         <code
           >npm install --global
@@ -828,11 +828,32 @@
           gofurs-del-sol-staking-fun</code
         >
       </p>
+      <p>On Windows:</p>
+      <p>
+        <code
+          >npm.cmd install --global
+          --allow-scripts=gofurs-del-sol-staking-fun,esbuild
+          gofurs-del-sol-staking-fun</code
+        >
+      </p>
+      <p>
+        On Windows, type <code>npm.cmd</code> for <code>npm</code>, and
+        <code>gofurs-del-sol-staking-fun.cmd</code> for
+        <code>gofurs-del-sol-staking-fun</code>, in each command for an app from
+        npm. As Windows comes, its PowerShell refuses the shorter names:
+        <a
+          href="https://github.com/nottoseethesun/gofurs-del-sol-staking-fun/blob/main/docs/infra.md#powershell-scripts-on-windows"
+          target="_blank"
+          rel="noopener noreferrer"
+          >PowerShell Scripts on Windows</a
+        >
+        says why.
+      </p>
       <p>
         On Linux, put <code>sudo</code> in front if Node.js came from
-        <code>apt</code> or <code>dnf</code>, as in the README's steps. The
-        folder for global packages then belongs to the system. With Node.js from
-        Homebrew or nvm that folder is your own, so leave <code>sudo</code> out.
+        <code>apt</code> or <code>dnf</code>. The folder for global packages
+        then belongs to the system. With Node.js from Homebrew or nvm that
+        folder is your own, so leave <code>sudo</code> out.
       </p>
       <p>
         Nothing is built on your computer. At the end of the install, the app's
@@ -862,10 +883,11 @@
       <p>
         To remove the app:
         <code>npm uninstall --global gofurs-del-sol-staking-fun</code>, with
-        <code>sudo</code> in front if you installed it so. npm removes the app
-        alone. The icon stays, and so do the logs, for you to delete:
-        <a href="#trouble-logs">Where the App's Logs Are</a> names their folder.
-        Your browser holds what you set in the Settings menu, the stored
+        <code>sudo</code> in front if you installed it so. On Windows:
+        <code>npm.cmd uninstall --global gofurs-del-sol-staking-fun</code>. npm
+        removes the app alone. The icon stays, and so do the logs, for you to
+        delete: <a href="#trouble-logs">Where the App's Logs Are</a> names their
+        folder. Your browser holds what you set in the Settings menu, the stored
         history, and copies of the two tokens' logos. The browser's own settings
         remove all of it, under the data of the app's address. Before you remove
         the app, you can also delete the first two in it, under
@@ -933,8 +955,12 @@
             >npm install --global
             --allow-scripts=gofurs-del-sol-staking-fun,esbuild
             gofurs-del-sol-staking-fun@latest</code
-          >. Put <code>sudo</code> in front if you installed it so. This puts
-          the icon back on your desktop too.
+          >. Put <code>sudo</code> in front if you installed it so. On Windows:
+          <code
+            >npm.cmd install --global
+            --allow-scripts=gofurs-del-sol-staking-fun,esbuild
+            gofurs-del-sol-staking-fun@latest</code
+          >. This puts the icon back on your desktop too.
           <br />
           From source, in the project's top-level directory, run
           <code>git pull</code>, then <code>npm install</code>, which builds the
@@ -1000,7 +1026,8 @@
       </p>
       <p>
         <strong>From a terminal</strong>, start the app by its name:
-        <code>gofurs-del-sol-staking-fun</code>. Alternatively, if you are
+        <code>gofurs-del-sol-staking-fun</code>, or on Windows
+        <code>gofurs-del-sol-staking-fun.cmd</code>. Alternatively, if you are
         instead working from a git checkout (e.g., from source), then from the
         project's top-level directory: <code>npm start</code>. The app prints
         the address to open, for you to open in the browser that has your
@@ -5457,12 +5484,13 @@
           <dt>Update available</dt>
           <dd>
             A newer version is out. Below the line are the steps to install it,
-            for the way this copy was installed: you stop the app, run the
-            command or commands shown there in a terminal, start the app again,
-            and reload it in your browser. <em>Copy</em> copies them. A copy
-            that came from a release's download has no command to run: you
-            download the new version the same way. <em>What Is New in</em>, with
-            the version's number, opens the release's own page on GitHub.
+            for the way this copy was installed and the system it runs on: you
+            stop the app, run the command or commands shown there in a terminal,
+            start the app again, and reload it in your browser.
+            <em>Copy</em> copies them. A copy that came from a release's
+            download has no command to run: you download the new version the
+            same way. <em>What Is New in</em>, with the version's number, opens
+            the release's own page on GitHub.
           </dd>
           <dt>Someone hosts this copy</dt>
           <dd>
