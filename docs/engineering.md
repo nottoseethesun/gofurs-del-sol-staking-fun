@@ -578,14 +578,15 @@ the code keeps each one, and which tool checks it.
   ESLint, the linter for the TypeScript code, refuses `innerHTML`,
   `insertAdjacentHTML`, `document.write`, and every other way to hand a
   page a string to read as HTML (`NO_HTML_SINKS` in `eslint.config.ts`).
-- **One way to the server.** `lib/ui/api.ts` is the only page module
-  that sends a request. `postJson` adds the `X-Gofurs` header that every
-  POST needs. `getJson` and `postJson` turn every failure into an
-  `ApiError` whose message the page can show. When the server does not
-  answer, the message is: "The app's server is not answering. If you run
-  it on this computer, check that the window it runs in is still open, and
-  start the app again if it is not. Then try again." ESLint refuses `fetch`,
-  `XMLHttpRequest`, `WebSocket` and `EventSource` in any other page code.
+- **One way to the server.** `lib/ui/api.ts` is the only page module that
+  sends a request. `postJson` adds the `X-Gofurs` header that every POST
+  needs. `getJson` and `postJson` turn every failure into an `ApiError`
+  whose message the page can show. When the server does not answer, the
+  message is: "The app's server is not answering. If you run it on this
+  computer, check that the terminal window it runs in is still open, and
+  start the app again if it is not. Then try again." ESLint refuses
+  `fetch`, `XMLHttpRequest`, `WebSocket` and `EventSource` in any other
+  page code.
 - **One way to the browser's storage.** `lib/ui/browser-store.ts` is the
   only page module that keeps data in the browser. It keeps four values,
   each under a key of its own: what the person set, the final part of the

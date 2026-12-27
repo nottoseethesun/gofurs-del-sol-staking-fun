@@ -37,8 +37,8 @@ const ACTION_HEADERS = { "x-gofurs": "1" } as const;
  */
 export const NOT_ANSWERING =
   "The app's server is not answering. If you run it on this computer, " +
-  "check that the window it runs in is still open, and start the app " +
-  "again if it is not. Then try again.";
+  "check that the terminal window it runs in is still open, and start " +
+  "the app again if it is not. Then try again.";
 
 /** What the client says when its server does not know what it asks for. */
 export const OTHER_VERSION =
