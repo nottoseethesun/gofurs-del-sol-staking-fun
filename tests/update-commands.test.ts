@@ -2,15 +2,18 @@
  * Tests of what a person types to update the app
  * (`lib/updates/update-commands.ts`): the app's own dialog, the README,
  * the User Manual and the installation notes tell each person the same,
- * for each way to install the app and for each system.
+ * for each way to install the app, with `sudo` and without.
  *
  * @module
  */
 import assert from "node:assert/strict";
+import { accessSync, constants } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   installWayOf,
+  needsSudo,
   updateCommands,
 } from "../lib/updates/update-commands.ts";
 import { readmeCommands } from "../scripts/test-install/readme.ts";
@@ -21,9 +24,6 @@ import {
   withId,
 } from "./helpers/page-markup.ts";
 import { repositoryText } from "./helpers/scripts-repository.ts";
-
-/** The systems the app runs on whose users own npm's folder. */
-const OWN_FOLDER = ["darwin", "win32"] as const;
 
 /**
  * Reads the commands of an update in the User Manual.
@@ -55,20 +55,49 @@ describe("how a copy of the app was installed", () => {
   });
 });
 
-describe("the commands that update the app", () => {
-  test("installed from npm, are one: the install again, with sudo on Linux alone", () => {
-    const [plain] = updateCommands("npm", "darwin");
-    assert.ok(plain);
-    assert.match(plain, /^npm install --global /);
-    for (const system of OWN_FOLDER) {
-      assert.deepEqual(updateCommands("npm", system), [plain]);
+describe("whether npm needs sudo to replace the app", () => {
+  const packages = join("/usr", "lib", "node_modules");
+  const app = join(packages, "app");
+  const refuse = (): void => {
+    throw new Error("EACCES: permission denied");
+  };
+
+  test("is told by whether the app may write into npm's folder", () => {
+    const asked: Array<[string, number]> = [];
+    const allow = (path: string, mode: number): void => {
+      asked.push([path, mode]);
+    };
+    for (const system of ["linux", "darwin"] as const) {
+      assert.equal(needsSudo(app, system, allow), false, system);
+      assert.equal(needsSudo(app, system, refuse), true, system);
     }
-    assert.deepEqual(updateCommands("npm", "linux"), [`sudo ${plain}`]);
+    assert.deepEqual(asked, [
+      [packages, constants.W_OK],
+      [packages, constants.W_OK],
+    ]);
   });
 
-  test("from source, are the same two on every system", () => {
-    for (const system of ["linux", ...OWN_FOLDER] as const) {
-      assert.deepEqual(updateCommands("git", system), [
+  test("is told the same of a folder that ends with a slash, as the server names its own", () => {
+    const own = fileURLToPath(new URL("../", import.meta.url));
+    assert.equal(needsSudo(own, "linux", accessSync), false);
+  });
+
+  test("is no on Windows, which has no sudo", () => {
+    assert.equal(needsSudo(app, "win32", refuse), false);
+  });
+});
+
+describe("the commands that update the app", () => {
+  test("installed from npm, are one: the install again, with sudo where npm needs it", () => {
+    const [plain] = updateCommands("npm", false);
+    assert.ok(plain);
+    assert.match(plain, /^npm install --global /);
+    assert.deepEqual(updateCommands("npm", true), [`sudo ${plain}`]);
+  });
+
+  test("from source, are the same two either way", () => {
+    for (const sudo of [true, false]) {
+      assert.deepEqual(updateCommands("git", sudo), [
         "git pull",
         "npm install",
       ]);
@@ -76,27 +105,27 @@ describe("the commands that update the app", () => {
   });
 
   test("from a release's download, are none: the new one is downloaded by hand", () => {
-    for (const system of ["linux", ...OWN_FOLDER] as const) {
-      assert.deepEqual(updateCommands("release", system), []);
+    for (const sudo of [true, false]) {
+      assert.deepEqual(updateCommands("release", sudo), []);
     }
   });
 
   test("are the README's, which the install test types on Linux", () => {
     const readme = repositoryText("README.md");
     const { npm, git } = readmeCommands(readme);
-    assert.equal(npm.update, updateCommands("npm", "linux").join("\n"));
-    assert.equal(git.update, updateCommands("git", "linux").join("\n"));
+    assert.equal(npm.update, updateCommands("npm", true).join("\n"));
+    assert.equal(git.update, updateCommands("git", true).join("\n"));
     assert.ok(
-      readme.split("\n").includes(updateCommands("npm", "darwin").join("\n")),
-      "the README has the command for macOS and Windows on a line",
+      readme.split("\n").includes(updateCommands("npm", false).join("\n")),
+      "the README has the command without sudo on a line",
     );
   });
 
   test("are the User Manual's", () => {
     const told = commandsInManual();
     for (const command of [
-      ...updateCommands("npm", "darwin"),
-      ...updateCommands("git", "darwin"),
+      ...updateCommands("npm", false),
+      ...updateCommands("git", false),
     ]) {
       assert.ok(told.includes(command), `the manual has: ${command}`);
     }
@@ -108,8 +137,8 @@ describe("the commands that update the app", () => {
       .find((line) => line.startsWith("| Update "));
     assert.ok(row, "the notes have no row on an update");
     for (const command of [
-      ...updateCommands("npm", "darwin"),
-      ...updateCommands("git", "darwin"),
+      ...updateCommands("npm", false),
+      ...updateCommands("git", false),
     ]) {
       assert.ok(row.includes(`\`${command}\``), `the notes have: ${command}`);
     }

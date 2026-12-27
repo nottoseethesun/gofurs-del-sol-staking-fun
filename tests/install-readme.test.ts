@@ -34,7 +34,7 @@ function changed(from: string, to: string): string {
 }
 
 describe("what the install test reads from the real README", () => {
-  test("is a command for each step from npm, with sudo, since Linux needs it", () => {
+  test("is a command for each step from npm, with sudo, since the README's Node.js on Linux is the system's", () => {
     const { npm } = readmeCommands(README);
     const allowed = `--global --allow-scripts=${APP_PACKAGE} ${APP_PACKAGE}`;
     assert.equal(npm.install, `sudo npm install ${allowed}`);

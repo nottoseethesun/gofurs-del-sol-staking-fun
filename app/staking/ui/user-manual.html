@@ -800,7 +800,9 @@
             rel="noopener noreferrer"
             >README</a
           >
-          has the steps for each kind of computer.
+          has the steps for each kind of computer. With an older Node.js, npm
+          warns <code>EBADENGINE</code> at the install, and the app may not
+          start: update Node.js first.
         </li>
         <li>
           A connection to the internet. The app reaches the Solana network
@@ -818,7 +820,7 @@
       </p>
 
       <h3 id="install">Install</h3>
-      <p>In a terminal, on macOS and Windows:</p>
+      <p>In a terminal:</p>
       <p>
         <code
           >npm install --global --allow-scripts=gofurs-del-sol-staking-fun
@@ -826,13 +828,10 @@
         >
       </p>
       <p>
-        On Linux, where the folder for global packages belongs to the system:
-      </p>
-      <p>
-        <code
-          >sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun
-          gofurs-del-sol-staking-fun</code
-        >
+        On Linux, put <code>sudo</code> in front if Node.js came from
+        <code>apt</code> or <code>dnf</code>, as in the README's steps. The
+        folder for global packages then belongs to the system. With Node.js from
+        Homebrew or nvm that folder is your own, so leave <code>sudo</code> out.
       </p>
       <p>
         The install ends by building the app. It bundles the part that runs in
@@ -861,8 +860,8 @@
       <p>
         To remove the app:
         <code>npm uninstall --global gofurs-del-sol-staking-fun</code>, with
-        <code>sudo</code> in front on Linux. npm removes the app alone. The icon
-        stays, and so do the logs, for you to delete:
+        <code>sudo</code> in front if you installed it so. npm removes the app
+        alone. The icon stays, and so do the logs, for you to delete:
         <a href="#trouble-logs">Where the App's Logs Are</a> names their folder.
         Your browser holds what you set in the Settings menu, the stored
         history, and copies of the two tokens' logos. The browser's own settings
@@ -929,8 +928,8 @@
           <code
             >npm install --global --allow-scripts=gofurs-del-sol-staking-fun
             gofurs-del-sol-staking-fun@latest</code
-          >. On Linux, put <code>sudo</code> in front. This puts the icon back
-          on your desktop too.
+          >. Put <code>sudo</code> in front if you installed it so. This puts
+          the icon back on your desktop too.
           <br />
           From source, in the project's top-level directory, run
           <code>git pull</code>, then <code>npm install</code>, which builds the
@@ -957,9 +956,17 @@
 
       <h3 id="start">Start and Stop</h3>
       <p>
-        <strong>Open the icon</strong> "Gofurs del Sol Staking Fun" on your
-        desktop, or on Linux in the applications menu. A window opens in which
-        the app runs, and the app opens in your default browser.
+        <strong>Open the app by its launcher icon.</strong> Search for the app
+        as you search for any app on your computer: type <code>gofurs</code>,
+        and open "Gofurs del Sol Staking Fun". If the search does not find it,
+        open the icon of that name on your desktop. A window opens in which the
+        app runs, and the app opens in your default browser.
+      </p>
+      <p>
+        Optionally, right-click on the launcher icon on your desktop, and pin it
+        to your favorites there. On some systems, such as stock Ubuntu, you may
+        have to pin it from the search (the Lens) instead: search for
+        <code>gofurs</code> there, and right-click on the icon that it finds.
       </p>
       <p>
         The icon opens the app in your browser whether or not it runs already.

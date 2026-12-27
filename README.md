@@ -241,6 +241,18 @@ The first prints `v26` or higher, followed by more numbers. The second
 prints npm's version. If either says the command is not found, close the
 terminal, open a new one, and try again.
 
+If the first prints a lower number, your Node.js is older than the app needs.
+npm then warns `EBADENGINE` at the install, and installs the app all the same.
+But the app is not tested on that Node.js, and may not start. So update
+Node.js, in the way you got it:
+
+- from `apt` or `dnf`: take the steps above once more;
+- from Homebrew: `brew upgrade node`;
+- from Chocolatey: `choco upgrade nodejs-lts -y`, in Terminal (Admin);
+- from nvm: `nvm install 26`, then `nvm alias default 26`.
+
+If the app was installed already, [install](#install) it again after that.
+
 ## Install
 
 **Install from npm.** It is the short way, and the one this project
@@ -250,17 +262,22 @@ the Internet, see [Hosting](#hosting).
 
 ### From npm (Recommended)
 
-On macOS and Windows:
+In a terminal:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun
 ```
 
-On Linux, where the folder for global packages belongs to the system:
+On Linux, put `sudo` in front if Node.js came from `apt` or `dnf`, as in the
+steps [above](#nodejs-and-npm). The folder for global packages then belongs to
+the system:
 
 ```bash
 sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun
 ```
+
+With Node.js from Homebrew or nvm that folder is your own, so leave `sudo`
+out. On Linux it would not even find npm: `sudo: npm: command not found`.
 
 The install ends by building the app: it bundles the client side, which is the
 part that runs in your browser, and it fetches the logos of the coin and of
@@ -480,9 +497,17 @@ first. The security reference says
 
 ## Run
 
-**Open the icon** "Gofurs del Sol Staking Fun" on your desktop. The
-install put it there, and on Linux in the applications menu as well. A
-window opens in which the app's server runs, and the app opens in your
+**Open the app by its launcher icon**, which the install made:
+
+1. Search for the app as you search for any app on your computer: type
+   `gofurs`, and open "Gofurs del Sol Staking Fun". If the search does not
+   find it, open the icon of that name on your desktop.
+2. Optionally, right-click on the launcher icon on your desktop, and pin it to
+   your favorites there. On some systems, such as stock Ubuntu, you may have
+   to pin it from the search (the Lens) instead: search for `gofurs` there,
+   and right-click on the icon that it finds.
+
+A window opens in which the app's server runs, and the app opens in your
 default browser.
 
 The icon opens the app in your browser whether or not its server runs
@@ -550,14 +575,15 @@ In the app, _Help_, then _Check for Updates_, says whether a newer version is
 out. If one is, it shows the steps below for the way you installed the app.
 The app never updates itself: stop it, take the steps, and start it again.
 
-Installed from npm, install again. It replaces the app, builds it anew,
-and puts its icon back on your desktop. On macOS and Windows:
+Installed from npm, install again. It replaces the app, builds it anew, and
+puts its icon back on your desktop:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest
 ```
 
-On Linux:
+If you [installed it with `sudo`](#from-npm-recommended), put it in front here
+too:
 
 ```bash
 sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun gofurs-del-sol-staking-fun@latest
@@ -586,13 +612,13 @@ and `logs/`. If you made an icon, make it again. Then delete the old folder.
 
 ## Uninstall
 
-Installed from npm. On macOS and Windows:
+Installed from npm:
 
 ```bash
 npm uninstall --global gofurs-del-sol-staking-fun
 ```
 
-On Linux:
+If you installed it with `sudo`, put it in front here too:
 
 ```bash
 sudo npm uninstall --global gofurs-del-sol-staking-fun
