@@ -33,6 +33,7 @@ and [docs/security.md](security.md) its defenses.
 - [The Logos' Hosts](#the-logos-hosts)
 - [Installation Infrastructure](#installation-infrastructure)
   - [Install Scripts and npm's Warnings](#install-scripts-and-npms-warnings)
+  - [PowerShell Scripts on Windows](#powershell-scripts-on-windows)
 - [What GitHub Does](#what-github-does)
 - [What Leaves the Computer](#what-leaves-the-computer)
 
@@ -332,6 +333,59 @@ There npm goes by the field `allowScripts` in the app's `package.json`.
 
 `tests/update-commands.test.ts` fails when the app gets another package
 that has an install script.
+
+### PowerShell Scripts on Windows
+
+npm starts each command through a small file in a folder on `PATH`. For
+`npm` itself, Node.js's installer puts them in `C:\Program Files\nodejs\`.
+For the app, a global install puts them in `%APPDATA%\npm\`. Each command
+has three:
+
+| File                                        | What runs it            |
+| ------------------------------------------- | ----------------------- |
+| `npm`, `gofurs-del-sol-staking-fun`         | A Unix shell, as in WSL |
+| `npm.cmd`, `gofurs-del-sol-staking-fun.cmd` | Command Prompt          |
+| `npm.ps1`, `gofurs-del-sol-staking-fun.ps1` | PowerShell              |
+
+When a person types the bare name in PowerShell, PowerShell runs the
+`.ps1` one. Whether it may is up to its execution policy:
+
+- **Windows PowerShell 5.1**, which Terminal opens as Windows comes, has the
+  policy `Restricted` on a Windows that is not a server. It runs no script
+  at all. A computer that an organization manages may have `AllSigned`
+  instead, which runs only a script with a digital signature. npm's `.ps1`
+  files have none. Either way the command fails, and PowerShell says
+  `npm.ps1 cannot be loaded`, then why.
+- **PowerShell 7** (`pwsh`) keeps a policy of its own, apart from that of
+  Windows PowerShell 5.1. On Windows it is `RemoteSigned`, which runs a
+  script made on the computer, as npm's are.
+
+`Get-ExecutionPolicy -List`, in each, shows the policy at each scope. The
+first scope that is not `Undefined` holds.
+
+A `.cmd` file is no script of PowerShell's, so no execution policy covers
+it, and it runs in every shell of Windows. That is why the README gives
+each Windows command with `npm.cmd`, and starts the app from a terminal
+with `gofurs-del-sol-staking-fun.cmd`. The icon on the desktop runs no
+script either: it starts `node.exe` with the app's `launcher.js`. So it
+starts the app under any policy. _Check for Updates_ in the app shows
+`npm install` for every system. On Windows, type `npm.cmd install` in its
+place.
+
+A person who wants to type the bare names has three other ways:
+
+- **Command Prompt.** It runs the `.cmd` file for a bare name, and knows no
+  execution policy.
+- **PowerShell 7 as Terminal's shell.** Install it, then choose it as the
+  default profile in Terminal's settings.
+- **The policy `RemoteSigned` for one's own account, in Windows PowerShell
+  5.1.** `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` sets it. It
+  runs a script made on the computer, and one that came from the internet
+  only if it has a signature. It changes nothing for another account. A
+  policy that an organization sets through Group Policy, at the scope
+  `MachinePolicy` or `UserPolicy`, takes precedence over it. Where the
+  organization chose `AllSigned` on purpose, the `.cmd` files are the way
+  that keeps to its choice.
 
 ## What GitHub Does
 

@@ -236,6 +236,14 @@ sudo dnf install -y nodejs
 3. Close that window. Open an ordinary Terminal for everything that
    follows: nothing else needs Admin.
 
+**On Windows, type `npm.cmd` for `npm`, and `gofurs-del-sol-staking-fun.cmd`
+for the app.** With the bare name, Windows PowerShell, which Terminal opens,
+runs a PowerShell script, and as Windows comes it runs none: it says
+`npm.ps1 cannot be loaded`. Each command in this README that starts npm or the
+app shows its Windows form too.
+[PowerShell Scripts on Windows](docs/infra.md#powershell-scripts-on-windows)
+says why, and how to type the bare names instead.
+
 #### Check
 
 In a new terminal window:
@@ -243,6 +251,13 @@ In a new terminal window:
 ```bash
 node --version
 npm --version
+```
+
+On Windows:
+
+```powershell
+node --version
+npm.cmd --version
 ```
 
 The first prints `v26` or higher, followed by more numbers. The second
@@ -274,6 +289,13 @@ In a terminal:
 
 ```bash
 npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
+```
+
+On Windows, with `npm.cmd` in place of `npm`
+([why](docs/infra.md#powershell-scripts-on-windows)):
+
+```powershell
+npm.cmd install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun
 ```
 
 On Linux, put `sudo` in front if Node.js came from `apt` or `dnf`, as in the
@@ -516,7 +538,9 @@ first. The security reference says
 2. Optionally, right-click on the launcher icon on your desktop, and pin it to
    your favorites there. On some systems, such as stock Ubuntu, you may have
    to pin it from the search (the Lens) instead: search for `gofurs` there,
-   and right-click on the icon that it finds.
+   and right-click on the icon that it finds. On Windows, to pin it to the
+   taskbar, right-click the icon on your desktop, choose _Show more options_,
+   then _Pin to taskbar_. Windows lets no install pin a program for you.
 
 A terminal window opens, in which the app's server runs, and the app opens in
 your default browser.
@@ -544,6 +568,12 @@ The app starts from a terminal too. Installed from npm:
 
 ```bash
 gofurs-del-sol-staking-fun
+```
+
+On Windows:
+
+```powershell
+gofurs-del-sol-staking-fun.cmd
 ```
 
 Alternatively, if you are instead working from a git checkout (e.g., from
@@ -618,6 +648,12 @@ too:
 sudo npm install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun@latest
 ```
 
+On Windows:
+
+```powershell
+npm.cmd install --global --allow-scripts=gofurs-del-sol-staking-fun,esbuild gofurs-del-sol-staking-fun@latest
+```
+
 ### From a GitHub Release
 
 Download both files of the
@@ -674,6 +710,12 @@ If you installed it with `sudo`, put it in front here too:
 sudo npm uninstall --global gofurs-del-sol-staking-fun
 ```
 
+On Windows:
+
+```powershell
+npm.cmd uninstall --global gofurs-del-sol-staking-fun
+```
+
 ### From a GitHub Release
 
 Delete the folder that you downloaded the release into. The app is in it, with
@@ -723,8 +765,9 @@ that holds only what you change. The app reads it at its next start, and it
 then holds for every client. Where it goes depends on the install:
 
 - **Installed from npm:** in a folder of your own, named when you start
-  the app: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`. The
-  icon names no folder, so start the app from a terminal to use it.
+  the app: `gofurs-del-sol-staking-fun --overrides ~/gofurs-settings`, or on
+  Windows `gofurs-del-sol-staking-fun.cmd --overrides $HOME\gofurs-settings`.
+  The icon names no folder, so start the app from a terminal to use it.
 - **From a GitHub release or from source:** in `config/overrides/`, which git
   ignores.
 
