@@ -154,19 +154,9 @@ What happens in each case:
 | npm 11, as some builds of Node.js 26 have | Runs the build either way                                    | The same as in the first case                                                                    |
 | Any npm, when a logo cannot be fetched    | Finishes the install: the build says why, and still succeeds | Runs without it. Without the coin's, amounts show `$gofurs`                                      |
 
-The app would do without the script of `esbuild`. It is named since npm
-warns of each script that it did not run, and the option has no way to
-say that one is not needed. The script puts esbuild's program for the
-system in the place of a small starter, and checks that it runs. That
-lets in nothing new: the app's own build runs the same program in the
-same install.
-
-On macOS npm may still warn of one more package, `fsevents`, which tsx
-names as optional. That is a false alarm. npm's registry says that the
-package has an install script, and it has none: it holds its program
-already built. The command leaves it out on purpose. npm would otherwise
-try to build it: it would download Node.js's header files, leave them on
-the disk, and fail. The app does not use the package.
+[Install Scripts and npm's Warnings](infra.md#install-scripts-and-npms-warnings)
+says why the command names `esbuild`, and why npm may still warn of
+`fsevents` on macOS.
 
 An app without a saved logo says so once, when it starts:
 `[staking] the coin's logo is not saved: a browser that stores no copy of it shows $gofurs. npm run build fetches it.`
@@ -175,12 +165,7 @@ afterward, run the install command again with the option, or
 `npm run build` in a checkout. The app looks for them once, when it
 starts, so start it again after that.
 
-`$gofurs` is `text` in `config/defaults/token-logo.json`. In a checkout,
-`allowScripts` in `package.json` says no to the install script of
-esbuild, the bundler the build uses, and to the one that npm takes
-`fsevents` to have. So npm runs neither there, and warns of neither. The
-download of a GitHub release has the same field. npm does not read it for
-a global install, and `--allow-scripts` cannot say no.
+`$gofurs` is `text` in `config/defaults/token-logo.json`.
 
 ## When the Install Needs sudo
 
