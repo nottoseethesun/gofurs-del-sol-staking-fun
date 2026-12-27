@@ -312,8 +312,8 @@ What follows is our best idea of how to do it. **We have not tested it.**
 
 The app answers its own computer only, over plain HTTP. So a web server of
 yours stands in front of it, and speaks HTTPS with the visitors. On a Linux
-server with systemd, and with [Caddy](https://caddyserver.com/docs/install) as
-that web server:
+server with systemd, and with
+[nginx](https://nginx.org/en/linux_packages.html) as that web server:
 
 1. **Install the app** [from npm](#from-npm-recommended), but with
    `--ignore-scripts` in the place of `--allow-scripts=…`: a server needs no
@@ -362,30 +362,55 @@ that web server:
    with a line `IPAddressAllow`. Start the app with
    `sudo systemctl enable --now gofurs-staking`.
 
-4. **Put the web server in front.** For a site at `stake.example.org`,
-   Caddy's `/etc/caddy/Caddyfile` is:
+4. **Put the web server in front.** For a site at `stake.example.org`, write
+   `/etc/nginx/conf.d/gofurs-staking.conf`:
 
-   ```text
-   stake.example.org {
-     reverse_proxy 127.0.0.1:4747 {
-       header_up Host 127.0.0.1:4747
-       header_up Origin "^https://stake\.example\.org$" "http://127.0.0.1:4747"
+   ```nginx
+   map $http_origin $app_origin {
+     default                    $http_origin;
+     https://stake.example.org  http://127.0.0.1:4747;
+   }
+
+   server {
+     listen 80;
+     listen [::]:80;
+     server_name stake.example.org;
+
+     location / {
+       proxy_pass http://127.0.0.1:4747;
+       proxy_set_header Host 127.0.0.1:4747;
+       proxy_set_header Origin $app_origin;
+       proxy_read_timeout 11m;
+       client_max_body_size 3m;
      }
    }
    ```
 
-   Caddy gets the HTTPS certificate by itself, once the site's name leads to
-   your server and its ports 80 and 443 are open. The two `header_up` lines
-   put the app's own address where it expects it. The second one does so for
-   requests from your site alone, so the app still refuses those of any other
-   website. Take the file up with `sudo systemctl reload caddy`.
+   The two `proxy_set_header` lines put the app's own address where it expects
+   it. The second one does so for requests from your site alone, which `map`
+   picks out, so the app still refuses those of any other website. The last
+   two lines raise two limits of nginx's own. The app may take ten minutes to
+   read a wallet's whole past, and nginx gives up after one. A browser may
+   hand the app two megabytes of stored history, and nginx takes one.
+
+   Take the file up with `sudo nginx -t && sudo systemctl reload nginx`. On a
+   system of Red Hat's family, SELinux keeps nginx from the app until you run
+   `sudo setsebool -P httpd_can_network_connect 1`.
+
+5. **Turn on HTTPS.** Once the site's name leads to your server, and its ports
+   80 and 443 are open, let [Certbot](https://certbot.eff.org/) get the
+   certificate: `sudo certbot --nginx -d stake.example.org`. It writes the
+   certificate into nginx's file, and sends visitors on from plain HTTP to
+   HTTPS. Most installations of Certbot also renew the certificate by
+   themselves.
 
 As the host, you are the app's operator. Your server sees each visitor's IP
 address and wallet address, their transactions, and the keys to history
 providers that they set. The app writes no key down, but its log names
-wallets. Updating the app is up to you: install it again as in step 1, with
-`@latest` after its name, then run `sudo systemctl restart gofurs-staking`.
-Obligations may apply to you under the law: read the
+wallets, and nginx's own log has the visitors' IP addresses. Updating the app
+is up to you: install it again as in step 1, with `@latest` after its name,
+then run `sudo systemctl restart gofurs-staking`. Obligations may apply to you
+under the law: read the
 [Disclosure](https://nottoseethesun.github.io/gofurs-del-sol-staking-fun/disclosure.html)
 first. The security reference says
 [what changes when you host the app for others](docs/security.md#hosting-the-app-for-others).
