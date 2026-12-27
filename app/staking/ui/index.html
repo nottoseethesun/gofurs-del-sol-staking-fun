@@ -749,8 +749,11 @@
                   </dt>
                   <dd id="gofurs-preview-stake-tokens">---</dd>
                   <dd class="gofurs-tile-note">
-                    They mark the stake, and are no reward. Unstaking takes them
-                    back.
+                    Keep these: They are the Liquid Staking Token for $gofurs,
+                    and you need them to unstake.
+                  </dd>
+                  <dd class="gofurs-tile-note">
+                    They are not a Staking Reward.
                   </dd>
                 </div>
                 <div>
@@ -2034,7 +2037,7 @@
     </template>
 
     <!-- An amount of the staking token, with the token's logo where the page
-         has it. The number has the token's ticker after it. -->
+         has it. The number has $sGOFURS after it. -->
     <template id="gofurs-staking-amount-template">
       <span class="gofurs-amount">
         <span class="gofurs-staking-coin" aria-hidden="true"></span>
@@ -2068,6 +2071,10 @@
         <dt data-part="label"></dt>
         <dd data-part="value"></dd>
       </div>
+    </template>
+
+    <template id="gofurs-fact-note-template">
+      <dd class="gofurs-tile-note"></dd>
     </template>
 
     <template id="gofurs-preset-template">

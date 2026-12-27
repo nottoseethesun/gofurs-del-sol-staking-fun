@@ -282,8 +282,8 @@ not in git and not in the npm package: each computer fetches its own. When
 a logo cannot be fetched, the command says why and still succeeds. A
 browser that stored a copy earlier shows that one. Any other shows no logo
 in the top row, and writes `$gofurs` (`text` in the same file) in front of
-each amount of the coin. An amount of the staking token has its ticker,
-`sGOFURS`, with the logo or without.
+each amount of the coin. An amount of the staking token has `$sGOFURS`
+after it, with the logo or without.
 
 ## Installation Infrastructure
 

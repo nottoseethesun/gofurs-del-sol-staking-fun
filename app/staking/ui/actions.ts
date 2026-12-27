@@ -28,6 +28,13 @@ import type { StakeRequest } from "./stake-form.ts";
 import { claimablePieces, hasRewards } from "./stake-row.ts";
 import type { PreparePath } from "./tx-flow.ts";
 
+/** What the staking tokens are, and what to do with them. */
+const STAKING_TOKENS: ReadonlyArray<string> = [
+  "Keep these: They are the Liquid Staking Token for $gofurs, " +
+    "and you need them to unstake.",
+  "They are not a Staking Reward.",
+];
+
 /** The page's latest read of the pool and the connected wallet. */
 export interface ActionRead {
   /** The pool. */
@@ -175,13 +182,12 @@ export function createActions(deps: ActionsDeps): Actions {
         },
         {
           label: "Staking Tokens",
-          value:
+          value: [
             preview === null
-              ? [MISSING]
-              : [
-                  { amount: preview.stakeTokens, token: pool.stakeToken },
-                  ": they mark the stake, and are no reward",
-                ],
+              ? MISSING
+              : { amount: preview.stakeTokens, token: pool.stakeToken },
+          ],
+          notes: STAKING_TOKENS,
         },
         { label: "It Becomes", value: [`stake ${nonce + 1} of this wallet`] },
       ],
