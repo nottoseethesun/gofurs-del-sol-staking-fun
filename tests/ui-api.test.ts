@@ -328,11 +328,11 @@ describe("getBytes", () => {
     ]);
   });
 
-  test("gives the server's sentence and status when the server has no such file", async () => {
-    const refusal = { error: "The app does not have that file." };
+  test("says that the tab and the server are of different versions when the server has no such file", async () => {
+    const refusal = { error: UNKNOWN_ADDRESS };
     await pageServed(pageAnswering(refusal, 404), async () => {
       const error = await apiErrorOf(getBytes("/token-logo.png"));
-      assert.equal(error.message, refusal.error);
+      assert.equal(error.message, OTHER_VERSION);
       assert.equal(error.status, 404);
     });
   });

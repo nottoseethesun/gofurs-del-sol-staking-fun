@@ -8,7 +8,7 @@
  * page's files are served. Each page carries a Content Security Policy.
  * The policy admits scripts, styles and images from this origin. A
  * browser may keep a file whose address has a fingerprint of its content
- * (`fingerprints.ts`), and nothing else that is answered here. Then
+ * (`page-files.ts`), and nothing else that is answered here. Then
  * the API's routes are tried in order. Anything else is a 404. A thrown
  * error becomes its response (`respond.ts`).
  *
@@ -22,7 +22,6 @@
  */
 import type { ServerSettings } from "../config/settings.ts";
 import type { Log } from "../log/log.ts";
-import { isMissing } from "../storage/build-file.ts";
 import { checkSender } from "./guard.ts";
 import type { Handler } from "./node-adapter.ts";
 import { PAGE_CSP, failure, json, secured } from "./respond.ts";
@@ -40,9 +39,9 @@ export interface Route {
 }
 
 /** One of the page's files: what it is called, and its type. */
-export interface PageFile<Name extends string = string> {
+export interface PageFile {
   /** The name the app reads it by. */
-  readonly file: Name;
+  readonly file: string;
   /** Its content type. */
   readonly type: string;
   /** Whether it is the page itself, which carries the CSP. */
@@ -52,6 +51,11 @@ export interface PageFile<Name extends string = string> {
    * It is then served at its plain address as well.
    */
   readonly unnamed?: boolean;
+  /**
+   * Whether it is fetched from elsewhere, and so is not the app's own, as
+   * a token's logo is. It has its plain name on the disk.
+   */
+  readonly fetched?: boolean;
   /**
    * Whether its address has the fingerprint of its content, so that a
    * browser may keep it for good.
@@ -93,17 +97,9 @@ async function answerTo(
     if (served.page === true) {
       headers["content-security-policy"] = PAGE_CSP;
     }
-    try {
-      return new Response(await deps.read(served.file), {
-        headers: secured(headers, served.kept),
-      });
-    } catch (error) {
-      /*- A file the build may leave out, such as a token's logo. */
-      if (!isMissing(error)) {
-        throw error;
-      }
-      return json(404, { error: "The app does not have that file." });
-    }
+    return new Response(await deps.read(served.file), {
+      headers: secured(headers, served.kept),
+    });
   }
   for (const route of deps.routes) {
     const match = route.path.exec(url.pathname);

@@ -122,11 +122,10 @@ of the app.
 - **`settings-routes.ts`** holds the part of the API for the rpc services
   that a person can rank in the Settings menu: how the endpoints stand, and
   how the providers of the chain's past stand and are changed.
-- **`app-files.ts`** is the fixed map of the client's files: where each
-  one is, and the address that a page names it by. It reads them all
-  once, as the app starts, and puts the client's settings into the HTML.
-  Each file but the pages it serves under a name that has a fingerprint
-  of the content
+- **`app-files.ts`** is the fixed list of the client's files, each with the
+  address that a page's source names it by. It reads them as the app starts,
+  from the folder that the build writes, and puts the client's settings into
+  the HTML
   ([The Files the Server Serves](#the-files-the-server-serves)).
 
 Node.js runs no TypeScript from an installed package by itself. So the
@@ -257,19 +256,29 @@ on npm and the download of a release come with the page built, so it only
 fetches the logos. First it checks every JSON file under `config/`
 against its JSON Schema, a description of what the file's values must
 look like. It builds nothing when a file breaks its schema. Then it
-bundles `app/staking/ui/main.ts` into `app/staking/dist/main.js` with
-esbuild, an outside party's bundler for JavaScript and TypeScript. It
-assembles `app/staking/dist/index.html` from `app/staking/ui/index.html`,
-and puts the client's settings into it
+bundles `app/staking/ui/main.ts` with esbuild, an outside party's bundler
+for JavaScript and TypeScript. It assembles the app's page from
+`app/staking/ui/index.html`, and puts the client's settings into it
 ([How the Settings Reach a Client](#how-the-settings-reach-a-client)).
 Three parts of the page are each written once, in the Disclosure and the
 User Manual, and the build copies them into the app's page: the
 Disclosure's text, the manual's help topics, and the manual's accuracy
-notice, "A Best Effort, Not an Audit". Last, it fetches the logos of the
-coin and of the staking token, and saves them beside the page. A logo
-that cannot be fetched does not fail the build.
+notice, "A Best Effort, Not an Audit". All that the client is made of goes
+into `app/staking/dist/`: the script, the stylesheet and the icon's files,
+each under a name with a fingerprint of its content, and the three pages,
+which name them so. Last, the build fetches the logos of the coin and of the
+staking token, and saves them there too, under plain names. A logo that
+cannot be fetched does not fail the build.
 [The Build and the Package](engineering.md#the-build-and-the-package) has
 the options and the detail.
+
+Whoever works on the client can have it built at each change. The client, here,
+is all that a browser loads: the app's page, the User Manual and the Disclosure,
+with their files. `npm run build:watch` builds it, watches its source, and
+builds it again whenever a file of that source changes. `npm run build-and-start`
+always does the same while the app runs, and tells the app of each new build.
+Neither one starts the app again: a change to the server's code or to a setting
+shows from the next start on.
 
 ### The Staking Program on the Chain
 
@@ -603,23 +612,34 @@ Besides the API, the server answers with ten files: the page at `/`, its
 script `/app.js`, `/styles.css`, `/user-manual.html`, `/disclosure.html`,
 `/token-logo.png`, `/staking-token-logo.png`, and the page's icon in
 three forms: `/favicon.svg`, `/favicon.ico` and `/apple-touch-icon.png`.
-The map is fixed in `app/staking/server/app-files.ts`, so no path comes
-from a request. The server reads each file once, as it starts. So a
-running app keeps the page it started with, whatever a build writes
-meanwhile, and shows a new one after a restart.
-[The App](engineering.md#the-app) lists the file behind each address.
+The list is fixed in `app/staking/server/app-files.ts`, so no path comes
+from a request. The build writes them all into `app/staking/dist/`, and the
+server reads each once, as it starts. So a running app keeps the page it
+started with, whatever a build writes meanwhile, and shows a new one after a
+restart. There is one exception, for whoever works on the app: an app that
+`npm run build-and-start` started is told of each new build that this command
+makes, and reads the files again.
+[The App](engineering.md#the-app) lists what each is made from.
 
 **A browser keeps all of them but the three pages**, for up to a year,
-and does not ask for them again. That is safe, since the name that such a
-file is served under has a fingerprint, a short hash of its content:
-`/styles.css` is served as `/styles-3f2a9c1de4b5a697.css`. The server
-works the fingerprints out as it starts, and writes each name into the
-pages that use the file (`lib/http/fingerprints.ts`). A file that an
-update changes has another name, so the browser asks for it. A file that
-an update leaves alone is not loaded again. The pages keep their plain
-addresses, which people open and link to. So a browser keeps no copy of a
-page. It asks for the page at each visit, and the page names the files as
-they are now.
+and does not ask for them again. That is safe, since the name of such a
+file has a fingerprint, a short hash of its content: `styles.css` is built
+as `styles-3f2a9c1de4b5a697.css`. The build writes the file under that
+name, and has the pages name it so (`scripts/build-page/write-client.ts`).
+The server gives it out under the same name. So a file has one name, on the
+disk and in its address, and a changed file has another. No cache can take
+it for the old one: not a browser's, not one in front of a hosted copy, and
+not that of a web server that takes the file from the disk.
+
+The two logos are not the app's own files: an install fetches them from
+elsewhere. Their names on the disk are plain, `token-logo.png` and
+`staking-token-logo.png`. The server works out their fingerprints as it
+starts, and puts them into the addresses alone (`lib/http/page-files.ts`).
+
+A file that an update leaves alone keeps its name, and is not loaded again.
+The pages keep their plain names, which people open and link to. So a
+browser keeps no copy of a page. It asks for the page at each visit, and the
+page names the files as they are now.
 
 The three pages carry a Content Security Policy, a header that tells the
 browser what a page may load. This one admits scripts, styles, images and
@@ -1102,7 +1122,7 @@ runtime dependency with its version range.
 | `open`                                                                                                           | `app/staking/server/index.ts`                                         | Opens the page in the default browser of each system                                                                                                                                                 |
 | `env-paths`                                                                                                      | `lib/storage/app-folders.ts`                                          | Knows the folders that each system gives an account for a program's data and logs                                                                                                                    |
 | `semver`                                                                                                         | `lib/updates/release-check.ts`                                        | Compares two versions as npm does                                                                                                                                                                    |
-| esbuild (`esbuild`)                                                                                              | `scripts/build-page/index.ts`                                         | Bundles the page's script and the installed command. It is a runtime dependency, since tsx needs it, and since an install from source runs the build                                                 |
+| esbuild (`esbuild`)                                                                                              | `scripts/build-page/`                                                 | Bundles the page's script and the installed command, and watches the page's source for a change. It is a runtime dependency, since tsx needs it, and since an install from source runs the build     |
 | `tsx`                                                                                                            | `npm start`, the installed command, the scripts                       | Loads TypeScript into Node.js, so the server runs from its source with no compile step. It is a runtime dependency, since the installed command starts the server with it                            |
 | `crypto-price-fetchers`, another of the owner's projects                                                         | `lib/prices/`                                                         | Holds the GeckoTerminal client and the Sea Creature sizes. It ships no type declarations, so `types/crypto-price-fetchers.d.ts` declares the parts the app uses                                      |
 

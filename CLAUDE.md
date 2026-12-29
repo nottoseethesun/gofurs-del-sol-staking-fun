@@ -150,27 +150,28 @@ gofurs-del-sol-staking-fun/
 │   ├── launcher/index.ts         # Entry point of the installed command, and of the icon; starts the server
 │   ├── ui/                       # The page: index.html, user-manual.html, disclosure.html,
 │   │                             #   styles.css, the icon's files, main.ts (entry point) and its modules
-│   └── dist/                     # Built: main.js, index.html, launcher.js, the two logos (gitignored)
+│   └── dist/                     # Built: the pages, the files they name, launcher.js, the two logos (gitignored)
 ├── lib/                          # Everything reusable, one functionality per module
 │   ├── chain/                    # The chain client, the endpoints in each person's order, building, sending and following a transaction, the tracker, the list of an address's past
 │   ├── config/                   # Reading, merging and checking settings; one loader per concern; what a client starts with, and what a person set
 │   ├── desktop-icon/             # The icon on the desktop: what it starts, its file on each system, whose it is
-│   ├── http/                     # The page handler, the names its files are served under, the guard, bodies, deadlines, responses, route paths
-│   ├── launcher/                 # What the installed command decides, the one copy that runs, opening the page
+│   ├── http/                     # The page handler, the page's files, the guard, bodies, deadlines, responses, route paths
+│   ├── launcher/                 # What the installed command decides, the one copy that runs, opening the page, word of a new build to a running app
 │   ├── log/                      # The log's levels, lines, colors, files, and the watch for a crash
 │   ├── prices/                   # USD prices, how often they are asked for, and Sea Creature sizes, over crypto-price-fetchers
 │   ├── rpc/                      # The Rpc Decider: endpoints, pacing, failure rate, failover; the providers of the chain's past
 │   ├── staking/                  # The pool: layouts, math, instructions, plans, views, history, the kept past, stats, calendar, the API's paths and schemas
-│   ├── storage/                  # The app's folders, the note of the copy that runs, the build's files, the repository's files for the gate's checks
+│   ├── storage/                  # The app's folders, the note of the copy that runs, the build's files and their names, the repository's files for the gate's checks
 │   ├── token-logo/               # Fetching, checking and finding the tokens' logos
 │   ├── ui/                       # The page's shared parts: api.ts, browser-store.ts, browser.ts, dom.ts, latest.ts, next-read.ts, page-log.ts, rank-geometry.ts, rank-list.ts, template.ts, uncaught.ts
 │   ├── updates/                  # Whether a newer version is out, and the commands that install it
 │   └── *.ts                      # app-name, base64, cached, error-message, format-amount, is-record, recent, settled-within, shutdown, steady-clock, user-error, weekday
 ├── scripts/                      # Tools an npm script runs, each with index.ts (entry point) and cli.ts
-│   ├── build-and-start/          # npm run build-and-start: the build, and then the app
-│   ├── build-page/               # npm run build: the page's bundle and HTML, the logos, the installed command
+│   ├── build-and-start/          # npm run build-and-start: the build, and then the app, beside the watch of build-watch/
+│   ├── build-page/               # npm run build: the pages and the files they name, the logos, the installed command
 │   ├── build-pages-site/         # npm run build:pages: the GitHub Pages site, into _site/; and the site's own page, gallery.html
 │   ├── build-release/            # npm run build:release: a GitHub release's two files: the tarball, and the file with its hash
+│   ├── build-watch/              # npm run build:watch: the client, built again at each change to its source
 │   ├── desktop-icon/             # npm run desktop-icon, and the last step of an install: the icon
 │   ├── spec/                     # npm run spec: the Spin models and their mutants
 │   ├── pin-dependencies/         # prepublishOnly: the exact versions of package-lock.json, into the package that npm publishes
@@ -241,7 +242,8 @@ do, not the internals of third-party tools it runs.
 
 - **The server listens on this computer only**: `127.0.0.1`, never another address. It refuses a request whose `Host` does not name it, allows GET and POST only, and takes a POST only from its own page (`Origin`, and the `x-gofurs: 1` header). Whoever hosts the app for others puts a web server of their own in front of it (README, "Hosting"). Every page carries the strict Content Security Policy in `lib/http/respond.ts`
 - **One server serves the same exact content to every client.** It has no account, no session and no cookie. What one person set, typed or read is never kept on the server for them, nor shown to another. What an answer needs of it comes along in the body of the request, and is checked there. Each setting that goes into the client is picked by name, and an address of `rpc.json` is never one: it can hold the host's own key
-- **A browser keeps every file that a page names, for a year, and nothing else that the server answers.** The name each is served under has a fingerprint of its content, which the server works out as it starts and writes into the pages (`lib/http/fingerprints.ts`). In a page's source, a file has its plain address, such as `/styles.css`. See [CLAUDE-BEST-PRACTICES.md § HTTP Caching](docs/claude/CLAUDE-BEST-PRACTICES.md#http-caching)
+- **A watch builds the client, and never starts the app again.** Each change to the client's source, the User Manual and the Disclosure included, builds the client again. `npm run build:watch` does so by itself, and `npm run build-and-start` always does so beside the app, which then shows the new build at the next load of the page. A change to the server's code or to a setting takes a stop and a new start. See [docs/engineering.md](docs/engineering.md#the-watch)
+- **A browser keeps every file that a page names, for a year, and nothing else that the server answers.** Such a file has a fingerprint of its content in its name, on the disk and in its address alike. The build writes it under that name, and has the pages name it so (`scripts/build-page/write-client.ts`, `lib/storage/fingerprints.ts`). That is for the app's own files. The two tokens' logos, which an install fetches from elsewhere, have plain names on the disk, and the fingerprint in their addresses alone. In a page's source, a file has its plain address, such as `/styles.css`. See [CLAUDE-BEST-PRACTICES.md § HTTP Caching](docs/claude/CLAUDE-BEST-PRACTICES.md#http-caching)
 - **The app writes three files while it runs, and no other**: `running.json`, the note of the copy that runs; its log; and its error log. Each lets only the account that runs the app read it (`lib/storage/owner-only.ts`). `running.json` is in the account's data folder. The logs are where the system keeps a program's logs, or in gitignored `logs/` for a checkout (`lib/storage/app-folders.ts`). Never put runtime data in a configuration file: `config/` holds only what the project or whoever runs the app chooses. Data and logs never share a folder. The app never reads its logs, and `tmp/` holds nothing worth keeping. What a person set, and the chain's past, are kept in the browser: see [The Page](#the-page)
 - **One copy of the app runs at a time.** A start that finds a copy running, on any port, says so in its window and in the main log, and ends with exit code 0 (`lib/launcher/one-copy.ts`). The one exception is a copy that is given a `--data` folder and a port of its own
 - **The icon always opens the page.** The icon on the desktop starts the app with `--open`. The page then opens in the default browser, whether or not a copy ran already

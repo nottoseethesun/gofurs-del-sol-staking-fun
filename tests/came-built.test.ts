@@ -19,8 +19,12 @@ describe("a copy of the app that came with its client built", () => {
   /** Where a person unpacks a release, or clones the repository. */
   const folder = join("/home", "me", APP_PACKAGE);
 
-  /** The two files of a built client. */
-  const client = ["app/staking/dist/main.js", "app/staking/dist/index.html"];
+  /** The pages of a built client, which the build writes last. */
+  const client = [
+    "app/staking/dist/index.html",
+    "app/staking/dist/user-manual.html",
+    "app/staking/dist/disclosure.html",
+  ];
 
   /**
    * Tells it of a copy that holds the files named, and no other.
@@ -44,11 +48,12 @@ describe("a copy of the app that came with its client built", () => {
     assert.equal(came(folder, [".git", ...client]), false);
   });
 
-  test("is no copy that lacks a built file, as GitHub's own archives of the source do", () => {
+  test("is no copy that lacks a built page, as GitHub's own archives of the source do", () => {
     for (const app of [installed, folder]) {
       assert.equal(came(app, []), false);
-      for (const file of client) {
-        assert.equal(came(app, [file]), false, `${app} with ${file} alone`);
+      for (const missing of client) {
+        const rest = client.filter((file) => file !== missing);
+        assert.equal(came(app, rest), false, `${app} without ${missing}`);
       }
     }
   });

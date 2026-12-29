@@ -266,12 +266,18 @@ npm start
   with the logos. It also points git at the project's hooks in
   `.githooks/` (the `prepare` script).
 - **`npm run build-and-start`** builds the app and then starts it. It is
-  the one to use after a change to the code. It takes the options of both,
+  the one to use to change the code. While the app runs, it also builds the
+  page again at each change to the page's source, and the app serves the new
+  build: reload the page in the browser to see it. A change to the server's
+  code needs a stop and a new start. The command takes the options of both,
   as in `npm run build-and-start -- --port 5050`.
-- **`npm run build`** is the build by itself, for a change to the page's
-  code or to fetch the logos again. A running app goes on with the page it
-  started with, so start it again after a build. A changed setting needs
-  no build, and holds from the next start. The one exception is a logo's
+- **`npm run build:watch`** builds the page again at each change in the same
+  way, and starts no app
+  ([Building the Page at Each Change](project-commands.md#building-the-page-at-each-change-npm-run-buildwatch)).
+- **`npm run build`** is the build by itself, for a change to the page's code
+  or to fetch the logos again. An app that `npm start` started goes on with
+  the page it started with, so start it again after a build. A changed setting
+  needs no build, and holds from the next start. The one exception is a logo's
   address in `token-logo.json`, which only the build reads.
 - **`npm start`** runs `node --import tsx app/staking/server/index.ts`.
   The installed command's launcher is not used. Options go after `--`,
@@ -298,12 +304,12 @@ A person can then change some settings for their own browser, in the app's
   too, and an update there is a new folder: copy the file over.
 
 With `--overrides`, overrides come from that folder only, and
-`config/overrides/` is not read. In a checkout, `npm start`,
-`npm run build` and `npm run build-and-start` take the option too. A
+`config/overrides/` is not read. In a checkout, `npm start`, `npm run build`,
+`npm run build:watch` and `npm run build-and-start` take the option too. A
 folder that does not exist, or a folder with no file of a default's name,
-changes nothing, and the app says nothing of it. So check the folder's
-name when a setting seems not to take. An override that breaks its JSON
-Schema stops the start, with a line that names the file and the key.
+changes nothing, and the app says nothing of it. So check the folder's name
+when a setting seems not to take. An override that breaks its JSON Schema
+stops the start, with a line that names the file and the key.
 
 [docs/configuration.md](configuration.md) describes every setting and has
 the rules for merging.
@@ -406,7 +412,7 @@ these stands in its place:
 
 | What the line says                                                                                                                                                                   | What it means                                                                                                                                                                     | What to do                                                                                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `[staking] the app is not built; run npm run build, then start again`                                                                                                                | `app/staking/dist/main.js` is missing                                                                                                                                             | In a checkout, run `npm run build`. Installed from npm, install again                                     |
+| `[staking] the app is not built; run npm run build, then start again`                                                                                                                | `app/staking/dist/` lacks a page, or a file that a page names                                                                                                                     | In a checkout, run `npm run build`. Installed from npm, install again                                     |
 | `[staking] Gofurs del Sol Staking Fun runs already, at …`                                                                                                                            | A copy of the app runs                                                                                                                                                            | Open the address in the line                                                                              |
 | `[staking] Gofurs del Sol Staking Fun runs already, as process …, but gives no answer at …`                                                                                          | A copy of the app is stuck, or paused                                                                                                                                             | End that process, then start the app again                                                                |
 | `[staking] the browser did not open by itself (…). Open … in it yourself.`                                                                                                           | The app runs, and the system opened no browser                                                                                                                                    | Open the address in the line                                                                              |

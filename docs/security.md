@@ -126,6 +126,13 @@ come before the chain is read, so a refusal costs no rpc call.
   be read as another server's address, and a lone `*` names no path at all. The
   same module answers each 400, `That request could not be read.`, before
   `checkSender` sees it.
+- **One channel that is not HTTP, for development alone.** An app that
+  `npm run build-and-start` started has a message channel to that command, and
+  hears one fixed word on it: that the page was built again
+  (`lib/launcher/client-built.ts`). The channel has no address and no port, so
+  nothing can connect to it. The word carries no data. The app then reads the
+  files on its own list again, from its own folder. An app that was started in
+  any other way has no such channel.
 - **The Content Security Policy.** A Content Security Policy is a response
   header that tells the browser what a page may load, and where it may send
   requests. Each of the app's three pages is served with `PAGE_CSP` of
@@ -417,38 +424,45 @@ person who starts the app chooses them: `--overrides <folder>`,
 `--data <folder>` and `--log-file [path]`.
 
 - **What the running app reads.** The settings, from `config/defaults/` and
-  from the overrides folder, by names that must match `^[a-z0-9_-]+\.json$`, so
-  no path leaves those two folders (`lib/config/read-config.ts`). The page's
-  files and the saved logos, from fixed places, once, as it starts. The record
-  of the copy that runs, from the account's data folder. And its own code, with
-  its dependencies' code. It never reads its own logs.
+  from the overrides folder, by names that must match `^[a-z0-9_-]+\.json$`,
+  so no path leaves those two folders (`lib/config/read-config.ts`). The
+  page's files and the saved logos, from fixed places, as it starts. An app
+  that `npm run build-and-start` started also reads the page's files again
+  after each new build of them. The record of the copy that runs, from the
+  account's data folder. And its own code, with its dependencies' code. It
+  never reads its own logs.
 - **What writes a file.** The running app writes three files of its own, and
   none into the folder it is installed in. Only the build writes there:
 
-  | Program                                                      | Where it writes                                                                                                                                                                                                                                                                                                                                                                          |
-  | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | The running app                                              | Into its data folder and its log folder, which the system gives the account for a program's own use ([The Files the App Keeps](#the-files-the-app-keeps)). Transactions are remembered in memory only. The page sets no cookie. It keeps four values in the browser's local storage, which is the browser's to write and not the app's ([The Browser's Storage](#the-browsers-storage))  |
-  | The build, `npm run build`                                   | Into `app/staking/dist/` and nowhere else: `main.js`, `index.html`, `token-logo.png`, `staking-token-logo.png`, and `launcher.js` when the package is packed. Each write goes to a temporary file beside its place and is then renamed, so an app that starts meanwhile never reads half a file (`lib/storage/build-file.ts`)                                                            |
-  | An install for the whole account, and `npm run desktop-icon` | The app's icon: onto the person's desktop, on Linux also into their applications menu, and on macOS a small program file into the app's data folder. On Linux the install runs through `sudo`, as root. Root writes into no folder of a person's: a second process makes the icon, as the person who typed the command, and is handed none of root's paths (`lib/desktop-icon/owner.ts`) |
-  | `npm run build:pages`, a development command                 | Into `_site/`                                                                                                                                                                                                                                                                                                                                                                            |
-  | `npm run spec`, a development command                        | Into folders of its own under the system's temp directory, and into `logs/spec-report.txt`                                                                                                                                                                                                                                                                                               |
+  | Program                                                          | Where it writes                                                                                                                                                                                                                                                                                                                                                                                                                    |
+  | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | The running app                                                  | Into its data folder and its log folder, which the system gives the account for a program's own use ([The Files the App Keeps](#the-files-the-app-keeps)). Transactions are remembered in memory only. The page sets no cookie. It keeps four values in the browser's local storage, which is the browser's to write and not the app's ([The Browser's Storage](#the-browsers-storage))                                            |
+  | The build, `npm run build`, and the watch, `npm run build:watch` | Into `app/staking/dist/` and nowhere else: the pages, the files that they name, the tokens' logos, and `launcher.js` when the package is packed. The watch writes only the first two. There either one also removes what an earlier build wrote of the same files. Each write goes to a temporary file beside its place and is then renamed, so an app that starts meanwhile never reads half a file (`lib/storage/build-file.ts`) |
+  | An install for the whole account, and `npm run desktop-icon`     | The app's icon: onto the person's desktop, on Linux also into their applications menu, and on macOS a small program file into the app's data folder. On Linux the install runs through `sudo`, as root. Root writes into no folder of a person's: a second process makes the icon, as the person who typed the command, and is handed none of root's paths (`lib/desktop-icon/owner.ts`)                                           |
+  | `npm run build:pages`, a development command                     | Into `_site/`                                                                                                                                                                                                                                                                                                                                                                                                                      |
+  | `npm run spec`, a development command                            | Into folders of its own under the system's temp directory, and into `logs/spec-report.txt`                                                                                                                                                                                                                                                                                                                                         |
 
-- **The served-file list.** The server gives ten files, from a fixed map:
-  `LISTED` in `app/staking/server/app-files.ts`. A request's path is looked up
+- **The served-file list.** The server gives ten files, from a fixed list:
+  `LISTED` in `app/staking/server/app-files.ts`. It reads them from the folder
+  that the build writes, `app/staking/dist/`. A request's path is looked up
   among their addresses, and is never joined to a folder. Any other path is
-  tried as an API route, then answered 404.
+  tried as an API route, then answered 404. So is the name of anything else in
+  that folder, such as the installed command.
 
-  | Plain address                                           | The file                                                                                  |
-  | ------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-  | `/`                                                     | `app/staking/dist/index.html`, the page                                                   |
-  | `/app.js`                                               | `app/staking/dist/main.js`, the page's script                                             |
-  | `/token-logo.png`, `/staking-token-logo.png`            | The file of that name in `app/staking/dist/`: a saved logo; 404 when the build saved none |
-  | `/user-manual.html`, `/disclosure.html`, `/styles.css`  | The file of that name in `app/staking/ui/`                                                |
-  | `/favicon.svg`, `/favicon.ico`, `/apple-touch-icon.png` | The file of that name in `app/staking/ui/`: the page's icon                               |
+  | Plain address                                           | The file                                    |
+  | ------------------------------------------------------- | ------------------------------------------- |
+  | `/`                                                     | The app's page, `index.html`                |
+  | `/app.js`                                               | The page's script                           |
+  | `/user-manual.html`, `/disclosure.html`                 | The page of that name                       |
+  | `/styles.css`                                           | The stylesheet                              |
+  | `/favicon.svg`, `/favicon.ico`, `/apple-touch-icon.png` | The page's icon                             |
+  | `/token-logo.png`, `/staking-token-logo.png`            | A saved logo; 404 when the build saved none |
 
-  Each but the three pages is served under a name that has a fingerprint of its
-  content too, so that a browser can keep it
-  ([The Files It Serves](engineering.md#the-files-it-serves)).
+  Each but the three pages is served at an address with a fingerprint of its
+  content, so that a browser can keep it
+  ([The Files It Serves](engineering.md#the-files-it-serves)). Each but the
+  pages and the logos has the fingerprint in its name in the folder too. It is
+  not served when that name does not fit what it holds.
 
 **Kept by:** `npm run audit:security` runs the rule
 `security/detect-non-literal-fs-filename` of eslint-plugin-security, an outside

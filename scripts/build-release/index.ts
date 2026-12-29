@@ -15,13 +15,19 @@ import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import manifest from "../../package.json" with { type: "json" };
 import { writeLine } from "../../lib/log/log-line.ts";
-import { writeBuilt } from "../../lib/storage/build-file.ts";
+import { namesIn, writeBuilt } from "../../lib/storage/build-file.ts";
 import { repositoryFiles } from "../../lib/storage/repository-files.ts";
 import { buildCommand, EXIT } from "./cli.ts";
 import { hashLine, releaseContents, releaseNames } from "./release-files.ts";
 
 /** The repository's root folder. */
-const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+const PROJECT = new URL("../../", import.meta.url);
+
+/** The same, as a path. */
+const ROOT = fileURLToPath(PROJECT);
+
+/** The folder that the build writes in, from the root. */
+const BUILT = "app/staking/dist/";
 
 /** The largest tarball taken, in bytes. It is about four million now. */
 const MAX_BYTES = 100_000_000;
@@ -34,8 +40,10 @@ const MAX_BYTES = 100_000_000;
  */
 async function make(folder: string): Promise<number> {
   const names = releaseNames(manifest);
+  const built = await namesIn(new URL(BUILT, PROJECT));
   const contents = releaseContents(
     repositoryFiles(ROOT).list(),
+    built.map((name) => `${BUILT}${name}`),
     manifest.files,
   );
   const tar = spawnSync(

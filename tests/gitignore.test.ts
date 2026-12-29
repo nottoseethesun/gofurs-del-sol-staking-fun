@@ -17,18 +17,13 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { posix } from "node:path";
+import { builtPaths } from "./helpers/page-client.ts";
 import {
   folderNames,
   packageField,
   repositoryList,
   repositoryRoot,
 } from "./helpers/scripts-repository.ts";
-
-/** Where the build saves the tokens' logos, which are never redistributed. */
-const LOGOS = [
-  "app/staking/dist/token-logo.png",
-  "app/staking/dist/staking-token-logo.png",
-];
 
 /** Paths that stay out of git, by what they are. */
 const KEPT_OUT: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -74,12 +69,6 @@ const KEPT_OUT: Readonly<Record<string, ReadonlyArray<string>>> = {
   ],
   "working notes": ["tmp/notes.md", "scratchpad/pasted.txt"],
   "Claude Code's settings for this machine": [".claude/settings.local.json"],
-  "what the build writes": [
-    "app/staking/dist/index.html",
-    "app/staking/dist/main.js",
-    "app/staking/dist/launcher.js",
-    ...LOGOS,
-  ],
   "the GitHub Pages site, as built": [
     "_site/index.html",
     "_site/assets/banner-image.jpg",
@@ -253,22 +242,24 @@ describe(".gitignore", () => {
   });
 });
 
-describe("the tokens' logos", () => {
-  test("are kept out of git, where the build saves them", () => {
-    assert.deepEqual([...ignoredOf(LOGOS)], LOGOS);
+describe("what the build writes", () => {
+  const { shipped, logos } = builtPaths();
+
+  test("is kept out of git, the tokens' logos too", () => {
+    const paths = [...shipped, ...logos];
+    assert.deepEqual([...ignoredOf(paths)], paths);
   });
 
-  test("are in no path package.json ships, though the built page is", () => {
+  test("is shipped by package.json, but for the logos, which are never redistributed", () => {
     const entries = shippedEntries();
-    for (const logo of LOGOS) {
+    for (const logo of logos) {
       assert.deepEqual(
         entries.filter((entry) => ships(entry, logo)),
         [],
         logo,
       );
     }
-    for (const built of ["index.html", "main.js", "launcher.js"]) {
-      const path = `app/staking/dist/${built}`;
+    for (const path of shipped) {
       assert.ok(
         entries.some((entry) => ships(entry, path)),
         `package.json ships ${path}`,

@@ -25,6 +25,10 @@
  * signals and any crash are heard from then on. So whatever ends the
  * app, its log says so.
  *
+ * `npm run build-and-start` builds the client again as its source changes,
+ * and tells the app so. The app then reads the client's files again
+ * (`lib/launcher/client-built.ts`).
+ *
  * With `--open`, which the desktop icon gives, the app opens by itself
  * in the computer's default browser. It opens whether this start runs
  * the app or finds a copy running.
@@ -74,6 +78,7 @@ import {
 } from "../../../lib/http/node-adapter.ts";
 import { createPageHandler } from "../../../lib/http/page-handler.ts";
 import { requirePageBuilt } from "../../../lib/http/page-files.ts";
+import { onClientBuilt } from "../../../lib/launcher/client-built.ts";
 import {
   deferTo,
   type CopiedApp,
@@ -120,8 +125,8 @@ import {
   STAKING_LOGO_ADDRESS,
   TOKEN_LOGO_ADDRESS,
   appFiles,
-  readSavedLogo,
-  type UiFile,
+  savedLogo,
+  takeNewBuild,
 } from "./app-files.ts";
 import { buildCommand, type StartOptions } from "./cli.ts";
 import { onePlace } from "./one-place.ts";
@@ -250,6 +255,7 @@ async function start(
   const { log } = logs;
   const files = await appFiles(settings.client);
   await requirePageBuilt(files.isBuilt, "build");
+  onClientBuilt(process, () => void takeNewBuild(files, log));
   const { server, staking, network, tx, page, logo } = settings;
   const orders = createChainOrders({
     settings: settings.rpc,
@@ -267,7 +273,7 @@ async function start(
       stops. */
   const coinLogo = await savedLogoAddress({
     name: "the coin's logo",
-    read: async () => readSavedLogo("token-logo.png"),
+    read: async () => savedLogo(files, TOKEN_LOGO_ADDRESS),
     address: files.addressOf(TOKEN_LOGO_ADDRESS),
     instead: logo.text,
     limits: logo,
@@ -275,7 +281,7 @@ async function start(
   });
   const stakingLogo = await savedLogoAddress({
     name: "the staking token's logo",
-    read: async () => readSavedLogo("staking-token-logo.png"),
+    read: async () => savedLogo(files, STAKING_LOGO_ADDRESS),
     address: files.addressOf(STAKING_LOGO_ADDRESS),
     instead: "none",
     limits: logo,
@@ -284,7 +290,7 @@ async function start(
   const pages = {
     listen: server,
     files: files.served,
-    read: async (file: string) => files.read(file as UiFile),
+    read: files.read,
     log,
   };
   /*- The port comes first. Nothing was asked of the chain yet. */

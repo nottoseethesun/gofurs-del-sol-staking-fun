@@ -5,10 +5,10 @@
  * when a usable one is saved, and none otherwise. The log then says why,
  * and what a page without the logo shows.
  *
- * The saved logo is looked for in a temp folder of each test's own,
- * through the reader the app itself uses
- * (`lib/storage/build-file.ts`). Each image is a PNG header built in
- * code (`tests/helpers/server-png.ts`).
+ * The saved logo is looked for in a temp folder of each test's own.
+ * How the app itself reads it is tested in `server-app-files.test.ts`.
+ * Each image is a PNG header built in code
+ * (`tests/helpers/server-png.ts`).
  *
  * @module
  */

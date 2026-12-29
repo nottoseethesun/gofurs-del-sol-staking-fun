@@ -1,7 +1,8 @@
 /**
  * Tests of the command that builds the app and then starts it
  * (`scripts/build-and-start/`): which program each option goes to, what
- * stops the command, and what it says then.
+ * stops the command, and what it says then. The watch that runs beside the
+ * app is tested in `start-watched.test.ts` and `build-watch.test.ts`.
  *
  * The first tests give the command steps that only record their calls.
  * The last ones run its entry point as a program of its own. Each of
@@ -50,6 +51,8 @@ const COPY: RunningCopy = { address: "http://127.0.0.1:5050", record: RUNS };
 interface Ran {
   /** Each step, in order, with what it was given. */
   readonly steps: ReadonlyArray<readonly [string, unknown]>;
+  /** The folder of overrides that each watch over the page goes by. */
+  readonly watched: ReadonlyArray<string | null>;
   /** What the command wrote, and the exit it asked for. */
   readonly run: CommandRun;
   /** What stopped it; `null` when nothing did. */
@@ -76,6 +79,7 @@ async function ran(
   { copy, built = 0 }: Going = {},
 ): Promise<Ran> {
   const steps: Array<readonly [string, unknown]> = [];
+  const watched: Array<string | null> = [];
   let stopped: unknown = null;
   let run: CommandRun = { stdout: "", stderr: "", exitCode: null };
   const command = buildCommand("9.8.7", {
@@ -87,8 +91,9 @@ async function ran(
       steps.push(["build", options]);
       return built;
     },
-    start: (options) => {
+    start: async (options, overrides) => {
       steps.push(["start", options]);
+      watched.push(overrides);
     },
   });
   try {
@@ -96,7 +101,7 @@ async function ran(
   } catch (error) {
     stopped = error;
   }
-  return { steps, run, stopped };
+  return { steps, watched, run, stopped };
 }
 
 /**
@@ -119,12 +124,13 @@ function typed(option: Option): {
 
 describe("the options of build-and-start", () => {
   test("without any, the search, the build and the start go by the settings", async () => {
-    const { steps, run, stopped } = await ran([]);
+    const { steps, watched, run, stopped } = await ran([]);
     assert.deepEqual(steps, [
       ["find", undefined],
       ["build", []],
       ["start", []],
     ]);
+    assert.deepEqual(watched, [null], "the page is always watched");
     assert.deepEqual(run, { stdout: "", stderr: "", exitCode: null });
     assert.equal(stopped, null);
   });
@@ -155,13 +161,14 @@ describe("the options of build-and-start", () => {
     }
   });
 
-  test("the folder of the overrides goes to both: the client is built from the settings that the server starts with", async () => {
-    const { steps } = await ran(["--overrides", "/home/me/settings"]);
+  test("the folder of the overrides goes to both, and to the watch: the client is built from the settings that the server starts with", async () => {
+    const { steps, watched } = await ran(["--overrides", "/home/me/settings"]);
     assert.deepEqual(steps, [
       ["find", undefined],
       ["build", ["--overrides=/home/me/settings"]],
       ["start", ["--overrides=/home/me/settings"]],
     ]);
+    assert.deepEqual(watched, ["/home/me/settings"]);
   });
 
   test("several go on together, each in the order it was typed", async () => {
@@ -237,6 +244,9 @@ describe("the options of build-and-start", () => {
       "npm run build-and-start -- --no-logo --port 5050",
       "It takes every option of the build and of the app, and hands each one to the program that has it.",
       "The app starts only once the build went well.",
+      "While the app runs, all that is built for the browser is watched, as npm run build:watch does: the app's page, its script and all the code that the script imports, the stylesheet, the User Manual, the Disclosure and the icon's files.",
+      "Each change builds the page again. Then reload the page in your browser: the app is not started again.",
+      "The app takes a change to the server's code or to a setting from its next start on. Stop it with Ctrl+C, and run this command again.",
       "Exit codes: those of npm start. Also 1 when a copy of the app runs already, and when the build failed.",
     ]) {
       assert.ok(help.includes(phrase), `the help says: ${phrase}`);

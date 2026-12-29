@@ -65,6 +65,19 @@ export interface BuildSteps {
 }
 
 /**
+ * Declares the option that names a folder of setting overrides.
+ * `npm run build:watch` takes it as well (`scripts/build-watch/cli.ts`).
+ *
+ * @returns A fresh option.
+ */
+export function overridesOption(): Option {
+  return new Option(
+    "--overrides <folder>",
+    "read setting overrides from this folder",
+  );
+}
+
+/**
  * Declares the options. `npm run build-and-start` takes them as well
  * (`scripts/build-and-start/cli.ts`).
  *
@@ -81,10 +94,7 @@ export function buildOptions(): ReadonlyArray<Option> {
       "--install",
       "keep a client that came built, as an install does",
     ),
-    new Option(
-      "--overrides <folder>",
-      "read setting overrides from this folder",
-    ),
+    overridesOption(),
   ];
 }
 
@@ -109,7 +119,8 @@ export function buildCommand(steps: BuildSteps): Command {
 Run it through npm:
   npm run build             the client, and the tokens' logos
   npm run build:page        the client only; needs no internet
-  npm run build-and-start   the build, and then the app
+  npm run build:watch       the client only, again at each change to it
+  npm run build-and-start   the build, and then the app, with that watch
 
 npm runs it with --launcher before it packs the app for publishing. That
 also bundles the installed command, app/staking/dist/launcher.js, which
@@ -130,7 +141,14 @@ the app is started with.
 The client is its script, bundled with esbuild, and its HTML, with the
 Disclosure and the User Manual's short explanations put in place. The
 HTML also gets the settings the client starts with, as config/ says
-them. The address of an rpc endpoint is never one of them.
+them. The address of an rpc endpoint is never one of them. The User
+Manual, the Disclosure, the stylesheet and the icon's files belong to the
+client too.
+
+Every file of the client but its pages is written under a name that has a
+hash of its content, such as styles-3f2a9c1de4b5a697.css, and the pages
+name it so. A changed file gets another name, so no cache takes it for the
+old one. The build then removes the file that it wrote before.
 
 The logos of the coin and of the staking token are fetched from the
 addresses in config/defaults/token-logo.json, and saved in
@@ -138,10 +156,11 @@ app/staking/dist/ as token-logo.png and staking-token-logo.png. When one
 cannot be fetched, the build says why and still succeeds. A logo saved
 earlier is kept. The app also runs without a saved logo.
 
-The server reads config/, the client and the logos once, when it starts.
-So a running app goes on with what it started with: start it again after
-a build. It gives the client the settings it started with, whatever the
-build put there.
+The server reads config/, the client and the logos when it starts. So a
+running app goes on with what it started with: start it again after a
+build. One that npm run build-and-start started takes each new client by
+itself. The app gives the client the settings it started with, whatever
+the build put there.
 
 Exit codes: 0 built, 1 bad arguments, a file under config/ that breaks
 its JSON Schema, or the client could not be built.`,

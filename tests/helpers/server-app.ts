@@ -3,23 +3,23 @@
  * puts it together (`app/staking/server/index.ts`), on a free port of
  * this machine.
  *
- * The parts are the app's own: its map of the page's addresses
- * (`LISTED`), the fingerprints in them, its API routes, the routes of its
- * Settings menu, the page handler and the Node adapter. What they reach is a
- * test's own: a fake staking service and a fake tracker
+ * The parts are the app's own: its list of the page's files (`LISTED`),
+ * the reader of the folder they are built into, its API routes, the routes
+ * of its Settings menu, the page handler and the Node adapter. What they
+ * reach is a test's own: a fake staking service and a fake tracker
  * (`server-fakes.ts`), fake settings (`server-settings.ts`), and a small
- * built page in a temp folder in place of the app's `dist/` and `ui/`.
- * A test never imports the entry point itself, which would start the
- * app.
+ * page in a temp folder in place of the app's `dist/`, written there as the
+ * build writes the app's own. A test never imports the entry point itself,
+ * which would start the app.
  *
  * @module
  */
 import { LISTED } from "../../app/staking/server/app-files.ts";
 import { apiRoutes } from "../../app/staking/server/routes.ts";
 import { settingsRoutes } from "../../app/staking/server/settings-routes.ts";
-import { fingerprinted } from "../../lib/http/fingerprints.ts";
 import { pageFiles } from "../../lib/http/page-files.ts";
 import { createPageHandler } from "../../lib/http/page-handler.ts";
+import { writeClient } from "../../scripts/build-page/write-client.ts";
 import { withServer, type Listening } from "./http-listening.ts";
 import { withTempFolder, type TempFolder } from "./http-temp-folder.ts";
 import {
@@ -29,7 +29,7 @@ import {
 } from "./server-fakes.ts";
 import { settingsWorld, type SettingsWorld } from "./server-settings.ts";
 
-/** What the small page's files hold, by the name the app reads each by. */
+/** What the small page's files hold, each by its plain name. */
 export const SMALL_PAGE: Readonly<Record<string, string>> = {
   "index.html":
     '<!doctype html><title>Staking</title><script src="/app.js"></script>',
@@ -55,14 +55,33 @@ export interface TestApp extends Listening {
 }
 
 /**
+ * Builds the small page into a folder.
+ *
+ * @param folder - The folder.
+ */
+async function buildSmallPage(folder: TempFolder): Promise<void> {
+  const files = new Map<string, Uint8Array>();
+  const pages = new Map<string, string>();
+  for (const { file, page } of LISTED.values()) {
+    const text = SMALL_PAGE[file];
+    if (text !== undefined && page === true) {
+      pages.set(file, text);
+    } else if (text !== undefined) {
+      files.set(file, new TextEncoder().encode(text));
+    }
+  }
+  await writeClient(folder.at(""), { files, pages });
+}
+
+/**
  * Serves the app over fakes and a small page for as long as a test's
  * work runs, then closes the server and removes the page's folder.
  *
  * @param options - What the test sets of the fakes behind the API.
  * @param use - The test's work. Every request it sends must be
  *   answered before it returns.
- * @param logos - The logos that the build saved, by file; none when left
- *   out.
+ * @param logos - The logos that the build saved, by their names; none
+ *   when left out.
  * @returns What the work returned.
  */
 export async function withApp<T>(
@@ -71,18 +90,11 @@ export async function withApp<T>(
   logos: Readonly<Record<string, Uint8Array>> = {},
 ): Promise<T> {
   return withTempFolder("server-app", async (folder) => {
-    for (const [name, content] of Object.entries({ ...SMALL_PAGE, ...logos })) {
+    await buildSmallPage(folder);
+    for (const [name, content] of Object.entries(logos)) {
       await folder.write(name, content);
     }
-    const places: Record<string, URL> = {};
-    for (const { file } of LISTED.values()) {
-      places[file] = folder.at(file);
-    }
-    const files = await fingerprinted<string>(
-      pageFiles(places, "app.js"),
-      LISTED,
-      (_name, html) => html,
-    );
+    const files = await pageFiles(folder.at(""), LISTED, (_page, html) => html);
     const world = apiWorld(options);
     const settings = settingsWorld();
     return withServer(

@@ -309,7 +309,7 @@ describe("this repository, under the two passes", () => {
       const pass = passOf(config);
       for (const path of [
         "node_modules/commander/index.js",
-        "app/staking/dist/main.js",
+        "app/staking/dist/app-0123456789abcdef.js",
         "coverage/lcov-report/sorter.js",
         "tmp/notes.ts",
       ]) {

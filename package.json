@@ -26,9 +26,13 @@
     "gofurs-del-sol-staking-fun": "app/staking/dist/launcher.js"
   },
   "files": [
-    "app/staking/dist/index.html",
+    "app/staking/dist/*.html",
+    "app/staking/dist/app-*.js",
+    "app/staking/dist/apple-touch-icon-*.png",
+    "app/staking/dist/favicon-*.ico",
+    "app/staking/dist/favicon-*.svg",
     "app/staking/dist/launcher.js",
-    "app/staking/dist/main.js",
+    "app/staking/dist/styles-*.css",
     "app/staking/launcher/",
     "app/staking/server/",
     "app/staking/ui/",
@@ -52,6 +56,7 @@
     "start": "exec node --import tsx app/staking/server/index.ts",
     "build": "node --import tsx scripts/build-page/index.ts",
     "build:page": "node --import tsx scripts/build-page/index.ts --no-logo",
+    "build:watch": "exec node --import tsx scripts/build-watch/index.ts",
     "build-and-start": "exec node --import tsx scripts/build-and-start/index.ts",
     "desktop-icon": "node --import tsx scripts/desktop-icon/index.ts",
     "postinstall": "tsx scripts/build-page/index.ts --install && tsx scripts/desktop-icon/index.ts --install",

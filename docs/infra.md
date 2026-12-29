@@ -42,11 +42,12 @@ and [docs/security.md](security.md) its defenses.
 ## The One Local Process
 
 The app is one Node.js process: the server, `app/staking/server/index.ts`.
-Started through the installed command, `gofurs-del-sol-staking-fun`,
-through the icon on the desktop, or in a checkout by
-`npm run build-and-start`, it is two: the program that starts the server
-waits for it. One copy of the app runs at a time. A second start finds the
-first, says so in the log, and ends
+Started through the installed command, `gofurs-del-sol-staking-fun`, through
+the icon on the desktop, or in a checkout by `npm run build-and-start`, it is
+two: the program that starts the server waits for it. In the last case that
+program also watches the source of the page, and builds the page again at each
+change ([The Watch](engineering.md#the-watch)). One copy of the app runs at a
+time. A second start finds the first, says so in the log, and ends
 ([One Copy at a Time](architecture.md#one-copy-at-a-time)).
 
 - **What it listens on.** The server listens on `127.0.0.1`, port 4747,

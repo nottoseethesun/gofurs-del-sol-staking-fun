@@ -8,7 +8,7 @@
  *
  * The handler is called directly, with requests built in code. The
  * page's files are held in memory here. `server-pages.test.ts` serves
- * the app's own map from a folder, through a real server.
+ * the app's own list from a folder, through a real server.
  *
  * @module
  */
@@ -40,7 +40,7 @@ const GENTLE =
   "Something went wrong in the app. Its error log says what: the User " +
   "Manual, under Troubleshooting, says where that is.";
 
-/** A small page's files, by the address each is asked for by. */
+/** A small page's files, by the address that each is served at. */
 const FILES: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
   ["/", { file: "index.html", type: "text/html; charset=utf-8", page: true }],
   ["/app.js", { file: "main.js", type: "text/javascript; charset=utf-8" }],
@@ -48,7 +48,6 @@ const FILES: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
     "/app-0123456789abcdef.js",
     { file: "main.js", type: "text/javascript; charset=utf-8", kept: true },
   ],
-  ["/logo.png", { file: "logo.png", type: "image/png" }],
   ["/locked.css", { file: "locked.css", type: "text/css; charset=utf-8" }],
 ]);
 
@@ -70,19 +69,8 @@ interface World {
 }
 
 /**
- * Makes an error as the file system makes one.
- *
- * @param code - The error's code, such as `ENOENT`.
- * @param message - What the error says.
- * @returns The error.
- */
-function fileError(code: string, message: string): Error {
-  return Object.assign(new Error(message), { code });
-}
-
-/**
- * Builds a handler over the small page. Its logo was never saved, and
- * its `locked.css` cannot be opened.
+ * Builds a handler over the small page. Its `locked.css` cannot be
+ * opened.
  *
  * @param routes - The API's routes.
  * @returns The handler, and what it did.
@@ -96,12 +84,9 @@ function world(routes: ReadonlyArray<Route> = []): World {
     files: FILES,
     read: async (file) => {
       reads.push(file);
-      if (file === "locked.css") {
-        throw fileError("EACCES", "permission denied, open /srv/ui/locked.css");
-      }
       const text = CONTENTS[file];
       if (text === undefined) {
-        throw fileError("ENOENT", `no such file, open /srv/ui/${file}`);
+        throw new Error(`permission denied, open /srv/ui/${file}`);
       }
       return new TextEncoder().encode(text);
     },
@@ -234,7 +219,7 @@ describe("the page's files", () => {
       "/..%2fsecret.txt",
       "/%2e%2e/secret.txt",
       "/..%5csecret.txt",
-      "/logo.png/../../etc/passwd",
+      "/locked.css/../../etc/passwd",
       "/app.js/..%2f..%2fetc%2fpasswd",
     ];
     for (const path of climbing) {
@@ -243,16 +228,6 @@ describe("the page's files", () => {
       assert.equal(await errorOf(response), "Not found.", path);
     }
     assert.deepEqual(reads, []);
-  });
-
-  test("a listed file that the build left out is a 404, and no fault", async () => {
-    const { handler, reads, lines } = world();
-    const response = await handler(pageRead("/logo.png"));
-    assert.equal(response.status, 404);
-    assert.equal(await errorOf(response), "The app does not have that file.");
-    carriesSharedHeaders(response, "the missing logo");
-    assert.deepEqual(reads, ["logo.png"]);
-    assert.deepEqual(lines, []);
   });
 
   test("a listed file that cannot be read is a plain 500, and the log keeps why", async () => {

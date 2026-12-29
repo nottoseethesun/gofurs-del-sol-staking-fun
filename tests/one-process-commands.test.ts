@@ -1,9 +1,9 @@
 /**
  * Tests of how `package.json`'s scripts start the programs that shut
  * down in order on Ctrl+C. Those are the programs whose entry point
- * reaches `lib/shutdown.ts`: the app's server, `npm run build-and-start`,
- * which starts it, `npm run spec` and `npm run test-install`. Each is
- * started by `node` itself, with tsx
+ * reaches `lib/shutdown.ts`: the app's server, `npm run build:watch`,
+ * `npm run build-and-start`, which starts the server, `npm run spec` and
+ * `npm run test-install`. Each is started by `node` itself, with tsx
  * loaded into it, so the program is one process. The `tsx` command would
  * put its launcher in front: a second process, which can end before the
  * program does.
@@ -121,6 +121,7 @@ describe("the npm scripts", () => {
     assert.deepEqual(throughTheLauncher, []);
     assert.deepEqual(byNode, [
       { script: "start", file: "app/staking/server/index.ts" },
+      { script: "build:watch", file: "scripts/build-watch/index.ts" },
       { script: "build-and-start", file: "scripts/build-and-start/index.ts" },
       { script: "test-install", file: "scripts/test-install/index.ts" },
       { script: "spec", file: "scripts/spec/index.ts" },

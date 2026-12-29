@@ -139,11 +139,12 @@ export default tseslint.config(
 
   {
     /*- The build's files, and the build that writes them. Each path is
-     *  a constant place under the app's own dist/ or ui/, or a file
-     *  the page's own HTML names beside it. None comes from a request
-     *  or a command-line argument. See docs/claude/CLAUDE-SECURITY.md,
-     *  "Exempt files". */
-    files: ["lib/storage/build-file.ts", "scripts/build-page/index.ts"],
+     *  a constant place under the app's own dist/ or ui/, a name that
+     *  dist/ lists, or a file the page's own HTML names beside it. None
+     *  comes from a request. One comes from the command line: the folder
+     *  that a release's two files are to go into. See
+     *  docs/claude/CLAUDE-SECURITY.md, "Exempt files". */
+    files: ["lib/storage/build-file.ts", "scripts/build-page/build-client.ts"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
     },
@@ -151,8 +152,8 @@ export default tseslint.config(
 
   {
     /*- The page files' reader. It reads the app's page files from the
-     *  app's own map of constant locations, by the name the page asks
-     *  for. So no path comes from a request. See
+     *  one folder that the build writes them into, by the names that the
+     *  folder lists. So no path comes from a request. See
      *  docs/claude/CLAUDE-SECURITY.md, "Exempt files". */
     files: ["lib/http/page-files.ts"],
     rules: {
