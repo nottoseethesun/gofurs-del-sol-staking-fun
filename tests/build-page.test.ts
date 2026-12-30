@@ -11,6 +11,7 @@
  */
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { posix } from "node:path";
 import { UserError } from "../lib/user-error.ts";
 import {
   AssembleError,
@@ -19,6 +20,7 @@ import {
   withIncludes,
 } from "../scripts/build-page/assemble.ts";
 import { ConfigBrokenError, buildCommand } from "../scripts/build-page/cli.ts";
+import { DIST_FOLDER, builtPaths } from "./helpers/page-client.ts";
 import {
   onOneLine,
   runCommand,
@@ -491,17 +493,20 @@ describe("the build's command", () => {
       "--overrides <folder> read setting overrides from this folder",
       "npm run build the client, and the tokens' logos",
       "npm run build:page the client only; needs no internet",
-      "npm run build-and-start the build, and then the app",
+      "npm run build:watch the client only, again at each change to it",
+      "npm run build-and-start the build, and then the app, with that watch",
       "With --overrides, the overrides come from the folder it names, and config/overrides/ is not read. Name the folder that the app is started with.",
       "npm runs it with --launcher before it packs the app for publishing. That also bundles the installed command, app/staking/dist/launcher.js, which starts the server.",
       "npm runs it with --install at the end of an install. The package on npm and the download of a GitHub release come with the client built, so there it only fetches the logos.",
       "In a clone it builds the client at every install, since git may have changed the code.",
       "A file that breaks one is named, with its key, and nothing is built.",
       "The HTML also gets the settings the client starts with, as config/ says them. The address of an rpc endpoint is never one of them.",
+      "The User Manual, the Disclosure, the stylesheet and the icon's files belong to the client too.",
+      "Every file of the client but its pages is written under a name that has a hash of its content, such as styles-3f2a9c1de4b5a697.css, and the pages name it so. A changed file gets another name, so no cache takes it for the old one. The build then removes the file that it wrote before.",
       "The logos of the coin and of the staking token are fetched from the addresses in config/defaults/token-logo.json, and saved in app/staking/dist/ as token-logo.png and staking-token-logo.png.",
       "When one cannot be fetched, the build says why and still succeeds. A logo saved earlier is kept.",
-      "The server reads config/, the client and the logos once, when it starts. So a running app goes on with what it started with: start it again after a build.",
-      "It gives the client the settings it started with, whatever the build put there.",
+      "The server reads config/, the client and the logos when it starts. So a running app goes on with what it started with: start it again after a build. One that npm run build-and-start started takes each new client by itself.",
+      "The app gives the client the settings it started with, whatever the build put there.",
       "Exit codes: 0 built, 1 bad arguments, a file under config/ that breaks its JSON Schema, or the client could not be built.",
     ]) {
       assert.ok(help.includes(phrase), `the help says: ${phrase}`);
@@ -544,11 +549,16 @@ describe("the npm scripts that build", () => {
   });
 
   test("the packed app holds what a pack builds, and its command is the bundled launcher", () => {
-    const files = packageField("files");
+    const files = packageField("files") as ReadonlyArray<string>;
     const bin = packageField("bin");
-    assert.ok(Array.isArray(files));
-    for (const file of ["index.html", "main.js", "launcher.js"]) {
-      assert.ok(files.includes(`app/staking/dist/${file}`), file);
+    const { shipped } = builtPaths();
+    for (const path of shipped) {
+      const entries = files.filter((entry) => posix.matchesGlob(path, entry));
+      assert.equal(entries.length, 1, `${path}: ${entries.join(", ")}`);
+    }
+    for (const entry of files.filter((one) => one.startsWith(DIST_FOLDER))) {
+      const built = shipped.some((path) => posix.matchesGlob(path, entry));
+      assert.ok(built, `no build makes what ${entry} names`);
     }
     assert.ok(typeof bin === "object" && bin !== null);
     assert.deepEqual(Object.values(bin), ["app/staking/dist/launcher.js"]);

@@ -1,6 +1,8 @@
 /**
  * The command behind `npm run build-and-start`: it builds the app, and
- * then starts it.
+ * then starts it. While the app runs, it watches the source of the app's
+ * page, as `npm run build:watch` does, and has the app show each new build
+ * (`start-watched.ts`).
  *
  * It takes every option of the build (`scripts/build-page/cli.ts`) and of
  * the app's start (`app/staking/server/cli.ts`). Each program declares its
@@ -53,8 +55,23 @@ export interface BuildAndStartSteps {
   readonly findCopy: (data: string | undefined) => Promise<RunningCopy | null>;
   /** Runs the build with these options, and gives its exit code. */
   readonly build: (options: ReadonlyArray<string>) => Promise<number>;
-  /** Starts the app with these options. It runs until it is stopped. */
-  readonly start: (options: ReadonlyArray<string>) => void;
+  /**
+   * Starts the app with these options, beside a watch over its page. The
+   * page is built with the setting overrides of the folder that
+   * `--overrides` names; `null` for `config/overrides/`.
+   */
+  readonly start: (
+    options: ReadonlyArray<string>,
+    overrides: string | null,
+  ) => Promise<void>;
+}
+
+/** The folders that this command goes by itself, too. */
+interface Named {
+  /** What `--data` names. */
+  readonly data?: string;
+  /** What `--overrides` names. */
+  readonly overrides?: string | null;
 }
 
 /** One of the two programs. */
@@ -84,7 +101,16 @@ The app starts only once the build went well. When a copy of the app runs
 already, nothing is built: that copy would serve the new build with its
 old server. Stop it first.
 
-Ctrl+C, or closing the window, stops the app, as it does with npm start.
+While the app runs, all that is built for the browser is watched, as npm
+run build:watch does: the app's page, its script and all the code that the
+script imports, the stylesheet, the User Manual, the Disclosure and the
+icon's files. Each change builds the page again. Then reload the page in
+your browser: the app is not started again.
+
+The app takes a change to the server's code or to a setting from its next
+start on. Stop it with Ctrl+C, and run this command again.
+
+Ctrl+C, or closing the window, stops the app and the watch.
 
 Exit codes: those of npm start. Also 1 when a copy of the app runs
 already, and when the build failed.`;
@@ -164,13 +190,13 @@ export function buildCommand(
   const build: Program = { options: buildOptions(), handed: [] };
   const app: Program = { options: startOptions(), handed: [] };
   const command = new Command("build-and-start").description(
-    "Build the app, and then start it.",
+    "Build the app, start it, and build its page again at each change.",
   );
   takeOptions(command, build, app);
   return command
     .version(version)
     .addHelpText("after", HELP_AFTER)
-    .action(async ({ data }: { readonly data?: string }) => {
+    .action(async ({ data, overrides = null }: Named) => {
       const copy = await steps.findCopy(data);
       if (copy !== null) {
         throw new NotStartedError(
@@ -188,6 +214,6 @@ export function buildCommand(
           code,
         );
       }
-      steps.start(app.handed);
+      await steps.start(app.handed, overrides);
     });
 }

@@ -4,8 +4,8 @@
  * standard output and to standard error comes back as text.
  *
  * The test waits for the program without doing anything else, but for
- * `runProgramBeside`: that program can ask a server that the test
- * itself has.
+ * `runProgramBeside` and `runScriptInGroup`: such a program can ask a
+ * server that the test itself has.
  *
  * Some of the project's code writes straight to the console, and takes
  * no writer a test could pass in its place: `writeLine` in
@@ -119,20 +119,21 @@ export function runProgram(
 }
 
 /**
- * Runs one of the project's own programs to its end, while the test
- * itself goes on. So a server of the test's can answer the program.
+ * Runs Node with tsx loaded first, from the repository's root, while the
+ * test itself goes on.
  *
- * @param entry - Its entry point, from the repository's root.
- * @param args - Its options.
+ * @param args - What follows on the command line.
+ * @param detached - Whether it gets a process group of its own.
  * @returns What it wrote, and its exit code; `null` for the code when it
  *   ran too long.
  */
-export async function runProgramBeside(
-  entry: string,
+async function runNodeBeside(
   args: ReadonlyArray<string>,
+  detached: boolean,
 ): Promise<ScriptRun> {
-  const program = spawn(process.execPath, ["--import", "tsx", entry, ...args], {
+  const program = spawn(process.execPath, ["--import", "tsx", ...args], {
     ...surroundings(),
+    detached,
     stdio: ["ignore", "pipe", "pipe"],
   });
   let [stdout, stderr] = ["", ""];
@@ -147,6 +148,41 @@ export async function runProgramBeside(
     program.once("close", resolve);
   });
   return { stdout, stderr, status };
+}
+
+/**
+ * Runs one of the project's own programs to its end, while the test
+ * itself goes on. So a server of the test's can answer the program.
+ *
+ * @param entry - Its entry point, from the repository's root.
+ * @param args - Its options.
+ * @returns What it wrote, and its exit code; `null` for the code when it
+ *   ran too long.
+ */
+export async function runProgramBeside(
+  entry: string,
+  args: ReadonlyArray<string>,
+): Promise<ScriptRun> {
+  return runNodeBeside([entry, ...args], false);
+}
+
+/**
+ * Runs a script as {@link runScript} does, in a process group of its own, as
+ * a terminal runs a command. So the script can send itself and every program
+ * that it started one signal, as Ctrl+C in a terminal does:
+ * `process.kill(0, "SIGINT")`.
+ *
+ * @param script - The script's lines.
+ * @returns What it wrote, and its exit code; `null` for the code when a
+ *   signal ended it.
+ */
+export async function runScriptInGroup(
+  script: ReadonlyArray<string>,
+): Promise<ScriptRun> {
+  return runNodeBeside(
+    ["--input-type=module", "--eval", script.join("\n")],
+    true,
+  );
 }
 
 /**

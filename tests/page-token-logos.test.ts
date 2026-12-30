@@ -21,7 +21,7 @@ import {
   readTokenLogo,
 } from "../app/staking/ui/token-logos.ts";
 import { base64Of } from "../lib/base64.ts";
-import { ApiError, NOT_ANSWERING } from "../lib/ui/api.ts";
+import { ApiError, NOT_ANSWERING, OTHER_VERSION } from "../lib/ui/api.ts";
 import type { StoreOutcome } from "../lib/ui/browser-store.ts";
 import { pageLogged, type PageLine } from "./helpers/page-log.ts";
 
@@ -127,9 +127,9 @@ function logged(): Array<readonly [string, string]> {
   return lines.map(({ level, line }) => [level, line]);
 }
 
-/** The server's refusal when its file is gone, and its silence. */
+/** What comes of a server that has another logo by now, and of none. */
 const FAILURES: ReadonlyArray<ApiError> = [
-  new ApiError("The app does not have that file.", 404),
+  new ApiError(OTHER_VERSION, 404),
   new ApiError(NOT_ANSWERING, 0),
 ];
 

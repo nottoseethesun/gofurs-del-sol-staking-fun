@@ -16,6 +16,7 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { writeFingerprinted } from "../lib/storage/build-file.ts";
 import {
   rawAnswer,
   rawBody,
@@ -37,7 +38,7 @@ const PAGES: ReadonlyArray<readonly [string, string]> = [
   ["/disclosure.html", "disclosure.html"],
 ];
 
-/** Each other file's plain address, its file's name, and its type. */
+/** Each other file's plain address, its plain name, and its type. */
 const OTHER_FILES: ReadonlyArray<readonly [string, string, string]> = [
   ["/app.js", "app.js", "text/javascript; charset=utf-8"],
   ["/styles.css", "styles.css", "text/css; charset=utf-8"],
@@ -146,14 +147,13 @@ describe("the page's files, as the app serves them", () => {
     await withApp({}, use, logos);
   });
 
-  test("a logo's address is a 404 while that logo is not saved, and no fault", async () => {
-    await withApp({}, async ({ origin, lines }) => {
-      for (const file of ["token-logo.png", "staking-token-logo.png"]) {
-        const response = await fetch(`${origin}/${file}`);
-        assert.equal(response.status, 404, file);
-        assert.deepEqual(await response.json(), {
-          error: "The app does not have that file.",
-        });
+  test("a logo that is not saved has no address: its plain one is a 404, and no fault", async () => {
+    await withApp({}, async ({ origin, addressOf, lines }) => {
+      for (const address of ["/token-logo.png", "/staking-token-logo.png"]) {
+        assert.equal(addressOf(address), address);
+        const response = await fetch(`${origin}${address}`);
+        assert.equal(response.status, 404, address);
+        assert.deepEqual(await response.json(), { error: "Not found." });
       }
       assert.deepEqual(lines, []);
     });
@@ -163,11 +163,16 @@ describe("the page's files, as the app serves them", () => {
     await withApp({}, async ({ origin, listen, folder }) => {
       await folder.write("secret.txt", "the folder's secret");
       await folder.write("inner/secret.txt", "the folder's secret");
+      await folder.write("launcher.js", "the folder's secret");
+      const secret = new TextEncoder().encode("the folder's secret");
+      const named = await writeFingerprinted(folder.at(""), "own.js", secret);
       const tidy = await fetch(`${origin}/secret.txt`);
       assert.equal(tidy.status, 404);
       const host = `127.0.0.1:${listen.port}`;
       const targets = [
         "/secret.txt",
+        "/launcher.js",
+        `/${named}`,
         "/inner/secret.txt",
         "/./secret.txt",
         "/../secret.txt",

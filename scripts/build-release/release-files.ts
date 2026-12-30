@@ -12,6 +12,7 @@
  * @module
  */
 import { createHash } from "node:crypto";
+import { posix } from "node:path";
 
 /** What a release's files are called. */
 export interface ReleaseNames {
@@ -22,9 +23,6 @@ export interface ReleaseNames {
   /** The file with its hash. */
   readonly hash: string;
 }
-
-/** The folder that the build writes in. */
-const BUILT = "app/staking/dist/";
 
 /**
  * Names a release's files.
@@ -48,17 +46,23 @@ export function releaseNames({
  * Lists what goes into the tarball.
  *
  * @param repository - Every file of the repository, from its root.
+ * @param built - Every file in the folder that the build writes in, from
+ *   the root. A logo may be among them.
  * @param packaged - What the npm package holds, as `files` in
- *   `package.json` lists it. Each built file has an entry of its own
- *   there.
+ *   `package.json` lists it. Each built file fits an entry there, which
+ *   may have a `*` for the fingerprint in the file's name. A logo fits
+ *   none.
  * @returns The files, from the root, each once.
  */
 export function releaseContents(
   repository: ReadonlyArray<string>,
+  built: ReadonlyArray<string>,
   packaged: ReadonlyArray<string>,
 ): ReadonlyArray<string> {
-  const built = packaged.filter((file) => file.startsWith(BUILT));
-  return [...new Set([...repository, ...built])].sort();
+  const shipped = built.filter((file) =>
+    packaged.some((entry) => posix.matchesGlob(file, entry)),
+  );
+  return [...new Set([...repository, ...shipped])].sort();
 }
 
 /**

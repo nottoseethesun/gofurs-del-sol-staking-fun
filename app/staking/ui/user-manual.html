@@ -926,13 +926,17 @@
         </li>
       </ol>
       <p>
-        After you change the app's code, stop the app and run
-        <code>npm run build-and-start</code>, which builds it again and starts
-        it. <code>npm run build</code> builds it alone. Either one also fetches
-        the tokens' logos again. A changed setting needs only a new start,
-        except for the address of a logo, which the build reads. An install from
-        source makes no icon by itself: <code>npm run desktop-icon</code> makes
-        one, which starts the app from the project's folder.
+        To work on the app's code, stop the app and run
+        <code>npm run build-and-start</code>, which builds it and starts it.
+        While it runs, whenever you save a change to the part of the app that
+        runs in your browser, that part is built again: reload the app in your
+        browser to see it. After a change to the server's code, stop the app and
+        run the command again. <code>npm run build</code> builds the app alone.
+        Either one also fetches the tokens' logos again. A changed setting needs
+        only a new start, except for the address of a logo, which the build
+        reads. An install from source makes no icon by itself:
+        <code>npm run desktop-icon</code> makes one, which starts the app from
+        the project's folder.
       </p>
 
       <h3 id="update">Update</h3>

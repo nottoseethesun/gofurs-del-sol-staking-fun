@@ -1,18 +1,19 @@
 /**
- * The client's files: where each one is, and the address that a page
- * names it by. The map is fixed, so no path ever comes from a request.
+ * The client's files, and the address that a page names each by. The list
+ * is fixed, so no path ever comes from a request.
  *
- * Each file but the pages is served at that address with a fingerprint of
- * its content in it, and a browser keeps it for good
- * (`lib/http/fingerprints.ts`).
+ * The build (`npm run build`) writes them all into `app/staking/dist/`:
+ * the client's HTML, its script, the User Manual, the Disclosure, the
+ * stylesheet and the icon's files. Each of them but the pages has a
+ * fingerprint of its content in its name, there and in its address, and a
+ * browser keeps it for good (`lib/storage/fingerprints.ts`). Each file is
+ * read as the app starts, and again only when `npm run build-and-start`
+ * has built them anew (`lib/http/page-files.ts`).
  *
- * The client's HTML and its script are built (`npm run build`) into
- * `app/staking/dist/`. The build saves the logos of the two tokens there
- * too, when it can fetch them. Such a file may be missing, and a request
- * for it then gets a 404. The User Manual and the Disclosure are whole
- * documents of their own. They need no build, and are published on the
- * project's website too (`scripts/build-pages-site/`). Each file is read
- * once, as the app starts (`lib/http/page-files.ts`).
+ * An install saves the logos of the two tokens there too, when it can
+ * fetch them. They are not the app's own files, and have plain names
+ * there. The fingerprint is in their addresses alone. They are read once,
+ * as the app starts.
  *
  * The build puts the client's settings into its HTML
  * (`lib/config/settings-block.ts`). The app may run with others: an
@@ -23,33 +24,13 @@
  */
 import type { ClientSettings } from "../../../lib/config/client-settings.ts";
 import { withSettings } from "../../../lib/config/settings-block.ts";
-import {
-  fingerprinted,
-  type FingerprintedFiles,
-} from "../../../lib/http/fingerprints.ts";
+import { messageOf } from "../../../lib/error-message.ts";
+import { pageFiles, type PageFiles } from "../../../lib/http/page-files.ts";
 import type { PageFile } from "../../../lib/http/page-handler.ts";
-import { pageFiles } from "../../../lib/http/page-files.ts";
-import { readIfPresent } from "../../../lib/storage/build-file.ts";
+import type { Log } from "../../../lib/log/log.ts";
 
-/** Where each file is. */
-const UI_FILES = {
-  "index.html": new URL("../dist/index.html", import.meta.url),
-  "app.js": new URL("../dist/main.js", import.meta.url),
-  "styles.css": new URL("../ui/styles.css", import.meta.url),
-  "user-manual.html": new URL("../ui/user-manual.html", import.meta.url),
-  "disclosure.html": new URL("../ui/disclosure.html", import.meta.url),
-  "favicon.svg": new URL("../ui/favicon.svg", import.meta.url),
-  "favicon.ico": new URL("../ui/favicon.ico", import.meta.url),
-  "apple-touch-icon.png": new URL(
-    "../ui/apple-touch-icon.png",
-    import.meta.url,
-  ),
-  "token-logo.png": new URL("../dist/token-logo.png", import.meta.url),
-  "staking-token-logo.png": new URL(
-    "../dist/staking-token-logo.png",
-    import.meta.url,
-  ),
-} as const;
+/** The folder that the build writes the files in. */
+export const BUILT_FOLDER = new URL("../dist/", import.meta.url);
 
 /** The plain address of the coin's saved logo. */
 export const TOKEN_LOGO_ADDRESS = "/token-logo.png";
@@ -57,14 +38,8 @@ export const TOKEN_LOGO_ADDRESS = "/token-logo.png";
 /** The plain address of the staking token's saved logo. */
 export const STAKING_LOGO_ADDRESS = "/staking-token-logo.png";
 
-/** One of the page's files, by name. */
-export type UiFile = keyof typeof UI_FILES;
-
-/** Each file, by its plain address: the one a page names it by. */
-export const LISTED: ReadonlyMap<string, PageFile<UiFile>> = new Map<
-  string,
-  PageFile<UiFile>
->([
+/** Each file, by its plain address: the one a page's source names it by. */
+export const LISTED: ReadonlyMap<string, PageFile> = new Map<string, PageFile>([
   ["/", { file: "index.html", type: "text/html; charset=utf-8", page: true }],
   [
     "/user-manual.html",
@@ -87,33 +62,71 @@ export const LISTED: ReadonlyMap<string, PageFile<UiFile>> = new Map<
     "/apple-touch-icon.png",
     { file: "apple-touch-icon.png", type: "image/png" },
   ],
-  [TOKEN_LOGO_ADDRESS, { file: "token-logo.png", type: "image/png" }],
-  [STAKING_LOGO_ADDRESS, { file: "staking-token-logo.png", type: "image/png" }],
+  [
+    TOKEN_LOGO_ADDRESS,
+    { file: "token-logo.png", type: "image/png", fetched: true },
+  ],
+  [
+    STAKING_LOGO_ADDRESS,
+    { file: "staking-token-logo.png", type: "image/png", fetched: true },
+  ],
 ]);
 
 /**
  * Opens the client's files.
  *
  * @param client - The settings the client starts with.
+ * @param folder - The folder they are in; the build's own when omitted.
  * @returns The files, each at the address it is served at, with those
  *   settings in the client's HTML.
  */
 export async function appFiles(
   client: ClientSettings,
-): Promise<FingerprintedFiles<UiFile>> {
-  return fingerprinted(pageFiles(UI_FILES, "app.js"), LISTED, (name, html) =>
-    name === "index.html" ? withSettings(html, client) : html,
+  folder: URL = BUILT_FOLDER,
+): Promise<PageFiles> {
+  return pageFiles(folder, LISTED, (page, html) =>
+    page === "index.html" ? withSettings(html, client) : html,
   );
 }
 
 /**
- * Reads a token's saved logo.
+ * Gives a token's saved logo.
  *
- * @param file - The coin's logo, or the staking token's.
- * @returns Its bytes, or `null` when the build saved none.
+ * @param files - The client's files.
+ * @param address - The logo's plain address.
+ * @returns Its bytes, or `null` when none is saved.
+ * @throws When it is saved, and could not be read.
  */
-export async function readSavedLogo(
-  file: "token-logo.png" | "staking-token-logo.png",
+export async function savedLogo(
+  files: PageFiles,
+  address: string,
 ): Promise<Uint8Array | null> {
-  return readIfPresent(UI_FILES[file]);
+  const saved = files.served.get(files.addressOf(address));
+  return saved === undefined ? null : files.read(saved.file);
+}
+
+/**
+ * Takes over a new build of the client while the app runs, and says so. A
+ * build that cannot be taken over changes nothing.
+ *
+ * @param files - The client's files.
+ * @param log - The app's log.
+ */
+export async function takeNewBuild(files: PageFiles, log: Log): Promise<void> {
+  const goesOn = "The app goes on with the build that it has.";
+  try {
+    if (await files.readAgain()) {
+      log.info(
+        "[staking] the page was built again: load it again in your browser " +
+          "to see the change",
+      );
+    } else {
+      log.warn(`[staking] the new build of the page is not whole. ${goesOn}`);
+    }
+  } catch (error) {
+    log.warn(
+      "[staking] the new build of the page could not be read: " +
+        `${messageOf(error)}. ${goesOn}`,
+    );
+  }
 }

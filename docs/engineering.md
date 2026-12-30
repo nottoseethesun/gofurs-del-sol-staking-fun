@@ -65,6 +65,7 @@ rules the code is written under are in [CLAUDE.md](../CLAUDE.md) and in
   - [The Sea Creature Sizes](#the-sea-creature-sizes)
 - [The Build and the Package](#the-build-and-the-package)
   - [What Each Build Script Makes](#what-each-build-script-makes)
+  - [The Watch](#the-watch)
   - [What the npm Package Holds](#what-the-npm-package-holds)
   - [What a GitHub Release Holds](#what-a-github-release-holds)
   - [The Launcher](#the-launcher)
@@ -151,21 +152,20 @@ how a file is checked.
 
 ### The HTTP Modules
 
-| Module               | What it exports                                                                             | Who calls it                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `node-adapter.ts`    | `reserve`, `startClosing`, `closeServer`, `toRequest`, `writeResponse`, `AddressInUseError` | The server's entry; `lib/launcher/one-copy.ts`; `page-handler.ts`, for a type                   |
-| `page-handler.ts`    | `createPageHandler`, and the `Route` and `PageFile` types                                   | The server's entry, routes and file map                                                         |
-| `guard.ts`           | `checkSender`, `ACTION_HEADER`, `ALLOWED_METHODS`                                           | `page-handler.ts`, the server's `starting.ts`; the install test                                 |
-| `authority.ts`       | `authorityOf`: the server's host and port as a URL writes them, such as `[::1]:4747`        | `guard.ts`, `node-adapter.ts`, `lib/launcher/one-copy.ts`, the server's entry; the install test |
-| `respond.ts`         | `json`, `failure`, `secured`, `HttpError`, `PAGE_CSP`, `UNEXPECTED`                         | The routes and the server's `starting.ts`; each module here that refuses a request              |
-| `body.ts`            | `readJsonObject`, `readBody`: a request's body, up to the limit that the caller names       | The routes                                                                                      |
-| `read-capped.ts`     | `readCapped`: what comes over the network, read up to a limit                               | `body.ts`, `lib/rpc/endpoint-transport.ts`, `lib/token-logo/fetch-logo.ts`                      |
-| `schema-body.ts`     | `validBody`, `describeSchemaError`                                                          | `lib/staking/api-schema.ts`                                                                     |
-| `deadline.ts`        | `withDeadline`: work bounded by a time limit, answered with status 503 past it              | The routes                                                                                      |
-| `id-path.ts`         | `idPath`, which makes a route's path pattern, and `idOf`, which reads the id a path carries | The routes                                                                                      |
-| `page-files.ts`      | `pageFiles`: the page's files, read once as the app starts; `requirePageBuilt`              | `app/staking/server/app-files.ts`, the server's entry                                           |
-| `fingerprints.ts`    | `fingerprinted`: the address each file is served at, and the pages that name it so          | `app/staking/server/app-files.ts`                                                               |
-| `unknown-address.ts` | `UNKNOWN_ADDRESS`: what the server says of an address it does not know                      | `page-handler.ts`; the page's `lib/ui/api.ts`                                                   |
+| Module               | What it exports                                                                                                                  | Who calls it                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `node-adapter.ts`    | `reserve`, `startClosing`, `closeServer`, `toRequest`, `writeResponse`, `AddressInUseError`                                      | The server's entry; `lib/launcher/one-copy.ts`; `page-handler.ts`, for a type                   |
+| `page-handler.ts`    | `createPageHandler`, and the `Route` and `PageFile` types                                                                        | The server's entry, routes and file map                                                         |
+| `guard.ts`           | `checkSender`, `ACTION_HEADER`, `ALLOWED_METHODS`                                                                                | `page-handler.ts`, the server's `starting.ts`; the install test                                 |
+| `authority.ts`       | `authorityOf`: the server's host and port as a URL writes them, such as `[::1]:4747`                                             | `guard.ts`, `node-adapter.ts`, `lib/launcher/one-copy.ts`, the server's entry; the install test |
+| `respond.ts`         | `json`, `failure`, `secured`, `HttpError`, `PAGE_CSP`, `UNEXPECTED`                                                              | The routes and the server's `starting.ts`; each module here that refuses a request              |
+| `body.ts`            | `readJsonObject`, `readBody`: a request's body, up to the limit that the caller names                                            | The routes                                                                                      |
+| `read-capped.ts`     | `readCapped`: what comes over the network, read up to a limit                                                                    | `body.ts`, `lib/rpc/endpoint-transport.ts`, `lib/token-logo/fetch-logo.ts`                      |
+| `schema-body.ts`     | `validBody`, `describeSchemaError`                                                                                               | `lib/staking/api-schema.ts`                                                                     |
+| `deadline.ts`        | `withDeadline`: work bounded by a time limit, answered with status 503 past it                                                   | The routes                                                                                      |
+| `id-path.ts`         | `idPath`, which makes a route's path pattern, and `idOf`, which reads the id a path carries                                      | The routes                                                                                      |
+| `page-files.ts`      | `pageFiles`: the page's files, read as the app starts and again when it is told to, and where each is served; `requirePageBuilt` | `app/staking/server/app-files.ts`, the server's entry                                           |
+| `unknown-address.ts` | `UNKNOWN_ADDRESS`: what the server says of an address it does not know                                                           | `page-handler.ts`; the page's `lib/ui/api.ts`                                                   |
 
 ### The Desktop Icon Modules
 
@@ -181,14 +181,15 @@ together.
 
 ### The Launcher Modules
 
-| Module            | What it exports                                                                                                                                                         | Who calls it                                                            |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `launch.ts`       | `launch`, `nodeArguments`, `exitCodeOf`, `holdsWindow`, `NOT_STARTED`: the decisions of the installed command; `runToEnd`: a program run to its end before the next one | `app/staking/launcher/index.ts`, `scripts/build-and-start/`             |
-| `process-host.ts` | `processHost`: the process a launcher runs in, which starts Node beside itself and hears the signals                                                                    | `app/staking/launcher/index.ts`, `scripts/build-and-start/index.ts`     |
-| `enter-key.ts`    | `waitForEnter`: a wait for Enter that passes over what was typed before it                                                                                              | `process-host.ts`                                                       |
-| `open-option.ts`  | `OPEN_OPTION`: `--open`, the option that opens the page                                                                                                                 | `launch.ts`, `lib/desktop-icon/starts.ts`                               |
-| `one-copy.ts`     | `oneCopy`, `runsAlready`, `deferTo`: finds the copy of the app that runs, takes the one place there is, and ends a start that found one                                 | The server's entry and `one-place.ts`; `scripts/build-and-start/cli.ts` |
-| `open-page.ts`    | `openPage`: opens the app's page in the default browser, and says so when it did not open                                                                               | The server's entry, `one-copy.ts`                                       |
+| Module            | What it exports                                                                                                                                                                   | Who calls it                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `launch.ts`       | `launch`, `nodeArguments`, `exitCodeOf`, `holdsWindow`, `NOT_STARTED`: the decisions of the installed command; `runToEnd`: a program run to its end before the next one           | `app/staking/launcher/index.ts`, `scripts/build-and-start/`             |
+| `process-host.ts` | `processHost`: the process a launcher runs in, which starts Node beside itself and hears the signals; `startWithChannel`: the same start, of a program that can be told something | `app/staking/launcher/index.ts`, `scripts/build-and-start/index.ts`     |
+| `client-built.ts` | `tellClientBuilt`, `onClientBuilt`: the word to a running app that its client was built again, and the app's ear for it                                                           | `scripts/build-and-start/start-watched.ts`; the server's entry          |
+| `enter-key.ts`    | `waitForEnter`: a wait for Enter that passes over what was typed before it                                                                                                        | `process-host.ts`                                                       |
+| `open-option.ts`  | `OPEN_OPTION`: `--open`, the option that opens the page                                                                                                                           | `launch.ts`, `lib/desktop-icon/starts.ts`                               |
+| `one-copy.ts`     | `oneCopy`, `runsAlready`, `deferTo`: finds the copy of the app that runs, takes the one place there is, and ends a start that found one                                           | The server's entry and `one-place.ts`; `scripts/build-and-start/cli.ts` |
+| `open-page.ts`    | `openPage`: opens the app's page in the default browser, and says so when it did not open                                                                                         | The server's entry, `one-copy.ts`                                       |
 
 [The Launcher](#the-launcher) says what the first decides, and
 [One Copy at a Time](architecture.md#one-copy-at-a-time) how a running
@@ -299,13 +300,14 @@ how the modules work together.
 
 ### The Storage Modules
 
-| Module                | What it exports                                                                                                                                   | Who calls it                                                                                                                                    |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app-folders.ts`      | `appFolders`, `isInstalled`: the folders of the app's logs, and of what every copy of the account shares, for an installed app and for a checkout | The server's entry, `scripts/desktop-icon/index.ts`                                                                                             |
-| `owner-only.ts`       | `OWNER_FILE`, `OWNER_FOLDER`: the modes that let only the account itself read what the app writes                                                 | `run-record.ts`, `lib/log/log-file.ts`                                                                                                          |
-| `run-record.ts`       | `runRecordFile`, `recordOf`, `RUN_RECORD_FILE`: the note that a copy of the app runs                                                              | The server's entry; `lib/launcher/one-copy.ts`, for the types                                                                                   |
-| `build-file.ts`       | `writeBuilt`, `readIfPresent`, `isMissing`                                                                                                        | The build, `scripts/build-pages-site/`, `scripts/desktop-icon/`, `lib/config/read-config.ts`, `lib/http/page-handler.ts`, the server's file map |
-| `repository-files.ts` | `repositoryFiles`, `folderReader`: the files git tracks or would track                                                                            | `lint:unused-modules`, `audit:keys`, `test:folders-kept`                                                                                        |
+| Module                | What it exports                                                                                                                                   | Who calls it                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `app-folders.ts`      | `appFolders`, `isInstalled`: the folders of the app's logs, and of what every copy of the account shares, for an installed app and for a checkout | The server's entry, `scripts/desktop-icon/index.ts`                                                                                              |
+| `owner-only.ts`       | `OWNER_FILE`, `OWNER_FOLDER`: the modes that let only the account itself read what the app writes                                                 | `run-record.ts`, `lib/log/log-file.ts`                                                                                                           |
+| `run-record.ts`       | `runRecordFile`, `recordOf`, `RUN_RECORD_FILE`: the note that a copy of the app runs                                                              | The server's entry; `lib/launcher/one-copy.ts`, for the types                                                                                    |
+| `build-file.ts`       | `writeBuilt`, `writeFingerprinted`, `removeEarlier`, `namesIn`, `readIfPresent`, `isMissing`                                                      | The build, `scripts/build-pages-site/`, `scripts/build-release/`, `scripts/desktop-icon/`, `lib/config/read-config.ts`, `lib/http/page-files.ts` |
+| `fingerprints.ts`     | `fingerprintedName`, `isFingerprinted`: a file's name with a fingerprint of what it holds                                                         | `build-file.ts`, `lib/http/page-files.ts`                                                                                                        |
+| `repository-files.ts` | `repositoryFiles`, `folderReader`: the files git tracks or would track                                                                            | `lint:unused-modules`, `audit:keys`, `test:folders-kept`                                                                                         |
 
 ### The Token Logo Modules
 
@@ -390,11 +392,11 @@ the others it needs. In order:
    breaks its schema gives one line in the log, and ends the start with
    exit code 1. The settings the client starts with are picked from the
    same files (`loadClientSettings`).
-4. **The client's files.** `appFiles` reads each of them once. It puts
-   those settings into the HTML, and the name that each file is served
-   under into the pages. `requirePageBuilt` stops the start when
-   `app/staking/dist/main.js` is missing. `savedLogoAddress` looks once
-   for each saved logo. What was read stands until the app stops.
+4. **The client's files.** `appFiles` reads each of them once, from
+   `app/staking/dist/`, and puts those settings into the HTML.
+   `requirePageBuilt` stops the start when a page is missing there, or a
+   file that a page names. `savedLogoAddress` looks once for each saved
+   logo. What was read stands until the app stops.
 5. **The port.** `reserve` listens before anything asks the chain. When
    the port is in use, what has it is asked for the app's name, so a copy
    that left no record is found here. From now on this copy's record is
@@ -449,38 +451,48 @@ request's method and path.
 
 ### The Files It Serves
 
-`app/staking/server/app-files.ts` maps each address to one file. The
-server reads every file once, as it starts (`lib/http/page-files.ts`), and
-serves it from memory. A build or an update that replaces the files does
-not reach a running app, so its page and its server are always of one
-version. A change of the page, the stylesheet, a logo or a setting shows
-once the app is started again, and the tab reloaded. The app's HTML goes
-out with this run's settings for the client in it
+`app/staking/server/app-files.ts` lists the files. The build writes them all
+into one folder, `app/staking/dist/`. The server reads each once, as it
+starts (`lib/http/page-files.ts`), and serves it from memory. A build or an
+update that replaces the files does not reach a running app, so its page and
+its server are always of one version. A change of a page, the stylesheet or
+a logo shows once the app is built and started again, and the tab reloaded.
+Only an app that `npm run build-and-start` started reads the files again while
+it runs, whenever that command has built them anew ([The Watch](#the-watch)).
+A change of a setting needs no build: the app's HTML goes out with this run's
+settings for the client in it
 ([Settings, From the Files to a Request](#settings-from-the-files-to-a-request)).
 
-| Plain address             | File                                      | Notes                                                 |
-| ------------------------- | ----------------------------------------- | ----------------------------------------------------- |
-| `/`                       | `app/staking/dist/index.html`             | The app's page, as the build assembled it             |
-| `/app.js`                 | `app/staking/dist/main.js`                | The page's script, as the build bundled it            |
-| `/styles.css`             | `app/staking/ui/styles.css`               | The one stylesheet, served as written                 |
-| `/user-manual.html`       | `app/staking/ui/user-manual.html`         | The User Manual, served as written                    |
-| `/disclosure.html`        | `app/staking/ui/disclosure.html`          | The Disclosure, served as written                     |
-| `/favicon.svg`            | `app/staking/ui/favicon.svg`              | The page's icon                                       |
-| `/favicon.ico`            | `app/staking/ui/favicon.ico`              | The same icon, at 16, 32, 48 and 256 pixels           |
-| `/apple-touch-icon.png`   | `app/staking/ui/apple-touch-icon.png`     | The same icon, for the home screen of an iPhone       |
-| `/token-logo.png`         | `app/staking/dist/token-logo.png`         | The coin's logo. Status 404 when the build saved none |
-| `/staking-token-logo.png` | `app/staking/dist/staking-token-logo.png` | The staking token's logo. Status 404 likewise         |
+| Plain address             | Made from                             | Notes                                                            |
+| ------------------------- | ------------------------------------- | ---------------------------------------------------------------- |
+| `/`                       | `app/staking/ui/index.html`           | The app's page, as the build assembles it                        |
+| `/app.js`                 | `app/staking/ui/main.ts`              | The page's script, as the build bundles it                       |
+| `/styles.css`             | `app/staking/ui/styles.css`           | The one stylesheet, as it is written                             |
+| `/user-manual.html`       | `app/staking/ui/user-manual.html`     | The User Manual, as it is written but for the names of its files |
+| `/disclosure.html`        | `app/staking/ui/disclosure.html`      | The Disclosure, likewise                                         |
+| `/favicon.svg`            | `app/staking/ui/favicon.svg`          | The page's icon                                                  |
+| `/favicon.ico`            | `app/staking/ui/favicon.ico`          | The same icon, at 16, 32, 48 and 256 pixels                      |
+| `/apple-touch-icon.png`   | `app/staking/ui/apple-touch-icon.png` | The same icon, for the home screen of an iPhone                  |
+| `/token-logo.png`         | The internet                          | The coin's logo. Status 404 when the build saved none            |
+| `/staking-token-logo.png` | The internet                          | The staking token's logo. Status 404 likewise                    |
 
 The **plain address** is the one that a page's source names a file by.
-Every file but the three pages is served under another name, which has a
-**fingerprint** of its content: the first 16 characters of the content's
-SHA-256 hash. `/app.js` is served as `/app-fb37162493044714.js`, for one.
-The server works the fingerprints out as it starts, and puts them into the
-three pages (`fingerprinted` in `lib/http/fingerprints.ts`):
+Each of the app's own files but the three pages has a **fingerprint** in its
+name: the first 16 characters of its content's SHA-256 hash. `app.js` is
+built as `app-fb37162493044714.js`, for one, and is served at
+`/app-fb37162493044714.js`. The build writes each file under that name, puts
+the names into the three pages, and removes what an earlier build wrote of
+the file (`scripts/build-page/write-client.ts`, `lib/storage/fingerprints.ts`):
 
 - **A page's source names a file by its plain address**, whole
   (`/styles.css`) or from the page's own place (`styles.css`). Each `href`
   and `src` that names a listed file is replaced.
+- **Such a file is served only when its name fits what it holds.** So one
+  that was changed in the folder by hand is not served, and the app says that
+  it is not built.
+- **The two logos are not the app's own** (`fetched` in that list). Each has
+  a plain name in the folder, such as `token-logo.png`. The server puts the
+  fingerprint into its address alone, as it starts.
 - **Page code is told an address by the server**, as those of the two
   logos (`coinLogo` and `stakingLogo` in the answer of `/api/app`). The
   stylesheet names no file.
@@ -1306,16 +1318,16 @@ a worker thread, which the server opens once and closes at shutdown.
 
 ### What Each Build Script Makes
 
-All four scripts run `scripts/build-page/index.ts`, with different
+These four scripts all run `scripts/build-page/index.ts`, with different
 options. [docs/project-commands.md](project-commands.md) has each
 option.
 
-| Script        | Options                | What it makes                                                                                                                                                 |
-| ------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`       | None                   | In `app/staking/dist/`: `main.js`, `index.html`, `token-logo.png` and `staking-token-logo.png`                                                                |
-| `build:page`  | `--no-logo`            | The script and the page only. It needs no internet                                                                                                            |
-| `postinstall` | `--install`            | The two logos, and in a checkout the script and the page too. npm runs it at the end of an install, and [the icon's maker](#the-icon-on-the-desktop) after it |
-| `prepack`     | `--no-logo --launcher` | The script, the page and `app/staking/dist/launcher.js`. npm runs it before it packs the app                                                                  |
+| Script        | Options                | What it makes                                                                                                                                                   |
+| ------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`       | None                   | In `app/staking/dist/`: the three pages, the files that they name, and the two logos                                                                            |
+| `build:page`  | `--no-logo`            | The pages and their files only. It needs no internet                                                                                                            |
+| `postinstall` | `--install`            | The two logos, and in a checkout the pages and their files too. npm runs it at the end of an install, and [the icon's maker](#the-icon-on-the-desktop) after it |
+| `prepack`     | `--no-logo --launcher` | The pages, their files and `app/staking/dist/launcher.js`. npm runs it before it packs the app                                                                  |
 
 The build works in this order:
 
@@ -1326,9 +1338,11 @@ The build works in this order:
    override of a file that does not exist are each named, and nothing is
    built. The build uses the same settings, so it cannot go on without
    them.
-2. **The script and the page.** esbuild, an outside party's bundler,
-   bundles `app/staking/ui/main.ts` and all it imports into one ES module,
-   `app/staking/dist/main.js`. `assemble.ts` copies
+2. **The pages and the files that they name.** `clientParts` gathers them:
+   all that `app/staking/server/app-files.ts` lists, but the logos
+   (`client-parts.ts`). esbuild, an outside party's bundler, bundles
+   `app/staking/ui/main.ts` and all it imports into one ES module.
+   `assemble.ts` copies
    `app/staking/ui/index.html` and replaces each include mark, such as
    `<!-- gofurs:include disclosure.html#disclosure -->`, with the region
    of that name from the file named. A region is what a file holds between
@@ -1337,11 +1351,15 @@ The build works in this order:
    `disclosure.html#disclosure`, the text of the dialog that opens with
    the app; `user-manual.html#help-topics`, the explanations behind each
    circled "i"; and `user-manual.html#accuracy-notice`, the accuracy
-   notice. Last, `withSettings` puts the settings the client starts with
-   into the HTML
+   notice. `withSettings` puts the settings the client starts with into the
+   HTML
    ([Settings, From the Files to a Request](#settings-from-the-files-to-a-request)).
-   With `--install`, this step is left out where the app came with both
-   files built: from npm, or as a release's download (`came-built.ts`). A
+   Last, `writeClient` writes the files, each under its name with a
+   fingerprint, then the pages, which name them so, and then removes the files
+   of an earlier build (`write-client.ts`). So a build that is cut short
+   leaves no page that names a missing file.
+   With `--install`, this step is left out where the app came with its pages
+   built: from npm, or as a release's download (`came-built.ts`). A
    checkout builds them at every install, since git may have changed the
    code.
 3. **The launcher,** with `--launcher` ([The Launcher](#the-launcher)).
@@ -1358,16 +1376,55 @@ browser shows the copy that it stored at an earlier visit. One that has
 none of the coin's shows nothing in the top row, and the token's text,
 `$gofurs` as shipped, in front of each amount of the coin.
 
+### The Watch
+
+Whoever works on the client wants to see each change without running the
+build by hand. So a watch builds the client again whenever its source changes.
+Two commands have it: `npm run build:watch` by itself (`scripts/build-watch/`),
+and `npm run build-and-start` beside the app that it starts
+(`scripts/build-and-start/`).
+
+- **What is watched:** every file that the client is made of, and no other.
+  `watchClient` in `scripts/build-page/build-client.ts` uses esbuild's own watch
+  mode. esbuild looks at each file that the script is bundled from, and
+  `watchClient` names the rest to it (`plainSources` in `client-parts.ts`): the
+  app's page, the User Manual, the Disclosure, the stylesheet and the icon's
+  files. The tokens' logos are left out. Only an install, `npm run build` and
+  the start of `npm run build-and-start` fetch them.
+- **What a change does:** the client is gathered and written as in any build.
+  The terminal names what is new in `app/staking/dist/`, or says that nothing
+  is, as after a change to a comment. A build that fails says why, and the build
+  before it stays. The next change builds again.
+- **How a running app hears of it:** `npm run build-and-start` starts the
+  server with a message channel, which Node.js opens between a program and one
+  that it starts (`startWithChannel` in `lib/launcher/process-host.ts`). After
+  each build with something new in it, `startWatched` sends one fixed word
+  (`lib/launcher/client-built.ts`). The server then reads the client's files
+  again, but for the two logos, and serves them from its next answer on
+  (`readAgain` in `lib/http/page-files.ts`). It goes on with the files it had when the new ones
+  are not whole, or cannot be read, and says so in the log. An app that was
+  started in any other way has no channel, and keeps the page it started with.
+- **What it never does:** it does not start the app again. A change to the
+  server's code or to a setting builds nothing, and shows once the app is
+  stopped with Ctrl+C and started again. Until then the page can be newer than
+  its server.
+- **How it ends:** `npm run build:watch` ends on Ctrl+C. The watch of
+  `npm run build-and-start` ends with the app. Either one first finishes what it
+  is writing. esbuild runs as a process of its own, which a Ctrl+C in the
+  terminal ends at once. So the client is written outside of esbuild's work, and
+  a build that esbuild had not finished is dropped.
+
 ### What the npm Package Holds
 
 `files` in `package.json` lists what npm packs:
 
-- **The built files:** `index.html`, `main.js` and `launcher.js` in
-  `app/staking/dist/`. The logos are not among them: each install fetches
-  them.
+- **The built files,** in `app/staking/dist/`: the pages, the files that they
+  name, and `launcher.js`. An entry has a `*` where a file's name has its
+  fingerprint. The logos are not among them: each install fetches them.
 - **The source the app runs from:** `app/staking/server/`,
-  `app/staking/ui/`, `app/staking/launcher/`, `lib/` and
-  `tsconfig.json`.
+  `app/staking/launcher/`, `lib/` and `tsconfig.json`.
+- **The source of the pages,** `app/staking/ui/`, which also has the
+  picture for the icon on the desktop.
 - **The tools of the install script:** `scripts/build-page/`, which
   fetches the logos there, and `scripts/desktop-icon/`, which makes the
   icon.
@@ -1387,7 +1444,7 @@ none of the coin's shows nothing in the top row, and the token's text,
 A release on GitHub has two files of the project's own, which
 `npm run build:release` makes (`scripts/build-release/`): a tarball, and
 the file with its SHA-256 hash. The tarball holds every file of the
-repository, and the three built files that the npm package has too. A
+repository, and the built files that the npm package has too. A
 person verifies it, unpacks it, and runs `npm ci --omit=dev` there, which
 installs the packages of `package-lock.json` and then fetches the logos.
 GitHub adds two archives of the source by itself, which have no such hash
@@ -1428,7 +1485,9 @@ package by itself. `lib/launcher/launch.ts` decides four things:
 The server itself decides where the app's logs go, and opens the page. So
 both are the same for the icon, for the command, and for `npm start`.
 `npm run build-and-start` starts the server by the same module, once the
-build has gone well (`scripts/build-and-start/`).
+build has gone well (`scripts/build-and-start/`). It also gives the server a
+channel, by which it tells the server of each later build
+([The Watch](#the-watch)).
 
 ### The Icon on the Desktop
 
@@ -1579,7 +1638,7 @@ These are what an installed app carries.
 | `crypto-price-fetchers`            | `^2.6.2`  | `lib/prices/`; its steps for LXD, in `scripts/test-install/index.ts`                                 |
 | `csv-stringify`                    | `^6.9.0`  | `lib/staking/calendar.ts`                                                                            |
 | `env-paths`                        | `^4.0.0`  | `lib/storage/app-folders.ts`: the folders each system gives an account for a program's data and logs |
-| `esbuild`                          | `^0.28.2` | `scripts/build-page/index.ts`                                                                        |
+| `esbuild`                          | `^0.28.2` | `scripts/build-page/`: the bundles of the page's script and of the installed command; the watch      |
 | `ical-generator`                   | `^11.1.5` | `lib/staking/calendar.ts`                                                                            |
 | `open`                             | `^11.0.4` | The server's entry: the page, in the default browser                                                 |
 | `semver`                           | `^7.8.6`  | `lib/updates/release-check.ts`: which of two versions is newer; `scripts/test-install/ways.ts`       |

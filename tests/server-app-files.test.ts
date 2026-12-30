@@ -1,14 +1,14 @@
 /**
- * Tests of the map of the app's page files
- * (`app/staking/server/app-files.ts`): each file's plain address, the
- * file and the type it is served with, which of them are pages, what the
- * pages name, and the readers of the files themselves.
+ * Tests of the list of the app's page files
+ * (`app/staking/server/app-files.ts`), and of the app's own client as the
+ * server reads it: each file's plain address, the file and the type it is
+ * served with, which of them are pages, what the pages name, the tokens'
+ * saved logos, and how the app takes over a new build while it runs.
  *
- * The files written by hand are read from the app's own `ui/` folder,
- * and nothing is written there. The built files, in the app's `dist/`,
- * may or may not be on this machine, so a test of them holds either
- * way. `server-pages.test.ts` serves the same map from a folder of its
- * own.
+ * The client is the one that the build makes of the files in the
+ * repository, in a temp folder of each test's own
+ * (`tests/helpers/page-client.ts`). No test reads the app's `dist/`.
+ * `server-pages.test.ts` serves the same list over a small page.
  *
  * The client's HTML is served with the settings of this run of the app
  * in it, whatever the build put there.
@@ -16,19 +16,34 @@
  * @module
  */
 import assert from "node:assert/strict";
+import { rm } from "node:fs/promises";
 import { describe, test } from "node:test";
+import { pathToFileURL } from "node:url";
 import {
+  BUILT_FOLDER,
   LISTED,
   STAKING_LOGO_ADDRESS,
   TOKEN_LOGO_ADDRESS,
   appFiles,
-  readSavedLogo,
+  savedLogo,
+  takeNewBuild,
 } from "../app/staking/server/app-files.ts";
 import { loadClientSettings } from "../lib/config/client-settings.ts";
-import { isMissing } from "../lib/storage/build-file.ts";
+import type { PageFiles } from "../lib/http/page-files.ts";
+import { fingerprintedName } from "../lib/storage/fingerprints.ts";
+import { writeClient } from "../scripts/build-page/write-client.ts";
+import { levelsInto, type KeptLine } from "./helpers/base-log.ts";
 import { overriding, shipped } from "./helpers/config.ts";
 import { settingsIn } from "./helpers/page-built.ts";
+import {
+  DIST_FOLDER,
+  STAND_IN_SCRIPT,
+  builtParts,
+  withBuiltClient,
+} from "./helpers/page-client.ts";
 import { readMarkup } from "./helpers/page-markup.ts";
+import { repositoryRoot } from "./helpers/scripts-repository.ts";
+import { pngBytes } from "./helpers/server-png.ts";
 
 /** Each file's plain address, with its file and its type. */
 const EXPECTED: ReadonlyArray<readonly [string, string, string]> = [
@@ -47,14 +62,20 @@ const EXPECTED: ReadonlyArray<readonly [string, string, string]> = [
 /** A stand-in for the server's own origin. */
 const ORIGIN = "http://app.invalid";
 
+/** The settings the build puts into the client, in each test. */
+const BUILT_WITH = loadClientSettings(shipped);
+
 /**
- * Reads a file's text.
+ * Reads what is served at an address.
  *
- * @param bytes - The file's bytes.
+ * @param files - The client's files.
+ * @param address - The address.
  * @returns Its text.
  */
-function textOf(bytes: Uint8Array): string {
-  return new TextDecoder().decode(bytes);
+async function textAt(files: PageFiles, address: string): Promise<string> {
+  const served = files.served.get(address);
+  assert.ok(served !== undefined, `${address} is served`);
+  return new TextDecoder().decode(await files.read(served.file));
 }
 
 /**
@@ -102,128 +123,229 @@ describe("the files' plain addresses", () => {
     ]);
   });
 
-  test("each logo's address is listed, and serves a PNG of its own", () => {
+  test("each logo's address is listed, and serves a PNG of its own; they alone are fetched, and all else is the app's own", () => {
     assert.deepEqual(LISTED.get(TOKEN_LOGO_ADDRESS), {
       file: "token-logo.png",
       type: "image/png",
+      fetched: true,
     });
     assert.deepEqual(LISTED.get(STAKING_LOGO_ADDRESS), {
       file: "staking-token-logo.png",
       type: "image/png",
+      fetched: true,
+    });
+    const fetched = [...LISTED.values()].filter((one) => one.fetched === true);
+    assert.equal(fetched.length, 2);
+  });
+});
+
+describe("the app's own client, as the build makes it", () => {
+  test("counts as built, and is in the folder that the build writes", async () => {
+    assert.equal(
+      BUILT_FOLDER.href,
+      new URL(`${DIST_FOLDER}/`, pathToFileURL(repositoryRoot())).href,
+    );
+    await withBuiltClient(BUILT_WITH, async (folder) => {
+      const files = await appFiles(BUILT_WITH, folder.at(""));
+      assert.equal(await files.isBuilt(), true);
+      const nowhere = await appFiles(BUILT_WITH, folder.at("no-such-folder/"));
+      assert.equal(await nowhere.isBuilt(), false);
+    });
+  });
+
+  test("is kept for good by a browser but for its pages, and only the icon has its plain address too", async () => {
+    await withBuiltClient(BUILT_WITH, async (folder) => {
+      const files = await appFiles(BUILT_WITH, folder.at(""));
+      const logos = [TOKEN_LOGO_ADDRESS, STAKING_LOGO_ADDRESS];
+      for (const [address, { page, unnamed }] of LISTED) {
+        const at = files.addressOf(address);
+        assert.equal(unnamed === true, address === "/favicon.ico", address);
+        if (page === true) {
+          assert.equal(at, address);
+          assert.equal(files.served.get(at)?.kept, undefined, address);
+        } else if (logos.includes(address)) {
+          assert.equal(at, address);
+          assert.equal(files.served.has(at), false, address);
+        } else {
+          assert.notEqual(at, address);
+          assert.equal(files.served.get(at)?.kept, true, address);
+          assert.equal(files.served.has(address), unnamed === true, address);
+        }
+      }
+    });
+  });
+
+  test("has pages that name only what is served, and each file by its name in the folder", async () => {
+    await withBuiltClient(BUILT_WITH, async (folder) => {
+      const files = await appFiles(BUILT_WITH, folder.at(""));
+      for (const [address, { page }] of LISTED) {
+        if (page !== true) {
+          continue;
+        }
+        const paths = pathsIn(await textAt(files, address), address);
+        for (const path of paths) {
+          const served = files.served.get(path);
+          assert.ok(served, `${address} names ${path}, which is not served`);
+          assert.equal(served.kept, served.page === true ? undefined : true);
+        }
+        for (const plain of [
+          "/styles.css",
+          "/favicon.ico",
+          "/favicon.svg",
+          "/apple-touch-icon.png",
+        ]) {
+          assert.ok(paths.has(files.addressOf(plain)), `${address}: ${plain}`);
+        }
+        assert.equal(paths.has(files.addressOf("/app.js")), address === "/");
+      }
+    });
+  });
+
+  test("has a stylesheet that names no file, since only a page is given the names with the fingerprints", async () => {
+    await withBuiltClient(BUILT_WITH, async (folder) => {
+      const files = await appFiles(BUILT_WITH, folder.at(""));
+      const styles = await textAt(files, files.addressOf("/styles.css"));
+      assert.ok(styles.length > 0);
+      assert.doesNotMatch(styles, /@import|url\(/);
+    });
+  });
+
+  test("has the User Manual and the Disclosure as whole pages of their own, an icon, and its script", async () => {
+    await withBuiltClient(BUILT_WITH, async (folder) => {
+      const files = await appFiles(BUILT_WITH, folder.at(""));
+      for (const address of ["/user-manual.html", "/disclosure.html"]) {
+        const text = await textAt(files, address);
+        assert.match(text, /^<!doctype html>/i, address);
+        assert.match(text, /<\/html>\s*$/, address);
+      }
+      const icon = files.addressOf("/favicon.svg");
+      assert.match(await textAt(files, icon), /^<svg[\s>]/);
+      const script = files.addressOf("/app.js");
+      assert.equal(await textAt(files, script), STAND_IN_SCRIPT);
+    });
+  });
+
+  test("holds the settings this run of the app loaded, with nothing else in its HTML changed", async () => {
+    await withBuiltClient(BUILT_WITH, async (folder) => {
+      const custom = loadClientSettings(
+        overriding("page.json", { refreshSeconds: 45 }),
+      );
+      assert.equal(custom.refreshMs, 45_000);
+      const html = await textAt(await appFiles(custom, folder.at("")), "/");
+      assert.deepEqual(settingsIn(html), custom);
+      const usual = await textAt(
+        await appFiles(BUILT_WITH, folder.at("")),
+        "/",
+      );
+      assert.deepEqual(settingsIn(usual), BUILT_WITH);
+      assert.equal(
+        html.replace(/"refreshMs":\d+/, ""),
+        usual.replace(/"refreshMs":\d+/, ""),
+      );
     });
   });
 });
 
-describe("the page's files", () => {
-  test("a browser may keep each of them for good but the pages, and asks for the icon alone by its plain address too", async () => {
-    const files = await appFiles(loadClientSettings(shipped));
-    for (const [address, { page, unnamed }] of LISTED) {
-      const at = files.addressOf(address);
-      if (page === true) {
-        assert.equal(at, address);
-        assert.equal(files.served.get(at)?.kept, undefined, address);
-      } else if (at !== address) {
-        assert.equal(files.served.get(at)?.kept, true, address);
-        assert.equal(files.served.has(address), unnamed === true, address);
-      }
-      assert.equal(unnamed === true, address === "/favicon.ico", address);
-    }
-    assert.notEqual(files.addressOf("/styles.css"), "/styles.css");
+describe("a token's saved logo", () => {
+  test("is given byte for byte, each token its own, or as none where the build saved none", async () => {
+    await withBuiltClient(BUILT_WITH, async (folder) => {
+      const none = await appFiles(BUILT_WITH, folder.at(""));
+      assert.equal(await savedLogo(none, TOKEN_LOGO_ADDRESS), null);
+      assert.equal(await savedLogo(none, STAKING_LOGO_ADDRESS), null);
+      const coin = pngBytes(64, 64, 40);
+      const staking = pngBytes(32, 32, 20);
+      await folder.write("token-logo.png", coin);
+      const one = await appFiles(BUILT_WITH, folder.at(""));
+      assert.equal(
+        one.addressOf(TOKEN_LOGO_ADDRESS),
+        `/${fingerprintedName("token-logo.png", coin)}`,
+      );
+      assert.deepEqual(await savedLogo(one, TOKEN_LOGO_ADDRESS), coin);
+      assert.equal(await savedLogo(one, STAKING_LOGO_ADDRESS), null);
+      await folder.write("staking-token-logo.png", staking);
+      const both = await appFiles(BUILT_WITH, folder.at(""));
+      assert.deepEqual(await savedLogo(both, TOKEN_LOGO_ADDRESS), coin);
+      assert.deepEqual(await savedLogo(both, STAKING_LOGO_ADDRESS), staking);
+    });
   });
 
-  test("each page names only what the app serves, and each file by the address with its fingerprint", async () => {
-    const files = await appFiles(loadClientSettings(shipped));
-    for (const [address, { file, page }] of LISTED) {
-      if (
-        page !== true ||
-        (file === "index.html" && !(await files.isBuilt()))
-      ) {
-        continue;
-      }
-      const paths = pathsIn(textOf(await files.read(file)), address);
-      for (const path of paths) {
-        const served = files.served.get(path);
-        assert.ok(served, `${file} names ${path}, which is not served`);
-        assert.equal(
-          served.kept === true,
-          served.page !== true,
-          `${file}: ${path}`,
-        );
-      }
-      for (const plain of [
-        "/styles.css",
-        "/favicon.ico",
-        "/favicon.svg",
-        "/apple-touch-icon.png",
-      ]) {
-        assert.ok(paths.has(files.addressOf(plain)), `${file}: ${plain}`);
-      }
-    }
+  test("that is there and cannot be read is told as that, and the app counts as built all the same", async () => {
+    await withBuiltClient(BUILT_WITH, async (folder) => {
+      await folder.write("token-logo.png/inner.txt", "a folder in its place");
+      const files = await appFiles(BUILT_WITH, folder.at(""));
+      await assert.rejects(savedLogo(files, TOKEN_LOGO_ADDRESS), {
+        code: "EISDIR",
+      });
+      assert.equal(await files.isBuilt(), true);
+    });
+  });
+});
+
+describe("a new build of the client, while the app runs", () => {
+  /**
+   * Has the app take over what is in the folder now.
+   *
+   * @param files - The client's files.
+   * @returns What it logged.
+   */
+  const taken = async (files: PageFiles): Promise<ReadonlyArray<KeptLine>> => {
+    const kept: Array<KeptLine> = [];
+    await takeNewBuild(files, levelsInto(kept));
+    return kept;
+  };
+
+  test("is served from then on, with the settings of this run of the app, and the log says what to do", async () => {
+    await withBuiltClient(BUILT_WITH, async (folder) => {
+      const custom = loadClientSettings(
+        overriding("page.json", { refreshSeconds: 45 }),
+      );
+      const files = await appFiles(custom, folder.at(""));
+      const { files: sources, pages } = await builtParts(BUILT_WITH);
+      const manual = "<!doctype html><p>Another manual</p>";
+      await writeClient(folder.at(""), {
+        files: sources,
+        pages: new Map([...pages, ["user-manual.html", manual]]),
+      });
+      assert.deepEqual(await taken(files), [
+        {
+          level: "info",
+          line:
+            "[staking] the page was built again: load it again in your " +
+            "browser to see the change",
+        },
+      ]);
+      assert.equal(await textAt(files, "/user-manual.html"), manual);
+      assert.deepEqual(settingsIn(await textAt(files, "/")), custom);
+    });
   });
 
-  test("the stylesheet names no file, since only a page is given the addresses with the fingerprints", async () => {
-    const files = await appFiles(loadClientSettings(shipped));
-    const styles = textOf(await files.read("styles.css"));
-    assert.doesNotMatch(styles, /@import|url\(/);
-  });
-
-  test("the User Manual and the Disclosure are read as whole pages of their own", async () => {
-    const files = await appFiles(loadClientSettings(shipped));
-    for (const name of ["user-manual.html", "disclosure.html"] as const) {
-      const text = textOf(await files.read(name));
-      assert.match(text, /^<!doctype html>/i, name);
-      assert.match(text, /<\/html>\s*$/, name);
-    }
-  });
-
-  test("the stylesheet and the icon's files are read from the app's own folder", async () => {
-    const files = await appFiles(loadClientSettings(shipped));
-    for (const name of [
-      "styles.css",
-      "favicon.ico",
-      "apple-touch-icon.png",
-    ] as const) {
-      assert.ok((await files.read(name)).length > 0, name);
-    }
-    assert.match(textOf(await files.read("favicon.svg")), /^<svg[\s>]/);
-  });
-
-  test("the page counts as built exactly when its script can be read", async () => {
-    const files = await appFiles(loadClientSettings(shipped));
-    if (await files.isBuilt()) {
-      assert.ok((await files.read("app.js")).length > 0);
-    } else {
-      await assert.rejects(files.read("app.js"), (error) => isMissing(error));
-    }
-  });
-
-  test("the client's HTML holds the settings this run of the app loaded, with nothing else in it changed", async () => {
-    const custom = overriding("page.json", { refreshSeconds: 45 });
-    const files = await appFiles(loadClientSettings(custom));
-    if (!(await files.isBuilt())) {
-      return;
-    }
-    const html = textOf(await files.read("index.html"));
-    assert.deepEqual(settingsIn(html), loadClientSettings(custom));
-    assert.equal(loadClientSettings(custom).refreshMs, 45_000);
-    const other = await appFiles(loadClientSettings(shipped));
-    const usual = textOf(await other.read("index.html"));
-    assert.deepEqual(settingsIn(usual), loadClientSettings(shipped));
-    assert.equal(
-      html.replace(/"refreshMs":\d+/, ""),
-      usual.replace(/"refreshMs":\d+/, ""),
-    );
-  });
-
-  test("a saved logo reads as the file's bytes, or as none when the build saved none", async () => {
-    const files = await appFiles(loadClientSettings(shipped));
-    for (const file of ["token-logo.png", "staking-token-logo.png"] as const) {
-      const saved = await readSavedLogo(file);
-      if (saved === null) {
-        await assert.rejects(files.read(file), (error) => isMissing(error));
-      } else {
-        assert.deepEqual(await files.read(file), saved);
-      }
-    }
+  test("that is not whole, or cannot be read, changes nothing, and the log warns of it", async () => {
+    await withBuiltClient(BUILT_WITH, async (folder) => {
+      const files = await appFiles(BUILT_WITH, folder.at(""));
+      const [page, address] = [
+        await textAt(files, "/"),
+        files.addressOf("/styles.css"),
+      ];
+      const name = address.slice(1);
+      await rm(folder.at(name));
+      assert.deepEqual(await taken(files), [
+        {
+          level: "warn",
+          line:
+            "[staking] the new build of the page is not whole. The app goes " +
+            "on with the build that it has.",
+        },
+      ]);
+      await folder.write(`${name}/inner.txt`, "a folder in its place");
+      const [warned, ...rest] = await taken(files);
+      assert.deepEqual(rest, []);
+      assert.equal(warned?.level, "warn");
+      assert.match(
+        warned?.line ?? "",
+        /^\[staking\] the new build of the page could not be read: EISDIR.*\. The app goes on with the build that it has\.$/,
+      );
+      assert.equal(await textAt(files, "/"), page);
+      assert.ok(files.served.has(address));
+    });
   });
 });

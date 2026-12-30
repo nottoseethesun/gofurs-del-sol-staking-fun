@@ -16,6 +16,7 @@ import {
   releaseContents,
   releaseNames,
 } from "../scripts/build-release/release-files.ts";
+import { DIST_FOLDER, builtPaths } from "./helpers/page-client.ts";
 import { onOneLine, runCommand } from "./helpers/scripts-command.ts";
 import {
   npmScripts,
@@ -34,16 +35,14 @@ describe("the two files of a GitHub release", () => {
 
   test("are a tarball of the whole repository with what the build made, and no logo", () => {
     const repository = repositoryList();
+    const { shipped, logos } = builtPaths();
     const contents = releaseContents(
       repository,
+      [...shipped, ...logos, `${DIST_FOLDER}/notes.txt`],
       packageField("files") as ReadonlyArray<string>,
     );
     const built = contents.filter((file) => !repository.includes(file));
-    assert.deepEqual(built, [
-      "app/staking/dist/index.html",
-      "app/staking/dist/launcher.js",
-      "app/staking/dist/main.js",
-    ]);
+    assert.deepEqual(built, shipped);
     for (const file of [...repository, ...built]) {
       assert.ok(contents.includes(file), file);
     }

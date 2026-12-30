@@ -19,6 +19,7 @@ has one command only, `gofurs-del-sol-staking-fun`
 - [Run and Build](#run-and-build)
   - [Starting the App: npm start](#starting-the-app-npm-start)
   - [Building the Page: npm run build](#building-the-page-npm-run-build)
+  - [Building the Page at Each Change: npm run build:watch](#building-the-page-at-each-change-npm-run-buildwatch)
   - [Making the Icon: npm run desktop-icon](#making-the-icon-npm-run-desktop-icon)
   - [Building the Site: npm run build:pages](#building-the-site-npm-run-buildpages)
   - [Building a Release's Files: npm run build:release](#building-a-releases-files-npm-run-buildrelease)
@@ -45,9 +46,10 @@ work without `run`.
 | Script                | Group         | What it does                                                                                                                            |
 | --------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `start`               | Run and build | Starts the app's server                                                                                                                 |
-| `build-and-start`     | Run and build | Builds the app, and then starts it. It takes the options of both                                                                        |
+| `build-and-start`     | Run and build | Builds the app, starts it, and builds the page again at each change to its source. It takes the options of the build and of the app     |
 | `build`               | Run and build | Checks the settings, builds the page, and fetches the tokens' logos                                                                     |
 | `build:page`          | Run and build | The same without the logos                                                                                                              |
+| `build:watch`         | Run and build | Builds the page, and builds it again at each change to its source, until it is stopped                                                  |
 | `desktop-icon`        | Run and build | Puts an icon on your desktop that starts the app from this checkout                                                                     |
 | `build:pages`         | Run and build | Assembles the site that GitHub Pages serves, in `_site/`                                                                                |
 | `build:release`       | Run and build | Makes the two files of a GitHub release: a tarball, and the file with its hash                                                          |
@@ -116,7 +118,9 @@ tool is never run through `npx`.
 ## Run and Build
 
 `npm install` builds the app, so `npm start` is all it takes to run it.
-After a change of the app's code, one command does both steps:
+The app serves what was built. To change the app's code, a page, the
+stylesheet or an icon's file, use one command that builds the app and then
+starts it:
 
 ```bash
 npm run build-and-start
@@ -129,6 +133,13 @@ every option of [the start](#starting-the-app-npm-start) and of
 program that has it, as it was typed: `--port` to the app, `--no-logo` to
 the build, and `--overrides` to both.
 
+- **It watches the source of the page while the app runs**, always, as
+  [`npm run build:watch`](#building-the-page-at-each-change-npm-run-buildwatch)
+  does by itself. Each change builds the page again, and the app serves the
+  new build at once, without a new start. Reload the page in the browser to
+  see it.
+- **A change to the server's code or to a setting needs a new start.** Stop
+  the app with Ctrl+C, and run the command again.
 - **A wrong option stops it** before anything is built.
 - **When the build fails, the app is not started.**
 - **When a copy of the app runs already, nothing is built,** since that copy
@@ -184,9 +195,12 @@ quotes each message.
 ### Building the Page: npm run build
 
 `npm run build` runs `scripts/build-page/index.ts`. It checks every JSON
-file under `config/` against its JSON Schema, bundles the page's script
-into `app/staking/dist/main.js`, assembles `app/staking/dist/index.html`,
-and fetches the logos of the coin and of the staking token into the same
+file under `config/` against its JSON Schema. Then it writes the client
+into `app/staking/dist/`: the pages, and the script, the stylesheet and the
+icon's files that they name. Each of these but the pages has a fingerprint
+of its content in its name
+([The Files the Server Serves](architecture.md#the-files-the-server-serves)).
+Last, it fetches the logos of the coin and of the staking token into the same
 folder, as `token-logo.png` and `staking-token-logo.png`.
 
 | Option                 | What it does                                                                          |
@@ -213,6 +227,40 @@ The exit code is 0 when the page was built. It is 1 for bad arguments,
 for a file under `config/` that breaks its JSON Schema, and when the
 page could not be built. A logo that cannot be fetched is said in the
 log, and the exit code is still 0.
+
+### Building the Page at Each Change: npm run build:watch
+
+`npm run build:watch` runs `scripts/build-watch/index.ts`. It is for whoever
+changes the page. It builds the page once, as `npm run build:page` does. Then
+it watches every file that the page is made of, and builds the page again each
+time one of them changes, until it is stopped with Ctrl+C:
+
+- the script `app/staking/ui/main.ts`, and all the code that it imports;
+- the app's page, the User Manual and the Disclosure;
+- the stylesheet and the icon's files.
+
+A saved change is built within a second or two. The terminal names each file
+that is new in `app/staking/dist/`. When a build fails, it says why, and the folder
+keeps the build before it. The next change builds again.
+
+It starts no app, and an app that `npm start` started goes on with the page
+that it started with. `npm run build-and-start` has the same watch, and an app
+that serves each new build. Neither one builds for a change to the server's
+code or to a setting: the app reads both as it starts. Of `config/`,
+`npm run build:watch` reads only the settings that the page starts with. The
+check of every file there is a part of the other builds.
+
+| Option                 | What it does                                                            |
+| ---------------------- | ----------------------------------------------------------------------- |
+| `--overrides <folder>` | Reads the setting overrides in this folder, and not `config/overrides/` |
+| `-h`, `--help`         | Prints the help                                                         |
+
+```bash
+npm run build:watch
+```
+
+The exit code is 130 after Ctrl+C, 143 after a SIGTERM, and 129 when its
+window was closed. It is 1 for bad arguments.
 
 ### Making the Icon: npm run desktop-icon
 
@@ -602,32 +650,32 @@ open, until Enter is pressed. So the reason can be read there.
 | `npm install`                             | npm, for the packages, and then the build's logos                                                                                                                                                                              | No install                                                        |
 
 The other steps of the gate work without the internet, and so do
-`build:page`, `build:pages` and `spec`. zizmor runs with `--offline`.
+`build:page`, `build:watch`, `build:pages` and `spec`. zizmor runs with `--offline`.
 The project's rule for the tests is that a test asks no service outside
 the computer: fakes stand in for the chain, the rpc endpoints, the price service and npm's registry (`tests/helpers/`), and chain data is saved in `tests/fixtures/`.
 
 ## What Writes Files
 
-| Command                                               | What it writes                                                                                                                                                                                                                        |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`, `postinstall` in a checkout                  | `app/staking/dist/main.js`, `app/staking/dist/index.html`, `app/staking/dist/token-logo.png`, `app/staking/dist/staking-token-logo.png`                                                                                               |
-| `postinstall` of any other install                    | `app/staking/dist/token-logo.png`, `app/staking/dist/staking-token-logo.png`                                                                                                                                                          |
-| `build:page`                                          | `app/staking/dist/main.js`, `app/staking/dist/index.html`                                                                                                                                                                             |
-| `prepack`                                             | The same two, and `app/staking/dist/launcher.js`                                                                                                                                                                                      |
-| `build:release`                                       | What `prepack` writes, and the two files of a release, in the folder it is given                                                                                                                                                      |
-| `prepublishOnly`                                      | `package.json`, with the exact versions, for publishing alone                                                                                                                                                                         |
-| `lint:html`, `lint:apps`, `lint`, `check:ci`, `check` | The same two as `build:page`, which `lint:html` runs first                                                                                                                                                                            |
-| `build:pages`                                         | `_site/`                                                                                                                                                                                                                              |
-| `format`, `lint:fix`, `lint:js:fix`, `lint:css:fix`   | Source files, rewritten in place                                                                                                                                                                                                      |
-| `spec`                                                | `logs/spec-report.txt`, and folders under the system's temp directory                                                                                                                                                                 |
-| `test`                                                | Folders of the tests' own under the system's temp directory                                                                                                                                                                           |
-| `test:coverage`, `test:folders-kept`                  | The same, and `coverage/report.txt`                                                                                                                                                                                                   |
-| `npm start`                                           | `logs/`, and a note that it runs, in the account's data folder                                                                                                                                                                        |
-| `build-and-start`                                     | What `build` writes, and then what `npm start` does                                                                                                                                                                                   |
-| `gofurs-del-sol-staking-fun`                          | The same files, in the account's own folders                                                                                                                                                                                          |
-| `desktop-icon`, `postinstall` of a global install     | The icon, on the person's desktop, and on Linux in the applications menu                                                                                                                                                              |
-| `test-install`                                        | The same as `prepack`, since it packs the app. Also `package.json`, which it puts back as it was. And a folder under the system's temp directory, and LXD containers, which are all removed at the end; `--keep` keeps the containers |
-| `prepare`                                             | The checkout's git configuration: `core.hooksPath`                                                                                                                                                                                    |
+| Command                                               | What it writes                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`, `postinstall` in a checkout                  | In `app/staking/dist/`: `index.html`, `user-manual.html`, `disclosure.html`, `token-logo.png` and `staking-token-logo.png`; and with a fingerprint in the name, `app.js`, `styles.css` and the icon's three files. What an earlier build wrote of these last is removed |
+| `postinstall` of any other install                    | The two logos there                                                                                                                                                                                                                                                     |
+| `build:page`, `build:watch`                           | The same as `build`, but for the two logos                                                                                                                                                                                                                              |
+| `prepack`                                             | The same as `build:page`, and `app/staking/dist/launcher.js`                                                                                                                                                                                                            |
+| `build:release`                                       | What `prepack` writes, and the two files of a release, in the folder it is given                                                                                                                                                                                        |
+| `prepublishOnly`                                      | `package.json`, with the exact versions, for publishing alone                                                                                                                                                                                                           |
+| `lint:html`, `lint:apps`, `lint`, `check:ci`, `check` | The same as `build:page`, which `lint:html` runs first                                                                                                                                                                                                                  |
+| `build:pages`                                         | `_site/`                                                                                                                                                                                                                                                                |
+| `format`, `lint:fix`, `lint:js:fix`, `lint:css:fix`   | Source files, rewritten in place                                                                                                                                                                                                                                        |
+| `spec`                                                | `logs/spec-report.txt`, and folders under the system's temp directory                                                                                                                                                                                                   |
+| `test`                                                | Folders of the tests' own under the system's temp directory                                                                                                                                                                                                             |
+| `test:coverage`, `test:folders-kept`                  | The same, and `coverage/report.txt`                                                                                                                                                                                                                                     |
+| `npm start`                                           | `logs/`, and a note that it runs, in the account's data folder                                                                                                                                                                                                          |
+| `build-and-start`                                     | What `build` writes, then what `npm start` does, and what `build:watch` writes at each change                                                                                                                                                                           |
+| `gofurs-del-sol-staking-fun`                          | The same files, in the account's own folders                                                                                                                                                                                                                            |
+| `desktop-icon`, `postinstall` of a global install     | The icon, on the person's desktop, and on Linux in the applications menu                                                                                                                                                                                                |
+| `test-install`                                        | The same as `prepack`, since it packs the app. Also `package.json`, which it puts back as it was. And a folder under the system's temp directory, and LXD containers, which are all removed at the end; `--keep` keeps the containers                                   |
+| `prepare`                                             | The checkout's git configuration: `core.hooksPath`                                                                                                                                                                                                                      |
 
 The other steps of the gate only read. Git ignores `app/staking/dist/`,
 `_site/`, `coverage/` and `logs/`.

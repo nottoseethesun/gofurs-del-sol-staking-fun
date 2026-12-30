@@ -15,11 +15,13 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  cssLeftOut,
   cssReportsOf,
   cssRule,
   cssRulesBroken,
   htmlRulesBroken,
 } from "./helpers/scripts-lint.ts";
+import { repositoryList } from "./helpers/scripts-repository.ts";
 
 /** A keyframes rule's two frames, laid out. */
 const FRAMES = [
@@ -36,6 +38,21 @@ const FRAMES = [
 const NESTED = [".gofurs-a {", "  color: red;", "}"];
 
 describe("the CSS lint (.stylelintrc.json)", () => {
+  test("reads every stylesheet of the repository, and none that a build or a tool writes", async () => {
+    const files = repositoryList().filter((file) => file.endsWith(".css"));
+    assert.ok(files.includes("app/staking/ui/styles.css"));
+    for (const file of files) {
+      assert.equal(await cssLeftOut(file), false, file);
+    }
+    for (const path of [
+      "app/staking/dist/styles-0123456789abcdef.css",
+      "_site/styles.css",
+      "tmp/notes.css",
+    ]) {
+      assert.equal(await cssLeftOut(path), true, path);
+    }
+  });
+
   test("refuses a class that does not start with gofurs-", async () => {
     for (const selector of [
       ".button",

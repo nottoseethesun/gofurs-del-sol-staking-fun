@@ -2,7 +2,9 @@
  * Tests for the build's file writer and reader
  * (`lib/storage/build-file.ts`). A built file is written whole or not
  * at all, with the mode its kind needs, and with no temporary file left
- * beside it. A file that is not there reads as `null`.
+ * beside it. A file that is not there reads as `null`. A file that a page
+ * names is written under its name with a fingerprint, and only what
+ * earlier builds wrote of that file is removed.
  *
  * Each test works in a folder of its own under the system's temp
  * directory, removed when the test is done. Nothing is written under
@@ -18,9 +20,13 @@ import { describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import {
   isMissing,
+  namesIn,
   readIfPresent,
+  removeEarlier,
   writeBuilt,
+  writeFingerprinted,
 } from "../lib/storage/build-file.ts";
+import { fingerprintedName } from "../lib/storage/fingerprints.ts";
 import { withTempFolder } from "./helpers/base-temp-folder.ts";
 
 /** The bits of a mode that say who may read, write and run a file. */
@@ -116,7 +122,7 @@ describe("writeBuilt", () => {
 
   test("makes the file's folder when it is missing, however deep", async () => {
     await withTempFolder("build-file", async (folder) => {
-      const file = fileIn(folder, "app/staking/dist/main.js");
+      const file = fileIn(folder, "app/staking/dist/launcher.js");
       await writeBuilt(file, "export {};\n");
       assert.equal(await readFile(file, "utf8"), "export {};\n");
       assert.deepEqual(await readdir(folder), ["app"]);
@@ -235,7 +241,7 @@ describe("writeBuilt", () => {
     await withTempFolder("build-file", async (folder) => {
       await writeBuilt(fileIn(folder, "dist"), "a file, where a folder goes");
       await assert.rejects(
-        () => writeBuilt(fileIn(folder, "dist/main.js"), "new"),
+        () => writeBuilt(fileIn(folder, "dist/launcher.js"), "new"),
         (error) => codeOf(error) !== null,
       );
       assert.deepEqual(await readdir(folder), ["dist"]);
@@ -324,5 +330,70 @@ describe("isMissing", () => {
     for (const thrown of ["ENOENT", { code: "ENOENT" }, null, undefined, 2]) {
       assert.equal(isMissing(thrown), false);
     }
+  });
+});
+
+describe("namesIn", () => {
+  test("lists what is in a folder, in order, and nothing for a folder that is not there", async () => {
+    await withTempFolder("build-file", async (folder) => {
+      const at = pathToFileURL(`${folder}/`);
+      assert.deepEqual(await namesIn(at), []);
+      for (const name of ["b.txt", "a.txt", "c/inner.txt"]) {
+        await writeBuilt(fileIn(folder, name), "text");
+      }
+      assert.deepEqual(await namesIn(at), ["a.txt", "b.txt", "c"]);
+      assert.deepEqual(await namesIn(new URL("no-such-folder/", at)), []);
+    });
+  });
+
+  test("throws for what is there and is no folder", async () => {
+    await withTempFolder("build-file", async (folder) => {
+      const file = fileIn(folder, "a.txt");
+      await writeBuilt(file, "text");
+      await assert.rejects(
+        () => namesIn(file),
+        (error) => codeOf(error) === "ENOTDIR",
+      );
+    });
+  });
+});
+
+describe("a file under its name with a fingerprint", () => {
+  /** What an earlier build put into the file. */
+  const older = new TextEncoder().encode("the older");
+
+  /** What the last build puts into it. */
+  const newer = new TextEncoder().encode("the newer");
+
+  test("is written whole, and its name is told", async () => {
+    await withTempFolder("build-file", async (folder) => {
+      const at = pathToFileURL(`${folder}/`);
+      const name = await writeFingerprinted(at, "styles.css", newer);
+      assert.equal(name, fingerprintedName("styles.css", newer));
+      assert.deepEqual(await readdir(folder), [name]);
+      assert.equal(await readFile(fileIn(folder, name), "utf8"), "the newer");
+    });
+  });
+
+  test("takes the place of what earlier builds wrote of it, and of nothing else", async () => {
+    await withTempFolder("build-file", async (folder) => {
+      const at = pathToFileURL(`${folder}/`);
+      const others = [
+        "styles.css",
+        "launcher.js",
+        fingerprintedName("my-styles.css", older),
+        fingerprintedName("styles.js", older),
+      ];
+      for (const name of others) {
+        await writeFile(fileIn(folder, name), "not the stylesheet");
+      }
+      await writeFingerprinted(at, "styles.css", older);
+      await writeFingerprinted(at, "styles.css", new Uint8Array());
+      const name = await writeFingerprinted(at, "styles.css", newer);
+      await removeEarlier(at, "styles.css", name);
+      assert.deepEqual(await namesIn(at), [...others, name].sort());
+      await removeEarlier(at, "styles.css", name);
+      assert.deepEqual(await namesIn(at), [...others, name].sort());
+    });
   });
 });

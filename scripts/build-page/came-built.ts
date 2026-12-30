@@ -12,10 +12,15 @@
 import { join } from "node:path";
 import { installWayOf } from "../../lib/updates/update-commands.ts";
 
-/** The files of a built client, from the app's own folder. */
-const CLIENT_FILES: ReadonlyArray<string> = [
-  "app/staking/dist/main.js",
+/**
+ * The pages of a built client, from the app's own folder. The build
+ * writes them last, so where they are, the files they name are too
+ * (`write-client.ts`).
+ */
+const PAGES: ReadonlyArray<string> = [
   "app/staking/dist/index.html",
+  "app/staking/dist/user-manual.html",
+  "app/staking/dist/disclosure.html",
 ];
 
 /**
@@ -23,8 +28,8 @@ const CLIENT_FILES: ReadonlyArray<string> = [
  *
  * @param app - The app's own folder, as a path.
  * @param exists - Tells whether a path exists.
- * @returns `true` when npm or the download of a release brought both
- *   files. It is `false` for a clone, and for a copy that lacks one of
+ * @returns `true` when npm or the download of a release brought the
+ *   pages. It is `false` for a clone, and for a copy that lacks one of
  *   them, as GitHub's own archives of the source do.
  */
 export function cameBuilt(
@@ -33,6 +38,6 @@ export function cameBuilt(
 ): boolean {
   return (
     installWayOf(app, exists) !== "git" &&
-    CLIENT_FILES.every((file) => exists(join(app, file)))
+    PAGES.every((page) => exists(join(app, page)))
   );
 }

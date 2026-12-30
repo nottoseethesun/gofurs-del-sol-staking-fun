@@ -4,7 +4,7 @@
  *
  * Every response forbids framing and content sniffing. A browser keeps
  * no copy of one, but of a file whose address has a fingerprint of its
- * content (`fingerprints.ts`). An error made for the user, a
+ * content (`page-files.ts`). An error made for the user, a
  * {@link UserError}, is answered with its message and status, and the log
  * has the same sentence. Any other error is a bug. It is logged with its
  * stack, and answered with a 500, which says where to look and nothing

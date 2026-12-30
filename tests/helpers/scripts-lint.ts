@@ -127,6 +127,21 @@ export async function cssReportsOf(code: string): Promise<Array<LintReport>> {
 }
 
 /**
+ * Tells whether the CSS lint leaves a stylesheet out.
+ *
+ * @param path - Where the stylesheet would be, from the root.
+ * @returns `true` when it does.
+ */
+export async function cssLeftOut(path: string): Promise<boolean> {
+  const { results } = await stylelint.lint({
+    code: ".gofurs-a {\n  color: red;\n}\n",
+    codeFilename: join(repositoryRoot(), path),
+    configFile: join(repositoryRoot(), ".stylelintrc.json"),
+  });
+  return results[0]?.ignored === true;
+}
+
+/**
  * Lints a stylesheet's text, and reads which rules it breaks.
  *
  * @param code - CSS source.

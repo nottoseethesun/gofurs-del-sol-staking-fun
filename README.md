@@ -116,6 +116,7 @@ There are two ways to have it:
 - [How It Works](#how-it-works)
 - [Donations](#donations)
 - [Develop](#develop)
+  - [See Your Edits as You Work](#see-your-edits-as-you-work)
   - [The Gate](#the-gate)
   - [The Install Test](#the-install-test)
   - [The Concurrency Models](#the-concurrency-models)
@@ -408,9 +409,11 @@ npm start        # serves the app
 `npm install` runs the build once it is done, so `npm run build` is there for
 later: after you change the code, or to fetch the logos again. To build and
 start in one step, use `npm run build-and-start`. It takes the options of
-both, as in `npm run build-and-start -- --port 5050`. The app reads its files
-and its settings as it starts, so a change to them shows from the next start
-on.
+both, as in `npm run build-and-start -- --port 5050`. While the app runs, that
+command also builds the client side again whenever you change it: see
+[See Your Edits as You Work](#see-your-edits-as-you-work). An app that
+`npm start` started reads the built files as it starts, so a new build shows
+from its next start on. So does a changed setting, however the app was started.
 
 An install from source puts no icon on your desktop by itself. This
 command makes one, which starts the app from this folder:
@@ -979,6 +982,32 @@ Thank you for your generosity!
 
 Everything a contributor needs is in [CLAUDE.md](CLAUDE.md): the rules of
 the code, of the client side, and of the tests.
+
+### See Your Edits as You Work
+
+```bash
+npm run build-and-start
+```
+
+It builds the app and starts it. Then it watches the source of the client side
+for as long as the app runs: the script with all the code that it imports, the
+app's page, the stylesheet, the User Manual, the Disclosure and the icon's
+files. Whenever you save a change to one of them, the client side is built
+again, and the app shows the new build without a restart. **Reload the page in
+your browser to see it.** When a build fails, the terminal says why, and the app
+goes on with the build before it.
+
+**A change to the server's code or to a setting needs a new start.** The watch
+does not build for one. Stop the app with Ctrl+C, and run the command again.
+
+To watch and build without starting the app, use this:
+
+```bash
+npm run build:watch
+```
+
+It fetches no logo, and needs no internet. Ctrl+C stops it. An app that
+`npm start` started goes on with the build that it started with.
 
 ### The Gate
 
