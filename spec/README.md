@@ -279,12 +279,13 @@ storage.
 
 The processes are two `Page`s, each a tab with the page open in it. A step is
 what a page runs between two waits, or one act of the browser's. A page is
-allowed to store, asks the app what is worth storing, takes the answer, looks at
-what is stored, deletes it, and is opened again, at any moment and any number of
-times. A browser can show a tab the old value for a moment after the other tab
-changed it, and the tab can write in that moment. A reading of the past is a
-number, 1 older than 2. Nothing is counted, so a search covers any number of
-reads, deletions and openings.
+allowed to store, asks the app for the past, takes the answer, looks at what is
+stored, deletes it, and is opened again, at any moment and any number of times.
+The answer brings along what is worth storing, and the page asks whether or not
+it may store. A browser can show a tab the old value for a moment after the
+other tab changed it, and the tab can write in that moment. A reading of the
+past is a number, 1 older than 2. Nothing is counted, so a search covers any
+number of reads, deletions and openings.
 
 By design, a deletion stops only the page that it was made in. Another open tab
 can store the history again.
@@ -294,11 +295,11 @@ an older reading over a newer one that its browser does not show it yet. So
 `newerStays` speaks of what a page can see. The next read of the past brings the
 stored value up to date again, and nothing else is lost.
 
-| Flag             | The rule                                                                                                | Breaks without it |
-| ---------------- | ------------------------------------------------------------------------------------------------------- | ----------------- |
-| `ASKS_FIRST`     | A page stores nothing until the person lets it.                                                         | `consentFirst`    |
-| `CHECK_AT_WRITE` | Whether it may store is looked at again in the step that writes, and not only as the page asks the app. | `stoppedStays`    |
-| `READ_AT_WRITE`  | The storage is read again in the step that writes.                                                      | `newerStays`      |
+| Flag             | The rule                                                                                     | Breaks without it |
+| ---------------- | -------------------------------------------------------------------------------------------- | ----------------- |
+| `ASKS_FIRST`     | A page stores nothing until the person lets it.                                              | `consentFirst`    |
+| `CHECK_AT_WRITE` | Whether it may store is looked at in the step that writes, and not as the page asks the app. | `stoppedStays`    |
+| `READ_AT_WRITE`  | The storage is read again in the step that writes.                                           | `newerStays`      |
 
 | Property       | What it says                                                               |
 | -------------- | -------------------------------------------------------------------------- |

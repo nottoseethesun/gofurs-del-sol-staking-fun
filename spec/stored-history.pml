@@ -4,13 +4,14 @@
  * it is under two tabs that store it and delete it at any moment. Each
  * tab runs by itself: the storage is all that the two have in common.
  *
- * The code it follows: app/staking/ui/kept-past.ts (allow, keep, take,
- * forget) and lib/ui/browser-store.ts (read, write, clear).
+ * The code it follows: app/staking/ui/kept-past.ts (allow, keep, forget)
+ * and lib/ui/browser-store.ts (read, write, clear).
  *
  * A step is what a page runs between two awaits, or one act of the
- * browser's. The page waits once: for the app's answer to what is worth
- * storing. It is allowed to store, asks, deletes what is stored, and is
- * opened again at any moment, any number of times.
+ * browser's. The page waits once: for the app's answer to a read of the
+ * past, which brings along what is worth storing. It asks whether or not
+ * it may store. It is allowed to store, asks, deletes what is stored, and
+ * is opened again at any moment, any number of times.
  *
  * A browser can run each tab in a process with a copy of the storage of
  * its own. So a page may be shown the old value for a moment after the
@@ -83,12 +84,12 @@ proctype Page() {
   do
   :: atomic { leave == WAITS -> leave = STORES }    /* allow(): the person lets it */
 
-  :: atomic {                                       /* keep(): a read ended, so it asks the app */
-       answer == 0 && may ->
+  :: atomic {                                       /* it asks the app for the past */
+       answer == 0 && (may || CHECK_AT_WRITE) ->
        if :: answer = 1 :: answer = 2 fi
      }
 
-  :: atomic {                                       /* take(): the answer arrives */
+  :: atomic {                                       /* keep(): the answer arrives */
        answer != 0 ->
        if
        :: (may || !CHECK_AT_WRITE) && READ_AT_WRITE -> held = sees
