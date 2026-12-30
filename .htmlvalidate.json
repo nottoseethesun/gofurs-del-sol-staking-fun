@@ -5,7 +5,7 @@
     "no-inline-style": "error",
     "no-style-tag": "error",
     "form-dup-name": "off",
-    "text-content": "off",
+    "heading-level": "error",
     "no-implicit-button-type": "error",
     "wcag/h63": "error",
     "autocomplete-password": "off",

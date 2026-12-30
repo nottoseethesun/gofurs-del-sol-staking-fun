@@ -12,7 +12,12 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { ESLint } from "eslint";
-import { FileSystemConfigLoader, HtmlValidate } from "html-validate";
+import {
+  FileSystemConfigLoader,
+  HtmlValidate,
+  StaticConfigLoader,
+  type ConfigLoader,
+} from "html-validate";
 import stylelint from "stylelint";
 import { repositoryRoot } from "./scripts-repository.ts";
 
@@ -168,6 +173,28 @@ export async function htmlRulesBroken(markup: string): Promise<Array<string>> {
   return report.results.flatMap((result) =>
     result.messages.map((message) => message.ruleId),
   );
+}
+
+/**
+ * Lists the checks of html-validate's own accessibility set that the
+ * project's configuration leaves off.
+ *
+ * @returns Each check's name.
+ */
+export async function accessibilityChecksOff(): Promise<Array<string>> {
+  const page = join(repositoryRoot(), "app/staking/ui/sample.html");
+  const checksOn = async (loader: ConfigLoader): Promise<Array<string>> => {
+    const config = await new HtmlValidate(loader).getConfigFor(page);
+    return [...config.getRules()]
+      .filter(([, [severity]]) => severity > 0)
+      .map(([rule]) => rule);
+  };
+  const own = await checksOn(new FileSystemConfigLoader());
+  const all = await checksOn(
+    new StaticConfigLoader({ root: true, extends: ["html-validate:a11y"] }),
+  );
+  assert.ok(all.includes("text-content"), "the set is read");
+  return all.filter((rule) => !own.includes(rule));
 }
 
 /**

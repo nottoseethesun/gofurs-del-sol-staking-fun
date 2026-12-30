@@ -4,8 +4,10 @@
  * `.htmlvalidate.json`, `npm run lint:html`). Every class starts with
  * `gofurs-`. No name starts with a digit, in a stylesheet or a page,
  * and no stylesheet escapes one. No declaration is `!important`, and no
- * element carries a style of its own. Each test lints a few lines of
- * CSS or of HTML. No file is read as a stylesheet or a page.
+ * element carries a style of its own. Every button has words, unless a
+ * comment exempts the template it stands in. No heading skips a level,
+ * and no accessibility check is switched off. Each test lints a few
+ * lines of CSS or of HTML. No file is read as a stylesheet or a page.
  *
  * ESLint's two passes are tested in `lint-config.test.ts`,
  * `lint-config-bans.test.ts` and `lint-config-security.test.ts`.
@@ -15,6 +17,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  accessibilityChecksOff,
   cssLeftOut,
   cssReportsOf,
   cssRule,
@@ -230,6 +233,48 @@ describe("the HTML lint (.htmlvalidate.json)", () => {
     ]);
   });
 
+  test("leaves none of html-validate's own accessibility checks off", async () => {
+    assert.deepEqual(await accessibilityChecksOff(), []);
+  });
+
+  test("refuses a button with no words, in a template too", async () => {
+    for (const markup of [
+      '<button type="button"></button>',
+      '<button type="button"><span aria-hidden="true">x</span></button>',
+      '<template><button type="button"></button></template>',
+    ]) {
+      assert.deepEqual(await htmlRulesBroken(markup), ["text-content"], markup);
+    }
+  });
+
+  test("lets a comment exempt what one template holds, and refuses the comment where every button has words", async () => {
+    const exempt =
+      "<!-- [html-validate-disable-block text-content: the page code writes the button's words] -->";
+    const empty = '<button type="button"></button>';
+    assert.deepEqual(
+      await htmlRulesBroken(`<template>${exempt}<li>${empty}</li></template>`),
+      [],
+    );
+    assert.deepEqual(
+      await htmlRulesBroken(
+        `<template>${exempt}${empty}</template><template>${empty}</template>`,
+      ),
+      ["text-content"],
+    );
+    assert.deepEqual(
+      await htmlRulesBroken(
+        `<template>${exempt}<button type="button">Stake</button></template>`,
+      ),
+      ["no-unused-disable"],
+    );
+  });
+
+  test("refuses a heading that skips a level", async () => {
+    assert.deepEqual(await htmlRulesBroken("<h1>a</h1><h3>b</h3>"), [
+      "heading-level",
+    ]);
+  });
+
   test("refuses a field with no label", async () => {
     for (const markup of [
       '<input type="text">',
@@ -257,6 +302,8 @@ describe("the HTML lint (.htmlvalidate.json)", () => {
       '<div class="gofurs-a gofurs-b-2">x</div>',
       '<button type="button" class="gofurs-go">Stake</button>',
       '<button type="submit">Stake</button>',
+      '<button type="button" aria-label="Close"></button>',
+      "<h1>a</h1><h2>b</h2><h3>c</h3><h2>d</h2>",
       '<label>Amount <input type="text" name="amount"></label>',
       '<label for="amount">Amount</label> <input id="amount" type="text" name="amount">',
       '<input type="text" aria-label="Amount">',

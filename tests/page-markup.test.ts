@@ -9,7 +9,10 @@
  * its own, the one dark theme from the one stylesheet, every class
  * with the project's prefix, and no new tab that can reach back into
  * the page that opened it. The one block of data, the settings the
- * client starts with, is no script: a browser never runs it.
+ * client starts with, is no script: a browser never runs it. Three
+ * templates of the app's page alone are left out of one check of the
+ * HTML lint, each by a comment: the page code writes the words of the
+ * one button each holds.
  *
  * The pages are read as text and never changed. No browser is used.
  *
@@ -25,6 +28,7 @@ import {
   descendantsOf,
   readMarkup,
   textOf,
+  theElement,
   withId,
   type Markup,
   type MarkupElement,
@@ -39,6 +43,21 @@ const APP_PAGE = `${UI}/index.html`;
 
 /** The User Manual. */
 const MANUAL = `${UI}/user-manual.html`;
+
+/**
+ * The templates of the app's page that the HTML lint's check for a
+ * button's words leaves out. Each holds one button, and the page code
+ * writes its words.
+ */
+const WORDS_FROM_PAGE_CODE = [
+  "gofurs-preset-template",
+  "gofurs-wallet-option-template",
+  "gofurs-choice-template",
+];
+
+/** The comment that leaves what a template holds out of that check. */
+const LEFT_OUT =
+  "<!-- [html-validate-disable-block text-content: the page code writes the button's words] -->";
 
 /** How every class of the project begins. */
 const CLASS_PREFIX = "gofurs-";
@@ -131,6 +150,21 @@ function menuOf(markup: Markup, label: string): MarkupElement {
   const [menu] = withId(markup, button.attributes.get("commandfor") ?? "");
   assert.ok(menu, `the button "${label}" names a menu the page lacks`);
   return menu;
+}
+
+/**
+ * Lists the comments of a page that tell the HTML lint something.
+ *
+ * @param html - The page's text.
+ * @returns Each such comment, after the tag that stands before it.
+ */
+function lintCommentsOf(html: string): Array<string> {
+  return [...html.matchAll(/html-validate-/g)].map((found) => {
+    const start = html.lastIndexOf("<!--", found.index);
+    const end = html.indexOf("-->", found.index) + "-->".length;
+    const tag = html.slice(html.lastIndexOf("<", start - 1), start).trim();
+    return `${tag} ${html.slice(start, end)}`;
+  });
 }
 
 /**
@@ -354,6 +388,25 @@ describe("every page", () => {
     });
     assert.deepEqual(others, []);
     assert.ok(classes > 0, "no class was found in any page");
+  });
+
+  test("keeps every check of the HTML lint, but for three templates of the app's page, each with one button that the page code fills", () => {
+    const comments = docsPages().flatMap((file) =>
+      lintCommentsOf(repositoryText(file)).map((found) => `${file}: ${found}`),
+    );
+    assert.deepEqual(
+      comments,
+      WORDS_FROM_PAGE_CODE.map(
+        (id) => `${APP_PAGE}: <template id="${id}"> ${LEFT_OUT}`,
+      ),
+    );
+    const markup = page(APP_PAGE);
+    for (const id of WORDS_FROM_PAGE_CODE) {
+      const buttons = descendantsOf(theElement(markup, id)).filter(
+        ({ name }) => name === "button",
+      );
+      assert.deepEqual(buttons.map(textOf), [""], id);
+    }
   });
 
   test("gives every link that opens a new tab rel noopener", () => {
