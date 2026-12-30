@@ -45,16 +45,16 @@ export class RpcStoppedError extends UserError {
 }
 
 /**
- * The list of the past's providers that a read went through is no longer
- * in use: the person changed it, or many other lists were used since
- * (`lib/chain/past-lists.ts`).
+ * The request that brought a list of the past's providers is over, and
+ * the list went with it (`lib/chain/past-lists.ts`). So a read that was
+ * still under way through it has ended.
  */
 export class PastListEndedError extends UserError {
   override readonly name = "PastListEndedError";
   constructor() {
     super(
-      "This read of the network's past was ended, since its list of history " +
-        "providers is no longer in use. Try it again.",
+      "This read of the network's past was ended, since the request that " +
+        "it was made for is over.",
       503,
     );
   }

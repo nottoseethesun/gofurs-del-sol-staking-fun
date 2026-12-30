@@ -2,7 +2,9 @@
  * Tests of the limit on how long a request waits for its answer
  * (`lib/http/deadline.ts`): work that answers in time gives its
  * answer, and work that is late is told that its request gave up,
- * while the caller hears a 503 with the sentence it chose.
+ * while the caller hears a 503 with the sentence it chose. Work that
+ * holds something for its request alone is told also when the browser is
+ * gone.
  *
  * The waits are real, and a few milliseconds long.
  *
@@ -11,7 +13,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
-import { withDeadline } from "../lib/http/deadline.ts";
+import { untilOver, withDeadline } from "../lib/http/deadline.ts";
 import { HttpError } from "../lib/http/respond.ts";
 
 /** A deadline no test's work comes near, in milliseconds. */
@@ -137,5 +139,75 @@ describe("work that is late", () => {
     assert.deepEqual(done, []);
     await pause(20);
     assert.deepEqual(done, ["read"], "work that only reads runs on");
+  });
+});
+
+describe("work that is told when its request is over", () => {
+  /**
+   * Makes a request whose browser a test can have leave.
+   *
+   * @returns The request, and what makes its browser leave.
+   */
+  function leavable(): {
+    readonly request: Request;
+    readonly leave: () => void;
+  } {
+    const browser = new AbortController();
+    return {
+      request: new Request("http://127.0.0.1/", { signal: browser.signal }),
+      leave: () => {
+        browser.abort();
+      },
+    };
+  }
+
+  test("is told when the deadline has passed, and the caller hears 503 with its sentence", async () => {
+    const signals: Array<AbortSignal> = [];
+    const { request } = leavable();
+    const answered = untilOver(request, SHORT_MS, SLOW, (over) => {
+      signals.push(over);
+      return new Promise<never>(() => undefined);
+    });
+    assert.equal(signals[0]?.aborted, false, "not before the deadline");
+    await answeredAsLate(answered);
+    assert.equal(signals[0]?.aborted, true);
+  });
+
+  test("is told at once when the browser is gone, also when it was gone before the work began", async () => {
+    for (const isGoneBefore of [false, true]) {
+      const { request, leave } = leavable();
+      if (isGoneBefore) {
+        leave();
+      }
+      const answered = untilOver(
+        request,
+        AMPLE_MS,
+        SLOW,
+        async (over) =>
+          new Promise<string>((resolve) => {
+            const stop = (): void => {
+              resolve("stopped");
+            };
+            if (over.aborted) {
+              stop();
+            }
+            over.addEventListener("abort", stop);
+          }),
+      );
+      leave();
+      assert.equal(await answered, "stopped");
+    }
+  });
+
+  test("is told nothing when it answers in time, though the deadline passes later", async () => {
+    const signals: Array<AbortSignal> = [];
+    const { request } = leavable();
+    const answer = await untilOver(request, 5, SLOW, async (over) => {
+      signals.push(over);
+      return "read";
+    });
+    assert.equal(answer, "read");
+    await pause(15);
+    assert.equal(signals[0]?.aborted, false);
   });
 });

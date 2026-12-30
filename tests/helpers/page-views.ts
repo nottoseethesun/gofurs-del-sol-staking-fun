@@ -99,7 +99,6 @@ export function pagePool(changes: Partial<PoolView> = {}): PoolView {
   return {
     slot: "1000",
     chainTime: PAGE_DEPOSITED,
-    openedAt: null,
     token,
     stakeToken: pageToken("sGOFURS", 6, 2),
     staked: "0",

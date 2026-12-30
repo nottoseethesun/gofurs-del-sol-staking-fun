@@ -13,12 +13,11 @@
  * local storage (`lib/ui/browser-store.ts`). It holds the value as JSON
  * text, as the browser does. So what the page reads back is a copy,
  * and never the object it wrote. A test looks into it, writes to it
- * and empties it as another tab of the page would, with the browser's
- * news of that at once, later or never, and says how each write ends.
- * The news says whether what is stored by then is the page's own write.
+ * and empties it as another tab of the page would, and says how each
+ * write ends.
  *
  * A keeping is the page's own (`createPastKeeper`), built over such a
- * store. A stand-in answers for the app (`page-requests.ts`).
+ * store.
  *
  * @module
  */
@@ -34,7 +33,6 @@ import type { KeptPool, KeptWallet } from "../../lib/staking/kept-past.ts";
 import type { KeptView } from "../../lib/staking/view-types.ts";
 import type { BrowserStore, StoreOutcome } from "../../lib/ui/browser-store.ts";
 import { dummyAddress } from "./addresses.ts";
-import { pageAnswer, type PageServer } from "./page-requests.ts";
 
 /** Limits that no store of the tests reaches. */
 export const ROOMY_LIMITS: KeptLimits = { wallets: 5, characters: 100_000 };
@@ -57,21 +55,8 @@ export interface MadeUpStore {
   readonly held: () => unknown;
   /** Puts a value in it, as another tab of the page would. */
   readonly put: (value: unknown) => void;
-  /**
-   * Empties it, as another tab of the page would: whoever listens for
-   * that is told.
-   */
-  readonly emptyElsewhere: () => void;
-  /**
-   * Empties it, as another tab of the page would, while the browser's
-   * news of that is still on its way: nobody is told.
-   */
-  readonly emptyUnheard: () => void;
-  /**
-   * Tells whoever listens that another tab emptied it, and leaves in
-   * it what it holds: the news of an emptying that came before that.
-   */
-  readonly hearEmptied: () => void;
+  /** Empties it, as another tab of the page would. */
+  readonly empty: () => void;
   /** Each write the page asked for, in order, with how it ended. */
   readonly writes: ReadonlyArray<StoreWrite>;
   /** How many times the page asked for it to be emptied. */
@@ -198,20 +183,7 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
   const writes: Array<StoreWrite> = [];
   let text: string | null =
     options.held === undefined ? null : JSON.stringify(options.held);
-  /*- Whether what it holds is the page's own write. */
-  let isOwn = false;
   let clears = 0;
-  const listeners: Array<(isCrossed: boolean) => void> = [];
-  const hearEmptied = (): void => {
-    const isCrossed = isOwn;
-    listeners.forEach((heard) => {
-      heard(isCrossed);
-    });
-  };
-  const changeElsewhere = (next: string | null): void => {
-    text = next;
-    isOwn = false;
-  };
   const parsed = (): unknown => {
     const value: unknown = text === null ? null : JSON.parse(text);
     return value;
@@ -226,7 +198,6 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
         const outcome = ends(wallets.length);
         if (outcome === "kept") {
           text = written;
-          isOwn = true;
         }
         writes.push({ value: copy, wallets, outcome });
         return outcome;
@@ -236,26 +207,17 @@ export function madeUpStore(options: MadeUpStoreOptions = {}): MadeUpStore {
         clears += 1;
         if (outcome === "kept") {
           text = null;
-          isOwn = false;
         }
         return outcome;
-      },
-      onCleared: (heard) => {
-        listeners.push(heard);
       },
     },
     held: parsed,
     put: (value) => {
-      changeElsewhere(JSON.stringify(value));
+      text = JSON.stringify(value);
     },
-    emptyElsewhere: () => {
-      changeElsewhere(null);
-      hearEmptied();
+    empty: () => {
+      text = null;
     },
-    emptyUnheard: () => {
-      changeElsewhere(null);
-    },
-    hearEmptied,
     writes,
     clears: () => clears,
   };
@@ -315,26 +277,4 @@ export function keptView(
   wallet: KeptView["wallet"] = null,
 ): KeptView {
   return { pool, wallet };
-}
-
-/**
- * Makes an app that gives the pool's past to a request that names no
- * wallet, and a wallet's past to one that names a wallet.
- *
- * @param pool - The pool's past.
- * @param wallet - The wallet's past.
- * @returns The app.
- */
-export function appGiving(
-  pool: KeptView["pool"],
-  wallet: KeptView["wallet"],
-): PageServer {
-  return ({ body }) =>
-    Promise.resolve(
-      pageAnswer(
-        typeof body === "object" && body !== null && "wallet" in body
-          ? keptView(null, wallet)
-          : keptView(pool),
-      ),
-    );
 }

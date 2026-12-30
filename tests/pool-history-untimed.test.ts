@@ -54,26 +54,26 @@ describe("createPoolHistory: a transaction listed before its time is known", () 
   test("it is left out of the map, and counted once a later reading gives its time", async () => {
     const keeper = poolKeeper(OLD, { finalSlot: FINAL });
     const { history } = keeper;
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.activity()?.days, OLD_DAYS);
     keeper.put([at(5_000n, "new", null), ...OLD]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.activity()?.days, OLD_DAYS);
     keeper.put([at(5_000n, "new", LATER), ...OLD]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.activity()?.days, [
       ...OLD_DAYS,
       { day: "2026-10-03", transactions: 1 },
     ]);
     /*- Counted once, however often it is listed. */
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(countedBy(history), 3);
   });
 
   test("the ones around it are counted once, though each reading lists them again until they are final", async () => {
     const keeper = poolKeeper(OLD, { finalSlot: FINAL });
     const { history, ranges } = keeper;
-    await history.catchUp();
+    await history.catchUp(true);
     const listed = (time: bigint | null) => [
       at(5_000n, "above", LATER),
       at(4_000n, "waits", time),
@@ -81,17 +81,17 @@ describe("createPoolHistory: a transaction listed before its time is known", () 
       ...OLD,
     ];
     keeper.put(listed(null));
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(countedBy(history), 4);
     keeper.put(listed(LATER));
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(ranges.at(-1)?.until, "b");
     assert.equal(countedBy(history), 5);
     /*- Once they are final, the newest of them is where a list stops. */
     keeper.makeFinal(5_500n);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(ranges.at(-1)?.until, "b");
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(ranges.at(-1)?.until, "above");
     assert.equal(countedBy(history), 5);
   });
@@ -99,11 +99,11 @@ describe("createPoolHistory: a transaction listed before its time is known", () 
   test("the first reading counts it later too, though the endpoint listed nothing below it", async () => {
     const keeper = poolKeeper([at(5_000n, "only", null)], { finalSlot: FINAL });
     const { history } = keeper;
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(countedBy(history), 0);
     assert.equal(history.openedAt(), null);
     keeper.put([at(5_000n, "only", LATER)]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(countedBy(history), 1);
     assert.equal(history.openedAt(), LATER);
   });
@@ -114,10 +114,10 @@ describe("createPoolHistory: a transaction listed before its time is known", () 
       finalSlot: FINAL,
     });
     const { history, ranges } = keeper;
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(countedBy(history), SIGNATURES_PER_READ + 2);
     keeper.put([...top, at(5_000n, "waits", LATER), ...OLD]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(ranges.at(-1)?.until, "b");
     assert.equal(countedBy(history), SIGNATURES_PER_READ + 3);
   });
@@ -128,7 +128,7 @@ describe("createPoolHistory: a transaction listed before its time is known", () 
       finalSlot: FINAL,
     });
     const { history, ranges, logs } = keeper;
-    await history.catchUp();
+    await history.catchUp(true);
     assert.match(logs.join("\n"), /without their time yet= 1, read in/);
     /*- The one above it is counted, and is final. But an edge that
         covered it would cover the one without a time as well. */
@@ -140,7 +140,7 @@ describe("createPoolHistory: a transaction listed before its time is known", () 
     assert.deepEqual(history.kept()?.days, OLD_DAYS);
     /*- Another endpoint knows the time. */
     keeper.put([newer, at(2_200n, "waits", LATER), ...OLD]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(ranges.at(-1)?.until, "b");
     assert.equal(countedBy(history), 4);
     assert.deepEqual(history.kept()?.edge, {
@@ -153,14 +153,14 @@ describe("createPoolHistory: a transaction listed before its time is known", () 
     const past = [at(5_000n, "waits", null), ...OLD];
     const keeper = poolKeeper(past, { finalSlot: FINAL });
     const { history, ranges } = keeper;
-    await history.catchUp();
+    await history.catchUp(true);
     keeper.makeFinal(5_500n);
-    await history.catchUp();
-    await history.catchUp();
+    await history.catchUp(true);
+    await history.catchUp(true);
     assert.equal(ranges.at(-1)?.until, "b");
     assert.equal(countedBy(history), 2);
     keeper.put([at(5_000n, "waits", LATER), ...OLD]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(countedBy(history), 3);
     assert.deepEqual(history.kept()?.edge, {
       slot: 5_000n,
@@ -173,14 +173,14 @@ describe("createPoolHistory: a transaction listed before its time is known", () 
       finalSlot: FINAL,
     });
     const { history } = keeper;
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.kept()?.edge, {
       slot: 2_000n,
       signatures: ["b"],
     });
     keeper.put([at(5_000n, "waits", LATER), ...OLD]);
     keeper.makeFinal(5_500n);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.kept()?.edge, {
       slot: 5_000n,
       signatures: ["waits"],

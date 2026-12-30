@@ -62,10 +62,13 @@ export interface ActivityMapDeps {
 /** The staking activity map. */
 export interface ActivityMap {
   /**
-   * Shows the days of a read; `null` while the server has not read the
-   * pool's history.
+   * Shows the days of a read.
+   *
+   * @param activity - The days.
+   * @param behind - Why what is new could not be read, in a sentence;
+   *   `null` when it was.
    */
-  readonly draw: (activity: PoolActivity | null) => void;
+  readonly draw: (activity: PoolActivity, behind: string | null) => void;
   /** Says, in the map's place, why there is no map yet. */
   readonly say: (message: string) => void;
 }
@@ -81,11 +84,6 @@ const NOTE =
   "One square for each day, in UTC. A lighter square had more " +
   "transactions with the stake pool: stakes, claims and unstakes " +
   "together.";
-
-/** What stands in the map's place while the history is not read. */
-const NOT_READ =
-  "The pool's history is not read yet. The app keeps asking for it, and " +
-  "the map appears here by itself.";
 
 /** What the line under the squares says while it tells of no day. */
 const HINT =
@@ -290,6 +288,8 @@ export function createActivityMap(deps: ActivityMapDeps): ActivityMap {
 
   /*- The days of the latest read; none yet. */
   let activity: PoolActivity | null = null;
+  /*- Why they lack what is new; `null` when they do not. */
+  let behind: string | null = null;
   /*- What the map shows, and the buttons that choose it. */
   let span: Span = "recent";
   let buttons = new Map<Span, HTMLButtonElement>();
@@ -416,7 +416,9 @@ export function createActivityMap(deps: ActivityMapDeps): ActivityMap {
       `Transactions with the stake pool, day by day, ${spanText(span)}. ` +
         `The arrow keys move from day to day.`,
     );
-    figure.setNote(noteOf(shown));
+    figure.setNote(
+      behind === null ? noteOf(shown) : `${noteOf(shown)} ${behind}`,
+    );
     figure.setLegend(legendOf(bounds));
     figure.setTable(tableOf(next, span));
   };
@@ -491,12 +493,9 @@ export function createActivityMap(deps: ActivityMapDeps): ActivityMap {
   tell(null);
 
   return {
-    draw: (next) => {
+    draw: (next, why) => {
       activity = next;
-      if (next === null) {
-        figure.setEmpty(NOT_READ);
-        return;
-      }
+      behind = why;
       figure.setEmpty(null);
       render(next, false);
     },

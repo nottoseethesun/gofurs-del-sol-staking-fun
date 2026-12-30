@@ -29,6 +29,7 @@ import {
 import { validBody } from "../http/schema-body.ts";
 import {
   CALENDAR_FORMATS,
+  type ActivityBody,
   type AddProviderBody,
   type CalendarBody,
   type EndpointsBody,
@@ -40,11 +41,11 @@ import {
   type ProviderBody,
   type ProviderKeyBody,
   type ProviderOrderBody,
+  type ProvidersBody,
   type SignedBody,
   type StakeActionBody,
   type StakeBody,
   type StatsBody,
-  type TakeKeptBody,
 } from "./api-paths.ts";
 
 /**
@@ -77,6 +78,14 @@ const NONCE = { type: "integer", minimum: 0, maximum: 10_000 } as const;
 
 /** Whether a read is to be made anew. */
 const FRESH = { type: "boolean", nullable: true } as const;
+
+/**
+ * A past that a browser kept, as the client hands it back. It is an
+ * object here, and is checked apart, against its own schema
+ * (`kept-schema.ts`): one that does not fit is passed over, and does not
+ * fail the request.
+ */
+const KEPT = { type: "object", required: [] } as const;
 
 /**
  * The name of an rpc endpoint or a provider: a file's, or a host with a
@@ -168,10 +177,23 @@ const STATS_SCHEMA: JSONSchemaType<StatsBody> = {
   additionalProperties: false,
 };
 
+/** The schema of a read of the pool's past. */
+const ACTIVITY_SCHEMA: JSONSchemaType<ActivityBody> = {
+  type: "object",
+  properties: { pool: { ...KEPT, nullable: true }, fresh: FRESH, own: OWN },
+  required: [],
+  additionalProperties: false,
+};
+
 /** The schema of a read of a wallet's stakes over time. */
 const HISTORY_SCHEMA: JSONSchemaType<HistoryBody> = {
   type: "object",
-  properties: { wallet: WALLET, fresh: FRESH, own: OWN },
+  properties: {
+    wallet: WALLET,
+    walletPast: { ...KEPT, nullable: true },
+    fresh: FRESH,
+    own: OWN,
+  },
   required: ["wallet"],
   additionalProperties: false,
 };
@@ -191,6 +213,7 @@ const CALENDAR_SCHEMA: JSONSchemaType<CalendarBody> = {
     wallet: WALLET,
     format: { type: "string", enum: CALENDAR_FORMATS },
     zone: { type: "string", maxLength: 64 },
+    walletPast: { ...KEPT, nullable: true },
     own: OWN,
   },
   required: ["wallet", "format", "zone"],
@@ -253,36 +276,30 @@ const SIGNED_SCHEMA: JSONSchemaType<SignedBody> = {
   additionalProperties: false,
 };
 
-/**
- * The schema of what a browser kept of the chain's past, as the client
- * hands it back. Each kept past is an object here, and is checked
- * apart, against its own schema (`kept-schema.ts`): one that does not
- * fit is passed over, and does not fail the request.
- */
+/** The schema of what a browser kept of a wallet's past. */
 const HAND_KEPT_SCHEMA: JSONSchemaType<HandKeptBody> = {
   type: "object",
   properties: {
-    pool: { type: "object", nullable: true, required: [] },
-    wallet: { ...WALLET, nullable: true },
-    walletPast: { type: "object", nullable: true, required: [] },
+    wallet: WALLET,
+    walletPast: { ...KEPT, nullable: true },
     own: OWN,
   },
-  required: [],
+  required: ["wallet"],
   additionalProperties: false,
 };
 
-/** The schema of a question for what is worth keeping. */
-const TAKE_KEPT_SCHEMA: JSONSchemaType<TakeKeptBody> = {
-  type: "object",
-  properties: { wallet: { ...WALLET, nullable: true }, own: OWN },
-  required: [],
-  additionalProperties: false,
-};
-
-/** The schema of a read of how the endpoints of a list stand. */
+/** The schema of a read of how the rpc endpoints stand. */
 const ENDPOINTS_SCHEMA: JSONSchemaType<EndpointsBody> = {
   type: "object",
   properties: { own: OWN },
+  required: [],
+  additionalProperties: false,
+};
+
+/** The schema of a read of how the providers of the past stand. */
+const PROVIDERS_SCHEMA: JSONSchemaType<ProvidersBody> = {
+  type: "object",
+  properties: { check: { type: "boolean", nullable: true }, own: OWN },
   required: [],
   additionalProperties: false,
 };
@@ -325,6 +342,8 @@ export interface ApiBodies {
   readonly overview: (body: unknown) => OverviewBody;
   /** A read of the Stats section's figures. */
   readonly stats: (body: unknown) => StatsBody;
+  /** A read of the pool's past. */
+  readonly activity: (body: unknown) => ActivityBody;
   /** A read of a wallet's stakes over time. */
   readonly history: (body: unknown) => HistoryBody;
   /** A question about the read of a wallet's past. */
@@ -339,12 +358,12 @@ export interface ApiBodies {
   readonly action: (body: unknown) => StakeActionBody;
   /** A signed transaction. */
   readonly signed: (body: unknown) => SignedBody;
-  /** What a browser kept of the chain's past. */
+  /** What a browser kept of a wallet's past. */
   readonly handKept: (body: unknown) => HandKeptBody;
-  /** A question for what is worth keeping of it. */
-  readonly takeKept: (body: unknown) => TakeKeptBody;
-  /** A read of how the endpoints of a list stand. */
+  /** A read of how the rpc endpoints stand. */
   readonly endpoints: (body: unknown) => EndpointsBody;
+  /** A read of how the providers of the chain's past stand. */
+  readonly providers: (body: unknown) => ProvidersBody;
   /** A provider of the chain's past to add. */
   readonly addProvider: (body: unknown) => AddProviderBody;
   /** The person's key to a provider. */
@@ -372,6 +391,7 @@ export function apiBodies(): ApiBodies {
   return {
     overview: checker(ajv.compile(OVERVIEW_SCHEMA)),
     stats: checker(ajv.compile(STATS_SCHEMA)),
+    activity: checker(ajv.compile(ACTIVITY_SCHEMA)),
     history: checker(ajv.compile(HISTORY_SCHEMA)),
     progress: checker(ajv.compile(PROGRESS_SCHEMA)),
     calendar: checker(ajv.compile(CALENDAR_SCHEMA)),
@@ -380,8 +400,8 @@ export function apiBodies(): ApiBodies {
     action: checker(ajv.compile(ACTION_SCHEMA)),
     signed: checker(ajv.compile(SIGNED_SCHEMA)),
     handKept: checker(ajv.compile(HAND_KEPT_SCHEMA)),
-    takeKept: checker(ajv.compile(TAKE_KEPT_SCHEMA)),
     endpoints: checker(ajv.compile(ENDPOINTS_SCHEMA)),
+    providers: checker(ajv.compile(PROVIDERS_SCHEMA)),
     addProvider: checker(ajv.compile(ADD_PROVIDER_SCHEMA)),
     providerKey: checker(ajv.compile(PROVIDER_KEY_SCHEMA)),
     providerOrder: checker(ajv.compile(PROVIDER_ORDER_SCHEMA)),

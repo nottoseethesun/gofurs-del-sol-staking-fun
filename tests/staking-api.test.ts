@@ -51,11 +51,11 @@ describe("the API's paths", () => {
       signed: "/api/tx/{id}/signed",
       declined: "/api/tx/{id}/declined",
       stats: "/api/stats",
+      activity: "/api/activity",
       calendar: "/api/calendar",
       history: "/api/history",
       historyProgress: "/api/history/progress",
       handKept: "/api/kept/hand",
-      takeKept: "/api/kept/take",
       rpc: "/api/rpc-endpoints",
       providers: "/api/history-providers",
       addProvider: "/api/history-providers/add",
@@ -395,37 +395,33 @@ describe("the body of a signed transaction", () => {
   });
 });
 
-describe("the body of a hand-over of the kept past", () => {
+describe("the body of a hand-over of a wallet's kept past", () => {
   const { handKept: kept } = apiBodies();
 
-  test("the pool's past, a wallet and the wallet's past are taken, and the body is handed back", () => {
-    /*- Each past is an object here, whatever it holds. Its own check
-        comes after, in `kept-schema.ts`. */
-    const body = {
-      pool: { counts: [3, 0, 1] },
-      wallet: WALLET,
-      walletPast: { numbers: [] },
-    };
+  test("a wallet and its past are taken, and the body is handed back", () => {
+    /*- The past is an object here, whatever it holds. Its own check comes
+        after, in `kept-schema.ts`. */
+    const body = { wallet: WALLET, walletPast: { numbers: [] } };
     assert.equal(kept(body), body);
   });
 
-  test("each of the three may be left out, or be null", () => {
-    const none = {};
-    assert.equal(kept(none), none);
+  test("the past may be left out, or be null, and the wallet may not", () => {
     const walletAlone = { wallet: WALLET };
     assert.equal(kept(walletAlone), walletAlone);
-    const nulls = { pool: null, wallet: null, walletPast: null };
-    assert.equal(kept(nulls), nulls);
+    const none = { wallet: WALLET, walletPast: null };
+    assert.equal(kept(none), none);
+    assert.throws(
+      () => kept({ walletPast: {} }),
+      refusal('The request needs "wallet".', 400),
+    );
   });
 
   test("a past that is not an object is refused, and the type wanted is said", () => {
-    for (const field of ["pool", "walletPast"]) {
-      for (const value of ["text", 42, true, [{ counts: [] }]]) {
-        assert.throws(
-          () => kept({ [field]: value }),
-          refusal(`"${field}" must be object.`, 400),
-        );
-      }
+    for (const walletPast of ["text", 42, true, [{ numbers: [] }]]) {
+      assert.throws(
+        () => kept({ wallet: WALLET, walletPast }),
+        refusal('"walletPast" must be object.', 400),
+      );
     }
   });
 
@@ -448,8 +444,8 @@ describe("the body of a hand-over of the kept past", () => {
 
   test("a field the request does not take is refused, and named", () => {
     assert.throws(
-      () => kept({ wallet: WALLET, history: {} }),
-      refusal('The request has a field it does not take: "history".', 400),
+      () => kept({ wallet: WALLET, pool: {} }),
+      refusal('The request has a field it does not take: "pool".', 400),
     );
   });
 

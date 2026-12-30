@@ -23,9 +23,12 @@ import {
 } from "../../lib/chain/tx-tracker.ts";
 import type { SeaCreatures } from "../../lib/prices/sea-creature.ts";
 import { failureExplainer } from "../../lib/staking/explain.ts";
-import type { PoolActivity, PoolPast } from "../../lib/staking/history.ts";
+import type {
+  PoolActivity,
+  PoolHistory,
+  PoolPast,
+} from "../../lib/staking/history.ts";
 import { keptChecker } from "../../lib/staking/kept-schema.ts";
-import type { PoolKeeper } from "../../lib/staking/pasts.ts";
 import type { TxSummary } from "../../lib/staking/plan.ts";
 import {
   createStakingService,
@@ -33,7 +36,7 @@ import {
   type ServiceSettings,
   type StakingService,
 } from "../../lib/staking/service.ts";
-import type { PriceView } from "../../lib/staking/view-types.ts";
+import type { HistoryView, PriceView } from "../../lib/staking/view-types.ts";
 import { UserError } from "../../lib/user-error.ts";
 import { logInto } from "./base-log.ts";
 import { fakeClock, type FakeClock } from "./fake-clock.ts";
@@ -162,13 +165,16 @@ export function fakeTracker(): FakeTracker {
 /** What the chain's past says of the pool, as a test sets it. */
 export interface FakeHistory {
   /** The keeper the service is given. */
-  readonly history: PoolKeeper;
+  readonly history: PoolHistory;
   /** When the pool opened: what `openedAt` answers. */
   opened: bigint | null;
   /** The pool's transactions by day: what `activity` answers. */
   activity: PoolActivity | null;
-  /** How many times the service brought the pool's past up to date. */
-  catchUps: number;
+  /**
+   * Each time the service had the pool's past brought up to date, in
+   * order: whether it asked for a fresh read.
+   */
+  readonly catchUps: Array<boolean>;
   /**
    * What each such read waits for; `null` for one that is over at once.
    */
@@ -190,7 +196,7 @@ export function fakeHistory(): FakeHistory {
   const fake: FakeHistory = {
     opened: null,
     activity: null,
-    catchUps: 0,
+    catchUps: [],
     reading: null,
     kept: null,
     takes: true,
@@ -198,9 +204,9 @@ export function fakeHistory(): FakeHistory {
     history: {
       openedAt: () => fake.opened,
       activity: () => fake.activity,
-      catchUp: () => {
-        fake.catchUps += 1;
-        return fake.reading?.() ?? Promise.resolve();
+      catchUp: async (fresh) => {
+        fake.catchUps.push(fresh);
+        await fake.reading?.();
       },
       seed: (past) => {
         fake.seeded.push(past);
@@ -258,7 +264,6 @@ export function serviceSettings(world: ServiceWorld): ServiceSettings {
     prices: { updateMinutes: 20, updateChoices: [20, 40] },
     history: {
       maxPages: 3,
-      statsWaitMs: 5_000,
       emptyRun: 1,
       cacheMs: 60_000,
       transactionsKept: 50,
@@ -293,8 +298,35 @@ export function pastReadsOf(
  * @returns The list, as the service uses it.
  */
 export function oneList(past: PastReads): ServiceDeps["lists"] {
-  const reads: EndingReads = { ...past, ended: new AbortController().signal };
-  return { use: async (_own, work) => work(reads) };
+  const reads: EndingReads = { ...past, ended: underWay() };
+  return { use: async (_own, _over, work) => work(reads) };
+}
+
+/**
+ * The signal of a request that goes on: its browser waits for the answer.
+ *
+ * @returns A signal that never aborts.
+ */
+export function underWay(): AbortSignal {
+  return new AbortController().signal;
+}
+
+/**
+ * Asks for a wallet's stakes over time as a page does that keeps nothing,
+ * and that waits for the answer.
+ *
+ * @param service - The service.
+ * @param wallet - The wallet.
+ * @param fresh - Whether the past is read again.
+ * @returns The stakes over time.
+ */
+export async function historyOf(
+  service: Pick<StakingService, "history">,
+  wallet: string,
+  fresh = false,
+): Promise<HistoryView> {
+  const { history } = await service.history({ wallet, fresh }, underWay());
+  return history;
 }
 
 /** A service over a world, with what a test reads and changes. */

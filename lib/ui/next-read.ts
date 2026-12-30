@@ -7,8 +7,9 @@
  * network's endpoints a request for nothing. So it waits, and is made as
  * soon as the page is seen again.
  *
- * The page's entry reads the pool and the wallet this way, and the Stats
- * section reads its figures. Each has a timer of its own.
+ * The page's entry reads the pool and the wallet this way. The Stats
+ * section reads its figures so, and the pool's past. Each of the three has
+ * a timer of its own.
  *
  * @module
  */

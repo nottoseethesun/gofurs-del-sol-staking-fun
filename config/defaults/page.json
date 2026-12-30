@@ -14,8 +14,9 @@
     "`readDeadlineSeconds` is how long a request of the client waits for",
     "the network. Past it, the client is told that the network is slow,",
     "and asks again by itself. `historyDeadlineSeconds` is the same limit",
-    "for the read of a wallet's past stakes, which takes longer, and",
-    "for a calendar file, which needs that past."
+    "for what asks the history providers, which takes longer: the pool's",
+    "past, a wallet's past stakes, a calendar file, and a check of a",
+    "person's own providers."
   ],
   "refreshSeconds": 30,
   "overviewCacheSeconds": 5,

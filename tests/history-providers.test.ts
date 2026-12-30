@@ -11,8 +11,7 @@
  * an address or a key.
  *
  * The lists that are read through are a fake here, which notes what it
- * is asked to check and to let go. `chain-past-lists.test.ts` tests the
- * real ones.
+ * is asked to check. `chain-past-lists.test.ts` tests the real ones.
  *
  * @module
  */
@@ -39,6 +38,7 @@ import {
   PROVIDER_SETTINGS,
   providerNames,
 } from "./helpers/history-providers.ts";
+import { underWay } from "./helpers/service-fakes.ts";
 
 /** A person's list. */
 type OwnList = ReadonlyArray<OwnProvider>;
@@ -52,13 +52,8 @@ const MINE = {
 /** A check no test here waits out, in milliseconds. */
 const AMPLE_MS = 60_000;
 
-/** A list that was put in the place of another. */
-interface Replaced {
-  /** The list before. */
-  readonly before: OwnList;
-  /** The list after. */
-  readonly after: OwnList;
-}
+/** How a list is said to stand. */
+type Standing = Pick<RpcStatus, "endpoints" | "holdRemainingMs">;
 
 /** The changes over fakes, and what a test reads and changes. */
 interface Bench {
@@ -66,14 +61,17 @@ interface Bench {
   readonly providers: HistoryProviders;
   /** Each provider that was checked, in order. */
   readonly checked: Array<EndpointConfig>;
-  /** Each list that was let go, with the one in its place. */
-  readonly replaced: Array<Replaced>;
   /** What the fakes do, which a test may change. */
   readonly fakes: {
     /** Runs in a check's place; a check passes when it is `null`. */
     check: ((name: string, gaveUp: AbortSignal) => Promise<void>) | null;
-    /** How each list is said to stand. */
-    status: Pick<RpcStatus, "endpoints" | "holdRemainingMs">;
+    /**
+     * How each list is known to stand; `null` for one that is not in use,
+     * of which nothing is known.
+     */
+    status: Standing | null;
+    /** How a list stands once its providers have been checked. */
+    checked: (own: OwnList, over: AbortSignal) => Promise<Standing>;
   };
 }
 
@@ -85,11 +83,16 @@ interface Bench {
  */
 function bench(checkMs: number = AMPLE_MS): Bench {
   const checked: Array<EndpointConfig> = [];
-  const replaced: Array<Replaced> = [];
   const fakes: Bench["fakes"] = {
     check: null,
-    status: { endpoints: [], holdRemainingMs: 0 },
+    status: null,
+    checked: async () => ({ endpoints: [], holdRemainingMs: 0 }),
   };
+  const statusOf = (standing: Standing): RpcStatus => ({
+    network: "test-net",
+    current: "",
+    ...standing,
+  });
   const providers = createHistoryProviders({
     settings: PROVIDER_SETTINGS,
     checkMs,
@@ -98,18 +101,15 @@ function bench(checkMs: number = AMPLE_MS): Bench {
         checked.push(endpoint);
         await fakes.check?.(endpoint.name, gaveUp);
       },
-      replaced: (before, after) => {
-        replaced.push({ before, after });
-      },
-      status: () => ({ network: "test-net", current: "", ...fakes.status }),
+      status: () => (fakes.status === null ? null : statusOf(fakes.status)),
+      checked: async (own, over) => statusOf(await fakes.checked(own, over)),
     },
   });
-  return { providers, checked, replaced, fakes };
+  return { providers, checked, fakes };
 }
 
 /**
- * Asserts that a change is refused with a sentence, shows no key, and
- * lets no list go.
+ * Asserts that a change is refused with a sentence, which shows no key.
  *
  * @param at - The changes.
  * @param change - The change.
@@ -130,7 +130,6 @@ async function assertRefused(
     assert.equal(error.message.includes(KEY), false);
     return true;
   });
-  assert.deepEqual(at.replaced, []);
 }
 
 describe("what the person is shown", () => {
@@ -186,12 +185,55 @@ describe("what the person is shown", () => {
     assert.equal(text.includes(KEY), false);
     assert.equal(text.includes("https://rpc.mine"), false);
   });
+
+  test("of a list that is not in use is that each provider is unchecked, or needs a key", () => {
+    const { providers } = bench();
+    const view = providers.view([MINE]);
+    assert.deepEqual(
+      view.providers.map(({ name, state, why }) => [name, state, why]),
+      [
+        [MINE.name, "unchecked", null],
+        [OPEN, "unchecked", null],
+        [IN_PATH, "needs a key", null],
+        [IN_QUERY, "needs a key", null],
+      ],
+    );
+    assert.equal(view.holdRemainingMs, 0);
+  });
+
+  test("is how each stands once the list has been checked for the request, when it asks for that", async () => {
+    const { providers, fakes } = bench();
+    const asked: Array<unknown> = [];
+    fakes.checked = async (own, over) => {
+      asked.push(own, over);
+      return {
+        endpoints: [
+          { name: MINE.name, primary: true, state: "down", why: "HTTP 503" },
+          { name: OPEN, primary: false, state: "in use", why: null },
+        ],
+        holdRemainingMs: 0,
+      };
+    };
+    const own = [MINE];
+    const over = underWay();
+    const view = await providers.checked(own, over);
+    assert.deepEqual(asked, [own, over]);
+    assert.deepEqual(
+      view.providers.map(({ name, state, why }) => [name, state, why]),
+      [
+        [MINE.name, "down", "HTTP 503"],
+        [OPEN, "in use", null],
+        [IN_PATH, "needs a key", null],
+        [IN_QUERY, "needs a key", null],
+      ],
+    );
+  });
 });
 
 describe("adding a provider", () => {
-  test("checks it, then hands back the list with it in front, and lets the list before it go", async () => {
-    const { providers, checked, replaced } = bench();
-    const { own, view } = await providers.add([], ` ${MINE.url} `);
+  test("checks it, then hands back the list with it in front", async () => {
+    const { providers, checked } = bench();
+    const { own, view } = await providers.add([], ` ${MINE.url} `, underWay());
     assert.deepEqual(
       checked.map(({ name, url }) => [name, url]),
       [[MINE.name, MINE.url]],
@@ -202,7 +244,6 @@ describe("adding a provider", () => {
       { name: IN_PATH },
       { name: IN_QUERY },
     ]);
-    assert.deepEqual(replaced, [{ before: [], after: own }]);
     assert.deepEqual(providerNames(view.providers), [
       MINE.name,
       OPEN,
@@ -218,7 +259,7 @@ describe("adding a provider", () => {
     at.fakes.check = async () => {
       throw new UserError(reason, 422);
     };
-    await assertRefused(at, ({ add }) => add([], MINE.url), reason);
+    await assertRefused(at, ({ add }) => add([], MINE.url, underWay()), reason);
     assert.equal(at.checked.length, 1);
   });
 
@@ -234,7 +275,7 @@ describe("adding a provider", () => {
       });
     await assertRefused(
       at,
-      ({ add }) => add([], MINE.url),
+      ({ add }) => add([], MINE.url, underWay()),
       `${MINE.name} took too long to answer, so it cannot be used now. ` +
         "Nothing was changed.",
     );
@@ -242,19 +283,41 @@ describe("adding a provider", () => {
   });
 
   test("a stop of the app during the check is not told as a slow provider", async () => {
-    const { providers, fakes, replaced } = bench();
+    const { providers, fakes } = bench();
     fakes.check = async () => {
       throw new RpcStoppedError();
     };
-    await assert.rejects(providers.add([], MINE.url), RpcStoppedError);
-    assert.deepEqual(replaced, []);
+    await assert.rejects(
+      providers.add([], MINE.url, underWay()),
+      RpcStoppedError,
+    );
+  });
+
+  test("a check ends as soon as its request is over", async () => {
+    const { providers, fakes } = bench();
+    fakes.check = (_name, gaveUp) =>
+      new Promise((_resolve, reject) => {
+        gaveUp.addEventListener("abort", () => {
+          reject(new RpcStoppedError());
+        });
+      });
+    const over = new AbortController();
+    const adding = providers.add([], MINE.url, over.signal);
+    const setting = providers.setKey([], IN_PATH, KEY, over.signal);
+    const heard = Promise.allSettled([adding, setting]);
+    await settleAll();
+    over.abort();
+    for (const result of await heard) {
+      assert.ok(result.status === "rejected");
+      assert.ok(result.reason instanceof RpcStoppedError);
+    }
   });
 
   test("an address that is no full https address is refused before anything is checked", async () => {
     const at = bench();
     await assertRefused(
       at,
-      ({ add }) => add([], "http://rpc.mine.example"),
+      ({ add }) => add([], "http://rpc.mine.example", underWay()),
       /^The address must begin with https/,
     );
     assert.deepEqual(at.checked, []);
@@ -262,7 +325,11 @@ describe("adding a provider", () => {
 
   test("an address that is listed already moves its provider to the front, once it has passed its check", async () => {
     const { providers, checked } = bench();
-    const { own } = await providers.add([{ name: OPEN }, MINE], MINE.url);
+    const { own } = await providers.add(
+      [{ name: OPEN }, MINE],
+      MINE.url,
+      underWay(),
+    );
     assert.deepEqual(own, [
       MINE,
       { name: OPEN },
@@ -277,6 +344,7 @@ describe("adding a provider", () => {
     const { own, view } = await providers.add(
       [],
       `https://query.example/?api-key=${KEY}`,
+      underWay(),
     );
     assert.deepEqual(own, [
       { name: IN_QUERY, key: KEY },
@@ -305,12 +373,12 @@ describe("a full list", () => {
   test("takes no other provider, nor a service of the settings that found no room in it", async () => {
     await assertRefused(
       bench(),
-      ({ add }) => add(FULL, "https://rpc.other.example/"),
+      ({ add }) => add(FULL, "https://rpc.other.example/", underWay()),
       NO_ROOM,
     );
     await assertRefused(
       bench(),
-      ({ add }) => add(FULL, `https://path.example/v2/${KEY}/rpc`),
+      ({ add }) => add(FULL, `https://path.example/v2/${KEY}/rpc`, underWay()),
       NO_ROOM,
     );
   });
@@ -319,6 +387,7 @@ describe("a full list", () => {
     const { own } = await bench().providers.add(
       [{ name: IN_PATH }, ...FULL.slice(1)],
       `https://path.example/v2/${KEY}/rpc`,
+      underWay(),
     );
     assert.deepEqual(own, [{ name: IN_PATH, key: KEY }, ...FULL.slice(1)]);
   });
@@ -326,8 +395,8 @@ describe("a full list", () => {
 
 describe("setting a key", () => {
   test("checks the service with it, and the service keeps its place", async () => {
-    const { providers, checked, replaced } = bench();
-    const { own, view } = await providers.setKey([], IN_PATH, KEY);
+    const { providers, checked } = bench();
+    const { own, view } = await providers.setKey([], IN_PATH, KEY, underWay());
     assert.deepEqual(own, [
       { name: OPEN },
       { name: IN_PATH, key: KEY },
@@ -335,17 +404,17 @@ describe("setting a key", () => {
     ]);
     assert.deepEqual(providerNames(view.providers), [OPEN, IN_PATH, IN_QUERY]);
     assert.equal(checked[0]?.url, `https://path.example/v2/${KEY}/rpc`);
-    assert.deepEqual(replaced, [{ before: [], after: own }]);
   });
 
-  test("a key the service does not accept is refused, and its list is not let go", async () => {
+  test("a key the service does not accept is refused", async () => {
     const at = bench();
     at.fakes.check = async () => {
       throw new UserError("Path Keys cannot be used: HTTP 401.", 422);
     };
     await assertRefused(
       at,
-      ({ setKey }) => setKey([{ name: IN_PATH, key: OTHER_KEY }], IN_PATH, KEY),
+      ({ setKey }) =>
+        setKey([{ name: IN_PATH, key: OTHER_KEY }], IN_PATH, KEY, underWay()),
       "Path Keys cannot be used: HTTP 401.",
     );
   });
@@ -354,13 +423,13 @@ describe("setting a key", () => {
     const at = bench();
     await assertRefused(
       at,
-      ({ setKey }) => setKey([MINE], IN_PATH, "no key"),
+      ({ setKey }) => setKey([MINE], IN_PATH, "no key", underWay()),
       /^That is not a key to Path Keys\./,
     );
     for (const name of [OPEN, MINE.name, "Gone"]) {
       await assertRefused(
         at,
-        ({ setKey }) => setKey([MINE], name, KEY),
+        ({ setKey }) => setKey([MINE], name, KEY, underWay()),
         "That provider takes no key.",
       );
     }
@@ -370,7 +439,7 @@ describe("setting a key", () => {
 
 describe("the order, and taking one out", () => {
   test("the providers are put into the order asked for, each with its address or its key, without a check", async () => {
-    const { providers, checked, replaced } = bench();
+    const { providers, checked } = bench();
     const before = [MINE, { name: IN_PATH, key: KEY }];
     const { own, view } = await providers.setOrder(before, [
       IN_QUERY,
@@ -394,7 +463,6 @@ describe("the order, and taking one out", () => {
       ],
     );
     assert.deepEqual(checked, []);
-    assert.deepEqual(replaced, [{ before, after: own }]);
   });
 
   test("a provider the order leaves out comes after the others as it stood, and a name that is not listed is passed over", async () => {
@@ -455,8 +523,13 @@ describe("two people's changes at once", () => {
             pass = resolve;
           })
         : Promise.resolve();
-    const adding = providers.add([], MINE.url);
-    const keyed = await providers.setKey([{ name: IN_QUERY }], IN_PATH, KEY);
+    const adding = providers.add([], MINE.url, underWay());
+    const keyed = await providers.setKey(
+      [{ name: IN_QUERY }],
+      IN_PATH,
+      KEY,
+      underWay(),
+    );
     assert.deepEqual(keyed.own, [
       { name: IN_QUERY },
       { name: OPEN },

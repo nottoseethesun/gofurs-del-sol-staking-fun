@@ -30,10 +30,18 @@ import { describe, test } from "node:test";
 import type { Address } from "@solana/kit";
 import type { ChainClient } from "../lib/chain/chain-client.ts";
 import type { PastTransaction } from "../lib/chain/past-transaction.ts";
+import type { CalendarFormat } from "../lib/staking/api-paths.ts";
+import type { StakingService } from "../lib/staking/service.ts";
+import type { CalendarFileView } from "../lib/staking/view-types.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { gate } from "./helpers/base-held-reads.ts";
 import { CLOCK_START } from "./helpers/fake-clock.ts";
-import { pastReadsOf, serviceHarness } from "./helpers/service-fakes.ts";
+import {
+  historyOf,
+  pastReadsOf,
+  serviceHarness,
+  underWay,
+} from "./helpers/service-fakes.ts";
 import {
   claimCall,
   depositCall,
@@ -130,12 +138,31 @@ function askedSince(world: ServiceWorld, since: number): Array<string> {
   return world.chain.asked.slice(since);
 }
 
+/**
+ * Asks for a calendar file as a page does that keeps nothing, and that
+ * waits for the answer.
+ *
+ * @param service - The service.
+ * @param wallet - The wallet.
+ * @param format - The kind of file.
+ * @param zone - The page's time zone.
+ * @returns The file.
+ */
+async function calendarOf(
+  service: StakingService,
+  wallet: string,
+  format: CalendarFormat,
+  zone = "UTC",
+): Promise<CalendarFileView> {
+  return service.calendar({ wallet, format, zone }, underWay());
+}
+
 describe("history", () => {
   test("a wallet's stakes over time: the one that ended with what it was paid, and the open one with what it may claim", async () => {
     const { made, earlier } = await pastWorld();
     const { world, wallet } = made;
     const { service } = serviceHarness(world);
-    const view = await service.history(wallet, false);
+    const view = await historyOf(service, wallet);
     assert.deepEqual(view, {
       wallet,
       chainTime: 1_800_000_000_000,
@@ -197,7 +224,7 @@ describe("history", () => {
         },
       },
     });
-    const view = await service.history(wallet, false);
+    const view = await historyOf(service, wallet);
     assert.equal(view.stakes.length, 2);
     assert.deepEqual(waited, [world.chain.state.slot]);
     assert.deepEqual(
@@ -213,7 +240,7 @@ describe("history", () => {
     const { made } = await pastWorld();
     const { service } = serviceHarness(made.world);
     const stranger = dummyAddress(51);
-    assert.deepEqual(await service.history(stranger, false), {
+    assert.deepEqual(await historyOf(service, stranger), {
       wallet: stranger,
       chainTime: 1_800_000_000_000,
       stakes: [],
@@ -227,14 +254,14 @@ describe("history", () => {
     const { made } = await pastWorld();
     const { world, wallet } = made;
     const { service, clock } = serviceHarness(world);
-    await service.history(wallet, false);
+    await historyOf(service, wallet);
     const asked = world.chain.asked.length;
     await clock.advance(59_999);
-    const kept = await service.history(wallet, false);
+    const kept = await historyOf(service, wallet);
     assert.equal(kept.readAt, CLOCK_START);
     assert.deepEqual(askedSince(world, asked), ["accounts"]);
     await clock.advance(1);
-    const read = await service.history(wallet, false);
+    const read = await historyOf(service, wallet);
     assert.equal(read.readAt, CLOCK_START + 60_000);
     /*- The newest final slot is asked for, and then each number's list
         is read again. The transactions are not: a past transaction
@@ -252,7 +279,7 @@ describe("history", () => {
     const { made, about, soFar } = await pastWorld();
     const { world, wallet } = made;
     const { service } = serviceHarness(world);
-    const first = await service.history(wallet, false);
+    const first = await historyOf(service, wallet);
     assert.equal(first.stakes[1]?.open, true);
     const asked = world.chain.asked.length;
     /*- The open stake is unstaked, which pays what it may claim: 0.2
@@ -268,7 +295,7 @@ describe("history", () => {
       ]),
       ...soFar,
     ]);
-    const fresh = await service.history(wallet, true);
+    const fresh = await historyOf(service, wallet, true);
     assert.deepEqual(
       fresh.stakes.map(({ nonce, open, endedAt, paid }) => ({
         nonce,
@@ -310,7 +337,7 @@ describe("history", () => {
     const { world, wallet } = made;
     const { service } = serviceHarness(world);
     world.chain.transactions.delete("made-stake-0");
-    const view = await service.history(wallet, false);
+    const view = await historyOf(service, wallet);
     assert.equal(view.complete, false);
     assert.deepEqual(
       view.stakes.map(({ nonce, open, paid, claims, depositSignature }) => ({
@@ -361,23 +388,29 @@ describe("historyProgress", () => {
       },
     };
     const { service } = serviceHarness(world, { chain });
-    assert.deepEqual(await service.historyProgress(wallet), NOT_READING);
-    const reading = service.history(wallet, false);
+    assert.deepEqual(
+      await service.historyProgress(wallet, underWay()),
+      NOT_READING,
+    );
+    const reading = historyOf(service, wallet);
     await reached.opened;
-    assert.deepEqual(await service.historyProgress(wallet), {
+    assert.deepEqual(await service.historyProgress(wallet, underWay()), {
       reading: true,
       numbers: 1,
       transactions: 2,
     });
     /*- Another wallet's past is not being read. */
     assert.deepEqual(
-      await service.historyProgress(dummyAddress(51)),
+      await service.historyProgress(dummyAddress(51), underWay()),
       NOT_READING,
     );
     goOn.open();
     const view = await reading;
     assert.equal(view.complete, true);
-    assert.deepEqual(await service.historyProgress(wallet), NOT_READING);
+    assert.deepEqual(
+      await service.historyProgress(wallet, underWay()),
+      NOT_READING,
+    );
   });
 
   test("a read of the past that fails leaves no progress behind, and is not kept", async () => {
@@ -386,12 +419,15 @@ describe("historyProgress", () => {
     const { service } = serviceHarness(world);
     world.chain.state.failure = (method) =>
       method === "signatures" ? new Error("the endpoint is down") : null;
-    await assert.rejects(service.history(wallet, false), {
+    await assert.rejects(historyOf(service, wallet), {
       message: "the endpoint is down",
     });
-    assert.deepEqual(await service.historyProgress(wallet), NOT_READING);
+    assert.deepEqual(
+      await service.historyProgress(wallet, underWay()),
+      NOT_READING,
+    );
     world.chain.state.failure = null;
-    const view = await service.history(wallet, false);
+    const view = await historyOf(service, wallet);
     assert.equal(view.complete, true);
     assert.equal(view.stakes.length, 2);
   });
@@ -402,7 +438,7 @@ describe("calendar", () => {
     const { made } = await pastWorld();
     const { service } = serviceHarness(made.world);
     await assert.rejects(
-      service.calendar(made.wallet, "ics", "Mars/Olympus_Mons"),
+      calendarOf(service, made.wallet, "ics", "Mars/Olympus_Mons"),
       {
         name: "UserError",
         status: 400,
@@ -415,7 +451,7 @@ describe("calendar", () => {
   test("a wallet with no stake is refused, in words the page can show", async () => {
     const { made } = await pastWorld();
     const { service } = serviceHarness(made.world);
-    await assert.rejects(service.calendar(dummyAddress(51), "ics", "UTC"), {
+    await assert.rejects(calendarOf(service, dummyAddress(51), "ics"), {
       name: "UserError",
       status: 422,
       message: "This wallet has no stake to put in a calendar.",
@@ -426,7 +462,7 @@ describe("calendar", () => {
     const { made } = await pastWorld();
     const { world, wallet } = made;
     const { service, trouble } = serviceHarness(world);
-    const file = await service.calendar(wallet, "outlook-csv", "UTC");
+    const file = await calendarOf(service, wallet, "outlook-csv");
     assert.equal(file.filename, "gofurs-stake-unlocks-outlook.csv");
     assert.equal(file.type, "text/csv;charset=utf-8");
     assert.equal(file.stakes, 1);
@@ -454,7 +490,7 @@ describe("calendar", () => {
   test("each format has its own file name and type, and a CSV file gives its times in the page's zone", async () => {
     const { made } = await pastWorld();
     const { service } = serviceHarness(made.world);
-    const ics = await service.calendar(made.wallet, "ics", "UTC");
+    const ics = await calendarOf(service, made.wallet, "ics");
     assert.equal(ics.filename, "gofurs-stake-unlocks.ics");
     assert.equal(ics.type, "text/calendar;charset=utf-8");
     /*- An iCalendar entry names its moments in UTC: when the file was
@@ -468,7 +504,8 @@ describe("calendar", () => {
     ]) {
       assert.ok(lines.includes(line), `the file holds: ${line}`);
     }
-    const google = await service.calendar(
+    const google = await calendarOf(
+      service,
       made.wallet,
       "google-csv",
       "America/Chicago",
@@ -495,7 +532,7 @@ describe("calendar", () => {
     const { service, trouble } = serviceHarness(world);
     world.chain.state.failure = (method) =>
       method === "signatures" ? new Error("the endpoint is down") : null;
-    const file = await service.calendar(wallet, "outlook-csv", "UTC");
+    const file = await calendarOf(service, wallet, "outlook-csv");
     assert.equal(file.stakes, 1);
     assert.equal(file.withoutTransaction, 1);
     assert.ok(file.content.includes("Staking Transaction: ---"));
@@ -508,7 +545,7 @@ describe("calendar", () => {
   test("a stake whose past lists no transaction lacks its transaction too", async () => {
     const { world, wallet } = await walletWorld();
     const { service, trouble } = serviceHarness(world);
-    const file = await service.calendar(wallet, "outlook-csv", "UTC");
+    const file = await calendarOf(service, wallet, "outlook-csv");
     assert.equal(file.stakes, 1);
     assert.equal(file.withoutTransaction, 1);
     assert.ok(file.content.includes("Staking Transaction: ---"));

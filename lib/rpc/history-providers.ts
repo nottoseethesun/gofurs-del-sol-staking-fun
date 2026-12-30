@@ -12,12 +12,14 @@
  * - **A provider is checked before it is added**, and so is a key. One
  *   that cannot be used is refused, with the reason, and nothing is
  *   changed. Another order, or a provider taken out, is a change
- *   without a check: the list's providers are checked in the
- *   background then, and the person sees how each one stands.
+ *   without a check.
  * - **A check takes only so long.** Past its limit it is ended, and the
  *   provider is refused.
- * - **The new list takes over at once.** The list before it is let go,
- *   and what is read through it is ended (`lib/chain/past-lists.ts`).
+ * - **How the providers of a person's own list stand is found out for
+ *   the request that asks.** The app holds such a list, and what it knows
+ *   of its providers, only while a request brings it
+ *   (`lib/chain/past-lists.ts`). So a view of it says "unchecked" of
+ *   each, unless the request has them checked.
  *
  * A view has each provider's name, and never its address or its key:
  * either can let another person use the service. Only the list that is
@@ -89,27 +91,53 @@ type OwnList = ReadonlyArray<OwnProvider>;
 
 /** The providers of the chain's past, and the changes of a list. */
 export interface HistoryProviders {
-  /** A person's list, and how each provider stands. */
+  /**
+   * A person's list, and how each provider stands as far as is known,
+   * with nothing asked of them.
+   */
   readonly view: (own: OwnList) => HistoryProvidersView;
+  /**
+   * That, once the providers of a list of the person's own have been
+   * checked, in order, until one can be used.
+   *
+   * @param own - The person's list.
+   * @param over - Aborts when the request is over.
+   */
+  readonly checked: (
+    own: OwnList,
+    over: AbortSignal,
+  ) => Promise<HistoryProvidersView>;
   /**
    * Puts a provider in front, by its address: a new one once it has
    * passed its check, and one that is listed already in its new place.
    * The address of a service that needs a key, with a key in it, sets
    * that service's key.
    *
+   * @param own - The person's list.
+   * @param address - The address, as the person typed it.
+   * @param over - Aborts when the request is over.
    * @throws {UserError} When it is refused; nothing is changed then.
    */
-  readonly add: (own: OwnList, address: string) => Promise<ProvidersChange>;
+  readonly add: (
+    own: OwnList,
+    address: string,
+    over: AbortSignal,
+  ) => Promise<ProvidersChange>;
   /**
    * Sets the person's key to a service that needs one, once the
    * service has passed its check with it. The service keeps its place.
    *
+   * @param own - The person's list.
+   * @param name - The service.
+   * @param key - The key, as the person typed it.
+   * @param over - Aborts when the request is over.
    * @throws {UserError} When it is refused; nothing is changed then.
    */
   readonly setKey: (
     own: OwnList,
     name: string,
     key: string,
+    over: AbortSignal,
   ) => Promise<ProvidersChange>;
   /**
    * Puts the listed providers into another order: the ones named, and
@@ -135,8 +163,8 @@ export interface HistoryProvidersDeps {
   readonly checkMs: number;
   /** The lists that are read through (`lib/chain/past-lists.ts`). */
   readonly lists: {
-    readonly status: (own: OwnList) => RpcStatus;
-    readonly replaced: (before: OwnList, after: OwnList) => void;
+    readonly status: (own: OwnList) => RpcStatus | null;
+    readonly checked: (own: OwnList, over: AbortSignal) => Promise<RpcStatus>;
     readonly check: (
       endpoint: EndpointConfig,
       gaveUp: AbortSignal,
@@ -193,12 +221,12 @@ function serviceOf(
   return null;
 }
 
-/** A change, worked out but not made yet. */
+/** A change that adds a provider or a key, before its check. */
 interface Planned {
   /** The person's list with it. */
   readonly own: OwnList;
-  /** The provider that must pass its check first; `null` for none. */
-  readonly toCheck: string | null;
+  /** The provider that must pass its check first. */
+  readonly toCheck: string;
 }
 
 /**
@@ -252,18 +280,25 @@ export function createHistoryProviders(
 ): HistoryProviders {
   const { settings, lists } = deps;
 
-  const view = (own: OwnList): HistoryProvidersView => {
-    const { endpoints, holdRemainingMs } = lists.status(own);
-    return {
-      providers: composeProviders(own, settings).map((provider) =>
-        viewOf(provider, endpoints),
-      ),
-      holdRemainingMs,
-    };
-  };
+  /** A list as its person sees it; `null` for one of unknown standing. */
+  const viewFrom = (
+    own: OwnList,
+    status: RpcStatus | null,
+  ): HistoryProvidersView => ({
+    providers: composeProviders(own, settings).map((provider) =>
+      viewOf(provider, status?.endpoints ?? []),
+    ),
+    holdRemainingMs: status?.holdRemainingMs ?? 0,
+  });
+  const view = (own: OwnList): HistoryProvidersView =>
+    viewFrom(own, lists.status(own));
 
   /** Checks a provider of a list that is not in use yet. */
-  const check = async (own: OwnList, name: string): Promise<void> => {
+  const check = async (
+    own: OwnList,
+    name: string,
+    over: AbortSignal,
+  ): Promise<void> => {
     const { endpoint } = providerNamed(composeProviders(own, settings), name);
     if (endpoint === null) {
       throw new UserError(`${name} needs your key first.`, REFUSED);
@@ -273,7 +308,7 @@ export function createHistoryProviders(
       tooLong.abort();
     }, deps.checkMs);
     try {
-      await lists.check(endpoint, tooLong.signal);
+      await lists.check(endpoint, AbortSignal.any([tooLong.signal, over]));
     } catch (error) {
       throw tooLong.signal.aborted && error instanceof RpcStoppedError
         ? new UserError(
@@ -287,52 +322,43 @@ export function createHistoryProviders(
     }
   };
 
-  /**
-   * Makes a change: works out the new list, has a provider checked if
-   * the change names one, and lets go of the list before it.
-   */
-  const change = async (
-    before: OwnList,
-    plan: (providers: ReadonlyArray<Provider>) => Planned,
-  ): Promise<ProvidersChange> => {
-    const { own, toCheck } = plan(composeProviders(before, settings));
-    if (toCheck !== null) {
-      await check(own, toCheck);
-    }
-    lists.replaced(before, own);
-    return { own, view: view(own) };
-  };
+  /** What came of a change: the new list, and how it stands. */
+  const changed = (own: OwnList): ProvidersChange => ({ own, view: view(own) });
 
   return {
     view,
-    add: async (own, text) => {
-      const address = readAddress(text);
-      return change(own, (providers) =>
-        plannedAdd(providers, address, settings),
+    checked: async (own, over) => viewFrom(own, await lists.checked(own, over)),
+    add: async (before, text, over) => {
+      const { own, toCheck } = plannedAdd(
+        composeProviders(before, settings),
+        readAddress(text),
+        settings,
       );
+      await check(own, toCheck, over);
+      return changed(own);
     },
-    setKey: async (own, name, text) => {
+    setKey: async (before, name, text, over) => {
       const service = settings.historyEndpoints.find(
         (listed) => listed.name === name && listed.keyPage !== null,
       );
       if (service === undefined) {
         throw new UserError("That provider takes no key.", REFUSED);
       }
-      const key = readKey(text, service);
-      return change(own, (providers) => ({
-        own: withKey(providers, name, key),
-        toCheck: name,
-      }));
+      const own = withKey(
+        composeProviders(before, settings),
+        name,
+        readKey(text, service),
+      );
+      await check(own, name, over);
+      return changed(own);
     },
     setOrder: async (own, names) =>
-      change(own, (providers) => ({
-        own: ranked(providers, names).map((provider) => provider.own),
-        toCheck: null,
-      })),
+      changed(
+        ranked(composeProviders(own, settings), names).map(
+          (provider) => provider.own,
+        ),
+      ),
     remove: async (own, name) =>
-      change(own, (providers) => ({
-        own: without(providers, name),
-        toCheck: null,
-      })),
+      changed(without(composeProviders(own, settings), name)),
   };
 }

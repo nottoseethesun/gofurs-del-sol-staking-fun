@@ -15,12 +15,17 @@
  * the network is slow, in a sentence, and asks again by itself. A
  * request that was to prepare a transaction prepares none then.
  *
+ * The service is told as soon as a request that needs the chain's past is
+ * over, also when its time is up or its browser is gone. A list of
+ * providers that the request brought is let go then
+ * (`lib/chain/past-lists.ts`).
+ *
  * @module
  */
 import { getBase64Encoder } from "@solana/kit";
 import type { TxTracker } from "../../../lib/chain/tx-tracker.ts";
 import { readJsonObject } from "../../../lib/http/body.ts";
-import { withDeadline } from "../../../lib/http/deadline.ts";
+import { untilOver, withDeadline } from "../../../lib/http/deadline.ts";
 import { idOf, idPath } from "../../../lib/http/id-path.ts";
 import type { Route } from "../../../lib/http/page-handler.ts";
 import { HttpError, json } from "../../../lib/http/respond.ts";
@@ -65,11 +70,11 @@ export interface RouteDeps {
   readonly bodies: ApiBodies;
   /** How long a request waits for the network, in milliseconds. */
   readonly readDeadlineMs: number;
-  /** How long a read of a wallet's past may take, in milliseconds. */
+  /** How long a read of the chain's past may take, in milliseconds. */
   readonly historyDeadlineMs: number;
   /**
    * The most characters a browser keeps of the chain's past, and so the
-   * most a hand-over of it holds. All of them are ASCII.
+   * most a request brings of it. All of them are ASCII.
    */
   readonly keptCharacters: number;
 }
@@ -87,7 +92,12 @@ export const SLOW_PREPARE =
 /** What the client is told when a wallet's past took too long to read. */
 export const SLOW_HISTORY =
   "This wallet's past stakes took too long to read from the network. " +
-  "The app keeps what it has read so far; try again in a moment.";
+  "Try again in a moment.";
+
+/** What the client is told when the pool's past took too long to read. */
+export const SLOW_ACTIVITY =
+  "The pool's past took too long to read from the network. The app tries " +
+  "again by itself.";
 
 /** What the client is told when a path names no transaction. */
 const NO_TRANSACTION = "The request names no transaction.";
@@ -117,10 +127,14 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
   /*- Answers with what a read of the network gives, within the deadline. */
   const read = async <T>(work: () => Promise<T>): Promise<Response> =>
     json(200, await withDeadline(deps.readDeadlineMs, SLOW_READ, work));
-  /*- Answers with what a wallet's past gives, whose read takes longer
-      and has a deadline of its own. */
-  const readPast = async <T>(work: () => Promise<T>): Promise<Response> =>
-    json(200, await withDeadline(deps.historyDeadlineMs, SLOW_HISTORY, work));
+  /*- Answers with what a read of the chain's past gives. It takes longer
+      than the others, and has a deadline of its own. */
+  const readPast = async <T>(
+    request: Request,
+    slow: string,
+    work: (over: AbortSignal) => Promise<T>,
+  ): Promise<Response> =>
+    json(200, await untilOver(request, deps.historyDeadlineMs, slow, work));
   /*- Answers with a prepared transaction, or prepares none. */
   const prepare = async (
     work: (gaveUp: AbortSignal) => Promise<unknown>,
@@ -129,6 +143,9 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
   /*- Reads a body that brings the person's settings along. */
   const withOwn = async (request: Request): Promise<unknown> =>
     readJsonObject(request, WITH_OWN_BYTES);
+  /*- Reads a body that also brings what the browser kept of the past. */
+  const withKept = async (request: Request): Promise<unknown> =>
+    readJsonObject(request, deps.keptCharacters + WITH_OWN_BYTES);
   return [
     {
       method: "GET",
@@ -245,11 +262,21 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
     },
     {
       method: "POST",
+      path: idPath(API_PATHS.activity),
+      handle: async (request) => {
+        const { own, ...asked } = bodies.activity(await withKept(request));
+        return readPast(request, SLOW_ACTIVITY, async (over) =>
+          service.activity(asked, over, own),
+        );
+      },
+    },
+    {
+      method: "POST",
       path: idPath(API_PATHS.history),
       handle: async (request) => {
-        const { wallet, fresh, own } = bodies.history(await withOwn(request));
-        return readPast(async () =>
-          service.history(wallet, fresh ?? false, own),
+        const { own, ...asked } = bodies.history(await withKept(request));
+        return readPast(request, SLOW_HISTORY, async (over) =>
+          service.history(asked, over, own),
         );
       },
     },
@@ -258,25 +285,26 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
       path: idPath(API_PATHS.historyProgress),
       handle: async (request) => {
         const { wallet, own } = bodies.progress(await withOwn(request));
-        return json(200, await service.historyProgress(wallet, own));
+        return json(
+          200,
+          await service.historyProgress(wallet, request.signal, own),
+        );
       },
     },
     {
       method: "POST",
       path: idPath(API_PATHS.handKept),
       handle: async (request) => {
-        const body = bodies.handKept(
-          await readJsonObject(request, deps.keptCharacters + WITH_OWN_BYTES),
+        const { own, ...asked } = bodies.handKept(await withKept(request));
+        return json(
+          200,
+          await untilOver(
+            request,
+            deps.readDeadlineMs,
+            SLOW_READ,
+            async (over) => service.handKept(asked, over, own),
+          ),
         );
-        return read(async () => service.handKept(body));
-      },
-    },
-    {
-      method: "POST",
-      path: idPath(API_PATHS.takeKept),
-      handle: async (request) => {
-        const { wallet, own } = bodies.takeKept(await withOwn(request));
-        return json(200, await service.takeKept(wallet ?? null, own));
       },
     },
     {
@@ -285,9 +313,9 @@ export function apiRoutes(deps: RouteDeps): ReadonlyArray<Route> {
       /*- The file names the transaction that made each stake, which only
           the wallet's past tells. */
       handle: async (request) => {
-        const body = bodies.calendar(await withOwn(request));
-        return readPast(async () =>
-          service.calendar(body.wallet, body.format, body.zone, body.own),
+        const { own, ...asked } = bodies.calendar(await withKept(request));
+        return readPast(request, SLOW_HISTORY, async (over) =>
+          service.calendar(asked, over, own),
         );
       },
     },

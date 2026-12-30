@@ -279,6 +279,7 @@ export function keptService(
     stakePool: world.pool.stakePool,
     firstTransaction: dummySignature(101),
     maxPages: 3,
+    cacheMs: 120_000,
     retryMs: 5_000,
     log: logInto(poolLogs),
     now: clock.clock.now,

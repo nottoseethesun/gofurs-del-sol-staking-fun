@@ -101,6 +101,7 @@ import {
   type UsdPrices,
 } from "../../../lib/prices/usd-prices.ts";
 import { createHistoryProviders } from "../../../lib/rpc/history-providers.ts";
+import { keepNoAddresses } from "../../../lib/rpc/endpoint-transport.ts";
 import { createRpcDecider } from "../../../lib/rpc/rpc-decider.ts";
 import {
   exitCodeFor,
@@ -163,7 +164,6 @@ function openPastLists(
   const { staking, network, rpc } = settings;
   return createPastLists({
     settings: rpc,
-    most: settings.history.listsKept,
     deciderFor: (endpoints, records, say) =>
       createRpcDecider({
         settings: { ...rpc, endpoints },
@@ -253,6 +253,8 @@ async function start(
   listening: () => void,
 ): Promise<Started> {
   const { log } = logs;
+  /*- The address of a person's provider can carry their key. */
+  keepNoAddresses();
   const files = await appFiles(settings.client);
   await requirePageBuilt(files.isBuilt, "build");
   onClientBuilt(process, () => void takeNewBuild(files, log));
@@ -348,6 +350,7 @@ async function start(
           stakePool: toAddress(staking.stakePool),
           firstTransaction: staking.firstTransactions[0],
           maxPages: settings.history.maxPages,
+          cacheMs: settings.stats.cacheMs,
           retryMs: settings.history.retryMs,
           log,
         }),
@@ -412,6 +415,7 @@ async function start(
               lists,
             }),
             bodies,
+            checkDeadlineMs: page.historyDeadlineMs,
           }),
         ],
       }),

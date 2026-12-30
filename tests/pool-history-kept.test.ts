@@ -1,7 +1,7 @@
 /**
  * Tests of the final part of the pool's past, which can be kept
  * elsewhere and taken back (`lib/staking/history.ts`: `kept` and
- * `seed`), and of when the pool's past is read at all.
+ * `seed`).
  *
  * A transaction in a slot the network has made final can no longer
  * change. The keeper asks for the newest final slot before it lists
@@ -26,8 +26,8 @@ import {
 } from "../lib/staking/history.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { noLog } from "./helpers/base-log.ts";
-import { CLOCK_START, settle } from "./helpers/fake-clock.ts";
-import { RETRY_MS, poolKeeper } from "./helpers/past-pool.ts";
+import { CLOCK_START } from "./helpers/fake-clock.ts";
+import { RETRY_MS, STANDS_MS, poolKeeper } from "./helpers/past-pool.ts";
 import { listedAt as at, listedRun } from "./helpers/past-slots.ts";
 import { utcSeconds as utc } from "./helpers/service-world.ts";
 
@@ -72,15 +72,15 @@ const PAST: PoolPast = {
 describe("createPoolHistory: what is final", () => {
   test("the newest final slot is asked for before each reading lists anything", async () => {
     const { history, asked } = poolKeeper(FIVE, { finalSlot: 2_500n });
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(asked, ["tip finalized", "signatures"]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(asked.slice(2), ["tip finalized", "signatures"]);
   });
 
   test("a transaction above the final slot is counted in the map, and left out of what is kept", async () => {
     const { history } = poolKeeper(FIVE, { finalSlot: 2_500n });
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.activity()?.days, FIVE_DAYS);
     /*- `b` and `c` share the newest final slot, so the edge names
         both. The third day has no final transaction, and is left
@@ -99,10 +99,10 @@ describe("createPoolHistory: what is final", () => {
   test("once the final slot has passed a transaction it is kept too, and counted once", async () => {
     const keeper = poolKeeper(FIVE, { finalSlot: 2_500n });
     const { history } = keeper;
-    await history.catchUp();
+    await history.catchUp(true);
     keeper.makeFinal(4_500n);
     await keeper.clock.advance(60_000);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.kept(), {
       edge: { slot: 4_000n, signatures: ["d"] },
       openedAt: utc(2026, 10, 1),
@@ -113,7 +113,7 @@ describe("createPoolHistory: what is final", () => {
       readAt: CLOCK_START + 60_000,
     });
     keeper.makeFinal(5_500n);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.kept()?.edge, {
       slot: 5_000n,
       signatures: ["e"],
@@ -134,19 +134,20 @@ describe("createPoolHistory: what is final", () => {
       stakePool: dummyAddress(2),
       firstTransaction: "a",
       maxPages: 3,
+      cacheMs: STANDS_MS,
       retryMs: RETRY_MS,
       log: noLog(),
       now: () => CLOCK_START,
     });
-    await history.catchUp();
-    await history.catchUp();
+    await history.catchUp(true);
+    await history.catchUp(true);
     assert.deepEqual(history.activity()?.days, FIVE_DAYS);
     assert.deepEqual(history.kept()?.days, [
       { day: "2026-10-01", transactions: 1 },
       { day: "2026-10-02", transactions: 2 },
     ]);
     finalSlot = 5_500n;
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.activity()?.days, FIVE_DAYS);
     assert.deepEqual(history.kept()?.days, FIVE_DAYS);
     assert.deepEqual(history.kept()?.edge, {
@@ -166,16 +167,16 @@ describe("createPoolHistory: what is final", () => {
     ]) {
       const keeper = poolKeeper([first, ...old], { finalSlot: 2_500n });
       const { history } = keeper;
-      await history.catchUp();
+      await history.catchUp(true);
       /*- An endpoint told of the slot before it had the whole of it. */
       keeper.put([...whole, ...old]);
-      await history.catchUp();
+      await history.catchUp(true);
       assert.deepEqual(history.activity()?.days, [
         { day: "2026-10-01", transactions: 1 },
         { day: "2026-10-03", transactions: 2 },
       ]);
       keeper.makeFinal(5_500n);
-      await history.catchUp();
+      await history.catchUp(true);
       /*- As the endpoint lists them, so that the next list stops at
           the first of them. */
       assert.deepEqual(history.kept()?.edge, {
@@ -200,16 +201,17 @@ describe("createPoolHistory: what is final", () => {
       stakePool: dummyAddress(2),
       firstTransaction: "a",
       maxPages: 3,
+      cacheMs: STANDS_MS,
       retryMs: RETRY_MS,
       log: noLog(),
       now: () => CLOCK_START,
     });
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.kept()?.edge, {
       slot: 1_000n,
       signatures: ["a"],
     });
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.kept()?.edge, {
       slot: 2_000n,
       signatures: ["c", "b"],
@@ -222,14 +224,14 @@ describe("createPoolHistory: what is final", () => {
       { maxPages: 1, finalSlot: 9_000n },
     );
     assert.equal(history.kept(), null);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(history.activity()?.complete, false);
     assert.equal(history.kept(), null);
   });
 
   test("nothing is kept while no transaction is final", async () => {
     const { history } = poolKeeper(FIVE.slice(0, 2), { finalSlot: 2_500n });
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(history.activity()?.complete, true);
     assert.equal(history.kept(), null);
   });
@@ -242,7 +244,7 @@ describe("createPoolHistory: what is final", () => {
       ],
       { finalSlot: 3_500n },
     );
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.kept(), {
       edge: { slot: 3_000n, signatures: ["refused"] },
       openedAt: utc(2026, 10, 1),
@@ -256,14 +258,14 @@ describe("createPoolHistory: what is final", () => {
     const { history, put } = poolKeeper([b, at(1_000n, "a", null)], {
       finalSlot: 2_500n,
     });
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(history.openedAt(), null);
     assert.deepEqual(history.activity()?.days, [
       { day: "2026-10-02", transactions: 1 },
     ]);
     assert.equal(history.kept(), null);
     put([b, at(1_000n, "a", utc(2026, 10, 1))]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.kept(), {
       edge: { slot: 2_000n, signatures: ["b"] },
       openedAt: utc(2026, 10, 1),
@@ -303,7 +305,7 @@ describe("createPoolHistory: a past kept elsewhere", () => {
       { finalSlot: 3_500n },
     );
     assert.equal(history.seed(PAST), true);
-    await history.catchUp();
+    await history.catchUp(true);
     /*- One list, which stops at the edge's transaction. No page
         further back is asked for. */
     assert.deepEqual(asked, ["tip finalized", "signatures"]);
@@ -343,7 +345,7 @@ describe("createPoolHistory: a past kept elsewhere", () => {
     );
     const edge = { slot: 2_000n, signatures: ["not on this endpoint"] };
     assert.equal(history.seed({ ...PAST, edge }), true);
-    await history.catchUp();
+    await history.catchUp(true);
     /*- The first page holds `n1` and 999 transactions below the edge.
         The 501 after them are not asked for. */
     assert.deepEqual(ranges, [{ before: null, until: "not on this endpoint" }]);
@@ -373,7 +375,7 @@ describe("createPoolHistory: a past kept elsewhere", () => {
         that slot, `x`, which the edge does not name. */
     const edge = { slot: 2_000n, signatures: ["s1", "s2"] };
     assert.equal(history.seed({ ...PAST, edge }), true);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.activity()?.days, [
       { day: "2026-09-28", transactions: 4 },
       { day: "2026-10-01", transactions: 3 },
@@ -393,7 +395,7 @@ describe("createPoolHistory: a past kept elsewhere", () => {
 
   test("a kept past that reaches no further than what the keeper read itself is not taken", async () => {
     const { history } = poolKeeper(FIVE, { finalSlot: 2_500n });
-    await history.catchUp();
+    await history.catchUp(true);
     const read = history.kept();
     assert.deepEqual(read?.edge, { slot: 2_000n, signatures: ["c", "b"] });
     for (const edge of [
@@ -410,7 +412,7 @@ describe("createPoolHistory: a past kept elsewhere", () => {
   test("a kept past that reaches further than what the keeper holds is taken, and the next reading adds what is newer", async () => {
     const keeper = poolKeeper(FIVE, { finalSlot: 2_500n });
     const { history, ranges } = keeper;
-    await history.catchUp();
+    await history.catchUp(true);
     /*- Another page's copy, made by a later reading: `d` was final. */
     const later: PoolPast = {
       edge: { slot: 4_000n, signatures: ["d"] },
@@ -420,7 +422,7 @@ describe("createPoolHistory: a past kept elsewhere", () => {
     };
     assert.equal(history.seed(later), true);
     assert.deepEqual(history.kept(), later);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(ranges.at(-1), { before: null, until: "d" });
     assert.deepEqual(history.activity()?.days, FIVE_DAYS);
   });
@@ -430,7 +432,7 @@ describe("createPoolHistory: a past kept elsewhere", () => {
       listedRun(SIGNATURES_PER_READ + 1, "tx", 5_000n, utc(2026, 10, 5)),
       { maxPages: 1, finalSlot: 9_000n },
     );
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(history.activity()?.complete, false);
     assert.equal(history.seed(PAST), true);
     assert.deepEqual(history.kept(), PAST);
@@ -447,7 +449,7 @@ describe("createPoolHistory: a past kept elsewhere", () => {
 
   test("a kept past is not taken while a reading is under way", async () => {
     const { history } = poolKeeper(FIVE.slice(4), { finalSlot: 2_500n });
-    const reading = history.catchUp();
+    const reading = history.catchUp(true);
     assert.equal(history.seed(PAST), false);
     await reading;
     assert.deepEqual(history.activity()?.days, [
@@ -483,7 +485,7 @@ describe("createPoolHistory: a past kept elsewhere", () => {
     );
     chain.state.failure = (method) =>
       method === "tip" ? new Error("no answer") : null;
-    await history.catchUp();
+    await assert.rejects(history.catchUp(true), { message: "no answer" });
     assert.deepEqual(logs, [
       "[history] could not read the pool's past: no answer",
     ]);
@@ -491,7 +493,7 @@ describe("createPoolHistory: a past kept elsewhere", () => {
     assert.equal(history.activity(), null);
     chain.state.failure = null;
     assert.equal(history.seed(PAST), true);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(ranges, [{ before: null, until: "s" }]);
   });
 
@@ -507,9 +509,9 @@ describe("createPoolHistory: a past kept elsewhere", () => {
         ? new Error("cut off")
         : null;
     };
-    await history.catchUp();
+    await assert.rejects(history.catchUp(true), { message: "cut off" });
     assert.equal(history.seed(PAST), true);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(ranges.at(-2), { before: null, until: "s" });
     assert.deepEqual(history.activity()?.days, [
       ...PAST.days,
@@ -518,23 +520,12 @@ describe("createPoolHistory: a past kept elsewhere", () => {
   });
 });
 
-describe("createPoolHistory: when the past is read", () => {
-  test("asking when the pool opened starts no first reading, however long the keeper has waited", async () => {
-    const { history, asked, clock } = poolKeeper(FIVE);
-    assert.equal(history.openedAt(), null);
-    await clock.advance(RETRY_MS);
-    assert.equal(history.openedAt(), null);
-    await settle();
-    await history.settled();
-    assert.deepEqual(asked, []);
-    assert.equal(history.activity(), null);
-  });
-
-  test("a reading of what is newer that does not reach the edge within the pages allowed fails whole, and counts no part of it", async () => {
+describe("createPoolHistory: a reading that cannot reach the edge", () => {
+  test("within the pages allowed fails whole, and counts no part of it", async () => {
     const old = [at(1_000n, "a", utc(2026, 9, 28))];
     const keeper = poolKeeper(old, { maxPages: 2, finalSlot: 1_500n });
     const { history } = keeper;
-    await history.catchUp();
+    await history.catchUp(true);
     keeper.put([
       ...listedRun(
         2 * SIGNATURES_PER_READ + 1,
@@ -545,13 +536,14 @@ describe("createPoolHistory: when the past is read", () => {
       ...old,
     ]);
     keeper.makeFinal(9_500n);
-    await history.catchUp();
-    await history.catchUp();
+    const message =
+      "the pool has more than 2 pages of transactions newer than the " +
+      "ones counted (`pages` in history.json)";
+    await assert.rejects(history.catchUp(true), { message });
+    await assert.rejects(history.catchUp(true), { message });
     /*- The same failure twice, said once. */
     assert.deepEqual(keeper.trouble, [
-      "[history] could not read the pool's past: the pool has more than " +
-        "2 pages of transactions newer than the ones counted (`pages` in " +
-        "history.json)",
+      `[history] could not read the pool's past: ${message}`,
     ]);
     assert.deepEqual(keeper.ranges.slice(1), [
       { before: null, until: "a" },

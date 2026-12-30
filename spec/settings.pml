@@ -5,12 +5,11 @@
  * the request that brings it, to the server that goes by it, and back.
  *
  * The code it follows: in the browser, app/staking/ui/local-settings.ts
- * (along, set, replaceList, clear, and the news of a clearing),
- * app/staking/ui/change-turns.ts (take, end),
- * app/staking/ui/providers-dialog.ts (change, keepList, and what it does
- * with an answer) and app/staking/ui/rpc-dialog.ts (keepOrder). On the
- * server, lib/chain/chain-orders.ts (use, trim, raiseFloor, stopWaiting),
- * lib/chain/past-lists.ts (use, makeRoomFor, stopWaiting),
+ * (along, set, clear, clearings), app/staking/ui/change-turns.ts (take,
+ * end), app/staking/ui/provider-changes.ts (change, keepList, ended, and
+ * what it does with an answer) and app/staking/ui/rpc-dialog.ts
+ * (keepOrder). On the server, lib/chain/chain-orders.ts (use, trim,
+ * raiseFloor, stopWaiting), lib/chain/past-lists.ts (use, stopWaiting),
  * lib/chain/tx-tracker.ts (signed), lib/rpc/answer-slot.ts, and what
  * lib/staking/service.ts does once a transaction has settled.
  *
@@ -19,43 +18,47 @@
  *
  * A run plays one of three scenes, which share nothing:
  *
- * 1. The list of history providers, in two tabs of a browser. One tab
- *    asks the server for changes of the list, stores what comes of each,
- *    and clears the settings. The other sets and clears them too. What
- *    it does reaches the first late, and in two steps, as in
- *    stored-history.pml: the browser shows it, and then tells of a
- *    clearing (otherTabStays, clearedIsGone, laterMoveHolds,
- *    failedGoesBack, changeAnswered).
+ * 1. The list of history providers, in a tab. The tab asks the server
+ *    for changes of the list, and stores what comes of each. The person
+ *    can clear the settings meanwhile. Each open tab runs by itself, so
+ *    one is enough (clearedIsGone, laterMoveHolds, failedGoesBack,
+ *    changeAnswered).
  * 2. Two browsers, whose requests each bring the setting of the person
  *    before it: an order of the endpoints, or a list of history
- *    providers. The server opens each one that a request brings, keeps
- *    the one used last, and may stop at any moment (drawnAsSet,
- *    stopReachesAll).
+ *    providers. The server opens each one that a request brings. It keeps
+ *    the order used last. It lets a list go with the last request that
+ *    brought it: as the work for that is done, or before, once the request
+ *    has waited too long or its browser is gone. The server may stop at
+ *    any moment (drawnAsSet, goneWithLast, noneCutShort, stopReachesAll).
  * 3. A transaction that is prepared through the endpoints in one order,
  *    and signed once the person has set another, whose first endpoint
  *    may be behind. Then a read in the first order (preparedIsKnown,
  *    readSinceLanding).
  *
- * Each rule is needed. With OVER_SAME=0, a changed list is stored over
- * one that the other tab set meanwhile (otherTabStays). With
- * CLEAR_COUNTS=0, a change asked for before a clearing is stored after
- * it, and with TAKES_BACK=0, one that was stored as the clearing
- * crossed it stays (clearedIsGone). With LATEST_STORES=0, the answer to
- * a move that a newer one replaced is stored, and the newer one is then
- * turned down for it (laterMoveHolds). With GOES_BACK=0, a row whose
- * move failed stays where it was put (failedGoesBack). With
- * READ_WAITS=0, a read of the list drops the answer to a change under
- * way; with ONE_WAITS=0, a second change that waits for a move takes the
- * place of the first; with MAKES_NEXT=0, one that waits is dropped as
- * the move fails: each time without a word (changeAnswered).
+ * Each rule is needed. With CLEAR_COUNTS=0, a change asked for before
+ * the settings were cleared is stored after it (clearedIsGone). With
+ * LATEST_STORES=0, the answer to a move that a newer one replaced is
+ * stored, also after the newer one was (laterMoveHolds). With
+ * GOES_BACK=0, a row whose move failed stays where it was put
+ * (failedGoesBack). With READ_WAITS=0, a read of the list drops the
+ * answer to a change under way; with ONE_WAITS=0, a second change that
+ * waits for a move takes the place of the first; with MAKES_NEXT=0, one
+ * that waits is dropped as the move fails; with TELLS_BOTH=0, what comes
+ * of that one is said in place of why the move failed: each time a
+ * change ends without a word (changeAnswered).
  *
  * With PER_REQUEST=0, the server goes by the setting that it was sent
  * last, by whomever; with ASKS_ANEW=0, the page draws an answer in the
- * order before the person's latest (drawnAsSet). With KEEPS_USED=0, the
- * server lets go of an order that a request still uses; with
- * ENDS_LET_GO=0, reads go on through a list that it let go; with
- * STOPS_LATER=0, one that is opened after the stop is not told of it:
- * each time the stop does not reach what goes on (stopReachesAll).
+ * order before the person's latest (drawnAsSet). With GOES_WITH_LAST=0,
+ * a list stays on the server after every request that brought it
+ * (goneWithLast). With WAITS_FOR_LAST=0, a list goes with the first of
+ * its requests that is over; with LEAVES_ONCE=0, a request that was over
+ * before its work counts as two: each time the reads of the other request
+ * end under it (noneCutShort). With KEEPS_USED=0, the server lets go of
+ * an order that a request still uses; with ENDS_LET_GO=0, reads go on
+ * through a list that it let go; with STOPS_LATER=0, one that is opened
+ * after the stop is not told of it: each time the stop does not reach
+ * what goes on (stopReachesAll).
  *
  * With SIGN_RAISES=0, a signed transaction is checked by an endpoint
  * that has not got as far as the block it was prepared from, and finds
@@ -64,32 +67,20 @@
  * as far as other reads had got: a read after it can show the chain from
  * before it (readSinceLanding).
  *
- * What no rule of the app's can close: two writes that cross. The
- * browser holds all the settings as one value, so a tab can store a
- * change over another tab's that its browser does not show it yet. So
- * otherTabStays speaks of what a tab can see. A read of the past that
- * was on its way as the list was changed can also reach the server after
- * the change, and open the list before it once more, for that read.
+ * Its sizes are the smallest that show each of those: a tab with one
+ * change under way and one that waits; two requests, and beside the
+ * server's own setting one list, or two orders with one of them kept; two
+ * endpoints, and three slots. Which list is set shows no race, and is left
+ * out. So is a list that the browser refuses to store: the tab goes by it
+ * all the same.
  *
- * Its sizes are the smallest that show each of those: two tabs, one of
- * them with one change under way and one that waits; two requests, two
- * settings beside the server's own, and one of them kept; two endpoints,
- * and three slots. A list is only set or not, since two lists show no
- * race that one does not. A write that the browser refuses is left out.
- *
- * Each property is a named LTL claim over a ghost flag that the step
+ * Each property is a named LTL statement over a ghost flag that the step
  * breaking it sets. Check one by name:
  * npm run spec -- --model settings --property <name>.
  */
 
-#ifndef OVER_SAME
-#define OVER_SAME 1         /* 0: a changed list is stored whatever list is set by then */
-#endif
 #ifndef CLEAR_COUNTS
 #define CLEAR_COUNTS 1      /* 0: a clearing does not turn down a change asked for before it */
-#endif
-#ifndef TAKES_BACK
-#define TAKES_BACK 1        /* 0: what a tab stored before it heard of a clearing stays */
 #endif
 #ifndef LATEST_STORES
 #define LATEST_STORES 1     /* 0: the answer to a move that a newer one replaced is stored */
@@ -106,11 +97,23 @@
 #ifndef MAKES_NEXT
 #define MAKES_NEXT 1        /* 0: what waits for a move is dropped when the move fails */
 #endif
+#ifndef TELLS_BOTH
+#define TELLS_BOTH 1        /* 0: what comes of that change is said in place of why the move failed */
+#endif
 #ifndef PER_REQUEST
 #define PER_REQUEST 1       /* 0: the server goes by the setting it was sent last */
 #endif
 #ifndef ASKS_ANEW
 #define ASKS_ANEW 1         /* 0: the page does not ask again as the person changes a setting */
+#endif
+#ifndef GOES_WITH_LAST
+#define GOES_WITH_LAST 1    /* 0: a list stays after the last request that brought it */
+#endif
+#ifndef WAITS_FOR_LAST
+#define WAITS_FOR_LAST 1    /* 0: a list goes with the first of its requests that is over */
+#endif
+#ifndef LEAVES_ONCE
+#define LEAVES_ONCE 1       /* 0: a request leaves its list as it is over, and again as its work ends */
 #endif
 #ifndef KEEPS_USED
 #define KEEPS_USED 1        /* 0: the server lets go of an order that a request still uses */
@@ -131,36 +134,22 @@
 #define LANDING_SEEN 1      /* 0: the slot a transaction landed in does not count as seen */
 #endif
 
-/* Scene 1: what the browser stores of the settings */
-#define NOTHING  0
-#define OTHERS   1          /* another setting, and no list of history providers */
-#define LIST     2          /* a list of history providers, with or without another setting */
-
-/* The change of the list under way */
+/* Scene 1: the change of the list of history providers under way */
 #define NONE     0
 #define MOVE     1          /* a row moved: a new order, which the server works out at once */
 #define CHECK    2          /* any other: the server may check a provider first, for seconds */
 
-/* A clearing in the other tab that this one has not heard of */
-#define COMING   1          /* the browser still shows it the old value */
-#define SHOWN    2          /* it is shown the clearing; the news is still to come */
-
-byte stored = NOTHING;      /* what the browser holds */
-byte news = NONE;           /* NONE, COMING or SHOWN */
-bool before = false;        /* ghost: a clearing came after the change under way was asked for */
-bool nextBefore = false;    /* ghost: and after the one that waits was */
-bool old = false;           /* ghost: what is stored is from before the last clearing */
-
-/* Scene 2: what the server keeps open: orders of the endpoints, or lists of providers */
+/* Scene 2: what the server has open: orders of the endpoints, or lists of providers */
 #define SHIPPED  0          /* the server's own: always open */
-#define ENDED    3          /* the request's read was ended, with a word to try again */
-#define FREE     4          /* there is no request */
+#define LIST     1          /* a list that a person set */
+#define FREE     3          /* there is no request, and no work for one */
 
 bool lists = false;         /* the scene plays the lists; else the orders */
-bool isOpen[3];             /* the two that people set, by their numbers */
-byte recent = 0;            /* which of the two was used last */
-byte through[2] = FREE;     /* what each browser's request is answered through */
-bool loose[2];              /* it was let go meanwhile */
+bool isOpen[3];             /* those that people set, by their numbers */
+byte recent = 0;            /* which of the two orders was used last */
+byte through[2] = FREE;     /* what the work for each browser's request goes through */
+bool isOver[2];             /* the request is over before its work, which still goes on */
+bool loose[2];              /* the work goes on through one that was let go meanwhile */
 byte lastSent = 0;          /* PER_REQUEST=0: what the server was sent last */
 bool ending = false;        /* the app stops */
 
@@ -177,43 +166,33 @@ byte landed = 0;            /* the slot the transaction landed in; 0 before */
 bool settled = false;       /* the app has said so */
 
 /* Ghosts: what went wrong */
-bool undone, remains, turned, unmade, vanished, wrong, missed, unknown, stale;
+bool remains, turned, unmade, vanished, wrong, stays, cut, missed, unknown, stale;
 
-ltl otherTabStays     { [] !undone }
 ltl clearedIsGone     { [] !remains }
 ltl laterMoveHolds    { [] !turned }
 ltl failedGoesBack    { [] !unmade }
 ltl changeAnswered    { [] !vanished }
 ltl drawnAsSet        { [] !wrong }
+ltl goneWithLast      { [] !stays }
+ltl noneCutShort      { [] !cut }
 ltl stopReachesAll    { [] !missed }
 ltl preparedIsKnown   { [] !unknown }
 ltl readSinceLanding  { [] !stale }
 
 /* ── Scene 1: the list of history providers, in a tab ─────────────── */
 
-#define listed(v)  ((v) == LIST)
-
-/* The tab is shown the storage as it is now, or as it has just made it. */
-inline shown() {
-  if
-  :: news == COMING -> news = SHOWN
-  :: else -> skip
-  fi
-}
-
-/* A change begins: its request brings the list that is set. */
-inline asks(what) { way = what; from = listed(sees); since = false; before = false }
+/* A change begins. */
+inline asks(what) { way = what; since = false }
 
 /* end(): the change under way is over, and the one that waited begins. */
 inline over(made) {
-  way = NONE; from = false; since = false; before = false; self = false; moved = false;
+  way = NONE; since = false; moved = false;
   if
-  :: next != 0 && (made || MAKES_NEXT) ->
-     way = CHECK; from = listed(sees); since = next == 2; before = nextBefore
+  :: next != 0 && (made || MAKES_NEXT) -> way = CHECK; since = next == 2; owed = !made
   :: next != 0 && !(made || MAKES_NEXT) -> vanished = true
-  :: else -> skip
+  :: else -> vanished = vanished || (owed && !TELLS_BOTH); owed = false     /* told, of both */
   fi;
-  next = 0; nextBefore = false
+  next = 0
 }
 
 /* The change is not made, and the person is told so. */
@@ -226,29 +205,19 @@ inline fails() {
   over(false)
 }
 
-/* The browser stores the list that came of the change. */
-inline store() {
-  undone = undone || listed(sees) != from;
-  old = before || news == COMING;
-  stored = LIST; sees = LIST; mine = true; shown();
-  remains = remains || (old && news == NONE)
-}
-
 proctype Dialog() {
-  byte sees = stored;       /* what the browser shows the tab of the storage */
-  bool mine = false;        /* that is the tab's own last write */
   byte way = NONE;          /* the change under way */
-  bool from = false;        /* whether a list was set as it was asked for */
-  bool since = false;       /* the tab has cleared the settings since, or heard of it */
+  bool since = false;       /* the settings were cleared since it was asked for */
   byte next = 0;            /* another change waits for the move; 2 when `since` is so of it */
+  bool owed = false;        /* why a move failed is told with what comes of the change after it */
   bool moved = false;       /* the dialog shows an order that is not made */
-  bool older = false;       /* a move was replaced as its answer came in */
-  bool self = false;        /* ghost: that answer was stored */
+  bool older = false;       /* the answer to a move that a newer one replaced is on its way */
+  bool passed = false;      /* ghost: a later change was stored meanwhile */
   do
   :: atomic {                                       /* the person moves a row */
        way == NONE || (way == MOVE && next == 0) ->
        if
-       :: way == MOVE -> older = true               /* the answer is in already */
+       :: way == MOVE -> older = true               /* the answer to the one before still comes */
        :: skip                                      /* or its request is ended */
        fi;
        asks(MOVE); moved = true
@@ -259,15 +228,17 @@ proctype Dialog() {
   :: atomic {                                       /* the same, while a move is under way */
        way == MOVE && (next == 0 || !ONE_WAITS) ->
        vanished = vanished || next != 0;
-       next = 1; nextBefore = false
+       next = 1
      }
 
   :: atomic {                                       /* the server made the change: keepList() */
        way != NONE ->
        if
-       :: (!OVER_SAME || listed(sees) == from) && !(CLEAR_COUNTS && since) ->
-          store(); over(true)
-       :: else -> turned = turned || self; fails()
+       :: !(CLEAR_COUNTS && since) ->
+          remains = remains || since;
+          passed = older;
+          over(true)
+       :: else -> fails()
        fi
      }
 
@@ -275,71 +246,43 @@ proctype Dialog() {
 
   :: atomic {                                       /* the answer to a move that was replaced */
        older ->
-       older = false;
-       if
-       :: !LATEST_STORES && way != NONE && listed(sees) == from && !since ->
-          store(); self = true
-       :: else -> skip
-       fi
+       turned = turned || (passed && !LATEST_STORES);
+       older = false; passed = false
      }
 
   :: atomic {                                       /* the list is read again */
        !READ_WAITS && way != NONE -> vanished = true; over(true)
      }
 
-  :: atomic { sees == NOTHING -> stored = OTHERS; sees = OTHERS; mine = true; old = false }
-                                                    /* the person sets something else */
-
   :: atomic {                                       /* the person clears the settings */
-       sees != NOTHING ->
-       stored = NOTHING; sees = NOTHING; mine = false; old = false; shown();
-       since = way != NONE; before = way != NONE;
-       if
-       :: next != 0 -> next = 2; nextBefore = true
-       :: else -> skip
-       fi
-     }
-
-  :: atomic {                                       /* the browser shows it the other tab's change */
-       sees != stored || news == COMING -> sees = stored; mine = false; shown()
-     }
-
-  :: atomic {                                       /* the news of the other tab's clearing */
-       news == SHOWN ->
-       news = NONE; since = way != NONE;
+       way != NONE ->
+       since = true;
        if
        :: next != 0 -> next = 2
        :: else -> skip
-       fi;
-       if
-       :: TAKES_BACK && mine -> stored = NOTHING; sees = NOTHING; mine = false; old = false
-       :: else -> skip
-       fi;
-       remains = remains || old
-     }
-  od
-}
-
-/* Another tab of the browser: it acts again once its last news is heard. */
-proctype OtherTab() {
-  do
-  :: atomic { news == NONE && stored != LIST -> stored = LIST }
-  :: atomic {
-       news == NONE && stored != NOTHING ->
-       stored = NOTHING; news = COMING; old = false; before = true; nextBefore = true
+       fi
      }
   od
 }
 
 /* ── Scene 2: requests, and what the server opens for them ────────── */
 
-#define uses(o)  ((through[0] == o && !loose[0]) || (through[1] == o && !loose[1]))
+/* A request that brought it is under way. */
+#define uses(o)  ((through[0] == o && !loose[0] && !isOver[0]) || \
+                  (through[1] == o && !loose[1] && !isOver[1]))
+
+/* The work for a request is over. */
+inline ends(r) { through[r] = FREE; isOver[r] = false; loose[r] = false }
 
 /* What it means for a request that its order, or its list, is let go. */
 inline losesHold(r, o) {
   if
-  :: through[r] == o && lists && ENDS_LET_GO -> through[r] = ENDED; loose[r] = false
-  :: through[r] == o && !(lists && ENDS_LET_GO) -> loose[r] = true
+  :: through[r] == o ->
+     cut = cut || (lists && !isOver[r]);
+     if
+     :: lists && ENDS_LET_GO -> ends(r)             /* its reads end, and its work with them */
+     :: else -> loose[r] = true
+     fi
   :: else -> skip
   fi
 }
@@ -351,16 +294,12 @@ inline takes(o) {
   if
   :: o != SHIPPED && !isOpen[o] ->
      isOpen[o] = true;
-     missed = missed || (ending && !STOPS_LATER);
-     if
-     :: lists && isOpen[3 - o] -> letGo(3 - o)      /* makeRoomFor() */
-     :: else -> skip
-     fi
+     missed = missed || (ending && !STOPS_LATER)
   :: else -> skip
   fi;
-  through[me] = o; loose[me] = false;
+  through[me] = o;
   if
-  :: o != SHIPPED -> recent = o
+  :: !lists && o != SHIPPED -> recent = o
   :: else -> skip
   fi
 }
@@ -378,6 +317,15 @@ inline trims() {
   fi
 }
 
+/* leave(): a request needs its list no more. The last one lets it go. */
+inline leaves() {
+  if
+  :: GOES_WITH_LAST && (!uses(LIST) || !WAITS_FOR_LAST) -> letGo(LIST)
+  :: else -> skip
+  fi;
+  stays = stays || (isOpen[LIST] && !uses(LIST))
+}
+
 /* A browser, and its request: how the services stand, or a read of the chain */
 proctype Browser(byte me) {
   byte brought = SHIPPED;   /* the setting that the request brought */
@@ -385,22 +333,35 @@ proctype Browser(byte me) {
   do
   :: atomic {                                       /* it asks, and the server takes the request */
        through[me] == FREE ->
-       if :: brought = SHIPPED :: brought = 1 :: brought = 2 fi;
-       lastSent = brought;
+       if :: brought = SHIPPED :: brought = LIST :: !lists -> brought = 2 fi;
+       lastSent = (PER_REQUEST -> SHIPPED : brought);
        takes(brought)
      }
-  :: atomic { through[me] != FREE && !changed -> changed = true }
+  :: atomic { through[me] != FREE && !isOver[me] && !changed -> changed = true }
+  :: atomic {                                       /* it waited too long, or its browser is gone */
+       lists && through[me] == LIST && !isOver[me] ->
+       isOver[me] = true; brought = SHIPPED; changed = false;
+       leaves()
+     }
   :: atomic {                                       /* the work is over, and the answer arrives */
        through[me] != FREE ->
        if
-       :: ASKS_ANEW && changed -> skip              /* the page has asked again: not drawn */
-       :: through[me] == ENDED && !(ASKS_ANEW && changed) -> skip
+       :: isOver[me] || (ASKS_ANEW && changed) -> skip          /* nobody waits for it: not drawn */
        :: else ->
           wrong = wrong || changed ||
                   (PER_REQUEST -> through[me] : lastSent) != brought
        fi;
-       through[me] = FREE; loose[me] = false; brought = SHIPPED; changed = false;
-       trims()
+       brought = SHIPPED; changed = false;
+       if
+       :: lists && through[me] == LIST && !isOver[me] -> ends(me); leaves()
+       :: lists && isOver[me] ->                    /* it has left its list already */
+          ends(me);
+          if
+          :: !LEAVES_ONCE && uses(LIST) -> letGo(LIST)          /* taken for the other request */
+          :: else -> skip
+          fi
+       :: else -> ends(me); trims()
+       fi
      }
   od
 }
@@ -464,8 +425,7 @@ proctype Reader() {
 init {
   atomic {
     if
-    :: if :: stored = OTHERS :: stored = LIST :: skip fi;
-       run Dialog(); run OtherTab()
+    :: run Dialog()
     :: if :: lists = true :: skip fi;
        run Browser(0); run Browser(1); run Stop()
     :: tip = 1; run Endpoints(); run Transaction(); run Reader()

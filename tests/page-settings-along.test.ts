@@ -39,7 +39,6 @@ const REQUESTS: ReadonlyArray<readonly [string, string, Along]> = [
   ["calendar-download.ts", "API_PATHS.calendar", "all of it"],
   ["history-loader.ts", "API_PATHS.historyProgress", "all of it"],
   ["history-loader.ts", "API_PATHS.history", "all of it"],
-  ["kept-past.ts", "API_PATHS.takeKept", "all of it"],
   ["kept-past.ts", "API_PATHS.handKept", "all of it"],
   ["main.ts", "API_PATHS.overview", "all of it"],
   ["provider-changes.ts", "API_PATHS.providers", "all of it"],
@@ -48,6 +47,7 @@ const REQUESTS: ReadonlyArray<readonly [string, string, Along]> = [
   ["rpc-dialog.ts", "API_PATHS.rpc", "the order of the endpoints"],
   ["stake-form.ts", "API_PATHS.preview", "the order of the endpoints"],
   ["stats-panel.ts", "API_PATHS.stats", "all of it"],
+  ["stats-panel.ts", "API_PATHS.activity", "all of it"],
   /*- The person turned the transaction down: nothing is asked. */
   ["tx-flow.ts", "txPath(API_PATHS.declined, id)", "nothing"],
   ["tx-flow.ts", "txPath(API_PATHS.signed, id)", "the order of the endpoints"],

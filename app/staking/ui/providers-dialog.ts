@@ -14,8 +14,10 @@
  *
  * - **The list stays current while the dialog is open.** It is read
  *   again every few seconds, since a check may have ended or a standby
- *   taken over. A row is changed in its place and never drawn anew, so
- *   what a person is typing stays, and so does the focus.
+ *   taken over. A list of the person's own is checked as the dialog opens,
+ *   and after each change (`provider-changes.ts`). A row is changed in its
+ *   place and never drawn anew, so what a person is typing stays, and so
+ *   does the focus.
  * - **One change at a time.** Until a check is over, the buttons say that
  *   they are off (`aria-disabled`), and a press only says that one change
  *   is made at a time. They are not `disabled`, which would drop the
@@ -47,6 +49,7 @@ import {
   createProviderChanges,
   type ChangeField,
   type ChangeWords,
+  type ProviderChanges,
 } from "./provider-changes.ts";
 import { askedOf, rowWords, type RowWords } from "./providers-words.ts";
 import { createSaidLine } from "./said-line.ts";
@@ -54,7 +57,7 @@ import { createSaidLine } from "./said-line.ts";
 /** What the dialog uses from the rest of the client. */
 export interface ProvidersDeps {
   /** What the person set in this browser. */
-  readonly settings: Pick<LocalSettings, "along" | "clearings" | "replaceList">;
+  readonly settings: Pick<LocalSettings, "along" | "clearings" | "set">;
   /** The client's notices. */
   readonly notices: Pick<Notices, "show">;
   /** Called once the list has changed: the past can be read anew. */
@@ -62,10 +65,7 @@ export interface ProvidersDeps {
 }
 
 /** The dialog, as the page's entry uses it. */
-export interface ProvidersDialog {
-  /** Reads the list again, for the dot on the menu item. */
-  readonly read: () => void;
-}
+export type ProvidersDialog = Pick<ProviderChanges, "keepCurrent" | "read">;
 
 /** A provider's row in the list. */
 interface Row {
@@ -313,7 +313,7 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
       tell,
       emptyFields,
       again: whileOpen(dialog, () => {
-        changes.read();
+        changes.keepCurrent();
       }),
     },
   });
@@ -358,5 +358,5 @@ export function createProvidersDialog(deps: ProvidersDeps): ProvidersDialog {
     },
   );
 
-  return { read: changes.read };
+  return changes;
 }

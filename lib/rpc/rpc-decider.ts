@@ -52,8 +52,9 @@
  * in use (`lib/chain/chain-orders.ts`), and one for each list of the
  * past's providers (`lib/chain/past-lists.ts`). The deciders of the
  * endpoints' orders share what is known of the endpoints themselves
- * (`endpoint-records.ts`), and those of the lists do so among
- * themselves. So together they stay under each endpoint's limits.
+ * (`endpoint-records.ts`). Those of the lists share the turns and the
+ * rests of the providers that `rpc.json` lists, and nothing else. So
+ * together they stay under each endpoint's limits.
  *
  * @module
  */

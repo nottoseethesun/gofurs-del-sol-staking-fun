@@ -1368,16 +1368,13 @@
               list of past transactions that are read: 20 (<code>pages</code>),
               and a page lists 1,000. How long after a failed read of the pool's
               past the app tries again: 60 seconds (<code>retrySeconds</code>).
-              How long the figures of Stats wait for that read: 10 seconds
-              (<code>statsWaitSeconds</code>). How long a wallet's past is kept
-              before it is read again: 10 minutes (<code>cacheMinutes</code>).
-              For how many people's own lists of history providers the app holds
-              what it read of the past at once: 8 (<code>listsKept</code>), the
-              lists used last. What the app stores of the past in the browser,
-              under <code>browser</code>: the past stakes of 20 wallets
-              (<code>wallets</code>), in 2,000,000 characters at most
-              (<code>characters</code>). At 0 the app stores nothing, removes
-              what it stored before, and takes nothing that a browser stored.
+              How long a wallet's past is kept before it is read again: 10
+              minutes (<code>cacheMinutes</code>). What the app stores of the
+              past in the browser, under <code>browser</code>: the past stakes
+              of 20 wallets (<code>wallets</code>), in 2,000,000 characters at
+              most (<code>characters</code>). At 0 the app stores nothing,
+              removes what it stored before, and takes nothing that a browser
+              stored.
             </td>
           </tr>
           <tr>
@@ -2893,7 +2890,9 @@
         see <a href="#help-stored-history">Stored History</a>. The app keeps
         what it read of a wallet's past for ten minutes
         (<code>cacheMinutes</code>, in <code>history.json</code>), so a second
-        download within that time is quicker.
+        download within that time is quicker. Through a list of
+        <a href="#help-history-providers">history providers</a> of your own, it
+        reads what is new for each download.
       </p>
       <p>
         Where the past does not hold the transaction, or cannot be read, the
@@ -3048,7 +3047,9 @@
         and longer for a wallet with many past stakes. A line under the chart
         says how far the read is. Until it is done, the chart shows the open
         stakes. The app keeps a wallet's past for ten minutes as shipped
-        (<code>cacheMinutes</code>, in <code>history.json</code>).
+        (<code>cacheMinutes</code>, in <code>history.json</code>). Through a
+        list of <a href="#help-history-providers">history providers</a> of your
+        own, it reads what is new each time.
       </p>
       <p>
         A stake that was unstaked after the wallet's past was last read is shown
@@ -3556,8 +3557,10 @@
         The note under the map's title says on which day the count starts, and
         up to when it was counted. The pool's past is read from a
         <a href="#help-history-providers">history provider</a>, and can take
-        longer than the other figures. Until it is read, the map's place says
-        so, and the map then appears there by itself. See
+        longer than the other figures, which do not wait for it. Until it is
+        read, the map's place says "Reading…", and the map then appears there by
+        itself. When the app could not read what is new, the note says why, and
+        the days that were read before stay. See
         <a href="#trouble-history">The Network's Past Is Not Read</a>.
       </p>
 
@@ -4833,9 +4836,11 @@
         </p>
         <p>
           The app reads the pool's list of past transactions once, back to the
-          pool's first, and keeps the counts while it runs. After that, each
-          read of Stats adds only the transactions that are new. The read needs
-          a network endpoint that keeps the network's past.
+          pool's first, and keeps the counts: see
+          <a href="user-manual.html#help-stored-history">Stored History</a>.
+          After that, each read adds only the transactions that are new. The
+          read needs a network endpoint that keeps the network's past, and can
+          take longer than that of the other figures.
         </p>
         <p>
           The map is a record of the past. It says nothing about what will
@@ -5112,6 +5117,11 @@
           unstake as before.
         </p>
         <p>
+          Once you have changed the list, the app checks your own list anew each
+          time it reads the past: from the first provider on, until one passes.
+          The providers after that one are then "Not checked yet."
+        </p>
+        <p>
           <strong>To change the order,</strong> drag a provider up or down by
           the six dots at its left. A line shows where it will land. Escape
           gives the drag up. The two arrows at its right move it by one place. A
@@ -5184,11 +5194,11 @@
         <p>
           <strong>Where your list and your keys are:</strong> in this browser's
           local storage, and nowhere else. The app sends them to its server with
-          each request that needs the network's past. The server holds the lists
-          used last in its memory, 8 of them as shipped (<code>listsKept</code>,
-          in <code>config/defaults/history.json</code>), until it is stopped. It
-          never writes a key down. The app shows a provider by its name, and
-          never shows a key again. Whoever can use this browser can read what it
+          each request that needs the network's past. The server has them only
+          until that request is over, and never writes them down. A request that
+          brings no list goes by the list as shipped, which the app also shows
+          until you change it. The app shows a provider by its name, and never
+          shows a key again. Whoever can use this browser can read what it
           stores, and so can a browser extension that you allowed to read every
           website. So use a key that you can replace at the service.
           <em>Remove Key</em> deletes one, and
@@ -5241,12 +5251,11 @@
         </dl>
         <p>
           The app stores the history once a read of the past is over, and never
-          part of the way through one. Before each read it hands what is stored
-          to the app's server. The server checks it, and passes over what does
-          not fit the network, the pool or the wallet: that part is read from
-          the network instead. A later read adds to what is stored. When a
-          provider could not answer such a read in full, what was stored before
-          stays.
+          part of the way through one. With each read it hands what is stored to
+          the app's server. The server checks it, and passes over what does not
+          fit the network, the pool or the wallet: that part is read from the
+          network instead. A later read adds to what is stored. When a provider
+          could not answer such a read in full, what was stored before stays.
         </p>
         <p>
           All of it is public, and anyone can read it on the network. It holds
@@ -5256,18 +5265,19 @@
         </p>
         <p>
           <strong>Delete Stored History</strong> removes all of it from this
-          browser. You lose nothing but speed. The app's server holds in its
-          memory what it has read, so the app may show the past from there until
-          the server is started again. Then the past is read from the network
-          anew. You can also delete the stored history in the browser's own
-          settings, under the data of this site.
+          browser. You lose nothing but speed. What the app's server read
+          through the history providers as shipped, it holds in its memory. So
+          the app may show the past from there until the server is started
+          again. Then the past is read from the network anew. You can also
+          delete the stored history in the browser's own settings, under the
+          data of this site.
         </p>
         <p>
-          Once it is deleted, the app stores nothing more until it is reloaded
-          or opened again, and the dialog says so. Every other open tab of the
-          app that finds the history deleted does the same. Each tab stops for
-          itself alone, and nothing about the stop is stored: reload the tab, or
-          close it and open the app again, and the history is stored as before.
+          Once it is deleted, the app stores nothing more in that tab until you
+          reload it, or close it and open the app again. The dialog says so.
+          Nothing about the stop is stored, so the history is then stored as
+          before. Another open tab of the app runs by itself, and can store the
+          history again. So close the app's other tabs before you delete it.
         </p>
         <p>
           To store nothing at any time, set <code>characters</code> to 0: the
@@ -5342,7 +5352,8 @@
           Only this browser keeps what you set, in its local storage: a small
           store that a browser gives each site, and keeps after the site is
           closed. The app sends it to its server with each request whose answer
-          goes by it. The server writes none of it down.
+          goes by it. The server writes none of it down, and has your list of
+          history providers, with your keys, only until that request is over.
         </p>
         <dl>
           <dt>Not set</dt>
@@ -5364,7 +5375,10 @@
         <p>
           <strong>Clear Local Settings</strong> removes all of it from this
           browser at once, your keys included. The initial settings then hold
-          again in every open tab of the app. Your stakes are on the network,
+          again. Another open tab of the app keeps the settings it has, your
+          keys included, until you reload or close it. If you change the history
+          providers there, the browser stores that tab's list again. So reload
+          or close the app's other tabs as well. Your stakes are on the network,
           and nothing about them changes. The stored history stays: it has a
           dialog of its own,
           <a href="user-manual.html#help-stored-history">Stored History</a>. To
@@ -5384,6 +5398,10 @@
             Each browser, and each profile of a browser, keeps settings of its
             own. In a private window, a browser keeps them only until the window
             is closed.
+          </li>
+          <li>
+            Each open tab of the app runs by itself. What you set in one tab
+            holds in another once you reload that one.
           </li>
           <li>
             They belong to the app's address. On another port, or under another
@@ -5418,8 +5436,9 @@
           <code>config/defaults/prices.json</code>).
         </p>
         <p>
-          Your choice holds at once, in every open tab of the app in this
-          browser. The browser keeps it, so it still holds at your next visit.
+          Your choice holds at once. In another open tab of the app, it holds
+          once you reload that tab. The browser keeps it, so it still holds at
+          your next visit.
           <a href="user-manual.html#help-local-settings"
             >Clear Local Settings</a
           >
@@ -6517,7 +6536,9 @@
         <li>
           <strong>What you set stays in your own browser</strong>, kept for that
           website's address, and so does the stored history. The app's server
-          keeps no account and no settings of anyone.
+          has no account of anyone, and writes down nothing that you set. It has
+          your list of history providers, with your keys, only until the request
+          that brought it is over.
         </li>
         <li>
           <strong>The rest is up to the host:</strong> installing and updating
@@ -6934,10 +6955,11 @@
           <strong>A wallet's past stakes</strong> take longer to read, so their
           wait is longer, 10 minutes as shipped:
           <code>historyDeadlineSeconds</code>. Past it, the timeline says "This
-          wallet's past stakes took too long to read from the network. The app
-          keeps what it has read so far; try again in a moment." A calendar
-          file, which needs the same read, waits as long and ends with the same
-          words.
+          wallet's past stakes took too long to read from the network. Try again
+          in a moment." A calendar file, which needs the same read, waits as
+          long and ends with the same words. The Staking Activity Map waits as
+          long too: see
+          <a href="#trouble-history">The Network's Past Is Not Read</a>.
         </li>
       </ul>
       <p>
@@ -7453,6 +7475,10 @@
         Either way, the app asks again by itself after its usual wait, and
         <em>Read Again Now</em> asks at once.
       </p>
+      <p>
+        The Staking Activity Map is read apart from the other figures: see
+        <a href="#trouble-history">The Network's Past Is Not Read</a>.
+      </p>
 
       <h3 id="trouble-history">The Network's Past Is Not Read</h3>
       <p>
@@ -7473,16 +7499,20 @@
       </p>
       <ul>
         <li>
-          <strong
-            >The map's place says "The pool's history is not read yet. The app
-            keeps asking for it, and the map appears here by itself."</strong
-          >
-          No read of the pool's past has succeeded so far. The other figures of
-          Stats wait 10 seconds for it as shipped
-          (<code>statsWaitSeconds</code>, in <code>history.json</code>), and are
-          then shown without the map. <em>Read Again Now</em> in the Stats
-          section asks at once. A read that failed part of the way goes on from
-          where it stopped.
+          <strong>The map's place gives a reason instead of the map.</strong>
+          No read of the pool's past has succeeded so far. The app asks again by
+          itself every 30 seconds as shipped (<code>refreshSeconds</code>, in
+          <code>page.json</code>), and the map then appears there.
+          <em>Read Again Now</em> in the Stats section asks at once. The reason
+          can be: "The pool's past took too long to read from the network. The
+          app tries again by itself." The wait is 10 minutes as shipped
+          (<code>historyDeadlineSeconds</code>, in the same file).
+        </li>
+        <li>
+          <strong>The note under the map's title gives a reason.</strong> The
+          app could not read what is new in the pool's past. The map shows the
+          days that were read before, and the note says up to when they were
+          counted. The app asks again as for a map that is missing.
         </li>
         <li>
           <strong
@@ -7499,10 +7529,11 @@
             <code>[history]</code>.</strong
           >
           A read of the pool's past failed, and the line gives the reason. A
-          failure that repeats is written once. The app also tries again by
-          itself when it next reads the pool, and as shipped no sooner than 60
-          seconds after the failure (<code>retrySeconds</code>, in
-          <code>history.json</code>).
+          failure that repeats is written once. Through the list as shipped, the
+          app tries again no sooner than 60 seconds after the failure
+          (<code>retrySeconds</code>, in <code>history.json</code>), unless you
+          press <em>Read Again Now</em>. Through a list of your own, it tries
+          each time it is asked.
         </li>
         <li>
           <strong>The map starts later than the pool did.</strong> The note
@@ -7524,11 +7555,11 @@
         </li>
       </ul>
       <p>
-        What is shown of the past is held in two places: by your browser, and by
-        the app's server while it runs. If it looks wrong, delete it in the
-        browser, under <em>Settings</em>, <em>Stored History</em>. Then stop the
-        app, start it again, and reload it: the past is then read from the
-        network anew.
+        What is shown of the past is held in two places: by your browser, and,
+        where it was read through the list as shipped, by the app's server while
+        it runs. If it looks wrong, delete it in the browser, under
+        <em>Settings</em>, <em>Stored History</em>. Then stop the app, start it
+        again, and reload it: the past is then read from the network anew.
       </p>
       <p>
         If the past stays unread, use another provider: give Helius or Alchemy
@@ -7580,10 +7611,8 @@
           <strong>The history was stored, and is gone.</strong> A browser may
           empty a site's store by itself. Safari does so once seven days of use
           have passed without a click, a tap or a key press on the site. A
-          browser also empties it when you clear its browsing data. The next
-          time you open the app, it stores the history again. A tab that was
-          open meanwhile takes the history for deleted, and stores nothing more
-          until you reload it.
+          browser also empties it when you clear its browsing data. The app
+          stores the history again, once its next read of the past is over.
         </li>
         <li>
           <strong

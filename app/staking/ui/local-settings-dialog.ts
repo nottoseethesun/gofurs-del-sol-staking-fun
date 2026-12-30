@@ -6,11 +6,12 @@
  * (`local-settings.ts`). So the dialog says of each setting whether it
  * is set, and what holds. That is all a person needs to know before they
  * clear it, so the dialog asks nothing more. Once it is cleared the
- * initial settings hold again at once, in every tab of the browser.
+ * initial settings hold again at once. Another open tab of the app goes by
+ * what it has until it is reloaded, and the dialog says so.
  *
  * While the dialog is open it looks again every few seconds at what is
- * set. Another tab may set something meanwhile, and so may a check of a
- * history provider that the person had asked for before they came here.
+ * set: a check of a history provider that the person had asked for before
+ * they came here may set something.
  *
  * The stored history is no setting, and stays. It has a dialog of its
  * own (`kept-dialog.ts`).
@@ -50,7 +51,8 @@ export interface LocalSettingsWords {
 
 /** What is said once everything is cleared. */
 const CLEARED =
-  "Cleared. The initial settings hold again, in every tab of this browser.";
+  "Cleared. The initial settings hold again. Another open tab of the app " +
+  "keeps its settings until you reload it.";
 
 /** What is said when the browser refused to clear it. */
 const REFUSED =

@@ -205,77 +205,73 @@ along, and the server uses them for that request. The model follows them from
 the browser to the server and back.
 
 In the browser, [local-settings.ts](../app/staking/ui/local-settings.ts) keeps
-what is set, [change-turns.ts](../app/staking/ui/change-turns.ts) says whose turn
-it is among the changes of the list of providers, and
-[providers-dialog.ts](../app/staking/ui/providers-dialog.ts) and
-[rpc-dialog.ts](../app/staking/ui/rpc-dialog.ts) are the two dialogs. On the
-server, [chain-orders.ts](../lib/chain/chain-orders.ts) opens a chain client for
-each order of the endpoints in use, and
-[past-lists.ts](../lib/chain/past-lists.ts) one for each list of providers.
-[answer-slot.ts](../lib/rpc/answer-slot.ts) says how far an answer shows an
-endpoint to have got. A slot is the network's count of time: each block is in
-one, and a later block is in a higher one.
+what is set, through [browser-store.ts](../lib/ui/browser-store.ts), the page's
+one way to the browser's storage. For the list of providers,
+[change-turns.ts](../app/staking/ui/change-turns.ts) says whose turn it is among
+the changes, and [provider-changes.ts](../app/staking/ui/provider-changes.ts)
+makes each. [rpc-dialog.ts](../app/staking/ui/rpc-dialog.ts) is the dialog that
+ranks the endpoints. On the server,
+[chain-orders.ts](../lib/chain/chain-orders.ts) opens a chain client for each
+order of the endpoints in use, and [past-lists.ts](../lib/chain/past-lists.ts)
+one for each list of providers that a request brings, for as long as such a
+request is under way. [answer-slot.ts](../lib/rpc/answer-slot.ts) says how far an
+answer shows an endpoint to have got. A slot is the network's count of time: each
+block is in one, and a later block is in a higher one.
 
 A run plays one of three scenes, chosen in `init`, which share nothing.
 
-| Scene                                                                                                                        | Processes                               | Properties                                                                             |
-| ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
-| The list of history providers is changed in two tabs of a browser, and the settings are cleared in either                    | `Dialog`, `OtherTab`                    | `otherTabStays`, `clearedIsGone`, `laterMoveHolds`, `failedGoesBack`, `changeAnswered` |
-| Two people's requests each bring an order or a list, the server opens it, and the app is stopped                             | `Browser`, twice, and `Stop`            | `drawnAsSet`, `stopReachesAll`                                                         |
-| A transaction is prepared through the endpoints in one order and signed in another, and the chain is read once it has landed | `Endpoints`, `Transaction` and `Reader` | `preparedIsKnown`, `readSinceLanding`                                                  |
+| Scene                                                                                                                        | Processes                               | Properties                                                            |
+| ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------- |
+| A person changes the list of history providers in a tab, and can clear the settings meanwhile                                | `Dialog`                                | `clearedIsGone`, `laterMoveHolds`, `failedGoesBack`, `changeAnswered` |
+| Two people's requests each bring an order or a list, the server opens it and lets it go, and the app is stopped              | `Browser`, twice, and `Stop`            | `drawnAsSet`, `goneWithLast`, `noneCutShort`, `stopReachesAll`        |
+| A transaction is prepared through the endpoints in one order and signed in another, and the chain is read once it has landed | `Endpoints`, `Transaction` and `Reader` | `preparedIsKnown`, `readSinceLanding`                                 |
 
-What one tab does reaches the other late, and in two steps, as in
-[stored-history.pml](#stored-historypml). A list is only set or not, since two
-lists show no race that one does not. The sizes are two tabs, one of them with
-one change under way and one that waits for it; two requests, two settings
-beside the server's own, and one of them kept; two endpoints; and three slots. A
-write that the browser refuses is left out.
+Each open tab runs by itself, so one is enough in the first scene. In the
+second, a request can be over before the work for it is, since it waited too long
+or its browser is gone. The sizes are one change under way and one that waits for
+it; two requests, and beside the server's own setting one list, or two orders
+with one of them kept; two endpoints; and three slots. Which list is set shows no
+race, and is left out.
 
-| Flag            | The rule                                                                                                                                       | Breaks without it  |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `OVER_SAME`     | A changed list is stored only over the list that the change was made from.                                                                     | `otherTabStays`    |
-| `CLEAR_COUNTS`  | A change is turned down when the settings were cleared after it was asked for, also where no list was set.                                     | `clearedIsGone`    |
-| `TAKES_BACK`    | As a tab hears that another one cleared the settings, it removes its own last write, if that is still what is stored.                          | `clearedIsGone`    |
-| `LATEST_STORES` | Only the answer to the latest change asked for is stored. A move of a row takes the place of the one before it.                                | `laterMoveHolds`   |
-| `GOES_BACK`     | As a change fails, the list is drawn as the server last told it.                                                                               | `failedGoesBack`   |
-| `READ_WAITS`    | The list is not read again while a change is under way, which answers with the list as well.                                                   | `changeAnswered`   |
-| `ONE_WAITS`     | While a change waits for a move, nothing else can be asked for.                                                                                | `changeAnswered`   |
-| `MAKES_NEXT`    | The change that waits begins as the move ends, however the move ended.                                                                         | `changeAnswered`   |
-| `PER_REQUEST`   | The server answers each request by the setting that the request brought.                                                                       | `drawnAsSet`       |
-| `ASKS_ANEW`     | As a person changes a setting, the page asks again in the same step, and draws no answer from before.                                          | `drawnAsSet`       |
-| `KEEPS_USED`    | The server lets go of no order that a request still uses.                                                                                      | `stopReachesAll`   |
-| `ENDS_LET_GO`   | As the server lets go of a list, it ends the reads that go through it.                                                                         | `stopReachesAll`   |
-| `STOPS_LATER`   | An order or a list that is opened after the app was told to stop is stopped at once.                                                           | `stopReachesAll`   |
-| `SIGN_RAISES`   | As a signed transaction arrives, every later read, in any order, is held to the newest slot that the app has seen.                             | `preparedIsKnown`  |
-| `RAISES_ALL`    | So it is as a transaction settles.                                                                                                             | `readSinceLanding` |
-| `LANDING_SEEN`  | The slot that a transaction landed in counts as seen. The endpoint that tells of the landing does not say in the usual way how far it has got. | `readSinceLanding` |
+| Flag             | The rule                                                                                                                                       | Breaks without it  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `CLEAR_COUNTS`   | A change is turned down when the settings were cleared after it was asked for.                                                                 | `clearedIsGone`    |
+| `LATEST_STORES`  | Only the answer to the latest change asked for is stored. A move of a row takes the place of the one before it.                                | `laterMoveHolds`   |
+| `GOES_BACK`      | As a change fails, the list is drawn as the server last told it.                                                                               | `failedGoesBack`   |
+| `READ_WAITS`     | The list is not read again while a change is under way, which answers with the list as well.                                                   | `changeAnswered`   |
+| `ONE_WAITS`      | While a change waits for a move, nothing else can be asked for.                                                                                | `changeAnswered`   |
+| `MAKES_NEXT`     | The change that waits begins as the move ends, however the move ended.                                                                         | `changeAnswered`   |
+| `TELLS_BOTH`     | Why a move failed is told together with what comes of the change that waited for it.                                                           | `changeAnswered`   |
+| `PER_REQUEST`    | The server answers each request by the setting that the request brought.                                                                       | `drawnAsSet`       |
+| `ASKS_ANEW`      | As a person changes a setting, the page asks again in the same step, and draws no answer from before.                                          | `drawnAsSet`       |
+| `GOES_WITH_LAST` | The server lets a list go with the last request that brought it, in the step in which that request is over.                                    | `goneWithLast`     |
+| `WAITS_FOR_LAST` | It lets none go while a request that brought it is under way.                                                                                  | `noneCutShort`     |
+| `LEAVES_ONCE`    | A request that was over before its work counts once: as it is over, and not again as its work ends.                                            | `noneCutShort`     |
+| `KEEPS_USED`     | The server lets go of no order that a request still uses.                                                                                      | `stopReachesAll`   |
+| `ENDS_LET_GO`    | As the server lets go of a list, it ends the reads that go through it.                                                                         | `stopReachesAll`   |
+| `STOPS_LATER`    | An order or a list that is opened after the app was told to stop is stopped at once.                                                           | `stopReachesAll`   |
+| `SIGN_RAISES`    | As a signed transaction arrives, every later read, in any order, is held to the newest slot that the app has seen.                             | `preparedIsKnown`  |
+| `RAISES_ALL`     | So it is as a transaction settles.                                                                                                             | `readSinceLanding` |
+| `LANDING_SEEN`   | The slot that a transaction landed in counts as seen. The endpoint that tells of the landing does not say in the usual way how far it has got. | `readSinceLanding` |
 
-| Property           | What it says                                                                                              |
-| ------------------ | --------------------------------------------------------------------------------------------------------- |
-| `otherTabStays`    | A changed list never takes the place of one that another tab set meanwhile, where the tab can see it.     |
-| `clearedIsGone`    | Once every tab has heard that the settings were cleared, nothing asked for before the clearing is stored. |
-| `laterMoveHolds`   | Of two moves of a row, the later one is never turned down for the earlier one.                            |
-| `failedGoesBack`   | A row whose move failed never stays where it was put.                                                     |
-| `changeAnswered`   | Each change is made or refused with a word, but for a move that a newer one replaces.                     |
-| `drawnAsSet`       | A page draws how the services stand only in the order, or the list, that its own person set last.         |
-| `stopReachesAll`   | The app's stop ends whatever goes on, through any order or list.                                          |
-| `preparedIsKnown`  | A signed transaction is checked only by an endpoint that knows the block it was prepared from.            |
-| `readSinceLanding` | No read made after a transaction settled shows the chain from before it, in any order.                    |
-
-Two things no rule of the app's can close:
-
-- **Two writes that cross.** The browser holds all the settings as one value. So
-  a tab can store a change over another tab's that its browser does not show it
-  yet. `otherTabStays` speaks of what a tab can see.
-- **A read of the past that was on its way as its list was changed.** It can
-  reach the server after the change, and open the list before it once more, for
-  that one read.
+| Property           | What it says                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `clearedIsGone`    | Once the settings are cleared in a tab, no change of the list that it asked for before is stored. |
+| `laterMoveHolds`   | Of two moves of a row, the later one holds: the order of the earlier one is never stored over it. |
+| `failedGoesBack`   | A row whose move failed never stays where it was put.                                             |
+| `changeAnswered`   | Each change is made or refused with a word, but for a move that a newer one replaces.             |
+| `drawnAsSet`       | A page draws how the services stand only in the order, or the list, that its own person set last. |
+| `goneWithLast`     | A list that requests bring is gone from the server with the last of them.                         |
+| `noneCutShort`     | No request's reads through its list are ended by another request that is over.                    |
+| `stopReachesAll`   | The app's stop ends whatever goes on, through any order or list.                                  |
+| `preparedIsKnown`  | A signed transaction is checked only by an endpoint that knows the block it was prepared from.    |
+| `readSinceLanding` | No read made after a transaction settled shows the chain from before it, in any order.            |
 
 ### stored-history.pml
 
 The page keeps the final part of the chain's past in its browser, so that the
-next visit reads only what is new. Two open tabs share that value, and a person
-can delete it in either.
+next visit reads only what is new. All open tabs use that one value, and each
+tab runs by itself. A person can delete the value in any of them.
 [app/staking/ui/kept-past.ts](../app/staking/ui/kept-past.ts) decides when a
 page writes it, deletes it and stops, and
 [lib/ui/browser-store.ts](../lib/ui/browser-store.ts) reaches the browser's
@@ -283,36 +279,33 @@ storage.
 
 The processes are two `Page`s, each a tab with the page open in it. A step is
 what a page runs between two waits, or one act of the browser's. A page is
-allowed to store, asks the app what is worth storing, takes the answer, looks at
-what is stored, deletes it, and is opened again, at any moment and any number of
-times. What one tab does reaches the other late, and in two steps, as in a real
-browser: for a moment the other tab is still shown the old value, and the news
-of a deletion comes later still. A reading of the past is a number, 1 older than 2. Nothing is counted, so a search covers any number of reads, deletions and
-openings.
+allowed to store, asks the app for the past, takes the answer, looks at what is
+stored, deletes it, and is opened again, at any moment and any number of times.
+The answer brings along what is worth storing, and the page asks whether or not
+it may store. A browser can show a tab the old value for a moment after the
+other tab changed it, and the tab can write in that moment. A reading of the
+past is a number, 1 older than 2. Nothing is counted, so a search covers any
+number of reads, deletions and openings.
+
+By design, a deletion stops only the page that it was made in. Another open tab
+can store the history again.
 
 One thing no rule of the page's can close: two writes that cross. A page can put
 an older reading over a newer one that its browser does not show it yet. So
 `newerStays` speaks of what a page can see. The next read of the past brings the
 stored value up to date again, and nothing else is lost.
 
-| Flag             | The rule                                                                                                | Breaks without it                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `ASKS_FIRST`     | A page stores nothing until the person lets it.                                                         | `consentFirst`                                    |
-| `CHECK_AT_WRITE` | Whether it may store is looked at again in the step that writes, and not only as the page asks the app. | `stoppedStays`, `goneNotPutBack`, `deletedIsGone` |
-| `READ_AT_WRITE`  | The storage is read again in the step that writes.                                                      | `newerStays`, `goneNotPutBack`                    |
-| `EMPTY_STOPS`    | A page that had a stored history, and finds none, takes it for deleted and stops.                       | `goneNotPutBack`                                  |
-| `HELD_ONLY`      | A page that never found anything stored takes an empty storage for what it is.                          | `stopNeedsDeletion`                               |
-| `TAKES_BACK`     | As a page hears of a deletion, it removes what it wrote last, if that is still there.                   | `deletedIsGone`                                   |
-| `STOP_ENDS`      | A page that is opened again has not stopped.                                                            | `stopNeedsDeletion`                               |
+| Flag             | The rule                                                                                     | Breaks without it |
+| ---------------- | -------------------------------------------------------------------------------------------- | ----------------- |
+| `ASKS_FIRST`     | A page stores nothing until the person lets it.                                              | `consentFirst`    |
+| `CHECK_AT_WRITE` | Whether it may store is looked at in the step that writes, and not as the page asks the app. | `stoppedStays`    |
+| `READ_AT_WRITE`  | The storage is read again in the step that writes.                                           | `newerStays`      |
 
-| Property            | What it says                                                               |
-| ------------------- | -------------------------------------------------------------------------- |
-| `consentFirst`      | Nothing is stored before the person has let the page store.                |
-| `stoppedStays`      | A page that has stopped stores nothing more.                               |
-| `newerStays`        | A page never writes an older reading over a newer one that it can see.     |
-| `goneNotPutBack`    | A page that had a stored history, and finds it gone, does not put it back. |
-| `deletedIsGone`     | Once every open page has heard of a deletion, nothing is stored.           |
-| `stopNeedsDeletion` | No page stops, but for a deletion.                                         |
+| Property       | What it says                                                               |
+| -------------- | -------------------------------------------------------------------------- |
+| `consentFirst` | Nothing is stored before the person has let the page store.                |
+| `stoppedStays` | A page in which the person deleted the stored history stores nothing more. |
+| `newerStays`   | A page never writes an older reading over a newer one that it can see.     |
 
 ### transaction.pml
 

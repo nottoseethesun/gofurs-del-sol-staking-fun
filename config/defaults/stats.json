@@ -1,7 +1,8 @@
 {
   "_about": [
-    "The Stats section: how long its figures are kept before they are",
-    "read from the chain again, and how its charts are cut.",
+    "The Stats section: how long its figures, and the pool's past that",
+    "its activity map shows, are kept before they are read from the",
+    "chain again, and how its charts are cut.",
     "`heatmap.top` is how many holders the heat maps show.",
     "`heatmap.neighbors` is how many holders above, and below, a wallet",
     "that is outside the top are shown around it.",

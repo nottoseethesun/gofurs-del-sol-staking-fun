@@ -6,16 +6,21 @@
  * This module draws nothing. The dialog (`providers-dialog.ts`) hands it
  * what shows the list and says a sentence ({@link ProvidersShown}).
  *
+ * - **A list of the person's own is checked when there is a reason.** The
+ *   app holds such a list only for the request that brings it
+ *   (`lib/chain/past-lists.ts`). So a read of it has the providers
+ *   checked, which takes some seconds, and requests of each of them. It
+ *   is read as the dialog opens, after a change, and as the chain's past
+ *   is asked for, which shares the check. It is not read by a timer.
  * - **One change at a time.** A check takes up to some seconds. Another
  *   change that is asked for meanwhile is turned down, with a word.
  * - **A move is quick, and holds nothing up.** The list is shown in the
  *   new order while the server works it out. A second move takes the
  *   place of the first. Any other change waits until the move is over
  *   (`change-turns.ts`). When a move fails, the list is shown as it was.
- * - **No change undoes what came after it.** Another tab of this browser
- *   may change the list while a check runs, and the person may clear the
- *   settings. The change is then let go, and the person is asked to try
- *   again.
+ * - **No change undoes a clearing.** The person may clear the settings
+ *   while a check runs. The change is then let go, and the person is asked
+ *   to try again.
  * - **What came of each change is said.** What is wrong with a key or an
  *   address is told at its field, as long as that holds what was sent.
  *   The words of a move that another change waited for are said together
@@ -36,10 +41,10 @@ import { ranked } from "../../../lib/rpc/ranked.ts";
 import {
   API_PATHS,
   type AddProviderBody,
-  type OwnBody,
   type ProviderBody,
   type ProviderKeyBody,
   type ProviderOrderBody,
+  type ProvidersBody,
 } from "../../../lib/staking/api-paths.ts";
 import { ApiError, postJson } from "../../../lib/ui/api.ts";
 import { latest } from "../../../lib/ui/latest.ts";
@@ -114,7 +119,7 @@ export interface ProvidersShown {
 /** What the steps use from the rest of the client. */
 export interface ProviderChangesDeps {
   /** What the person set in this browser. */
-  readonly settings: Pick<LocalSettings, "along" | "clearings" | "replaceList">;
+  readonly settings: Pick<LocalSettings, "along" | "clearings" | "set">;
   /** Where all of it is shown. */
   readonly shown: ProvidersShown;
   /** Called once the list has changed: the past can be read anew. */
@@ -123,8 +128,10 @@ export interface ProviderChangesDeps {
 
 /** The steps. */
 export interface ProviderChanges {
-  /** Reads the list again. */
+  /** Reads the list again, and has one of the person's own checked. */
   readonly read: () => void;
+  /** Reads the list again, unless it is one of the person's own. */
+  readonly keepCurrent: () => void;
   /** Takes a change that the person asks for. */
   readonly change: (asked: ProviderChange) => void;
   /**
@@ -150,27 +157,22 @@ interface AskedChange extends ProviderChange {
 interface Answer {
   /** The list as it now stands. */
   readonly view: HistoryProvidersView;
-  /** What a change made, and of what; `null` for a read. */
-  readonly made: {
-    /** What its request brought along. */
-    readonly along: OwnBody;
-    /** The list that came of it, for this browser to store. */
-    readonly own: ReadonlyArray<OwnProvider>;
-  } | null;
+  /** What came of a change, for this browser to store; `null` for a read. */
+  readonly own: ReadonlyArray<OwnProvider> | null;
 }
 
 /** What is said when a change failed with no words of its own. */
 const NOT_CHANGED = "That did not work, and nothing was changed.";
 
-/** What is said of a change that something else came before. */
-const CHANGED_MEANWHILE =
-  "The list was changed or your settings were cleared meanwhile, so this " +
-  "changed nothing. Look at the list, and try again.";
+/** What is said of a change that a clearing of the settings came before. */
+const CLEARED_MEANWHILE =
+  "Your settings were cleared meanwhile, so this changed nothing. Look at " +
+  "the list, and try again.";
 
 /** What is said to a change that is asked for while another is made. */
 const ONE_AT_A_TIME = "One change at a time, please.";
 
-/** The status of a change that another one came before. */
+/** The status of a change that a clearing came before. */
 const CONFLICT = 409;
 
 /**
@@ -207,55 +209,71 @@ export function createProviderChanges(
     shown.allow(!turns.areOver());
   };
 
+  /** Shows the list as the server told it. */
+  const show = (view: HistoryProvidersView): void => {
+    shown.gist(providersGist(view));
+    told = view;
+    shown.list(view);
+  };
+
   /**
    * Has this browser store the list that came of a change.
    *
    * @param asked - The change.
-   * @param made - What came of it.
+   * @param own - The list.
    * @returns Whether the browser stored it.
-   * @throws {ApiError} When something else came before it.
+   * @throws {ApiError} When the settings were cleared after it was asked
+   *   for.
    */
   const keepList = (
     { clearings }: AskedChange,
-    { along, own }: NonNullable<Answer["made"]>,
+    own: ReadonlyArray<OwnProvider>,
   ): boolean => {
-    const outcome = settings.replaceList({ along, clearings }, own);
-    if (outcome === null) {
-      throw new ApiError(CHANGED_MEANWHILE, CONFLICT);
+    if (settings.clearings() !== clearings) {
+      throw new ApiError(CLEARED_MEANWHILE, CONFLICT);
     }
-    return outcome === "kept";
+    return settings.set({ historyProviders: own }) === "kept";
+  };
+
+  /** Whether the list is one of the person's own. */
+  const isOwn = (): boolean =>
+    settings.along().own?.historyProviders !== undefined;
+
+  /** Asks for the list, and how its providers stand. */
+  const ask = async (
+    check: boolean,
+    signal: AbortSignal,
+  ): Promise<HistoryProvidersView> => {
+    const body: ProvidersBody = { check, ...settings.along() };
+    return postJson<HistoryProvidersView>(API_PATHS.providers, body, signal);
   };
 
   const reader = latest<AskedChange | null, Answer>({
     tag: "rpc",
     what: "the providers of the chain's past",
     load: async (asked, signal) => {
-      const along = settings.along();
       if (asked === null) {
-        const view = await postJson<HistoryProvidersView>(
-          API_PATHS.providers,
-          along,
-          signal,
-        );
-        return { view, made: null };
+        /*- The list is there at once, before its first check is over. */
+        if (isOwn() && told === null) {
+          show(await ask(false, signal));
+        }
+        return { view: await ask(isOwn(), signal), own: null };
       }
-      const { view, own } = await postJson<ProvidersChange>(
+      const along = settings.along();
+      return await postJson<ProvidersChange>(
         asked.path,
         { ...asked.body, ...along },
         signal,
       );
-      return { view, made: { along, own } };
     },
-    draw: ({ view, made }, asked) => {
+    draw: ({ view, own }, asked) => {
       /*- Stored here, and not as the answer comes in: only the answer to
           the latest ask is drawn. So a move that a newer one replaced
           stores nothing. */
-      const isStored = asked === null || made === null || keepList(asked, made);
+      const isStored = asked === null || own === null || keepList(asked, own);
       const write = asked === null ? pageLog.verbose : pageLog.info;
       write(providersLine(view));
-      shown.gist(providersGist(view));
-      told = view;
-      shown.list(view);
+      show(view);
       if (asked === null) {
         shown.again.arm();
         return;
@@ -269,7 +287,7 @@ export function createProviderChanges(
       });
       deps.changed();
       if (isLast) {
-        shown.again.arm();
+        read();
       }
     },
     fail: (error, asked) => {
@@ -285,7 +303,7 @@ export function createProviderChanges(
       }
       const text = error instanceof ApiError ? error.message : NOT_CHANGED;
       if (ended(asked, { text, isWrong: true })) {
-        /*- The list may have changed elsewhere, as in another tab. */
+        /*- The settings may have been cleared. */
         read();
       }
     },
@@ -373,6 +391,11 @@ export function createProviderChanges(
 
   return {
     read,
+    keepCurrent: () => {
+      if (!isOwn()) {
+        read();
+      }
+    },
     change,
     move: (name, names) => {
       if (told !== null && !turns.areOver()) {

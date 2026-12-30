@@ -5,10 +5,9 @@
  * The page keeps the final part of the past in the browser's local
  * storage, for faster loading (`kept-past.ts`). The dialog says how
  * much is there, and lets the person delete it. What is deleted is
- * only a copy of what the network holds. Once it is deleted, in this
- * tab or elsewhere in the browser, the page stores nothing more until
- * it is reloaded or opened again, and the dialog says so. What it says
- * stays current while it is open.
+ * only a copy of what the network holds. Once it is deleted, the page
+ * stores nothing more until it is reloaded or opened again, and the
+ * dialog says so. What it says stays current while it is open.
  *
  * @module
  */
@@ -46,9 +45,9 @@ const STORING =
 
 /** What the dialog says once the stored history was deleted. */
 const DELETED =
-  "The stored history was deleted, in this tab or elsewhere in this " +
-  "browser. The app stores nothing more in this tab until the tab is " +
-  "reloaded or opened again.";
+  "The stored history was deleted. The app stores nothing more in this " +
+  "tab until you reload it. Another open tab of the app runs by itself, " +
+  "and can store the history again.";
 
 /** What the dialog says after a write the browser had no room for. */
 const WAS_FULL =
@@ -124,8 +123,7 @@ export function setUpKeptDialog(
     forget.disabled = isNothing;
     again.arm();
   };
-  /*- A read under way stores what it found once it is over, and another
-      tab can delete all of it. */
+  /*- A read under way stores what it found once it is over. */
   const again = whileOpen(dialog, draw);
 
   forget.addEventListener("click", () => {

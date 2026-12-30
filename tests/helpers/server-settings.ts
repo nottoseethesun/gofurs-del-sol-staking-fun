@@ -35,7 +35,12 @@ export interface SettingsWorldOptions {
   readonly providers?: Partial<SettingsRouteDeps["providers"]>;
   /** How the endpoints stand, in place of the sample status. */
   readonly status?: SettingsRouteDeps["orders"]["status"];
+  /** How long the check of a list may take; ample when omitted. */
+  readonly checkDeadlineMs?: number;
 }
+
+/** A deadline no test's work comes near, in milliseconds. */
+const AMPLE_MS = 60_000;
 
 /** The settings routes over fakes, and what a test hears from them. */
 export interface SettingsWorld {
@@ -122,6 +127,7 @@ export function settingsWorld(
   };
   const providers: SettingsRouteDeps["providers"] = {
     view: sampleProviders,
+    checked: async () => sampleProviders(),
     add: async () => sampleChange(),
     setKey: async () => sampleChange(),
     setOrder: async () => sampleChange(),
@@ -141,13 +147,17 @@ export function settingsWorld(
         note("view", [own]);
         return providers.view(own);
       },
-      add: (own, address) => {
-        note("add", [own, address]);
-        return providers.add(own, address);
+      checked: (own, over) => {
+        note("checked", [own, over]);
+        return providers.checked(own, over);
       },
-      setKey: (own, name, key) => {
-        note("setKey", [own, name, key]);
-        return providers.setKey(own, name, key);
+      add: (own, address, over) => {
+        note("add", [own, address, over]);
+        return providers.add(own, address, over);
+      },
+      setKey: (own, name, key, over) => {
+        note("setKey", [own, name, key, over]);
+        return providers.setKey(own, name, key, over);
       },
       setOrder: (own, names) => {
         note("setOrder", [own, names]);
@@ -159,6 +169,7 @@ export function settingsWorld(
       },
     },
     bodies: apiBodies(),
+    checkDeadlineMs: options.checkDeadlineMs ?? AMPLE_MS,
   };
   const handler = createPageHandler({
     listen: LISTEN,

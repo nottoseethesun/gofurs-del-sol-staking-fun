@@ -76,7 +76,6 @@ describe("overview: the pool", () => {
     assert.deepEqual(view.pool, {
       slot: "1000",
       chainTime: 1_800_000_000_000,
-      openedAt: null,
       token: tokens.gofurs,
       stakeToken: tokens.stakeToken,
       staked: "468686838",
@@ -169,26 +168,12 @@ describe("overview: the pool", () => {
     assert.equal(view.pool.stakedShare, 0.1171717095);
   });
 
-  test("when the pool opened is told once the pool's past has been read", async () => {
-    const world = serviceWorld();
-    const { service, history } = serviceHarness(world);
-    assert.equal((await service.overview(null, false)).pool.openedAt, null);
-    history.opened = 1_712_800_000n;
-    assert.equal(
-      (await service.overview(null, false)).pool.openedAt,
-      1_712_800_000_000,
-    );
-  });
-
-  test("an overview starts no reading of the pool's past, which the page's browser may have kept", async () => {
+  test("an overview reads nothing of the pool's past", async () => {
     const world = serviceWorld();
     const { service, history } = serviceHarness(world);
     await service.overview(null, false);
     await service.overview(null, true);
-    /*- Only a read of the Stats figures brings the pool's past up to
-        date. The page hands over what its browser kept before it asks
-        for those. */
-    assert.equal(history.catchUps, 0);
+    assert.deepEqual(history.catchUps, []);
     assert.deepEqual(history.seeded, []);
   });
 

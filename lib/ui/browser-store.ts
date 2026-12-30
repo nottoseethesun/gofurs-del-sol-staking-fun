@@ -22,12 +22,8 @@
  *   site that has not been clicked, tapped or typed in for some days.
  *   {@link askToPersist} asks the browser not to. The browser alone
  *   decides, and may decide by itself without asking the person.
- * - **Another tab's deletion is heard.** A browser tells each page of
- *   a site what the site's other pages change in the storage
- *   ({@link storageNews}). So a value that one tab removes is known
- *   to be gone in every tab. The news can come late, and the page may
- *   have written meanwhile. So it is also told whether what is stored now
- *   is such a write of its own ({@link BrowserStore.onCleared}).
+ * - **Each tab runs by itself.** All open tabs use the same storage, and
+ *   none is told what another one does to it.
  *
  * @module
  */
@@ -43,24 +39,6 @@ export type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
  */
 export type StoreOutcome = "kept" | "full" | "refused";
 
-/** A change another page of this site made to a storage. */
-export interface StorageChange {
-  /** The key that changed; `null` when the whole storage was emptied. */
-  readonly key: string | null;
-  /** The text under the key until then; `null` when there was none. */
-  readonly oldValue: string | null;
-  /** The text now under the key; `null` when there is none. */
-  readonly newValue: string | null;
-  /** The storage that changed. */
-  readonly storageArea: unknown;
-}
-
-/**
- * Hears each change the site's other pages make to a storage. A page
- * is not told of its own changes.
- */
-export type StorageNews = (heard: (change: StorageChange) => void) => void;
-
 /** One value kept in the browser. */
 export interface BrowserStore {
   /**
@@ -72,17 +50,6 @@ export interface BrowserStore {
   readonly write: (value: unknown) => StoreOutcome;
   /** Removes the kept value. */
   readonly clear: () => StoreOutcome;
-  /**
-   * Hears when another page of the site removes the kept value, or
-   * empties the storage. Nothing is heard where the store was given
-   * no news of the storage.
-   *
-   * `isCrossed` tells whether what is stored now is this page's own last
-   * write, which came after that removal, as the news of it was still on
-   * its way. A value that another page stored since is not, also when it
-   * is the very same.
-   */
-  readonly onCleared: (heard: (isCrossed: boolean) => void) => void;
 }
 
 /** The names browsers give the error of a storage with no room left. */
@@ -117,18 +84,6 @@ export function localStorageOrNull(): StorageLike | null {
 }
 
 /**
- * The browser's news of what the site's other pages change in a
- * storage: the window's `storage` event.
- *
- * @returns What a store hears those changes through.
- */
-export function storageNews(): StorageNews {
-  return (heard) => {
-    window.addEventListener("storage", heard);
-  };
-}
-
-/**
  * Tells whether an error says the storage has no room left.
  *
  * @param error - What the write threw.
@@ -143,28 +98,12 @@ function isFull(error: unknown): boolean {
  *
  * @param storage - The storage; `null` where the browser withholds it.
  * @param key - The key the value is kept under.
- * @param news - Hears what the site's other pages change in a
- *   storage; `null` where nothing tells of it.
  * @returns The value's keeper.
  */
 export function browserStore(
   storage: StorageLike | null,
   key: string,
-  news: StorageNews | null = null,
 ): BrowserStore {
-  /*- The text this page wrote last, until another page's change took its
-      place; `null` for none. */
-  let mine: string | null = null;
-
-  const isMine = (): boolean => {
-    try {
-      return mine !== null && storage?.getItem(key) === mine;
-    } catch (error) {
-      logTrouble("what is stored cannot be read", error);
-      return false;
-    }
-  };
-
   const change = (work: (held: StorageLike) => void): StoreOutcome => {
     if (storage === null) {
       return "refused";
@@ -197,40 +136,12 @@ export function browserStore(
     },
     write: (value) =>
       change((held) => {
-        const text = JSON.stringify(value);
-        held.setItem(key, text);
-        mine = text;
+        held.setItem(key, JSON.stringify(value));
       }),
     clear: () =>
       change((held) => {
         held.removeItem(key);
       }),
-    onCleared: (heard) => {
-      if (storage === null || news === null) {
-        return;
-      }
-      news((changed) => {
-        /*- Emptying the whole storage names no key, and no old value. */
-        const isEmptied = changed.key === null;
-        if (changed.storageArea !== storage) {
-          return;
-        }
-        if (!isEmptied && changed.key !== key) {
-          return;
-        }
-        /*- The news comes in the order of the changes, and each says what
-            it took the place of. */
-        if (!isEmptied && changed.oldValue === mine) {
-          mine = null;
-        }
-        if (changed.newValue !== null) {
-          return;
-        }
-        const isCrossed = isMine();
-        mine = null;
-        heard(isCrossed);
-      });
-    },
   };
 }
 

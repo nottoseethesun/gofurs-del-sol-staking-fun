@@ -6,7 +6,7 @@
  * cover the time limit on an attempt, and the caller's abort. They cover
  * an HTTP error, an answer that sends the app on to another address, one
  * that is no JSON, and one that is too large. They also cover an api key
- * kept out of messages.
+ * kept out of messages, and out of what Node notes of each request.
  *
  * Each test runs against a JSON-RPC server of its own, on a loopback
  * port the system picks.
@@ -16,8 +16,10 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { performance } from "node:perf_hooks";
 import { text } from "node:stream/consumers";
 import { describe, test } from "node:test";
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { inspect } from "node:util";
 import {
   SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR,
@@ -25,6 +27,7 @@ import {
 } from "@solana/kit";
 import {
   createEndpointTransport,
+  keepNoAddresses,
   redact,
   type AttemptLimits,
 } from "../lib/rpc/endpoint-transport.ts";
@@ -321,6 +324,25 @@ describe("createEndpointTransport", () => {
         assert.equal(error.context.headers.get("retry-after"), "3");
         return true;
       });
+    });
+  });
+});
+
+describe("keepNoAddresses", () => {
+  test("has Node keep no address of a request from then on, nor the key in it", async () => {
+    await withServer(async (base) => {
+      /*- Makes a request, and counts what Node noted of it. Node does so
+          as the answer ends, so it is given a few turns. */
+      const notesOf = async (url: string): Promise<number> => {
+        await createEndpointTransport(url, LIMITS)(PAYLOAD, undefined);
+        for (let turn = 0; turn < 5; turn += 1) {
+          await nextTurn();
+        }
+        return performance.getEntriesByName(url).length;
+      };
+      assert.equal(await notesOf(`${base}/before?api-key=${KEY}`), 1);
+      keepNoAddresses();
+      assert.equal(await notesOf(`${base}/after?api-key=${KEY}`), 0);
     });
   });
 });

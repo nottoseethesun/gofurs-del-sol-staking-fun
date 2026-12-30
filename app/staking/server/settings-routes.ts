@@ -7,8 +7,10 @@
  * providers is their own. Their browser keeps both. So each request
  * brings them along, and the answer to a change of the providers holds
  * the new list for the browser to keep. The server writes none of it
- * down. It holds the orders and the lists that were used last, in its
- * memory alone (`lib/chain/chain-orders.ts`, `lib/chain/past-lists.ts`).
+ * down. It holds a list of providers for the request that brings it, and
+ * no longer (`lib/chain/past-lists.ts`). Of the orders, which are names
+ * from `rpc.json` alone, it holds those that were used last
+ * (`lib/chain/chain-orders.ts`).
  *
  * As every route of the app, each reads the request, calls what does
  * the work, and answers in JSON. A change that is refused reaches the
@@ -20,6 +22,7 @@
 import type { ChainOrders } from "../../../lib/chain/chain-orders.ts";
 import type { OwnProvider } from "../../../lib/config/own-settings.ts";
 import { readJsonObject } from "../../../lib/http/body.ts";
+import { untilOver } from "../../../lib/http/deadline.ts";
 import { idPath } from "../../../lib/http/id-path.ts";
 import type { Route } from "../../../lib/http/page-handler.ts";
 import { json } from "../../../lib/http/respond.ts";
@@ -39,9 +42,20 @@ export interface SettingsRouteDeps {
   /** Checks each request's body. */
   readonly bodies: Pick<
     ApiBodies,
-    "endpoints" | "addProvider" | "providerKey" | "providerOrder" | "provider"
+    | "endpoints"
+    | "providers"
+    | "addProvider"
+    | "providerKey"
+    | "providerOrder"
+    | "provider"
   >;
+  /** How long the check of a whole list may take, in milliseconds. */
+  readonly checkDeadlineMs: number;
 }
+
+/** What the client is told when a list's check took too long. */
+export const SLOW_CHECK =
+  "The history providers took too long to answer. Try again in a moment.";
 
 /**
  * The person's own list, as a request brought it along.
@@ -66,27 +80,31 @@ export function settingsRoutes(deps: SettingsRouteDeps): ReadonlyArray<Route> {
   const post = <Body>(
     path: string,
     check: (body: unknown) => Body,
-    work: (body: Body) => Promise<unknown>,
+    work: (body: Body, request: Request) => Promise<unknown>,
   ): Route => ({
     method: "POST",
     path: idPath(path),
     handle: async (request) => {
       const body = check(await readJsonObject(request, WITH_OWN_BYTES));
-      return json(200, await work(body));
+      return json(200, await work(body, request));
     },
   });
   return [
     post(API_PATHS.rpc, bodies.endpoints, async (body) =>
       orders.status(body.own?.rpcOrder ?? []),
     ),
-    post(API_PATHS.providers, bodies.endpoints, async (body) =>
-      providers.view(listOf(body)),
+    post(API_PATHS.providers, bodies.providers, async (body, request) =>
+      body.check === true
+        ? untilOver(request, deps.checkDeadlineMs, SLOW_CHECK, async (over) =>
+            providers.checked(listOf(body), over),
+          )
+        : providers.view(listOf(body)),
     ),
-    post(API_PATHS.addProvider, bodies.addProvider, async (body) =>
-      providers.add(listOf(body), body.address),
+    post(API_PATHS.addProvider, bodies.addProvider, async (body, { signal }) =>
+      providers.add(listOf(body), body.address, signal),
     ),
-    post(API_PATHS.providerKey, bodies.providerKey, async (body) =>
-      providers.setKey(listOf(body), body.name, body.key),
+    post(API_PATHS.providerKey, bodies.providerKey, async (body, { signal }) =>
+      providers.setKey(listOf(body), body.name, body.key, signal),
     ),
     post(API_PATHS.orderProviders, bodies.providerOrder, async (body) =>
       providers.setOrder(listOf(body), body.names),

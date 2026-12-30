@@ -13,7 +13,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { readShape } from "../lib/staking/pool-reader.ts";
-import type { PoolActivity } from "../lib/staking/history.ts";
 import {
   readStats,
   statsViewOf,
@@ -60,7 +59,7 @@ function options(
  */
 async function read(pool: StatsWorld): Promise<StatsData> {
   const { world } = pool;
-  const data = await readStats(
+  return readStats(
     world.chain.client,
     world.pool,
     await readShape(world.chain.client, world.pool),
@@ -68,7 +67,6 @@ async function read(pool: StatsWorld): Promise<StatsData> {
     fakeCreatures().creatures,
     () => CLOCK_START,
   );
-  return { ...data, beganAt: CLOCK_START };
 }
 
 /**
@@ -96,7 +94,7 @@ async function closeStakes(
 describe("statsViewOf: the pool's stakes", () => {
   test("the holders, the stakers and the open stakes are counted", async () => {
     const pool = await statsWorld();
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     assert.equal(view.slot, pool.world.chain.state.slot.toString());
     assert.equal(view.readAt, CLOCK_START);
     assert.equal(view.holders, 7);
@@ -106,7 +104,7 @@ describe("statsViewOf: the pool's stakes", () => {
 
   test("the stakes are grouped by lock-up at the configured days, each with its share of the tokens and of the pool", async () => {
     const pool = await statsWorld();
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     /*- Four stakes of 60 days hold 60 of 250 tokens and 60 of 400
         shares. The stake of 267 days holds 50 tokens and 60 shares.
         The stake of 1,095 days holds 140 tokens and 280 shares. */
@@ -144,7 +142,6 @@ describe("statsViewOf: the pool's stakes", () => {
       await read(pool),
       options(pool, { lockupBucketDays: [30, 60, 120, 400, 1095, 2000] }),
       "",
-      null,
     );
     assert.deepEqual(
       view.lockups.map((group) => [group.fromDays, group.toDays, group.stakes]),
@@ -162,7 +159,6 @@ describe("statsViewOf: the pool's stakes", () => {
       await read(pool),
       options(pool, { lockupBucketDays: [] }),
       "",
-      null,
     );
     assert.deepEqual(view.lockups, [
       {
@@ -191,7 +187,7 @@ describe("statsViewOf: the pool's stakes", () => {
       ...stake,
       lockupSeconds: 120n * DAY + DAY / 2n,
     });
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     assert.deepEqual(
       view.lockups.map((group) => group.stakes),
       [5, 2, 1],
@@ -200,7 +196,7 @@ describe("statsViewOf: the pool's stakes", () => {
 
   test("the stakes are counted by the month they unlock, those unlocked already first", async () => {
     const pool = await statsWorld();
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     assert.deepEqual(view.unlocks[0], {
       month: null,
       stakes: 1,
@@ -228,7 +224,7 @@ describe("statsViewOf: the pool's stakes", () => {
 
   test("the open stakes are counted by the month they were made, with every month between", async () => {
     const pool = await statsWorld();
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     assert.deepEqual(view.deposits, [
       { month: "2026-08", stakes: 1, tokens: "40000000" },
       { month: "2026-09", stakes: 0, tokens: "0" },
@@ -242,7 +238,7 @@ describe("statsViewOf: the pool's stakes", () => {
   test("when every stake is unlocked already, no month follows", async () => {
     const pool = await statsWorld();
     await closeStakes(pool, true);
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     assert.deepEqual(view.unlocks, [
       { month: null, stakes: 1, tokens: "40000000" },
     ]);
@@ -253,7 +249,7 @@ describe("statsViewOf: the pool's stakes", () => {
 
   test("every open stake is on the timeline, oldest first", async () => {
     const pool = await statsWorld();
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     assert.deepEqual(
       view.timeline.map((span) => [span.depositedAt, span.amount]),
       [
@@ -274,7 +270,7 @@ describe("statsViewOf: the pool's stakes", () => {
   test("a pool with no open stake has empty charts, and groups of nothing", async () => {
     const pool = await statsWorld();
     await closeStakes(pool, false);
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     assert.equal(view.openStakes, 0);
     assert.equal(view.stakers, 0);
     assert.deepEqual(view.unlocks, [{ month: null, stakes: 0, tokens: "0" }]);
@@ -297,7 +293,7 @@ describe("statsViewOf: the pool's stakes", () => {
 describe("statsViewOf: the stakers", () => {
   test("the charted stakers are the largest by share of the pool, as many as configured", async () => {
     const pool = await statsWorld();
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     assert.deepEqual(view.topStakers, [
       {
         owner: pool.first,
@@ -318,7 +314,7 @@ describe("statsViewOf: the stakers", () => {
 
   test("the stakers' list gives each one's rank, share, Sea Creature size and stake count", async () => {
     const pool = await statsWorld();
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     assert.deepEqual(view.stakerList, [
       {
         rank: 1,
@@ -366,7 +362,6 @@ describe("statsViewOf: the stakers", () => {
       await read(pool),
       options(pool, { listedStakers: 100 }),
       "",
-      null,
     );
     assert.deepEqual(
       view.stakerList.map((staker) => [staker.rank, staker.owner]),
@@ -386,7 +381,6 @@ describe("statsViewOf: the stakers", () => {
       await read(pool),
       options(pool, { topStakers: 3, listedStakers: 1 }),
       "",
-      null,
     );
     assert.deepEqual(
       view.topStakers.map((staker) => staker.owner),
@@ -400,7 +394,7 @@ describe("statsViewOf: the stakers", () => {
 
   test("the stakers of each Sea Creature size are counted, from the smallest share up", async () => {
     const pool = await statsWorld();
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     assert.deepEqual(view.sizes, [
       { seaCreature: "size of 0.0125", stakers: 2 },
       { seaCreature: "size of 0.025", stakers: 1 },
@@ -411,7 +405,7 @@ describe("statsViewOf: the stakers", () => {
 
   test("the weight of a lock-up runs in a straight line from 1 at 60 days to 2 at 1,095 days", async () => {
     const pool = await statsWorld();
-    const view = statsViewOf(await read(pool), options(pool), "", null);
+    const view = statsViewOf(await read(pool), options(pool), "");
     /*- Twenty-one points, 51.75 days and 0.05 of weight apart; a
         point's days are rounded to whole days. */
     assert.deepEqual(
@@ -428,10 +422,10 @@ describe("statsViewOf: the stakers", () => {
   });
 });
 
-describe("statsViewOf: the heat maps and the pool's activity", () => {
+describe("statsViewOf: the heat maps", () => {
   test("with no wallet searched for, the squares are the largest holders", async () => {
     const pool = await statsWorld();
-    const { heatmap } = statsViewOf(await read(pool), options(pool), "", null);
+    const { heatmap } = statsViewOf(await read(pool), options(pool), "");
     assert.deepEqual(
       {
         ...heatmap,
@@ -482,7 +476,6 @@ describe("statsViewOf: the heat maps and the pool's activity", () => {
       await read(pool),
       options(pool),
       pool.first,
-      null,
     );
     assert.equal(heatmap.mode, "top");
     assert.equal(heatmap.highlight, 2);
@@ -500,7 +493,6 @@ describe("statsViewOf: the heat maps and the pool's activity", () => {
       await read(pool),
       options(pool),
       pool.fourth,
-      null,
     );
     assert.equal(heatmap.mode, "around");
     assert.equal(heatmap.highlight, 6);
@@ -519,12 +511,7 @@ describe("statsViewOf: the heat maps and the pool's activity", () => {
     const pool = await statsWorld();
     const typed = pool.fourth.toLowerCase();
     assert.notEqual(typed, pool.fourth);
-    const { heatmap } = statsViewOf(
-      await read(pool),
-      options(pool),
-      typed,
-      null,
-    );
+    const { heatmap } = statsViewOf(await read(pool), options(pool), typed);
     assert.equal(heatmap.search, "found");
     assert.equal(heatmap.wallet, pool.fourth);
     assert.equal(heatmap.highlight, 6);
@@ -537,29 +524,12 @@ describe("statsViewOf: the heat maps and the pool's activity", () => {
       [dummyAddress(77), "absent"],
       ["not an address", "invalid"],
     ] as const) {
-      const { heatmap } = statsViewOf(data, options(pool), typed, null);
+      const { heatmap } = statsViewOf(data, options(pool), typed);
       assert.equal(heatmap.search, search);
       assert.equal(heatmap.mode, "top");
       assert.equal(heatmap.highlight, null);
       assert.equal(heatmap.wallet, null);
       assert.equal(heatmap.cells.length, 3);
     }
-  });
-
-  test("the pool's activity is handed on as it is known: not at all, or by day", async () => {
-    const pool = await statsWorld();
-    const data = await read(pool);
-    assert.equal(statsViewOf(data, options(pool), "", null).activity, null);
-    const activity: PoolActivity = {
-      days: [{ day: "2027-01-14", transactions: 3 }],
-      from: "2024-04-11",
-      to: "2027-01-15",
-      complete: true,
-      readAt: CLOCK_START,
-    };
-    assert.deepEqual(
-      statsViewOf(data, options(pool), "", activity).activity,
-      activity,
-    );
   });
 });

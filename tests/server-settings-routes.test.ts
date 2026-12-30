@@ -3,7 +3,8 @@
  * chain's past (`app/staking/server/settings-routes.ts`).
  *
  * Each request brings the person's own order or list along, since only
- * their browser keeps it. A read answers with how that one stands. A change
+ * their browser keeps it. A read answers with how that one stands, checked
+ * for the answer where the client asks for that. A change
  * hands on exactly what the client sent, once it fits its schema, and
  * answers with the new list: once as it is to be kept, and once as it is
  * shown. A change that is refused reaches the client as its sentence.
@@ -26,7 +27,9 @@ import {
   pagePost,
   pageRead,
 } from "./helpers/http-requests.ts";
-import { sampleRpcStatus } from "./helpers/server-fakes.ts";
+import { SLOW_CHECK } from "../app/staking/server/settings-routes.ts";
+import { settle } from "./helpers/fake-clock.ts";
+import { askedIn, sampleRpcStatus, signalOf } from "./helpers/server-fakes.ts";
 import {
   sampleChange,
   sampleOwn,
@@ -163,6 +166,55 @@ describe("the providers of the chain's past", () => {
     }
   });
 
+  test("are checked first when the request asks for that, for as long as the request goes on", async () => {
+    const own = { historyProviders: sampleOwn() };
+    const world = settingsWorld();
+    const response = await world.handler(
+      pageChange(API_PATHS.providers, { check: true, own }),
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), sampleProviders());
+    assert.deepEqual(askedIn(world.calls), [
+      { name: "checked", args: [sampleOwn()] },
+    ]);
+    assert.equal(signalOf(world.calls[0]).aborted, false);
+    for (const check of [false, null]) {
+      const { handler, calls } = settingsWorld();
+      await handler(pageChange(API_PATHS.providers, { check, own }));
+      assert.deepEqual(calls, [{ name: "view", args: [sampleOwn()] }]);
+    }
+  });
+
+  test("that take too long to check are answered 503 with a sentence, and the check is told that its request is over", async () => {
+    const world = settingsWorld({
+      checkDeadlineMs: 2,
+      providers: { checked: () => new Promise(() => undefined) },
+    });
+    const response = await world.handler(
+      pageChange(API_PATHS.providers, { check: true }),
+    );
+    assert.equal(response.status, 503);
+    assert.equal(await errorOf(response), SLOW_CHECK);
+    assert.equal(signalOf(world.calls[0]).aborted, true);
+  });
+
+  test("an addition or a key, whose provider is checked first, is told as soon as its browser is gone", async () => {
+    const never = (): Promise<never> => new Promise(() => undefined);
+    const world = settingsWorld({ providers: { add: never, setKey: never } });
+    for (const [path, body] of CHANGES.slice(0, 2)) {
+      const leaving = new AbortController();
+      void world.handler(
+        new Request(pageChange(path, body), { signal: leaving.signal }),
+      );
+      await settle();
+      const over = signalOf(world.calls.at(-1));
+      assert.equal(over.aborted, false, path);
+      leaving.abort();
+      assert.equal(over.aborted, true, path);
+    }
+    assert.equal(world.calls.length, 2);
+  });
+
   test("each change is handed on as it was sent, with the list, and answered with the new one", async () => {
     for (const [path, body, name, args] of CHANGES) {
       for (const own of [sampleOwn(), null]) {
@@ -176,7 +228,7 @@ describe("the providers of the chain's past", () => {
         assert.equal(response.status, 200, path);
         assert.deepEqual(await response.json(), sampleChange(), path);
         assert.deepEqual(
-          world.calls,
+          askedIn(world.calls),
           [{ name, args: [own ?? [], ...args] }],
           path,
         );

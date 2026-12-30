@@ -10,9 +10,11 @@ import { describe, test } from "node:test";
 import {
   createEndpointRecords,
   newStanding,
+  recordsBeside,
+  type EndpointRecords,
 } from "../lib/rpc/endpoint-records.ts";
 import type { RestSettings } from "../lib/rpc/rests.ts";
-import { fakeClock } from "./helpers/fake-clock.ts";
+import { fakeClock, settleAll } from "./helpers/fake-clock.ts";
 
 /** How long a rest is, neither figure the shipped one. */
 const RESTS: RestSettings = {
@@ -70,5 +72,83 @@ describe("the records of the endpoints", () => {
     assert.equal(other.slotSeen(), 0n);
     assert.equal(other.rests.leftMs("an id"), 0);
     assert.equal(other.standing.wrong.size, 0);
+  });
+});
+
+describe("the records of a list with an endpoint of a person's own", () => {
+  /** An endpoint that others ask too, and one of the person's own. */
+  const SHARED = "the id of a shared one";
+  const OWN = "the id of the person's own";
+
+  /**
+   * Begins the records of others, and those of the list beside them.
+   *
+   * @returns Both, over one clock.
+   */
+  function beside(): {
+    readonly others: EndpointRecords;
+    readonly list: EndpointRecords;
+  } {
+    const others = createEndpointRecords(fakeClock().clock, RESTS);
+    const list = recordsBeside(others, RESTS, (id) => id === SHARED);
+    return { others, list };
+  }
+
+  test("note for the list alone what its endpoints say: a slot, how each stands, and what a check read", () => {
+    const { others, list } = beside();
+    list.sawSlot(2n ** 52n);
+    for (const id of [SHARED, OWN]) {
+      list.standing.wrong.set(id, "HTTP 503");
+      list.standing.excluded.set(id, "another network");
+    }
+    assert.equal(list.slotSeen(), 2n ** 52n);
+    assert.equal(others.slotSeen(), 0n);
+    assert.deepEqual(others.standing, newStanding());
+    assert.notEqual(list.readings, others.readings);
+    others.sawSlot(90n);
+    assert.equal(list.slotSeen(), 2n ** 52n);
+  });
+
+  test("share the rest that an endpoint of the others asks for, and keep to the list that of the person's own", () => {
+    const { others, list } = beside();
+    const { clock } = others;
+    assert.equal(list.clock, clock);
+    list.rests.refused(SHARED, 9_000, clock.now());
+    list.rests.refused(OWN, 7_000, clock.now());
+    assert.equal(others.rests.leftMs(SHARED), 9_000);
+    assert.equal(others.rests.leftMs(OWN), 0);
+    assert.equal(list.rests.leftMs(SHARED), 9_000);
+    assert.equal(list.rests.leftMs(OWN), 7_000);
+    assert.equal(list.rests.long(OWN), others.rests.long(SHARED));
+    list.rests.answered(SHARED, clock.now());
+    assert.equal(others.rests.leftMs(SHARED), list.rests.leftMs(SHARED));
+  });
+
+  test("share the turns at an endpoint of the others, and no other turns", async () => {
+    const { others, list } = beside();
+    /** Asks for the one turn at an endpoint; tells whether it is given. */
+    const isGiven = async (
+      { lanes }: EndpointRecords,
+      lane: string,
+    ): Promise<boolean> => {
+      let given = false;
+      const asked = lanes.acquire({
+        lane,
+        pacing: { intervalMs: 0, heavyIntervalMs: 0, maxInFlight: 1 },
+        heavy: false,
+        urgent: false,
+        heldMs: () => 0,
+        signal: undefined,
+      });
+      void asked.then(() => {
+        given = true;
+      });
+      await settleAll();
+      return given;
+    };
+    assert.equal(await isGiven(others, SHARED), true);
+    assert.equal(await isGiven(list, SHARED), false, "the one turn is taken");
+    assert.equal(await isGiven(others, OWN), true);
+    assert.equal(await isGiven(list, OWN), true, "a turn of its own");
   });
 });

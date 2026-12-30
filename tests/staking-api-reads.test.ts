@@ -1,9 +1,9 @@
 /**
  * Tests for the check of the bodies that bring along what a person set in
  * their browser (`lib/staking/api-schema.ts`): the reads of the pool, of
- * the figures and of a wallet's past, a calendar file, what is worth
- * keeping, how the rpc endpoints stand, and the changes to the person's
- * list of providers.
+ * the figures, of the pool's past and of a wallet's, a calendar file, how
+ * the rpc endpoints and the providers of the chain's past stand, and the
+ * changes to the person's list of providers.
  *
  * What comes along, as `own`, is tested in `own-settings.test.ts`, and
  * the paths and the other bodies in `staking-api.test.ts`.
@@ -20,8 +20,8 @@ import { refusal, refusedFor, without } from "./helpers/staking-refusal.ts";
 /** A made-up wallet, in the 32 characters of the shortest address. */
 const WALLET = dummyAddress(50);
 
-describe("the body of a read of the pool, of the figures or of a wallet's past", () => {
-  const { overview, stats, history, progress } = apiBodies();
+describe("the body of a read of the pool, of the figures or of a past", () => {
+  const { overview, stats, activity, history, progress } = apiBodies();
 
   test("the wallet and whether to read anew are taken, and the body is handed back", () => {
     const body = { wallet: WALLET, fresh: true };
@@ -32,10 +32,11 @@ describe("the body of a read of the pool, of the figures or of a wallet's past",
     assert.equal(progress(asked), asked);
   });
 
-  test("the pool and the figures are read with no wallet too; a wallet's past is not", () => {
+  test("the pool, the figures and the pool's past are read with no wallet too; a wallet's past is not", () => {
     const none = {};
     assert.equal(overview(none), none);
     assert.equal(stats(none), none);
+    assert.equal(activity(none), none);
     for (const check of [history, progress]) {
       assert.throws(
         () => check({}),
@@ -76,6 +77,25 @@ describe("the body of a read of the pool, of the figures or of a wallet's past",
         refusal('"fresh" must be boolean.', 400),
       );
     }
+    assert.throws(
+      () => activity({ fresh: "1" }),
+      refusal('"fresh" must be boolean.', 400),
+    );
+  });
+
+  test("a read of a past takes what the browser kept of that one, whatever it holds", () => {
+    const pool = { pool: { stray: 1 }, fresh: false };
+    assert.equal(activity(pool), pool);
+    const wallet = { wallet: WALLET, walletPast: { stray: 1 } };
+    assert.equal(history(wallet), wallet);
+    assert.throws(
+      () => activity({ walletPast: {} }),
+      refusal('The request has a field it does not take: "walletPast".', 400),
+    );
+    assert.throws(
+      () => history({ wallet: WALLET, pool: {} }),
+      refusal('The request has a field it does not take: "pool".', 400),
+    );
   });
 
   test("a field the request does not take is refused, and named", () => {
@@ -98,10 +118,12 @@ describe("the body of a calendar file to make", () => {
   /** A calendar file of the wallet's unlock dates, for a zone. */
   const FILE = { wallet: WALLET, format: "ics", zone: "Europe/Berlin" };
 
-  test("a wallet, a format and a zone are taken, in each of the formats", () => {
+  test("a wallet, a format and a zone are taken, in each of the formats, with what the browser kept of the wallet's past or without", () => {
     for (const format of CALENDAR_FORMATS) {
       const body = { ...FILE, format };
       assert.equal(calendar(body), body);
+      const bringing = { ...body, walletPast: { stray: 1 } };
+      assert.equal(calendar(bringing), bringing);
     }
   });
 
@@ -136,12 +158,19 @@ describe("the body of a calendar file to make", () => {
 });
 
 describe("the bodies on the rpc endpoints and the providers of the chain's past", () => {
-  const { endpoints, addProvider, providerKey, provider, providerOrder } =
-    apiBodies();
+  const {
+    endpoints,
+    providers,
+    addProvider,
+    providerKey,
+    provider,
+    providerOrder,
+  } = apiBodies();
 
   test("each takes what it needs, and the body is handed back", () => {
     const none = {};
     assert.equal(endpoints(none), none);
+    assert.equal(providers(none), none);
     const added = { address: "https://rpc.example/" };
     assert.equal(addProvider(added), added);
     const keyed = { name: "A provider", key: "a-made-up-key" };
@@ -152,6 +181,20 @@ describe("the bodies on the rpc endpoints and the providers of the chain's past"
       const order = { names };
       assert.equal(providerOrder(order), order);
     }
+  });
+
+  test("the providers alone can be asked to be checked for the answer: yes or no", () => {
+    for (const check of [true, false]) {
+      assert.equal(providers({ check }).check, check);
+    }
+    assert.throws(
+      () => providers({ check: "yes" }),
+      refusal('"check" must be boolean.', 400),
+    );
+    assert.throws(
+      () => endpoints({ check: true }),
+      refusal('The request has a field it does not take: "check".', 400),
+    );
   });
 
   test("a body without a field it needs is refused, and the field named", () => {
@@ -217,22 +260,5 @@ describe("the bodies on the rpc endpoints and the providers of the chain's past"
         refusedFor("name"),
       );
     }
-  });
-});
-
-describe("the body of a question for what is worth keeping", () => {
-  const { takeKept } = apiBodies();
-
-  test("a wallet is taken, or none", () => {
-    for (const body of [{}, { wallet: WALLET }]) {
-      assert.equal(takeKept(body), body);
-    }
-  });
-
-  test("a field the request does not take is refused, and named", () => {
-    assert.throws(
-      () => takeKept({ wallet: WALLET, pool: {} }),
-      refusal('The request has a field it does not take: "pool".', 400),
-    );
   });
 });

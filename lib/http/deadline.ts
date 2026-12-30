@@ -11,7 +11,9 @@
  * The work is told that its request gave up, through a signal. Work
  * that reads only may ignore the signal and run on: what it reads is
  * kept, and answers the next request. Work that would change something
- * checks the signal first, and stops.
+ * checks the signal first, and stops. Work that holds something for its
+ * request alone lets go of it then, and also when the browser is gone
+ * ({@link untilOver}).
  *
  * @module
  */
@@ -55,4 +57,27 @@ export async function withDeadline<T>(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * Runs work that answers a request, within a deadline, and tells it when
+ * the request is over: the deadline has passed, or the browser that made
+ * the request is gone.
+ *
+ * @param request - The request.
+ * @param ms - The deadline, in milliseconds.
+ * @param message - What to tell the person when the deadline passes.
+ * @param work - The work; its signal aborts when the request is over.
+ * @returns The work's answer.
+ * @throws {HttpError} When the deadline passes first, with status 503.
+ */
+export async function untilOver<T>(
+  request: Request,
+  ms: number,
+  message: string,
+  work: (over: AbortSignal) => Promise<T>,
+): Promise<T> {
+  return withDeadline(ms, message, async (late) =>
+    work(AbortSignal.any([late, request.signal])),
+  );
 }

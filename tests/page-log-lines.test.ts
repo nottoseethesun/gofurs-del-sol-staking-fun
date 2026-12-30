@@ -1,8 +1,8 @@
 /**
  * Tests of what the page's log says of the app's answers
  * (`app/staking/ui/log-lines.ts`): a read of the pool and the wallet,
- * the Stats figures, a wallet's past, a transaction, and the providers
- * of the chain's past. Each line is compared whole.
+ * the Stats figures, the pool's past, a wallet's past, a transaction, and
+ * the providers of the chain's past. Each line is compared whole.
  *
  * What is described is made up (`helpers/page-views.ts`).
  *
@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
+  activityLine,
   historyLine,
   overviewLine,
   providersLine,
@@ -21,7 +22,7 @@ import type { HistoryProvidersView } from "../lib/rpc/history-providers.ts";
 import type { TxSummary } from "../lib/staking/plan.ts";
 import type { OverviewView } from "../lib/staking/service.ts";
 import type { StatsView } from "../lib/staking/stats.ts";
-import type { HistoryView } from "../lib/staking/view-types.ts";
+import type { HistoryView, PoolPastView } from "../lib/staking/view-types.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import {
   pagePool,
@@ -103,21 +104,47 @@ describe("a read of the pool, in the page's log", () => {
 });
 
 describe("a read of the Stats figures, in the page's log", () => {
-  test("says each count, and that the pool's past was read whole", () => {
-    const view = {
-      ...FIGURES,
-      activity: { readAt: MOMENT, complete: true },
-    } as StatsView;
+  test("says each count", () => {
     assert.equal(
-      statsLine(view),
+      statsLine(FIGURES as StatsView),
       "[stats] slot= 387000001, open stakes= 226, stakers= 177, " +
-        `holders= 1403, pool's past= read ${WRITTEN}, whole= true`,
+        "holders= 1403",
+    );
+  });
+});
+
+describe("a read of the pool's past, in the page's log", () => {
+  /** The pool's past, with two days that had a transaction. */
+  const PAST: PoolPastView = {
+    activity: {
+      days: [
+        { day: "2026-12-24", transactions: 3 },
+        { day: "2026-12-26", transactions: 1 },
+      ],
+      from: "2026-12-01",
+      to: "2026-12-26",
+      complete: true,
+      readAt: MOMENT,
+    },
+    openedAt: Date.UTC(2026, 11, 1),
+    behind: null,
+    keep: { pool: null, wallet: null },
+  };
+
+  test("says how many days had a transaction, whether it is whole, and when it was read", () => {
+    assert.equal(
+      activityLine(PAST),
+      "[stats] the pool's past: days with a transaction= 2, whole= true, " +
+        `read ${WRITTEN}`,
     );
   });
 
-  test("says that the pool's past is not read yet", () => {
-    const view = { ...FIGURES, activity: null } as StatsView;
-    assert.match(statsLine(view), /, pool's past= not read yet$/);
+  test("says why nothing later could be read", () => {
+    const behind = "No history provider answers just now.";
+    assert.equal(
+      activityLine({ ...PAST, behind }),
+      `${activityLine(PAST)}, and no later: ${behind}`,
+    );
   });
 });
 

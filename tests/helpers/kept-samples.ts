@@ -28,8 +28,6 @@
  */
 import type { Address } from "@solana/kit";
 import { receiptAddress } from "../../lib/staking/addresses.ts";
-import type { HandKeptBody } from "../../lib/staking/api-paths.ts";
-import { apiBodies } from "../../lib/staking/api-schema.ts";
 import type { PoolPast } from "../../lib/staking/history.ts";
 import type {
   KeptOf,
@@ -59,30 +57,6 @@ function genesis(): Address {
 
 /** When the samples' pool opened: 2025-06-15 15:06:40 UTC, in seconds. */
 const OPENED_AT = 1_750_000_000;
-
-/** What a page hands over of the chain's past: each part may be left out. */
-export interface HandedParts {
-  /** The pool's past, as the page's browser kept it. */
-  readonly pool?: unknown;
-  /** The connected wallet. */
-  readonly wallet?: unknown;
-  /** That wallet's past, as the page's browser kept it. */
-  readonly walletPast?: unknown;
-}
-
-/**
- * Writes what a page hands over of the kept past as the app's server
- * reads it: sent as a text, and past the check of the request's body
- * (`lib/staking/api-schema.ts`).
- *
- * @param parts - The pool's past, the wallet and the wallet's past.
- * @returns The body, as the staking service is handed it.
- * @throws {Error} When the check of the body refuses it.
- */
-export function handedOver(parts: HandedParts): HandKeptBody {
-  const sent: unknown = JSON.parse(JSON.stringify(parts));
-  return apiBodies().handKept(sent);
-}
 
 /**
  * The network and the pool the samples are of.

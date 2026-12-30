@@ -13,10 +13,12 @@
  * error becomes its response (`respond.ts`).
  *
  * A log that takes the `verbose` lines has one for every request, with
- * its answer's status and how long that took. The log names a request
- * by its method and its path alone. A person may have typed what comes
- * after the path. That could be a private key, pasted where a wallet's
- * address belongs, and the log never holds one.
+ * its answer's status and how long that took. A refusal that no one is
+ * left to read, since the browser is gone, is such a line too, and no
+ * warning. The log names a request by its method and its path alone. A
+ * person may have typed what comes after the path. That could be a private
+ * key, pasted where a wallet's address belongs, and the log never holds
+ * one.
  *
  * @module
  */
@@ -125,7 +127,13 @@ export function createPageHandler(deps: PageHandlerDeps): Handler {
     try {
       response = await answerTo(request, url, deps);
     } catch (error) {
-      response = failure(error, asked, deps.log);
+      const { log } = deps;
+      const isGone = request.signal.aborted;
+      response = failure(
+        error,
+        asked,
+        isGone ? { ...log, warn: log.verbose } : log,
+      );
     }
     deps.log.verbose(
       `[http] ${asked}: ${response.status} in ` +

@@ -318,17 +318,22 @@ The block explorer the app links to. Each key is a network.
 The reads of the chain's past. They tell when a stake was made, by which
 transaction, and what it has paid.
 
-| Setting               | Meaning                                                                                                                                                                     | Shipped   | Allowed        |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | -------------- |
-| `pages`               | The most pages of one account's list of past transactions that are read. A page lists 1,000 transactions at most                                                            | `20`      | 1 to 200       |
-| `retrySeconds`        | How long after a read of the pool's past fails it is tried again, in seconds                                                                                                | `60`      | 5 to 3,600     |
-| `statsWaitSeconds`    | How long the figures of the Stats section wait for that read, in seconds. Past it they are shown without the activity map, which follows once the read is over              | `10`      | 1 to 60        |
-| `unusedNumbersToStop` | A wallet's stakes are numbered from 0. The search for past stakes stops after this many numbers in a row that were never used                                               | `2`       | 1 to 64        |
-| `cacheMinutes`        | How long a wallet's past is kept before it is read again, in minutes                                                                                                        | `10`      | 1 to 1,440     |
-| `transactionsKept`    | How many past transactions are kept in memory, and the most that one read of a wallet takes                                                                                 | `5000`    | 100 to 100,000 |
-| `listsKept`           | How many people's own lists of history providers are held at once, besides the one of `rpc.json`, each with what it told. The one used longest ago makes room for a new one | `8`       | 1 to 100       |
-| `browser.wallets`     | How many wallets' pasts the app keeps in a browser's local storage: the wallets seen most recently                                                                          | `20`      | 1 to 1,000     |
-| `browser.characters`  | The most characters that all of it may take there. `0` keeps nothing, and removes what was kept                                                                             | `2000000` | 0 to 4,000,000 |
+| Setting               | Meaning                                                                                                                       | Shipped   | Allowed        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------- | -------------- |
+| `pages`               | The most pages of one account's list of past transactions that are read. A page lists 1,000 transactions at most              | `20`      | 1 to 200       |
+| `retrySeconds`        | How long after a read of the pool's past fails it is tried again, in seconds                                                  | `60`      | 5 to 3,600     |
+| `unusedNumbersToStop` | A wallet's stakes are numbered from 0. The search for past stakes stops after this many numbers in a row that were never used | `2`       | 1 to 64        |
+| `cacheMinutes`        | How long a wallet's past is kept before it is read again, in minutes                                                          | `10`      | 1 to 1,440     |
+| `transactionsKept`    | How many past transactions are kept in memory, and the most that one read of a wallet takes                                   | `5000`    | 100 to 100,000 |
+| `browser.wallets`     | How many wallets' pasts the app keeps in a browser's local storage: the wallets seen most recently                            | `20`      | 1 to 1,000     |
+| `browser.characters`  | The most characters that all of it may take there. `0` keeps nothing, and removes what was kept                               | `2000000` | 0 to 4,000,000 |
+
+What was read through a person's own list of history providers is held only while
+a request that brings the list is under way. So what is kept in memory, by
+`cacheMinutes` and `transactionsKept`, is what was read through the list of
+`rpc.json`. The next request that brings such a list goes on from what the
+person's browser kept. Where `browser.characters` is `0`, no browser keeps any,
+so each of those requests reads the whole past.
 
 `browser` is what the app keeps of the chain's past in a person's own browser,
 so that the next visit reads only what is new. It keeps only what final
@@ -337,10 +342,11 @@ past stakes. It never keeps a transaction itself. A browser gives one site about
 five million characters, and a wallet's past takes a few thousand. What does not
 fit is let go, the wallet seen longest ago first.
 
-The app also takes the past that a browser kept, and shows it to others who ask
-for the same wallet. Whoever hosts the app for others sets `browser.characters`
-to `0`: no browser then keeps the past, and the app takes none
-([docs/security.md](security.md#hosting-the-app-for-others)).
+The app also takes the past that a browser kept. Where a person has set no
+history providers of their own, it shows that past to others who ask for the
+same wallet and have set none either. Whoever hosts the app for others sets
+`browser.characters` to `0`: no browser then keeps the past, and the app takes
+none ([docs/security.md](security.md#hosting-the-app-for-others)).
 
 ### logging.json
 
@@ -360,15 +366,15 @@ both. `--log-file [path]` replaces `enabled` and `file` for one run
 
 How the app keeps what it shows current.
 
-| Setting                  | Meaning                                                                                                                                            | Shipped               | Allowed                                             |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------- |
-| `refreshSeconds`         | How often an open client reads the pool and the connected wallet again, in seconds                                                                 | `30`                  | 5 to 3,600                                          |
-| `overviewCacheSeconds`   | How long the server keeps one read of them, for everyone who asks for the same, in seconds                                                         | `5`                   | 0 to 300                                            |
-| `previewDelayMs`         | How long the client waits after a keystroke, or a move of the lock-up slider, before it asks for the stake's preview, in milliseconds              | `250`                 | 0 to 5,000                                          |
-| `walletsKept`            | How many wallets' reads the server keeps at once                                                                                                   | `20`                  | 1 to 1,000                                          |
-| `lockupPresetDays`       | The lock-ups the stake form offers at a press, in days. The form shows those the pool allows, and always the pool's shortest and longest           | `[90, 180, 365, 730]` | At most 8 numbers, each from 1 to 36,500, each once |
-| `readDeadlineSeconds`    | How long a request of the client waits for the network, in seconds. Past it, the client is told that the network is slow, and asks again by itself | `30`                  | 5 to 600                                            |
-| `historyDeadlineSeconds` | The same limit for the read of a wallet's past stakes, which takes longer, and for a calendar file, which needs that past                          | `600`                 | 30 to 3,600                                         |
+| Setting                  | Meaning                                                                                                                                                                   | Shipped               | Allowed                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | --------------------------------------------------- |
+| `refreshSeconds`         | How often an open client reads the pool and the connected wallet again, in seconds                                                                                        | `30`                  | 5 to 3,600                                          |
+| `overviewCacheSeconds`   | How long the server keeps one read of them, for everyone who asks for the same, in seconds                                                                                | `5`                   | 0 to 300                                            |
+| `previewDelayMs`         | How long the client waits after a keystroke, or a move of the lock-up slider, before it asks for the stake's preview, in milliseconds                                     | `250`                 | 0 to 5,000                                          |
+| `walletsKept`            | How many wallets' reads the server keeps at once                                                                                                                          | `20`                  | 1 to 1,000                                          |
+| `lockupPresetDays`       | The lock-ups the stake form offers at a press, in days. The form shows those the pool allows, and always the pool's shortest and longest                                  | `[90, 180, 365, 730]` | At most 8 numbers, each from 1 to 36,500, each once |
+| `readDeadlineSeconds`    | How long a request of the client waits for the network, in seconds. Past it, the client is told that the network is slow, and asks again by itself                        | `30`                  | 5 to 600                                            |
+| `historyDeadlineSeconds` | The same limit for what asks the history providers, which takes longer: the pool's past, a wallet's past stakes, a calendar file, and a check of a person's own providers | `600`                 | 30 to 3,600                                         |
 
 ### prices.json
 
@@ -439,9 +445,11 @@ A provider of the past is used only once it has shown that it keeps the pool's
 whole past (`firstTransactions` in [staking.json](#stakingjson)), and lists 500
 transactions or more of the 1,000 that the app asks for at a time. Whatever
 orders and lists the people who use the app have set, their requests to one
-endpoint share its limits. The two lists here are paced apart: an endpoint that
-is in both may be asked at twice the network's `rateLimits`. A person's own list
-and their keys are not in this file: their browser keeps them.
+endpoint of this file share its limits. The two lists here are paced apart: an
+endpoint that is in both may be asked at twice the network's `rateLimits`. A
+person's own list and their keys are not in this file: their browser keeps them.
+A provider that a person added, or has a key of their own to, is paced for that
+person's list alone.
 
 ### server.json
 
@@ -488,14 +496,14 @@ program and account is.
 
 The Stats section: how long its figures are kept, and how its charts are cut.
 
-| Setting             | Meaning                                                                                              | Shipped               | Allowed                                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------- |
-| `cacheSeconds`      | How long the figures are kept before they are read from the chain again, in seconds                  | `300`                 | 10 to 86,400                                   |
-| `heatmap.top`       | How many holders the heat maps show                                                                  | `100`                 | 10 to 400                                      |
-| `heatmap.neighbors` | How many holders above, and below, a wallet that is outside the top are shown around it              | `50`                  | 5 to 200                                       |
-| `topStakers`        | How many of the largest stakers are charted                                                          | `10`                  | 3 to 25                                        |
-| `stakerList`        | How many of the largest stakers are listed, each with the Sea Creature size of its share of the pool | `100`                 | 10 to 500                                      |
-| `lockupBucketDays`  | The upper ends of the lock-up groups, in days. The last group runs to the pool's longest lock-up     | `[90, 180, 365, 730]` | 1 to 8 numbers, each from 1 to 100,000, rising |
+| Setting             | Meaning                                                                                                                               | Shipped               | Allowed                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------- |
+| `cacheSeconds`      | How long the figures, and the pool's past that the activity map shows, are kept before they are read from the chain again, in seconds | `300`                 | 10 to 86,400                                   |
+| `heatmap.top`       | How many holders the heat maps show                                                                                                   | `100`                 | 10 to 400                                      |
+| `heatmap.neighbors` | How many holders above, and below, a wallet that is outside the top are shown around it                                               | `50`                  | 5 to 200                                       |
+| `topStakers`        | How many of the largest stakers are charted                                                                                           | `10`                  | 3 to 25                                        |
+| `stakerList`        | How many of the largest stakers are listed, each with the Sea Creature size of its share of the pool                                  | `100`                 | 10 to 500                                      |
+| `lockupBucketDays`  | The upper ends of the lock-up groups, in days. The last group runs to the pool's longest lock-up                                      | `[90, 180, 365, 730]` | 1 to 8 numbers, each from 1 to 100,000, rising |
 
 ### token-logo.json
 

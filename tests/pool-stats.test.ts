@@ -21,7 +21,7 @@ import {
   readStats,
   sizeCounts,
   stakersOf,
-  type StatsRead,
+  type StatsData,
 } from "../lib/staking/stats.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
 import { CLOCK_START } from "./helpers/fake-clock.ts";
@@ -50,7 +50,7 @@ async function read(
   creatures: FakeCreatures = fakeCreatures(),
   chain: ChainClient = world.chain.client,
   labels: ReadonlyMap<string, string> = new Map(),
-): Promise<StatsRead> {
+): Promise<StatsData> {
   return readStats(
     chain,
     world.pool,

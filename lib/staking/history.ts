@@ -18,8 +18,12 @@
  *   (`lib/chain/edge.ts`). Those above the edge are listed again at
  *   each reading, since an endpoint may tell of a new slot before it
  *   has the whole of it. The latest reading alone says which they are.
+ * - **A reading stands for a while.** The next is made once it is older
+ *   than the settings allow, or when a person asks for a new one.
  * - **A reading counts whole, or not at all.** One that fails part of
  *   the way changes nothing, and the next is made from the edge again.
+ *   For a while, though, whoever asks is told of the failure in place of
+ *   another reading.
  * - **A list says when, and not what.** It gives a transaction's time
  *   and whether it failed, and not what it did. So a day's count is of
  *   stakes, claims and unstakes together, with the few transactions
@@ -98,7 +102,9 @@ export interface PoolHistoryDeps {
   readonly firstTransaction: string;
   /** The most pages of an account's past that are read. */
   readonly maxPages: number;
-  /** How long after a failed read it is tried again, in ms. */
+  /** How long a reading stands before the next one is made, in ms. */
+  readonly cacheMs: number;
+  /** How long after a failed reading the next one is made, in ms. */
   readonly retryMs: number;
   /** The log. */
   readonly log: Log;
@@ -110,9 +116,7 @@ export interface PoolHistoryDeps {
 export interface PoolHistory {
   /**
    * When the pool's first transaction was: seconds since 1970; `null`
-   * while it is not known. This never waits, and it never starts the
-   * first reading: `catchUp` does. After a reading that failed, a call
-   * makes it again in the background, and a later call has its answer.
+   * while it is not known.
    */
   readonly openedAt: () => bigint | null;
   /**
@@ -121,16 +125,14 @@ export interface PoolHistory {
    */
   readonly activity: () => PoolActivity | null;
   /**
-   * Brings the pool's past up to date with this ask: lists what is new,
-   * or all of it when nothing has been read. A reading under way may
-   * have made its list before what the ask is to show. So the calls
-   * made meanwhile wait for it, and share the one that follows
-   * (`lib/cached.ts`). It never rejects: a failure is logged, and the
-   * next call tries again.
+   * Brings the pool's past up to date: lists what is new, or all of it
+   * when nothing has been read. Calls that come together share one
+   * reading (`lib/cached.ts`). A failure is logged, and thrown.
+   *
+   * @param fresh - `true` for a reading made after this ask; otherwise
+   *   one that still stands will do.
    */
-  readonly catchUp: () => Promise<void>;
-  /** Settles once the readings asked for so far have ended. */
-  readonly settled: () => Promise<void>;
+  readonly catchUp: (fresh: boolean) => Promise<void>;
   /**
    * Takes the final part of the pool's past as it was kept elsewhere,
    * when it reaches further than what the keeper holds. A keeper that
@@ -355,8 +357,8 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
   const log = poolLog(deps);
   let readAt: number | null = null;
   let isReading = false;
-  /*- When the latest reading failed; `null` when it did not. */
-  let failedAt: number | null = null;
+  /*- The failure of the latest reading, and when; `null` for none. */
+  let failed: { readonly at: number; readonly error: unknown } | null = null;
   /*- The failure last logged. A failure that repeats is logged once,
       until a read succeeds. */
   let said = "";
@@ -364,6 +366,7 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
   const read = async (): Promise<void> => {
     const began = now();
     isReading = true;
+    failed = null;
     try {
       const { added, untimed, finalSlot } = await log.read();
       readAt = began;
@@ -376,50 +379,43 @@ export function createPoolHistory(deps: PoolHistoryDeps): PoolHistory {
       } else {
         deps.log.verbose(line);
       }
-      failedAt = null;
       said = "";
     } catch (error) {
-      failedAt = now();
+      failed = { at: now(), error };
       const line = `[history] could not read the pool's past: ${messageOf(error)}`;
       if (
         error instanceof RpcStoppedError ||
         error instanceof PastListEndedError
       ) {
-        /*- The app is stopping, or the person has set another list of
-            providers. Neither is trouble. */
+        /*- The app is stopping, or the request that this was read for is
+            over. Neither is trouble. */
         deps.log.verbose(line);
       } else if (line !== said) {
         said = line;
         deps.log.warn(line);
       }
+      throw error;
     } finally {
       isReading = false;
     }
   };
 
-  /*- One reading at a time, and none is kept: what it found is above. */
-  const readings = cached(read, 0, now);
-  let asked: Promise<void> = Promise.resolve();
-  const catchUp = async (): Promise<void> => {
-    asked = readings.get(true);
-    return asked;
-  };
+  /*- One reading at a time. What it found is above: here it only counts
+      as made, for a while. */
+  const readings = cached(read, deps.cacheMs, now);
 
   return {
-    /*- The first reading is started by `catchUp` alone, which the read
-        of the Stats figures calls. A page hands over what its browser
-        kept before it asks for those figures. So the app never starts
-        the long first reading on its own, ahead of the page that may
-        spare it. */
-    openedAt: () => {
-      if (!isReading && failedAt !== null && now() - failedAt >= deps.retryMs) {
-        void catchUp();
-      }
-      return log.opened();
-    },
+    openedAt: log.opened,
     activity: () => (readAt === null ? null : log.activity(readAt)),
-    catchUp,
-    settled: async () => asked,
+    catchUp: async (fresh) => {
+      if (!fresh && failed !== null) {
+        const ageMs = now() - failed.at;
+        if (ageMs >= 0 && ageMs < deps.retryMs) {
+          throw failed.error;
+        }
+      }
+      return readings.get(fresh);
+    },
     /*- One step with no wait in it. A reading under way lists what is
         newer than the edge it began with, and would be counted on top
         of what was taken here. So nothing is taken while one runs. */

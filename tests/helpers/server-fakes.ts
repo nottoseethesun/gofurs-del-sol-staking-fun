@@ -37,9 +37,10 @@ import type {
   HistoryProgressView,
   HistoryView,
   KeptTakenView,
-  KeptView,
+  PoolPastView,
   PoolView,
   PreviewView,
+  WalletPastView,
 } from "../../lib/staking/view-types.ts";
 import { dummyAddress } from "./addresses.ts";
 import { logInto } from "./base-log.ts";
@@ -68,6 +69,35 @@ export interface Call {
   readonly args: ReadonlyArray<unknown>;
 }
 
+/**
+ * What each call asked for. The signal that tells a call when its request
+ * is over is left out ({@link signalOf}).
+ *
+ * @param calls - The calls.
+ * @returns The same calls, without their signals.
+ */
+export function askedIn(calls: ReadonlyArray<Call>): ReadonlyArray<Call> {
+  return calls.map(({ name, args }) => ({
+    name,
+    args: args.filter((arg) => !(arg instanceof AbortSignal)),
+  }));
+}
+
+/**
+ * The signal that tells a call when its request is over.
+ *
+ * @param call - The call.
+ * @returns The signal.
+ * @throws {Error} When the call was handed none.
+ */
+export function signalOf(call: Call | undefined): AbortSignal {
+  const signal = call?.args.find((arg) => arg instanceof AbortSignal);
+  if (signal === undefined) {
+    throw new Error(`${call?.name ?? "no call"} was handed no signal`);
+  }
+  return signal;
+}
+
 /** What the fakes answer with, unless a test says otherwise. */
 export interface Views {
   /** The service's answer to `overview`. */
@@ -78,16 +108,16 @@ export interface Views {
   readonly transaction: TxView;
   /** The service's answer to `stats`. */
   readonly stats: StatsView;
+  /** The service's answer to `activity`. */
+  readonly activity: PoolPastView;
   /** The service's answer to `history`. */
-  readonly history: HistoryView;
+  readonly history: WalletPastView;
   /** The service's answer to `historyProgress`. */
   readonly progress: HistoryProgressView;
   /** The service's answer to `calendar`. */
   readonly calendar: CalendarFileView;
   /** The service's answer to `handKept`. */
   readonly keptTaken: KeptTakenView;
-  /** The service's answer to `takeKept`. */
-  readonly kept: KeptView;
   /** What the check for a newer version found. */
   readonly updates: UpdateView;
 }
@@ -102,11 +132,11 @@ export interface ApiWorldOptions {
   readonly updates?: ReleaseCheck;
   /** How long a read or a prepare may take; ample when omitted. */
   readonly readDeadlineMs?: number;
-  /** How long a read of a wallet's past may take; ample when omitted. */
+  /** How long a read of the chain's past may take; ample when omitted. */
   readonly historyDeadlineMs?: number;
   /**
    * The most characters a browser keeps of the past, and so the most a
-   * hand-over of it holds; ample when omitted.
+   * request brings of it; ample when omitted.
    */
   readonly keptCharacters?: number;
 }
@@ -195,7 +225,6 @@ function samplePool(): PoolView {
   return {
     slot: "1000",
     chainTime: MOMENT,
-    openedAt: null,
     token: {
       mint: dummyAddress(1),
       symbol: "GOFURS",
@@ -291,8 +320,6 @@ function sampleStats(): StatsView {
       wallet: null,
       neighbors: 2,
     },
-    activity: null,
-    activityBehind: true,
     timeline: [],
   };
 }
@@ -314,24 +341,37 @@ function sampleHistory(): HistoryView {
 }
 
 /**
- * What is worth keeping of the chain's past: the pool's past, of three
- * days, and no wallet's. Its one signature is 64 ones, which is base58
- * and no real transaction's.
+ * The pool's past, of three days, with what is worth keeping of it. Its
+ * one signature is 64 ones, which is base58 and no real transaction's.
  *
  * @returns The view.
  */
-function sampleKept(): KeptView {
+function sampleActivity(): PoolPastView {
   return {
-    pool: {
-      genesis: dummyAddress(3),
-      stakePool: dummyAddress(4),
-      at: MOMENT,
-      edge: { slot: 900, signatures: ["1".repeat(64)] },
-      opened: 1_749_000_000,
-      from: 20_242,
-      counts: [2, 0, 1],
+    activity: {
+      days: [
+        { day: "2025-06-03", transactions: 2 },
+        { day: "2025-06-05", transactions: 1 },
+      ],
+      from: "2025-06-03",
+      to: "2025-06-15",
+      complete: true,
+      readAt: MOMENT,
     },
-    wallet: null,
+    openedAt: 1_748_908_800_000,
+    behind: null,
+    keep: {
+      pool: {
+        genesis: dummyAddress(3),
+        stakePool: dummyAddress(4),
+        at: MOMENT,
+        edge: { slot: 900, signatures: ["1".repeat(64)] },
+        opened: 1_748_908_800,
+        from: 20_242,
+        counts: [2, 0, 1],
+      },
+      wallet: null,
+    },
   };
 }
 
@@ -363,7 +403,8 @@ export function sampleViews(): Views {
     },
     transaction: sampleTransaction(),
     stats: sampleStats(),
-    history: sampleHistory(),
+    activity: sampleActivity(),
+    history: { history: sampleHistory(), keep: { pool: null, wallet: null } },
     progress: { reading: true, numbers: 3, transactions: 12 },
     calendar: {
       filename: "gofurs-unlocks.ics",
@@ -373,7 +414,6 @@ export function sampleViews(): Views {
       withoutTransaction: 0,
     },
     keptTaken: { history: { ...sampleHistory(), numbersRead: 2 } },
-    kept: sampleKept(),
     updates: {
       running: "1.2.3",
       latest: "1.3.0",
@@ -422,10 +462,10 @@ function fakeService(
     prepareClaim: async () => views.transaction,
     prepareUnstake: async () => views.transaction,
     stats: async () => views.stats,
+    activity: async () => views.activity,
     history: async () => views.history,
     historyProgress: async () => views.progress,
     handKept: async () => views.keptTaken,
-    takeKept: async () => views.kept,
     calendar: async () => views.calendar,
     ...own,
   };
@@ -454,25 +494,25 @@ function fakeService(
       note("stats", withOwn([wallet, fresh], set));
       return answers.stats(wallet, fresh, set);
     },
-    history: (wallet, fresh, set) => {
-      note("history", withOwn([wallet, fresh], set));
-      return answers.history(wallet, fresh, set);
+    activity: (asked, over, set) => {
+      note("activity", withOwn([asked, over], set));
+      return answers.activity(asked, over, set);
     },
-    historyProgress: (wallet, set) => {
-      note("historyProgress", withOwn([wallet], set));
-      return answers.historyProgress(wallet, set);
+    history: (asked, over, set) => {
+      note("history", withOwn([asked, over], set));
+      return answers.history(asked, over, set);
     },
-    handKept: (handed) => {
-      note("handKept", [handed]);
-      return answers.handKept(handed);
+    historyProgress: (wallet, over, set) => {
+      note("historyProgress", withOwn([wallet, over], set));
+      return answers.historyProgress(wallet, over, set);
     },
-    takeKept: (wallet, set) => {
-      note("takeKept", withOwn([wallet], set));
-      return answers.takeKept(wallet, set);
+    handKept: (asked, over, set) => {
+      note("handKept", withOwn([asked, over], set));
+      return answers.handKept(asked, over, set);
     },
-    calendar: (wallet, format, zone, set) => {
-      note("calendar", withOwn([wallet, format, zone], set));
-      return answers.calendar(wallet, format, zone, set);
+    calendar: (asked, over, set) => {
+      note("calendar", withOwn([asked, over], set));
+      return answers.calendar(asked, over, set);
     },
   };
 }
