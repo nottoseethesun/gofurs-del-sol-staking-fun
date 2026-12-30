@@ -61,13 +61,8 @@ export interface PoolReads {
     wallet: Address | null,
     fresh: boolean,
   ) => Promise<PoolSnapshot>;
-  /**
-   * The figures of the Stats section. A read of them that is due begins
-   * in the same step.
-   */
+  /** The figures of the Stats section. */
   readonly figures: (chain: ChainClient, fresh: boolean) => Promise<StatsData>;
-  /** How many reads of the figures have begun. */
-  readonly figuresRead: () => number;
   /** Forgets what a settled transaction of a wallet has changed. */
   readonly forget: (wallet: string) => void;
 }
@@ -86,10 +81,8 @@ export function createPoolReads(deps: PoolReadsDeps): PoolReads {
     now,
   );
   const snapshots = new Map<string, Cached<PoolSnapshot, [ChainClient]>>();
-  let figuresRead = 0;
   const figures: Cached<StatsData, [ChainClient]> = cached(
     async (chain) => {
-      figuresRead += 1;
       const began = now();
       const data = await readStats(
         chain,
@@ -100,9 +93,7 @@ export function createPoolReads(deps: PoolReadsDeps): PoolReads {
         now,
       );
       log.info(statsLine(data, data.readAt - began));
-      /*- Counted from the ask, before the pool's shape was read. A past
-          that is brought up to date beside the figures began then too. */
-      return { ...data, beganAt: began };
+      return data;
     },
     deps.statsCacheMs,
     now,
@@ -176,7 +167,6 @@ export function createPoolReads(deps: PoolReadsDeps): PoolReads {
       ),
     figures: async (chain, fresh) =>
       withShape(chain, async (again) => figures.get(again, chain), fresh),
-    figuresRead: () => figuresRead,
     forget: (wallet) => {
       snapshots.get(wallet)?.forget();
       snapshots.get("")?.forget();

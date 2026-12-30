@@ -7,7 +7,7 @@
  * makes a menu item of each, of which one is marked. A pick is kept in
  * this browser (`local-settings.ts`), and the app goes by it from the
  * next read on. The mark is drawn again each time the menu opens, since
- * another tab may have changed the pick, or cleared it.
+ * the person may have cleared the settings.
  *
  * @module
  */

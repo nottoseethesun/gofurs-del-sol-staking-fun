@@ -50,7 +50,6 @@ import {
   browserStore,
   localStorageOrNull,
   storageManagerOrNull,
-  storageNews,
   type StorageLike,
 } from "../../../lib/ui/browser-store.ts";
 import { byId, onPress, setVisible, within } from "../../../lib/ui/dom.ts";
@@ -188,12 +187,19 @@ function run(ready: Ready): void {
   const copy = createCopier();
   const settings = createSettingsDialogs({ info, copy, help });
   const pool = createPoolPanel(marks);
+  /*- A read of the past has the providers of a person's own list checked.
+      How they stand is asked beside it, and comes from that one check. */
+  const pastAsked = (): void => {
+    providers.read();
+  };
   const stats = createStatsPanel({
     info,
     settings: local,
     marks,
     help: help.open,
     keeper,
+    pastAsked,
+    opened: pool.setOpened,
   });
   const history = createHistoryLoader(
     createStakeTimeline({
@@ -205,6 +211,7 @@ function run(ready: Ready): void {
     }),
     keeper,
     local,
+    pastAsked,
   );
   /*- Another provider of the chain's past may have what the one before
       it could not give. */
@@ -346,7 +353,7 @@ function run(ready: Ready): void {
   /*- How the endpoints stand, for the dots in the Settings menu. */
   const readConnections = (): void => {
     rpc.read();
-    providers.read();
+    providers.keepCurrent();
   };
 
   const reader = latest<Ask, OverviewView>({
@@ -458,7 +465,7 @@ function pastKeeper(
   /*- A write that did not go well is said once, and not at each one. */
   let told = false;
   return createPastKeeper({
-    store: browserStore(storage, KEPT_KEY, storageNews()),
+    store: browserStore(storage, KEPT_KEY),
     available: storage !== null,
     limits: info.keptPast,
     settings: local,
@@ -540,9 +547,7 @@ async function main(): Promise<void> {
       `${info.network}, reads again every ${info.refreshMs / 1_000} s`,
   );
   const storage = localStorageOrNull();
-  const local = createLocalSettings(
-    browserStore(storage, SETTINGS_KEY, storageNews()),
-  );
+  const local = createLocalSettings(browserStore(storage, SETTINGS_KEY));
   const keeper = pastKeeper(info, storage, local, notices);
   await storingAllowed(info, storage, words);
   keeper.allow();

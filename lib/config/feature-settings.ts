@@ -58,19 +58,12 @@ export interface HistorySettings {
   readonly maxPages: number;
   /** How long after a failed read of the pool's past it is tried again. */
   readonly retryMs: number;
-  /** How long the Stats figures wait for a read of the pool's past, in ms. */
-  readonly statsWaitMs: number;
   /** How many never-used stake numbers in a row end the look for more. */
   readonly emptyRun: number;
   /** How long a wallet's past is kept before it is read again, in ms. */
   readonly cacheMs: number;
   /** How many past transactions are kept in memory. */
   readonly transactionsKept: number;
-  /**
-   * How many lists of providers that people set for themselves are read
-   * through at once, besides the one of `rpc.json`.
-   */
-  readonly listsKept: number;
   /** What a browser keeps of the past, in its local storage. */
   readonly browser: BrowserKeeping;
 }
@@ -142,11 +135,9 @@ export function historyFileSchema(): SchemaObject {
   return strictObject({
     pages: whole(1, 200),
     retrySeconds: whole(5, 3_600),
-    statsWaitSeconds: whole(1, 60),
     unusedNumbersToStop: whole(1, 64),
     cacheMinutes: whole(1, 1_440),
     transactionsKept: whole(100, 100_000),
-    listsKept: whole(1, 100),
     browser: strictObject({
       wallets: whole(1, 1_000),
       characters: whole(0, 4_000_000),
@@ -245,21 +236,17 @@ export function loadHistorySettings(read: ReadConfigText): HistorySettings {
   const file = loadChecked<{
     readonly pages: number;
     readonly retrySeconds: number;
-    readonly statsWaitSeconds: number;
     readonly unusedNumbersToStop: number;
     readonly cacheMinutes: number;
     readonly transactionsKept: number;
-    readonly listsKept: number;
     readonly browser: BrowserKeeping;
   }>("history.json", historyFileSchema(), read);
   return {
     maxPages: file.pages,
     retryMs: file.retrySeconds * 1_000,
-    statsWaitMs: file.statsWaitSeconds * 1_000,
     emptyRun: file.unusedNumbersToStop,
     cacheMs: file.cacheMinutes * 60_000,
     transactionsKept: file.transactionsKept,
-    listsKept: file.listsKept,
     browser: file.browser,
   };
 }

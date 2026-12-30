@@ -56,6 +56,7 @@ const NOT_THE_APP = "That request did not come from the app itself.";
 const CHANGES: ReadonlyArray<string> = [
   API_PATHS.overview,
   API_PATHS.stats,
+  API_PATHS.activity,
   API_PATHS.history,
   API_PATHS.historyProgress,
   API_PATHS.calendar,
@@ -66,7 +67,6 @@ const CHANGES: ReadonlyArray<string> = [
   txPath(API_PATHS.signed, "tx-1"),
   txPath(API_PATHS.declined, "tx-1"),
   API_PATHS.handKept,
-  API_PATHS.takeKept,
   API_PATHS.rpc,
   API_PATHS.providers,
   API_PATHS.addProvider,

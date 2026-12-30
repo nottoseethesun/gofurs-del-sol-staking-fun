@@ -15,10 +15,6 @@
  * (`helpers/ui-navigator.ts`). No page exists, and nothing is kept
  * past a test.
  *
- * A browser tells each page of a site what the site's other pages
- * change in the storage. A store hears through that when another tab
- * removes its value. The tests send such news by hand.
- *
  * @module
  */
 import assert from "node:assert/strict";
@@ -28,11 +24,8 @@ import {
   browserStore,
   localStorageOrNull,
   storageManagerOrNull,
-  storageNews,
   type PersistAsk,
-  type StorageChange,
   type StorageLike,
-  type StorageNews,
 } from "../lib/ui/browser-store.ts";
 import { pageLogged, troubleIn, type PageLine } from "./helpers/page-log.ts";
 import { withNavigator, withWindow } from "./helpers/ui-navigator.ts";
@@ -42,9 +35,6 @@ const KEY = "test:kept";
 
 /** Another key, which the store has nothing to do with. */
 const OTHER_KEY = "test:other";
-
-/** What a browser tells of a value that another tab removed. */
-const REMOVED = { key: KEY, oldValue: '"kept"', newValue: null };
 
 /** A storage on no page, and the texts it holds. */
 interface MadeUpStorage {
@@ -94,36 +84,6 @@ function failing(
     throw error;
   };
   return { storage: { ...made.storage, [method]: fails }, items: made.items };
-}
-
-/** News of a storage's changes, which a test sends by hand. */
-interface MadeUpNews {
-  /** What a store hears the changes through. */
-  readonly news: StorageNews;
-  /** Tells every listener of a change, as the browser would. */
-  readonly tell: (change: StorageChange) => void;
-  /** How many listeners there are. */
-  readonly listeners: () => number;
-}
-
-/**
- * Makes news of a storage's changes that a test sends by hand.
- *
- * @returns The news, and the test's handles on it.
- */
-function newsOf(): MadeUpNews {
-  const heard: Array<(change: StorageChange) => void> = [];
-  return {
-    news: (listener) => {
-      heard.push(listener);
-    },
-    tell: (change) => {
-      heard.forEach((listener) => {
-        listener(change);
-      });
-    },
-    listeners: () => heard.length,
-  };
 }
 
 /**
@@ -331,215 +291,6 @@ describe("storageManagerOrNull", () => {
     const before = navigator;
     withNavigator({ storage: {} }, storageManagerOrNull);
     assert.equal(navigator, before);
-  });
-});
-
-describe("browserStore: onCleared", () => {
-  /**
-   * Counts what a store hears of the changes a test tells of.
-   *
-   * @param changes - The changes, as the browser would tell them. The
-   *   storage each names is the store's own where left out.
-   * @returns How many times the store heard that its value was gone.
-   */
-  function heardOf(changes: ReadonlyArray<Partial<StorageChange>>): number {
-    const { storage } = storageOf({ [KEY]: '"kept"' });
-    const made = newsOf();
-    let heard = 0;
-    browserStore(storage, KEY, made.news).onCleared(() => {
-      heard += 1;
-    });
-    for (const change of changes) {
-      made.tell({ ...REMOVED, storageArea: storage, ...change });
-    }
-    return heard;
-  }
-
-  test("hears when another tab removes the value kept under its key", () => {
-    assert.equal(heardOf([{}]), 1);
-  });
-
-  test("hears when another tab empties the whole storage, which names no key", () => {
-    assert.equal(heardOf([{ key: null }]), 1);
-  });
-
-  test("hears each removal, one after another", () => {
-    assert.equal(heardOf([{}, { key: null }, {}]), 3);
-  });
-
-  test("does not hear a value another tab wrote under its key", () => {
-    assert.equal(heardOf([{ newValue: '{"pool":null,"wallets":[]}' }]), 0);
-    assert.equal(heardOf([{ newValue: "" }]), 0);
-  });
-
-  test("does not hear what happens under another key", () => {
-    assert.equal(heardOf([{ key: OTHER_KEY }]), 0);
-    assert.equal(heardOf([{ key: `${KEY}:more` }]), 0);
-  });
-
-  test("does not hear a change of another storage, though the key is the same", () => {
-    const { storage: other } = storageOf();
-    assert.equal(heardOf([{ storageArea: other }]), 0);
-    assert.equal(heardOf([{ storageArea: null }]), 0);
-    assert.equal(heardOf([{ key: null, storageArea: other }]), 0);
-  });
-
-  test("listens only once it is asked to", () => {
-    const { storage } = storageOf();
-    const made = newsOf();
-    const store = browserStore(storage, KEY, made.news);
-    assert.equal(made.listeners(), 0);
-    store.onCleared(() => undefined);
-    assert.equal(made.listeners(), 1);
-  });
-
-  test("hears nothing, and throws nothing, where it was given no news of the storage", () => {
-    const { storage } = storageOf();
-    let heard = 0;
-    browserStore(storage, KEY).onCleared(() => {
-      heard += 1;
-    });
-    browserStore(storage, KEY, null).onCleared(() => {
-      heard += 1;
-    });
-    assert.equal(heard, 0);
-  });
-
-  test("does not listen where the browser withholds its storage", () => {
-    const made = newsOf();
-    let heard = 0;
-    browserStore(null, KEY, made.news).onCleared(() => {
-      heard += 1;
-    });
-    assert.equal(made.listeners(), 0);
-    made.tell({ ...REMOVED, storageArea: null });
-    assert.equal(heard, 0);
-  });
-
-  test("does not hear its own removal: a browser tells only the site's other pages", () => {
-    const { storage } = storageOf({ [KEY]: '"kept"' });
-    const made = newsOf();
-    let heard = 0;
-    const store = browserStore(storage, KEY, made.news);
-    store.onCleared(() => {
-      heard += 1;
-    });
-    assert.equal(store.clear(), "kept");
-    assert.equal(heard, 0);
-  });
-});
-
-describe("browserStore: whose write is stored as another tab's removal is heard", () => {
-  /** What this page writes in each test, and as its text is stored. */
-  const OWN = { own: 1 };
-  const OWN_TEXT = '{"own":1}';
-
-  /** A page's store that has written once, and what it hears. */
-  interface Page {
-    readonly items: Map<string, string>;
-    /** Tells the page of what another tab did, from the oldest on. */
-    readonly tell: (...changes: ReadonlyArray<Partial<StorageChange>>) => void;
-    /** Whether the page's write crossed, for each removal heard. */
-    readonly crossed: ReadonlyArray<boolean>;
-  }
-
-  /**
-   * Opens a page that writes its value.
-   *
-   * @returns The page.
-   */
-  function pageThatWrote(): Page {
-    const { storage, items } = storageOf({ [KEY]: '"before"' });
-    const made = newsOf();
-    const crossed: Array<boolean> = [];
-    const store = browserStore(storage, KEY, made.news);
-    store.onCleared((isCrossed) => {
-      crossed.push(isCrossed);
-    });
-    assert.equal(store.write(OWN), "kept");
-    return {
-      items,
-      tell: (...changes) => {
-        for (const change of changes) {
-          made.tell({ ...REMOVED, storageArea: storage, ...change });
-        }
-      },
-      crossed,
-    };
-  }
-
-  test("it is this page's, when the removal took away what stood there before that write", () => {
-    const { tell, crossed } = pageThatWrote();
-    tell({ oldValue: '"before"' });
-    assert.deepEqual(crossed, [true]);
-  });
-
-  test("it is this page's as well when the whole storage was emptied before that write", () => {
-    const { tell, crossed } = pageThatWrote();
-    tell({ key: null, oldValue: null });
-    assert.deepEqual(crossed, [true]);
-  });
-
-  test("it is another tab's, when the removal took away this page's write, though the text is the very same", () => {
-    const { tell, crossed } = pageThatWrote();
-    tell({ oldValue: OWN_TEXT });
-    assert.deepEqual(crossed, [false]);
-  });
-
-  test("it is another tab's, when that tab had put a value of its own in place of this page's write first", () => {
-    const { tell, crossed } = pageThatWrote();
-    tell(
-      { oldValue: OWN_TEXT, newValue: '"theirs"' },
-      { oldValue: '"theirs"' },
-      { oldValue: null, newValue: OWN_TEXT },
-    );
-    assert.deepEqual(crossed, [false]);
-  });
-
-  test("it is another tab's, when the text is another", () => {
-    const { items, tell, crossed } = pageThatWrote();
-    items.set(KEY, '"theirs"');
-    tell({ oldValue: '"before"' });
-    assert.deepEqual(crossed, [false]);
-  });
-
-  test("it is told of one removal alone: from then on nothing of this page's is there", () => {
-    const { tell, crossed } = pageThatWrote();
-    tell({ oldValue: '"before"' }, { oldValue: '"before"' });
-    assert.deepEqual(crossed, [true, false]);
-  });
-});
-
-describe("storageNews", () => {
-  test("listens for the window's storage event, and hands each change on as it came", () => {
-    const listened: Array<readonly [string, (change: StorageChange) => void]> =
-      [];
-    const stand = {
-      addEventListener: (
-        type: string,
-        listener: (change: StorageChange) => void,
-      ): void => {
-        listened.push([type, listener]);
-      },
-    };
-    const heard: Array<StorageChange> = [];
-    withWindow(stand, () => {
-      storageNews()((change) => {
-        heard.push(change);
-      });
-    });
-    assert.deepEqual(
-      listened.map(([type]) => type),
-      ["storage"],
-    );
-    const change = { ...REMOVED, storageArea: null };
-    listened[0]?.[1](change);
-    assert.deepEqual(heard, [change]);
-  });
-
-  test("touches no window until something listens", () => {
-    assert.equal("window" in globalThis, false);
-    assert.equal(typeof storageNews(), "function");
   });
 });
 

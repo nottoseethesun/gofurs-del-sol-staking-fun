@@ -14,13 +14,15 @@
  * the same rules as the app's other endpoints.
  *
  * - **No provider is read from before the list is checked.** A read
- *   waits for the check. When no provider passes, the read fails with
- *   a message that says what is wrong with each, and the next read has
- *   them checked again.
- * - **An end ends every read.** Once a list is no longer in use, or the
- *   app stops, its providers are asked nothing more. A read under way
- *   fails with the reason it was ended for. A read of a long past would
- *   otherwise go on for minutes.
+ *   waits for the check. The providers are checked in order, until one
+ *   passes. A list that was started has every one of them checked, so
+ *   that the state of each is known. When no provider passes, the read
+ *   fails with a message that says what is wrong with each, and the next
+ *   read has them checked again.
+ * - **An end ends every read.** Once a list is let go, or the app stops,
+ *   its providers are asked nothing more. A read under way fails with the
+ *   reason it was ended for. A read of a long past would otherwise go on
+ *   for minutes.
  *
  * A provider of the past can be some moments behind the endpoint that
  * told the app of a wallet's stakes. {@link PastReads.reach} waits
@@ -58,7 +60,7 @@ export interface PastReads extends Pick<
   readonly reach: (slot: bigint) => Promise<void>;
 }
 
-/** The reads of the chain's past, until their list is used no more. */
+/** The reads of the chain's past, until their list is let go. */
 export interface EndingReads extends PastReads {
   /** Aborts once nothing more can be read through the list. */
   readonly ended: AbortSignal;
@@ -67,10 +69,15 @@ export interface EndingReads extends PastReads {
 /** The reads of the chain's past, and the list of who answers them. */
 export interface PastChain extends EndingReads {
   /**
-   * Checks the providers in the background, so that the first read
+   * Checks every provider in the background, so that the first read
    * need not wait for it.
    */
   readonly start: () => void;
+  /**
+   * Checks the providers in order until one passes, unless one has
+   * before. It never rejects: the status says what was found.
+   */
+  readonly check: () => Promise<void>;
   /** Which provider is in use, and each one's state. */
   readonly status: () => RpcStatus;
   /**
@@ -169,6 +176,9 @@ export function createPastChain(deps: PastChainDeps): PastChain {
       read after it is answered from that slot or a later one. */
   let reached = 0n;
   let checking: Promise<void> | null = null;
+  /*- Whether every provider is checked, and not only up to the first
+      that passes. */
+  let checksAll = false;
   /*- What the decider of an ended list still has to say is of no use to
       whoever reads the log. */
   const decider = deps.deciderFor(
@@ -183,12 +193,14 @@ export function createPastChain(deps: PastChainDeps): PastChain {
   /*- Reads that arrive together share one check. A check no provider
       passed is forgotten, so the next read has them checked again. */
   const ready = async (): Promise<void> => {
-    checking ??= decider.start().catch((error: unknown) => {
-      checking = null;
-      throw error instanceof RpcUnavailableError
-        ? new RpcUnavailableError(noneUsable(decider.status().endpoints))
-        : error;
-    });
+    checking ??= (checksAll ? decider.start() : decider.begin()).catch(
+      (error: unknown) => {
+        checking = null;
+        throw error instanceof RpcUnavailableError
+          ? new RpcUnavailableError(noneUsable(decider.status().endpoints))
+          : error;
+      },
+    );
     return checking;
   };
 
@@ -255,6 +267,7 @@ export function createPastChain(deps: PastChainDeps): PastChain {
     },
     ended: ending.signal,
     start: () => {
+      checksAll = true;
       ready().catch(() => {
         /*- The decider's own lines have said what is wrong with each. */
         if (why === null) {
@@ -265,6 +278,7 @@ export function createPastChain(deps: PastChainDeps): PastChain {
         }
       });
     },
+    check: async () => ready().catch(() => undefined),
     status: () => decider.status(),
     end: (reason) => {
       why ??= reason;

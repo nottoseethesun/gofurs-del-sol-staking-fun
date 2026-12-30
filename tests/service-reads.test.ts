@@ -158,11 +158,13 @@ describe("walletAddress", () => {
       service.prepareUnstake({ wallet, nonce: 0, unwrap: false }, signal),
       NOT_A_WALLET,
     );
-    await assert.rejects(service.history(wallet, false), NOT_A_WALLET);
-    await assert.rejects(service.calendar(wallet, "ics", "UTC"), NOT_A_WALLET);
-    await assert.rejects(service.historyProgress(wallet), NOT_A_WALLET);
-    await assert.rejects(service.handKept({ wallet }), NOT_A_WALLET);
-    await assert.rejects(service.takeKept(wallet), NOT_A_WALLET);
+    await assert.rejects(service.history({ wallet }, signal), NOT_A_WALLET);
+    await assert.rejects(
+      service.calendar({ wallet, format: "ics", zone: "UTC" }, signal),
+      NOT_A_WALLET,
+    );
+    await assert.rejects(service.historyProgress(wallet, signal), NOT_A_WALLET);
+    await assert.rejects(service.handKept({ wallet }, signal), NOT_A_WALLET);
     assert.deepEqual(world.chain.asked, []);
   });
 });

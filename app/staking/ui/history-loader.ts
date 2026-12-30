@@ -15,11 +15,11 @@
  * and when the person asks. It is not read again at every refresh of the
  * page. Only the answer to the latest read is drawn (`lib/ui/latest.ts`).
  *
- * What this browser kept of the wallet's past is handed to the app
- * before each read (`kept-past.ts`). The app answers at once with the
- * stakes over time as it now holds them, and the timeline shows those
- * while the app reads what is newer. Once that read is over, what it
- * found is kept in the browser.
+ * What this browser kept of the wallet's past goes to the app with each
+ * read (`kept-past.ts`), and what the read found is kept once it is over.
+ * While the timeline has no past to show, the page first asks for the
+ * stakes over time as the app holds them. It answers that at once, and
+ * the timeline shows them while the app reads what is newer.
  *
  * @module
  */
@@ -34,6 +34,7 @@ import type {
   PoolView,
   StakeSpanView,
   StakeView,
+  WalletPastView,
   WalletView,
 } from "../../../lib/staking/view-types.ts";
 import { ApiError, postJson } from "../../../lib/ui/api.ts";
@@ -248,12 +249,14 @@ export function timelineSpans(
  * @param chart - The timeline's chart.
  * @param keeper - The keeping of the chain's past in this browser.
  * @param settings - What the person set in this browser.
+ * @param pastAsked - Called as a wallet's past is asked for.
  * @returns The reading.
  */
 export function createHistoryLoader(
   chart: TimelineChart,
-  keeper: Pick<PastKeeper, "hand" | "keep">,
+  keeper: Pick<PastKeeper, "hand" | "keep" | "ofWallet">,
   settings: Pick<LocalSettings, "along">,
+  pastAsked: () => void,
 ): HistoryLoader {
   const status = byId("gofurs-timeline-status", HTMLParagraphElement);
   const again = byId("gofurs-timeline-retry", HTMLButtonElement);
@@ -328,25 +331,30 @@ export function createHistoryLoader(
     }, PROGRESS_MS);
   };
 
-  const reader = latest<{ wallet: string; fresh: boolean }, HistoryView>({
+  const reader = latest<{ wallet: string; fresh: boolean }, WalletPastView>({
     tag: "history",
     what: "the wallet's past stakes",
     load: async (ask, signal) => {
-      /*- What this browser kept is handed over first. The app answers
-          with the past as it holds it, which is shown while it reads
-          what is newer. */
-      const held = await keeper.hand(ask.wallet, signal);
-      if (held !== null && history === null && ask.wallet === address) {
-        pageLog.info(`${historyLine(held)}, as the app held it`);
-        history = held;
-        showingKept = true;
-        status.textContent = keptLine(held.readAt);
-        drawChart();
+      /*- With nothing to show yet, the past is shown first as the app
+          holds it, while it reads what is newer. */
+      if (history === null) {
+        const held = await keeper.hand(ask.wallet, signal);
+        if (held !== null && ask.wallet === address) {
+          pageLog.info(`${historyLine(held)}, as the app held it`);
+          history = held;
+          showingKept = true;
+          status.textContent = keptLine(held.readAt);
+          drawChart();
+        }
       }
-      const body: HistoryBody = { ...ask, ...settings.along() };
-      return postJson<HistoryView>(API_PATHS.history, body, signal);
+      const body: HistoryBody = {
+        ...ask,
+        ...keeper.ofWallet(ask.wallet),
+        ...settings.along(),
+      };
+      return postJson<WalletPastView>(API_PATHS.history, body, signal);
     },
-    draw: (view) => {
+    draw: ({ history: view, keep }) => {
       pageLog.info(historyLine(view));
       stopTicking();
       history = view;
@@ -356,7 +364,7 @@ export function createHistoryLoader(
         : PARTLY_READ;
       offerAgain();
       drawChart();
-      keeper.keep(view.wallet, view.readAt);
+      keeper.keep(keep);
     },
     fail: (error) => {
       stopTicking();
@@ -383,6 +391,7 @@ export function createHistoryLoader(
     /*- It is shown once a read is over, and then stays: a person who has
         just pressed it keeps the focus. */
     againPress.setOff(true);
+    pastAsked();
     void reader.ask({ wallet: address, fresh });
     tick(address, round);
   };

@@ -4,11 +4,12 @@
  * that clears it (`localSettingsWords` of
  * `app/staking/ui/local-settings-dialog.ts`).
  *
- * What is set is kept in the browser's local storage alone, is read
- * again each time it is used, and goes along with each request whose
- * answer goes by it. A browser that does not store it is no reason to
- * lose it: it then holds until the tab is closed. Neither the log nor
- * the dialog ever has a key or an address.
+ * What is set is kept in the browser's local storage alone, is read as
+ * a tab opens, and goes along with each request whose answer goes by it.
+ * All open tabs use the same storage, and each runs by itself. A browser
+ * that does not store a setting is no reason to lose it: it then holds
+ * until the tab is closed. Neither the log nor the dialog ever has a key
+ * or an address.
  *
  * The storage is a map of texts by key, shared by two tabs where a test
  * has two.
@@ -147,15 +148,27 @@ describe("what a person set, as this browser keeps it", () => {
     assert.deepEqual(browser.tab().current(), LIST);
   });
 
-  test("is one for all tabs: what one tab sets or clears, the other goes by at its next request", () => {
+  test("is what was stored as the tab opened: what another tab sets or clears holds here only after a reload", () => {
+    const browser = browserWith('{"usdPriceMinutes":5}');
+    const [one, other] = [browser.tab(), browser.tab()];
+    other.set(LIST);
+    assert.deepEqual(one.current(), { usdPriceMinutes: 5 });
+    assert.deepEqual(browser.tab().current(), { ...LIST, usdPriceMinutes: 5 });
+    other.clear();
+    assert.deepEqual(one.along(), { own: { usdPriceMinutes: 5 } });
+    assert.deepEqual(browser.tab().along(), {});
+  });
+
+  test("is stored one setting at a time: the rest stays as another tab left it", () => {
     const browser = browserWith();
     const [one, other] = [browser.tab(), browser.tab()];
-    one.set({ usdPriceMinutes: 5 });
-    assert.deepEqual(other.along(), { own: { usdPriceMinutes: 5 } });
-    other.set(LIST);
-    assert.deepEqual(one.current(), { ...LIST, usdPriceMinutes: 5 });
-    one.clear();
-    assert.deepEqual(other.along(), {});
+    one.set(LIST);
+    other.set({ usdPriceMinutes: 5 });
+    assert.deepEqual(browser.tab().current(), { ...LIST, usdPriceMinutes: 5 });
+    other.clear();
+    one.set({ rpcOrder: ["Two", "One"] });
+    assert.deepEqual(browser.tab().current(), { rpcOrder: ["Two", "One"] });
+    assert.deepEqual(one.current(), { ...LIST, rpcOrder: ["Two", "One"] });
   });
 
   test("cleared, it is gone from the browser, and the initial settings hold", () => {
@@ -166,6 +179,17 @@ describe("what a person set, as this browser keeps it", () => {
     assert.deepEqual([...browser.items], []);
     assert.deepEqual(settings.current(), {});
     assert.deepEqual(settings.along(), {});
+  });
+
+  test("counts how often it was cleared in this tab, which another tab's clearing does not add to", () => {
+    const browser = browserWith('{"usdPriceMinutes":5}');
+    const [one, other] = [browser.tab(), browser.tab()];
+    assert.equal(one.clearings(), 0);
+    other.clear();
+    assert.equal(one.clearings(), 0);
+    one.clear();
+    one.clear();
+    assert.equal(one.clearings(), 2);
   });
 });
 
@@ -202,30 +226,15 @@ describe("a browser that refuses to store", () => {
     assert.deepEqual(browser.tab().current(), {});
   });
 
-  test("a setting that was not stored lies over what another tab sets meanwhile, and takes nothing of it away", () => {
+  test("once it stores again, what it refused before still holds in this tab alone", () => {
     const browser = browserWith();
-    const [one, other] = [browser.tab(), browser.tab()];
-    other.set({ usdPriceMinutes: 60, rpcOrder: ["One", "Two"] });
+    const settings = browser.tab();
     browser.refuses = true;
-    one.set({ usdPriceMinutes: 5 });
+    settings.set({ usdPriceMinutes: 5 });
     browser.refuses = false;
-    other.set(LIST);
-    const all = { ...LIST, usdPriceMinutes: 5, rpcOrder: ["One", "Two"] };
-    assert.deepEqual(one.current(), all);
-    assert.equal(one.set({ rpcOrder: ["Two", "One"] }), "kept");
-    assert.deepEqual(other.current(), { ...all, rpcOrder: ["Two", "One"] });
-  });
-
-  test("once it stores again, the storage has the last word", () => {
-    const browser = browserWith();
-    const [one, other] = [browser.tab(), browser.tab()];
-    browser.refuses = true;
-    one.set({ usdPriceMinutes: 5 });
-    browser.refuses = false;
-    assert.equal(one.set(LIST), "kept");
-    assert.deepEqual(other.current(), { ...LIST, usdPriceMinutes: 5 });
-    other.clear();
-    assert.deepEqual(one.current(), {});
+    assert.equal(settings.set(LIST), "kept");
+    assert.deepEqual(settings.current(), { ...LIST, usdPriceMinutes: 5 });
+    assert.deepEqual(browser.tab().current(), LIST);
   });
 
   test("a refused clearing leaves the value there, and this tab goes by it no more", () => {

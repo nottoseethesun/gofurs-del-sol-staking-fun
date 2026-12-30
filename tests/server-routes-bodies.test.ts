@@ -31,6 +31,7 @@ import {
   apiWorld,
   sampleOwnSettings,
   sampleWallet,
+  signalOf,
 } from "./helpers/server-fakes.ts";
 
 /** The path a signed transaction is sent to. */
@@ -83,18 +84,6 @@ function mostSettings(): OwnSettings {
       url: `${start}${at}`.padEnd(LONGEST_ADDRESS, "a"),
     })),
   };
-}
-
-/**
- * Reads the signal a prepare was handed.
- *
- * @param args - What the fake service was called with.
- * @returns The signal.
- */
-function signalIn(args: ReadonlyArray<unknown> | undefined): AbortSignal {
-  const signal = args?.[1];
-  assert.ok(signal instanceof AbortSignal);
-  return signal;
 }
 
 describe("a body that fits", () => {
@@ -150,7 +139,7 @@ describe("a body that fits", () => {
       lockupSeconds: 7_776_000n,
       nonce: 3,
     });
-    assert.equal(signalIn(world.calls[0]?.args).aborted, false);
+    assert.equal(signalOf(world.calls[0]).aborted, false);
   });
 
   test("a claim and an unstake are prepared for the stake the body names, unwrapping or not", async () => {
@@ -173,7 +162,7 @@ describe("a body that fits", () => {
       ],
     );
     for (const call of world.calls) {
-      assert.equal(signalIn(call.args).aborted, false, call.name);
+      assert.equal(signalOf(call).aborted, false, call.name);
     }
   });
 

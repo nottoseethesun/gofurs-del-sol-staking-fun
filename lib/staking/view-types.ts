@@ -14,6 +14,7 @@
  * @module
  */
 import type { PoolFlags } from "./flags.ts";
+import type { PoolActivity } from "./history.ts";
 import type { KeptPool, KeptWallet } from "./kept-past.ts";
 
 /** How a token is shown. */
@@ -53,8 +54,6 @@ export interface PoolView {
   readonly slot: string;
   /** The chain's clock at that slot. */
   readonly chainTime: number;
-  /** When the pool's first transaction was; `null` while not known. */
-  readonly openedAt: number | null;
   /** The token that is staked. */
   readonly token: TokenView;
   /** The token a staker receives for a stake. */
@@ -307,21 +306,43 @@ export interface HistoryProgressView {
   readonly transactions: number;
 }
 
-/** What the app answers with, when it is handed the kept past. */
+/** What the app answers with, when it is handed a wallet's kept past. */
 export interface KeptTakenView {
   /**
-   * The named wallet's stakes over time, as the app holds them now,
-   * with no read of the wallet's past; `null` when no wallet was
-   * named, or nothing is held of its past. They are told as complete:
-   * the read that follows says whether they are.
+   * The wallet's stakes over time, as the app holds them now, with no
+   * read of the wallet's past; `null` when nothing is held of it. They
+   * are told as complete: the read that follows says whether they are.
    */
   readonly history: HistoryView | null;
 }
 
-/** What is worth keeping of the chain's past now. */
+/** What is worth keeping of the chain's past, for the browser to keep. */
 export interface KeptView {
-  /** The pool's past; `null` while it is not read whole. */
+  /** The pool's past; `null` where the app holds none that is whole. */
   readonly pool: KeptPool | null;
-  /** The named wallet's past; `null` when there is none to keep. */
+  /** A wallet's past; `null` when there is none to keep. */
   readonly wallet: KeptWallet | null;
+}
+
+/** What a read of a wallet's past found. */
+export interface WalletPastView {
+  /** The wallet's stakes over time. */
+  readonly history: HistoryView;
+  /** What the browser is to keep. */
+  readonly keep: KeptView;
+}
+
+/** What a read of the pool's past found. */
+export interface PoolPastView {
+  /** The transactions that named the pool, counted by day. */
+  readonly activity: PoolActivity;
+  /** When the pool's first transaction was; `null` while not known. */
+  readonly openedAt: number | null;
+  /**
+   * Why what is new could not be read, in a sentence for the person. The
+   * rest is of an earlier read then. It is `null` when all went well.
+   */
+  readonly behind: string | null;
+  /** What the browser is to keep. */
+  readonly keep: KeptView;
 }

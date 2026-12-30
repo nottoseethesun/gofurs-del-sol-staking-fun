@@ -3,12 +3,12 @@
  * (`app/staking/ui/calendar-download.ts`): how the page asks for one
  * (`askForFile`), and what it says once one is saved (`savedText`).
  *
- * The client hands over what its browser kept of the past before it
- * asks. It names the format and its own time zone, and sends along what
- * the person set in this browser. The sentence names the
- * file and how many stakes it holds, and says what to do with it. When
- * the network's past did not give up the transaction that made a stake,
- * the sentence says how many entries lack it.
+ * The client names the wallet, the format and its own time zone. What its
+ * browser kept of the wallet's past goes along, and so does what the person
+ * set in this browser. The sentence names the file and how many stakes it
+ * holds, and says what to do with it. When the network's past did not give
+ * up the transaction that made a stake, the sentence says how many entries
+ * lack it.
  *
  * @module
  */
@@ -23,12 +23,11 @@ import { dummyAddress } from "./helpers/addresses.ts";
 import { keptWallet, madeUpKeeping } from "./helpers/page-kept.ts";
 import { pageLogged } from "./helpers/page-log.ts";
 import {
-  pageAnswer,
   pageAnswering,
   pageServed,
   pageSilent,
-  type PageServer,
 } from "./helpers/page-requests.ts";
+import { underWay } from "./helpers/service-fakes.ts";
 
 /** What the sentence ends with when an entry lacks its transaction. */
 const LACKING =
@@ -65,26 +64,11 @@ describe("askForFile", () => {
   /** The zone this machine is in, as the client names it. */
   const ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-  /** The request that hands over what the browser kept. */
-  const HANDED = "POST /api/kept/hand";
-
   /** The request for the file. */
   const ASKED = "POST /api/calendar";
 
-  /**
-   * An app that takes what it is handed, and gives a file.
-   *
-   * @param handed - The status of its answer to the hand-over.
-   * @returns The app.
-   */
-  const giving =
-    (handed = 200): PageServer =>
-    ({ line }) =>
-      Promise.resolve(
-        line === HANDED
-          ? pageAnswer({ history: null }, handed)
-          : pageAnswer(fileOf(3)),
-      );
+  /** An app that gives a file. */
+  const GIVING = pageAnswering(fileOf(3));
 
   beforeEach(() => {
     pageLogged();
@@ -94,21 +78,23 @@ describe("askForFile", () => {
     mock.restoreAll();
   });
 
-  test("hands over what the browser kept of the wallet's past, then asks for the file by wallet, format and zone", async () => {
+  test("asks for the file by wallet, format and zone, in one request, with what the browser kept of the wallet's past", async () => {
     const { keeper } = madeUpKeeping({ held: STORED });
-    const { signal } = new AbortController();
-    await pageServed(giving(), async (sent) => {
+    await pageServed(GIVING, async (sent) => {
       const ask = { wallet: WALLET, format: "google-csv" } as const;
       assert.deepEqual(
-        await askForFile(keeper, NOTHING_SET, ask, signal),
+        await askForFile(keeper, NOTHING_SET, ask, underWay()),
         fileOf(3),
       );
+      const body = {
+        wallet: WALLET,
+        format: "google-csv",
+        zone: ZONE,
+        walletPast: keptWallet(2, 4),
+      };
       assert.deepEqual(
-        sent.map(({ line, body }) => [line, body]),
-        [
-          [HANDED, { wallet: WALLET, walletPast: keptWallet(2, 4) }],
-          [ASKED, { wallet: WALLET, format: "google-csv", zone: ZONE }],
-        ],
+        sent.map((request) => [request.line, request.body]),
+        [[ASKED, body]],
       );
     });
   });
@@ -116,10 +102,9 @@ describe("askForFile", () => {
   test("sends along what the person set, since the wallet's past is read through their own list", async () => {
     const { keeper } = madeUpKeeping();
     const own: OwnSettings = { historyProviders: [{ name: "A provider" }] };
-    const { signal } = new AbortController();
-    await pageServed(giving(), async (sent) => {
+    await pageServed(GIVING, async (sent) => {
       const ask = { wallet: WALLET, format: "ics" } as const;
-      await askForFile(keeper, { along: () => ({ own }) }, ask, signal);
+      await askForFile(keeper, { along: () => ({ own }) }, ask, underWay());
       assert.deepEqual(sent.at(-1)?.body, {
         wallet: WALLET,
         format: "ics",
@@ -129,22 +114,8 @@ describe("askForFile", () => {
     });
   });
 
-  test("asks for the file though the hand-over failed", async () => {
-    const { keeper } = madeUpKeeping({ held: STORED });
-    const { signal } = new AbortController();
-    await pageServed(giving(500), async (sent) => {
-      const ask = { wallet: WALLET, format: "ics" } as const;
-      assert.deepEqual(
-        await askForFile(keeper, NOTHING_SET, ask, signal),
-        fileOf(3),
-      );
-      assert.equal(sent.length, 2);
-    });
-  });
-
   test("a file the app could not make is a failure with the app's words", async () => {
     const { keeper } = madeUpKeeping();
-    const { signal } = new AbortController();
     const refusing = pageAnswering({ error: "Not just now." }, 503);
     await pageServed(refusing, async () => {
       await assert.rejects(
@@ -152,7 +123,7 @@ describe("askForFile", () => {
           keeper,
           NOTHING_SET,
           { wallet: WALLET, format: "ics" },
-          signal,
+          underWay(),
         ),
         (error: unknown) =>
           error instanceof ApiError && error.message === "Not just now.",
@@ -160,9 +131,9 @@ describe("askForFile", () => {
     });
   });
 
-  test("a call the client has ended asks for no file", async () => {
+  test("a call that the client has ended gives no file", async () => {
     const { keeper } = madeUpKeeping({ held: STORED });
-    await pageServed(pageSilent(), async (sent) => {
+    await pageServed(pageSilent(), async () => {
       await assert.rejects(
         askForFile(
           keeper,
@@ -171,10 +142,6 @@ describe("askForFile", () => {
           AbortSignal.abort(),
         ),
         isAbort,
-      );
-      assert.equal(
-        sent.some(({ line }) => line === ASKED),
-        false,
       );
     });
   });

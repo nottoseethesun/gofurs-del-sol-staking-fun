@@ -1,11 +1,16 @@
 /**
  * Tests of how long the app's API waits for the network
  * (`app/staking/server/routes.ts`): each read and each prepare is held
- * to the read deadline, and what needs a wallet's past to a longer one
- * of its own: the past itself, and a calendar file, which names the
- * transactions found in it. Past its deadline a request is answered 503
- * with a sentence the client can show, and a prepare is told that its
- * request gave up.
+ * to the read deadline, and what reads the chain's past to a longer one
+ * of its own: the pool's past, a wallet's, and a calendar file, which
+ * names the transactions found in the wallet's. Past its deadline a
+ * request is answered 503 with a sentence the client can show, and a
+ * prepare is told that its request gave up.
+ *
+ * Each request that needs the chain's past can bring a list of providers
+ * that is there for it alone. So the service is told as soon as such a
+ * request is over: when its deadline has passed, and when its browser is
+ * gone.
  *
  * The staking service is a fake that never answers, or answers a few
  * milliseconds late (`tests/helpers/server-fakes.ts`). The waits are
@@ -17,13 +22,21 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import {
+  SLOW_ACTIVITY,
   SLOW_HISTORY,
   SLOW_PREPARE,
   SLOW_READ,
 } from "../app/staking/server/routes.ts";
 import { API_PATHS, txPath } from "../lib/staking/api-paths.ts";
+import { UserError } from "../lib/user-error.ts";
+import { settle } from "./helpers/fake-clock.ts";
 import { errorOf, pageChange, pageRead } from "./helpers/http-requests.ts";
-import { apiWorld, sampleViews, sampleWallet } from "./helpers/server-fakes.ts";
+import {
+  apiWorld,
+  sampleViews,
+  sampleWallet,
+  signalOf,
+} from "./helpers/server-fakes.ts";
 
 /** A deadline that passes almost at once, in milliseconds. */
 const SHORT_MS = 2;
@@ -38,6 +51,21 @@ function never<T>(): Promise<T> {
 }
 
 /**
+ * Stands for work that ends as soon as its request is over.
+ *
+ * @param _asked - What the request asks for.
+ * @param over - Aborts when the request is over.
+ * @returns A promise that rejects then.
+ */
+function untilItsOver(_asked: unknown, over: AbortSignal): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    over.addEventListener("abort", () => {
+      reject(new UserError("The request is over.", 503));
+    });
+  });
+}
+
+/**
  * Writes the request for a calendar file, as the client sends it.
  *
  * @returns The request.
@@ -48,6 +76,23 @@ function calendarAsk(): Request {
     format: "ics",
     zone: "UTC",
   });
+}
+
+/**
+ * Writes each request that needs the chain's past, and that waits for the
+ * network, as the client sends it.
+ *
+ * @returns The requests: the pool's past, a wallet's, a calendar file, and
+ *   the hand-over of what a browser kept.
+ */
+function pastAsks(): Array<Request> {
+  const wallet = sampleWallet();
+  return [
+    pageChange(API_PATHS.activity, {}),
+    pageChange(API_PATHS.history, { wallet }),
+    calendarAsk(),
+    pageChange(API_PATHS.handKept, { wallet }),
+  ];
 }
 
 /**
@@ -81,13 +126,16 @@ describe("the sentences for a slow network", () => {
     assert.match(SLOW_PREPARE, /Nothing was signed or sent\./);
     assert.match(SLOW_PREPARE, /Try again in a moment\.$/);
     assert.match(SLOW_HISTORY, /took too long to read from the network\./);
-    assert.match(SLOW_HISTORY, /try again in a moment\.$/);
-    assert.equal(new Set([SLOW_READ, SLOW_PREPARE, SLOW_HISTORY]).size, 3);
+    assert.match(SLOW_HISTORY, /Try again in a moment\.$/);
+    assert.match(SLOW_ACTIVITY, /took too long to read from the network\./);
+    assert.match(SLOW_ACTIVITY, /The app tries again by itself\.$/);
+    const all = [SLOW_READ, SLOW_PREPARE, SLOW_HISTORY, SLOW_ACTIVITY];
+    assert.equal(new Set(all).size, 4);
   });
 });
 
 describe("a read the network does not answer in time", () => {
-  test("is answered 503 with the sentence for a slow read, whichever read it is, however long a wallet's past may take", async () => {
+  test("is answered 503 with the sentence for a slow read, whichever read it is, however long the chain's past may take", async () => {
     const world = apiWorld({
       readDeadlineMs: SHORT_MS,
       historyDeadlineMs: 60_000,
@@ -125,7 +173,7 @@ describe("a read the network does not answer in time", () => {
     );
   });
 
-  test("is answered in full when it comes within the read deadline, however short the deadline of a wallet's past", async () => {
+  test("is answered in full when it comes within the read deadline, however short the deadline of the chain's past", async () => {
     const world = apiWorld({
       historyDeadlineMs: SHORT_MS,
       service: {
@@ -198,19 +246,20 @@ describe("a transaction the network does not let the app prepare in time", () =>
   });
 });
 
-describe("the read of a wallet's past", () => {
-  test("is answered 503 with its own sentence when it takes longer than its own deadline, and so is a calendar file, which waits for it", async () => {
+describe("a read of the chain's past", () => {
+  test("is answered 503 with its own sentence when it takes longer than its own deadline: the pool's past, a wallet's, and a calendar file, which waits for the wallet's", async () => {
     const world = apiWorld({
       historyDeadlineMs: SHORT_MS,
-      service: { history: never, calendar: never },
+      service: { activity: never, history: never, calendar: never },
     });
-    for (const request of [
-      pageChange(API_PATHS.history, { wallet: sampleWallet() }),
-      calendarAsk(),
-    ]) {
+    for (const [request, sentence] of [
+      [pageChange(API_PATHS.activity, {}), SLOW_ACTIVITY],
+      [pageChange(API_PATHS.history, { wallet: sampleWallet() }), SLOW_HISTORY],
+      [calendarAsk(), SLOW_HISTORY],
+    ] as const) {
       const response = await world.handler(request);
       assert.equal(response.status, 503, request.url);
-      assert.equal(await errorOf(response), SLOW_HISTORY, request.url);
+      assert.equal(await errorOf(response), sentence, request.url);
     }
   });
 
@@ -233,17 +282,88 @@ describe("the read of a wallet's past", () => {
     const world = apiWorld({
       readDeadlineMs: SHORT_MS,
       service: {
+        activity: async () => {
+          await pause(10);
+          return sampleViews().activity;
+        },
         history: async () => {
           await pause(10);
           return sampleViews().history;
         },
       },
     });
-    const response = await world.handler(
+    const activity = await world.handler(pageChange(API_PATHS.activity, {}));
+    assert.equal(activity.status, 200);
+    assert.deepEqual(await activity.json(), world.views.activity);
+    const history = await world.handler(
       pageChange(API_PATHS.history, { wallet: sampleWallet() }),
     );
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), world.views.history);
+    assert.equal(history.status, 200);
+    assert.deepEqual(await history.json(), world.views.history);
+  });
+});
+
+describe("a request that needs the chain's past, once it is over", () => {
+  test("has the service told so when its deadline has passed", async () => {
+    const world = apiWorld({
+      readDeadlineMs: SHORT_MS,
+      historyDeadlineMs: SHORT_MS,
+      service: {
+        activity: never,
+        history: never,
+        calendar: never,
+        handKept: never,
+      },
+    });
+    for (const request of pastAsks()) {
+      const response = await world.handler(request);
+      assert.equal(response.status, 503, request.url);
+    }
+    assert.equal(world.calls.length, 4);
+    for (const call of world.calls) {
+      assert.equal(signalOf(call).aborted, true, call.name);
+    }
+  });
+
+  test("has the service told so when its browser is gone, long before its deadline, and the log warns of nothing", async () => {
+    const world = apiWorld({
+      service: {
+        activity: untilItsOver,
+        history: untilItsOver,
+        calendar: untilItsOver,
+        handKept: untilItsOver,
+        historyProgress: untilItsOver,
+      },
+    });
+    const progress = pageChange(API_PATHS.historyProgress, {
+      wallet: sampleWallet(),
+    });
+    for (const request of [...pastAsks(), progress]) {
+      const leaving = new AbortController();
+      const answered = world.handler(
+        new Request(request, { signal: leaving.signal }),
+      );
+      await settle();
+      const over = signalOf(world.calls.at(-1));
+      assert.equal(over.aborted, false, request.url);
+      leaving.abort();
+      assert.equal(over.aborted, true, request.url);
+      await answered;
+    }
+    assert.equal(world.calls.length, 5);
+    assert.deepEqual(world.lines, []);
+  });
+
+  test("is told nothing of the kind while it waits, or when it is answered in time", async () => {
+    const world = apiWorld({ historyDeadlineMs: 5, readDeadlineMs: 5 });
+    for (const request of pastAsks()) {
+      const response = await world.handler(request);
+      assert.equal(response.status, 200, request.url);
+    }
+    await pause(15);
+    for (const call of world.calls) {
+      assert.equal(signalOf(call).aborted, false, call.name);
+    }
   });
 });
 

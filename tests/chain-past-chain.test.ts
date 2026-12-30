@@ -98,7 +98,7 @@ describe("a list", () => {
     assert.equal(listsRead(fake("b")), 0);
     assert.deepEqual(
       past.status().endpoints.map(({ state }) => state),
-      ["in use", "standby"],
+      ["in use", "unchecked"],
     );
     assert.equal(lines.at(-1), "[rpc] history: using a");
     assert.ok(lines.every((line) => line.startsWith("[rpc] history: ")));

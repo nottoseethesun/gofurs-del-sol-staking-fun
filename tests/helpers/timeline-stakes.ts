@@ -191,7 +191,6 @@ export function poolOf(rewards: ReadonlyArray<TokenView>): PoolView {
   return {
     slot: "1",
     chainTime: 0,
-    openedAt: null,
     token: gofurs(),
     stakeToken: {
       mint: dummyAddress(3),

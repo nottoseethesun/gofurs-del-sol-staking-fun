@@ -218,7 +218,8 @@ past have a list of their own, `historyEndpoints` in
   **History Providers**: they set a key, add a provider by its address,
   remove one, and choose which comes first. Their browser keeps that list,
   and sends it along with each request that reads the past. It holds for
-  them alone, and it is never in `config/`.
+  them alone, the app's server has it only until that request is over, and it
+  is never in `config/`.
 - **A provider without its key is passed over.** So until a key is set, the
   list as shipped has one provider in use.
 - **It fails over by the same rule** as [the rpc endpoints](#the-failover-rule).
@@ -227,7 +228,9 @@ past have a list of their own, `historyEndpoints` in
   check, and is never used.
 - **It is paced apart from the rpc endpoints.** Helius is asked at most 10
   times a second, and Alchemy 7 times, less the same margin. Those are the
-  rates that their free plans allow. Everyone's lists share that pace.
+  rates that their free plans allow. A plan goes with its key, so each person's
+  list has that pace to itself. The first provider in the table needs no key,
+  and has one pace for all lists together.
 
 ## The Price Source
 

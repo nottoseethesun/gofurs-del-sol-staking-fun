@@ -12,6 +12,10 @@
  * is a POST, also where it only reads: the settings can hold a key, and
  * a request's address can end up in a log on the way.
  *
+ * A request that the chain's past is read for also brings what the
+ * browser kept of that past, and the answer has what it is to keep next
+ * (`lib/staking/kept-exchange.ts`).
+ *
  * @module
  */
 import type { OwnSettings } from "../config/own-settings.ts";
@@ -38,6 +42,8 @@ export const API_PATHS = {
   declined: "/api/tx/{id}/declined",
   /** POST: the Stats section's figures; a wallet's address finds it. */
   stats: "/api/stats",
+  /** POST: the pool's past: its transactions by day, for the map. */
+  activity: "/api/activity",
   /** POST: a calendar file of a wallet's unlock dates. */
   calendar: "/api/calendar",
   /** POST: a wallet's stakes, past and present, for the timeline. */
@@ -45,13 +51,11 @@ export const API_PATHS = {
   /** POST: how far the read of a wallet's past has got. */
   historyProgress: "/api/history/progress",
   /**
-   * POST: hands back what the browser kept of the chain's past
+   * POST: hands back what the browser kept of a wallet's past
    * (`lib/staking/kept-past.ts`), and answers with the wallet's stakes
-   * over time as the app holds them.
+   * over time as the app holds them, with nothing read of its past.
    */
   handKept: "/api/kept/hand",
-  /** POST: what is worth keeping of the chain's past now. */
-  takeKept: "/api/kept/take",
   /** POST: the rpc endpoints, in the order they are asked, and their state. */
   rpc: "/api/rpc-endpoints",
   /** POST: the providers of the chain's past, in the order they are asked. */
@@ -110,10 +114,23 @@ export interface StatsBody extends OwnBody {
   readonly fresh?: boolean;
 }
 
+/** A past, as the browser kept it. It is checked apart. */
+type Kept = Readonly<Record<string, unknown>>;
+
+/** A read of the pool's past. */
+export interface ActivityBody extends OwnBody {
+  /** The pool's past, as the browser kept it. */
+  readonly pool?: Kept;
+  /** Whether the server is to read the network again. */
+  readonly fresh?: boolean;
+}
+
 /** A read of a wallet's stakes over time. */
 export interface HistoryBody extends OwnBody {
   /** The wallet. */
   readonly wallet: string;
+  /** The wallet's past, as the browser kept it. */
+  readonly walletPast?: Kept;
   /** Whether the server is to read the network again. */
   readonly fresh?: boolean;
 }
@@ -132,6 +149,8 @@ export interface CalendarBody extends OwnBody {
   readonly format: CalendarFormat;
   /** The browser's time zone, such as `Europe/Berlin`. */
   readonly zone: string;
+  /** The wallet's past, as the browser kept it. */
+  readonly walletPast?: Kept;
 }
 
 /** A stake being considered. */
@@ -172,11 +191,17 @@ export interface SignedBody extends OwnBody {
   readonly transaction: string;
 }
 
-/**
- * A read of how the endpoints of a list stand: the app's rpc endpoints,
- * or the providers of the chain's past.
- */
+/** A read of how the app's rpc endpoints stand. */
 export type EndpointsBody = OwnBody;
+
+/** A read of how the providers of the chain's past stand. */
+export interface ProvidersBody extends OwnBody {
+  /**
+   * Whether those of a list of the person's own are to be checked for the
+   * answer.
+   */
+  readonly check?: boolean;
+}
 
 /** A provider of the chain's past to add. */
 export interface AddProviderBody extends OwnBody {
@@ -204,18 +229,10 @@ export interface ProviderBody extends OwnBody {
   readonly name: string;
 }
 
-/** What the client hands back of the chain's past, as its browser kept it. */
+/** What the client hands back of a wallet's past, as its browser kept it. */
 export interface HandKeptBody extends OwnBody {
-  /** The pool's past, as it was kept. It is checked apart. */
-  readonly pool?: Readonly<Record<string, unknown>>;
-  /** The connected wallet, when there is one. */
-  readonly wallet?: string;
-  /** That wallet's past, as it was kept. It is checked apart. */
-  readonly walletPast?: Readonly<Record<string, unknown>>;
-}
-
-/** A question for what is worth keeping of the chain's past. */
-export interface TakeKeptBody extends OwnBody {
-  /** The connected wallet, when there is one. */
-  readonly wallet?: string;
+  /** The wallet. */
+  readonly wallet: string;
+  /** The wallet's past, as the browser kept it. */
+  readonly walletPast?: Kept;
 }

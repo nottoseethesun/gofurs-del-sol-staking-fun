@@ -1,10 +1,10 @@
 /**
  * A wait for work that is worth waiting for, but only so long.
  *
- * Some work makes an answer better, and is not needed for it. The
- * activity map is one: the Stats section's figures are shown without
- * it when the chain's past is slow to read. Such work goes on after
- * the wait is over, and what it brings is there for the next answer.
+ * Some work makes an answer better, and is not needed for it. The check
+ * of the rpc endpoints is one: the app also tells how they stand while
+ * an endpoint is slow to answer it. Such work goes on after the wait is
+ * over, and what it brings is there for the next answer.
  *
  * @module
  */

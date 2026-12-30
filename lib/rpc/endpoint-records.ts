@@ -23,6 +23,10 @@
  * Endpoints are named by their id, a hash of their URL
  * (`endpoint.ts`). So no record holds a key.
  *
+ * An endpoint that a person named can say anything, such as a slot that
+ * the network has yet to reach. So a list with one in it has records of
+ * its own ({@link recordsBeside}), which go with the list.
+ *
  * @module
  */
 import type { SlotReading } from "./health.ts";
@@ -88,6 +92,47 @@ export function createEndpointRecords(
     slotSeen: () => seen,
     sawSlot: (slot) => {
       seen = slot > seen ? slot : seen;
+    },
+  };
+}
+
+/**
+ * Begins the records of a list that has endpoints of a person's own. What
+ * they say is noted here alone. Of the endpoints that others ask too, the
+ * turns and the rests are shared with those others: an endpoint's limits
+ * count the requests of this computer, whichever list they are made for.
+ *
+ * @param shared - The records of the others.
+ * @param settings - How long an endpoint's rest is.
+ * @param isShared - Tells by its id whether the others ask an endpoint
+ *   too.
+ * @returns The records, with nothing in them of the list's own.
+ */
+export function recordsBeside(
+  shared: EndpointRecords,
+  settings: RestSettings,
+  isShared: (id: string) => boolean,
+): EndpointRecords {
+  const own = createEndpointRecords(shared.clock, settings);
+  const of = (id: string): EndpointRecords => (isShared(id) ? shared : own);
+  return {
+    ...own,
+    lanes: {
+      acquire: async (ask) => of(ask.lane).lanes.acquire(ask),
+      look: () => {
+        shared.lanes.look();
+        own.lanes.look();
+      },
+    },
+    rests: {
+      refused: (id, retryAfterMs, askedAt) => {
+        of(id).rests.refused(id, retryAfterMs, askedAt);
+      },
+      answered: (id, askedAt) => {
+        of(id).rests.answered(id, askedAt);
+      },
+      leftMs: (id) => of(id).rests.leftMs(id),
+      long: (id) => of(id).rests.long(id),
     },
   };
 }

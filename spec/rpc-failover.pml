@@ -12,11 +12,13 @@
  * Time is not kept: a sticky window or a hold may run out at any moment.
  *
  * A decider's endpoint list is fixed, so the model has no list change:
- * each list of the past's providers has a decider of its own
- * (lib/chain/past-chain.ts). An endpoint set aside for serving another
- * network is not modeled either: it leaves the list for good, which
- * gives a shorter list. Sending a method to an endpoint that serves it
- * is plain code with no step of its own, and is tested, not modeled.
+ * each order of the endpoints that is in use has a decider of its own
+ * (lib/chain/chain-orders.ts), and so has each list of the past's
+ * providers (lib/chain/past-lists.ts). The model stands for any of them.
+ * An endpoint set aside for serving another network is not modeled
+ * either: it leaves the list for good, which gives a shorter list.
+ * Sending a method to an endpoint that serves it is plain code with no
+ * step of its own, and is tested, not modeled.
  *
  * The decider makes one decision at a time. While the return checks the
  * first endpoint, a failure starts no move, though requests go on as

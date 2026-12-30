@@ -31,6 +31,8 @@
  * {@link redact} replaces the URL, its path and query, and any part of
  * those long enough to be a key. It does so in any text that may hold
  * them, such as an error's message, or an answer that repeats the key.
+ * And {@link keepNoAddresses} has Node keep no record of the addresses
+ * that were asked.
  *
  * So each attempt is one HTTP request, bounded in time and in size. No
  * message shows an endpoint's URL.
@@ -38,6 +40,7 @@
  * @module
  */
 import { STATUS_CODES } from "node:http";
+import { performance } from "node:perf_hooks";
 import {
   SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR,
   SolanaError,
@@ -130,6 +133,19 @@ export function createEndpointTransport(
     }
     return answerOf(response, limits.maxAnswerBytes);
   };
+}
+
+/**
+ * Has Node keep no address of the requests that the program makes.
+ *
+ * Node's `fetch` notes how long each request took, with its address, for
+ * a program that measures itself. It holds the first 250 notes until the
+ * program ends. An address can carry a person's key, which the app must
+ * not hold once their request is over. So the app's entry point calls
+ * this before the first request.
+ */
+export function keepNoAddresses(): void {
+  performance.setResourceTimingBufferSize(0);
 }
 
 /** The shortest part of a URL that may be a key, in characters. */

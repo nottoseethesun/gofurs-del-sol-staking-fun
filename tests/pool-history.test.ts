@@ -6,8 +6,8 @@
  * The pool's past is a list on a chain held in memory. The keeper
  * lists it once, a page at a time, back to the pool's first
  * transaction, then only what is new; it counts each transaction once;
- * and a read that fails is logged, never thrown, and counts nothing.
- * How a list is read page by page is tested in
+ * a reading stands for a while; and one that fails is logged and
+ * thrown, and counts nothing. How a list is read page by page is tested in
  * `chain-past-list.test.ts`. Which part of that past is final, and how
  * it is kept elsewhere and taken back, is tested in
  * `pool-history-kept.test.ts`.
@@ -27,7 +27,7 @@ import { heldReads } from "./helpers/base-held-reads.ts";
 import { noLog } from "./helpers/base-log.ts";
 import type { FakeChain } from "./helpers/fake-chain.ts";
 import { CLOCK_START, fakeClock, settle } from "./helpers/fake-clock.ts";
-import { RETRY_MS, poolKeeper } from "./helpers/past-pool.ts";
+import { RETRY_MS, STANDS_MS, poolKeeper } from "./helpers/past-pool.ts";
 import { listedAt, listedRun } from "./helpers/past-slots.ts";
 import { utcSeconds as utc } from "./helpers/service-world.ts";
 
@@ -81,7 +81,7 @@ describe("createPoolHistory: the first reading", () => {
     await settle();
     assert.deepEqual(asked, []);
     assert.equal(history.activity(), null);
-    await history.settled();
+    assert.equal(history.openedAt(), null);
   });
 
   test("successful transactions are counted under their UTC day", async () => {
@@ -93,7 +93,7 @@ describe("createPoolHistory: the first reading", () => {
       entry("b", null),
       entry("a", utc(2026, 9, 28, 10)),
     ]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.activity(), {
       days: [
         { day: "2026-09-28", transactions: 1 },
@@ -108,13 +108,12 @@ describe("createPoolHistory: the first reading", () => {
     });
   });
 
-  test("the pool opened at its oldest transaction, and asking when never waits", async () => {
+  test("the pool opened at its oldest transaction, which is known once the reading is over", async () => {
     const { history } = poolKeeper([
       entry("b", utc(2026, 10, 1)),
       entry("a", utc(2026, 9, 28, 10)),
     ]);
-    const reading = history.catchUp();
-    /*- The reading is under way: the answer is what is known so far. */
+    const reading = history.catchUp(true);
     assert.equal(history.openedAt(), null);
     await reading;
     assert.equal(history.openedAt(), utc(2026, 9, 28, 10));
@@ -130,10 +129,11 @@ describe("createPoolHistory: the first reading", () => {
       stakePool: dummyAddress(2),
       firstTransaction: "a",
       maxPages: 3,
+      cacheMs: STANDS_MS,
       retryMs: RETRY_MS,
       log: noLog(),
     });
-    await history.catchUp();
+    await history.catchUp(true);
     const activity = history.activity();
     assert.deepEqual(activity?.days, [{ day: "2026-09-28", transactions: 1 }]);
     assert.equal(activity?.complete, true);
@@ -146,7 +146,7 @@ describe("createPoolHistory: the first reading", () => {
       ...listedRun(SIGNATURES_PER_READ, "mid", 4_000n, utc(2026, 10, 2)),
       ...listedRun(2, "early", 900n, utc(2026, 10, 1)),
     ]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.activity()?.days, [
       { day: "2026-10-01", transactions: 2 },
       { day: "2026-10-02", transactions: 1_000 },
@@ -178,7 +178,7 @@ describe("createPoolHistory: the first reading", () => {
       }
       return null;
     };
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.activity()?.days, [
       { day: "2026-10-01", transactions: SIGNATURES_PER_READ + 2 },
     ]);
@@ -189,7 +189,7 @@ describe("createPoolHistory: the first reading", () => {
     const { history, ranges } = poolKeeper(
       listedRun(SIGNATURES_PER_READ, "tx", 5_000n, utc(2026, 10, 1)),
     );
-    await history.catchUp();
+    await history.catchUp(true);
     assert.equal(history.openedAt(), utc(2026, 10, 1));
     assert.equal(history.activity()?.complete, true);
     assert.deepEqual(ranges, [{ before: null, until: null }]);
@@ -215,11 +215,12 @@ describe("createPoolHistory: the first reading", () => {
       stakePool: dummyAddress(2),
       firstTransaction: "tx-1199",
       maxPages: 3,
+      cacheMs: STANDS_MS,
       retryMs: RETRY_MS,
       log: noLog(),
       now: () => CLOCK_START,
     });
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(pages, [null, "tx-698"]);
     assert.deepEqual(history.activity()?.days, [
       { day: "2026-10-01", transactions: 1_200 },
@@ -229,11 +230,11 @@ describe("createPoolHistory: the first reading", () => {
   });
 
   test("a past longer than the pages allowed is said in the log, and the pool's opening stays unknown", async () => {
-    const { history, ranges, trouble } = poolKeeper(
+    const { history, trouble } = poolKeeper(
       listedRun(2 * SIGNATURES_PER_READ, "tx", 5_000n, utc(2026, 10, 1)),
       { maxPages: 2 },
     );
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(trouble, [
       "[history] the pool's past is longer than 2 pages: when the pool " +
         "opened is not known, and the activity map starts where the " +
@@ -247,24 +248,21 @@ describe("createPoolHistory: the first reading", () => {
       complete: false,
       readAt: CLOCK_START,
     });
-    /*- Asking when the pool opened starts no further reading. */
-    await settle();
-    await history.settled();
-    assert.equal(ranges.length, 2);
   });
 
-  test("a list that ends before the pool's first transaction is a failure: it is said in the log, and nothing of it is counted", async () => {
+  test("a list that ends before the pool's first transaction is a failure, and nothing of it is counted", async () => {
     const recent = [entry("c", utc(2026, 10, 2)), entry("b", utc(2026, 10, 1))];
     for (const [list, listed] of [
       [[], 0],
       [recent, 2],
     ] as const) {
       const { history, trouble } = poolKeeper(list, { first: "a" });
-      await history.catchUp();
+      const message =
+        `the list of ${dummyAddress(2)} ended after ${listed} ` +
+        "transactions, and does not hold its first";
+      await assert.rejects(history.catchUp(true), { message });
       assert.deepEqual(trouble, [
-        `[history] could not read the pool's past: the list of ` +
-          `${dummyAddress(2)} ended after ${listed} transactions, and does ` +
-          "not hold its first",
+        `[history] could not read the pool's past: ${message}`,
       ]);
       assert.equal(history.activity(), null);
       assert.equal(history.openedAt(), null);
@@ -279,13 +277,13 @@ describe("createPoolHistory: bringing the past up to date", () => {
       listedAt(10n, "a", utc(2026, 9, 28)),
     ];
     const { history, put, ranges } = poolKeeper(old);
-    await history.catchUp();
+    await history.catchUp(true);
     put([
       listedAt(40n, "d", utc(2026, 10, 5)),
       listedAt(30n, "c", utc(2026, 10, 1, 9)),
       ...old,
     ]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(ranges, [
       { before: null, until: null },
       { before: null, until: "b" },
@@ -296,7 +294,7 @@ describe("createPoolHistory: bringing the past up to date", () => {
       { day: "2026-10-05", transactions: 1 },
     ]);
     /*- The next catch-up lists what is newer than `d`. */
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(ranges.at(-1), { before: null, until: "d" });
   });
 
@@ -314,12 +312,13 @@ describe("createPoolHistory: bringing the past up to date", () => {
         stakePool: dummyAddress(2),
         firstTransaction: "a",
         maxPages: 3,
+        cacheMs: STANDS_MS,
         retryMs: RETRY_MS,
         log: noLog(),
         now: () => CLOCK_START,
       });
-      await history.catchUp();
-      await history.catchUp();
+      await history.catchUp(true);
+      await history.catchUp(true);
       assert.deepEqual(history.activity()?.days, [
         { day: "2026-09-28", transactions: 1 },
         { day: "2026-10-01", transactions: 1 },
@@ -329,9 +328,9 @@ describe("createPoolHistory: bringing the past up to date", () => {
 
   test("after a list that lacked the pool's first transaction, a catch-up that lists it counts the whole past", async () => {
     const { history, put } = poolKeeper([], { first: "a" });
-    await history.catchUp();
+    await assert.rejects(history.catchUp(true));
     put([entry("a", utc(2026, 10, 1))]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(history.activity()?.days, [
       { day: "2026-10-01", transactions: 1 },
     ]);
@@ -341,12 +340,12 @@ describe("createPoolHistory: bringing the past up to date", () => {
   test("more than 1,000 new transactions are listed page after page", async () => {
     const old = [entry("a", utc(2026, 9, 28))];
     const { history, put, ranges } = poolKeeper(old);
-    await history.catchUp();
+    await history.catchUp(true);
     put([
       ...listedRun(SIGNATURES_PER_READ + 1, "new", 5_000n, utc(2026, 10, 5)),
       ...old,
     ]);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(ranges.slice(1), [
       { before: null, until: "a" },
       { before: "new-998", until: "a" },
@@ -359,17 +358,17 @@ describe("createPoolHistory: bringing the past up to date", () => {
 
   test("the map's last day and its time are those of the latest catch-up", async () => {
     const { history, clock } = poolKeeper([entry("a", utc(2026, 9, 28))]);
-    await history.catchUp();
+    await history.catchUp(true);
     await clock.advance(2 * DAY_MS);
     assert.equal(history.activity()?.to, "2026-10-07");
-    await history.catchUp();
+    await history.catchUp(true);
     const activity = history.activity();
     assert.equal(activity?.to, "2026-10-09");
     assert.equal(activity?.readAt, CLOCK_START + 2 * DAY_MS);
     assert.equal(activity?.from, "2026-09-28");
   });
 
-  test("calls made while a reading is under way share the one that follows it, which tells what landed meanwhile", async () => {
+  test("asks for a new reading, made while one is under way, share the one that follows it, which tells what landed meanwhile", async () => {
     const lists = heldReads<ReadonlyArray<SignatureInfo>>();
     const { clock, advance } = fakeClock();
     const history = createPoolHistory({
@@ -380,15 +379,16 @@ describe("createPoolHistory: bringing the past up to date", () => {
       stakePool: dummyAddress(2),
       firstTransaction: "a",
       maxPages: 3,
+      cacheMs: STANDS_MS,
       retryMs: RETRY_MS,
       log: noLog(),
       now: clock.now,
     });
-    const first = history.catchUp();
+    const first = history.catchUp(true);
     await settle();
     /*- The list is made. Then "b" lands, and two requests ask. */
     await advance(5_000);
-    const later = [history.catchUp(), history.catchUp()];
+    const later = [history.catchUp(true), history.catchUp(true)];
     assert.equal(history.openedAt(), null);
     lists.end(0, [entry("a", utc(2026, 9, 28))]);
     await first;
@@ -400,7 +400,7 @@ describe("createPoolHistory: bringing the past up to date", () => {
     await settle();
     assert.equal(lists.begun(), 2);
     lists.end(1, [entry("b", utc(2026, 10, 7))]);
-    await Promise.all([...later, history.settled()]);
+    await Promise.all(later);
     assert.equal(lists.begun(), 2);
     assert.deepEqual(history.activity()?.days, [
       { day: "2026-09-28", transactions: 1 },
@@ -408,13 +408,31 @@ describe("createPoolHistory: bringing the past up to date", () => {
     ]);
     assert.equal(history.activity()?.readAt, CLOCK_START + 5_000);
   });
+
+  test("a reading stands for its time for whoever does not ask for a new one, and is made again after it", async () => {
+    const { history, clock, ranges } = poolKeeper([
+      entry("a", utc(2026, 9, 28)),
+    ]);
+    await Promise.all([history.catchUp(false), history.catchUp(false)]);
+    assert.equal(ranges.length, 1, "asks that come together share one");
+    await clock.advance(STANDS_MS - 1);
+    await history.catchUp(false);
+    assert.equal(ranges.length, 1);
+    await clock.advance(1);
+    await history.catchUp(false);
+    assert.equal(ranges.length, 2);
+    await history.catchUp(true);
+    assert.equal(ranges.length, 3);
+  });
 });
 
 describe("createPoolHistory: a read that fails", () => {
-  test("a failure is logged and never thrown, and nothing is known yet", async () => {
+  test("a failure is logged, and thrown to whoever asked, and nothing is known yet", async () => {
     const { history, chain, logs } = poolKeeper([entry("a", utc(2026, 9, 28))]);
     failLists(chain, "the endpoint is down");
-    await history.catchUp();
+    await assert.rejects(history.catchUp(true), {
+      message: "the endpoint is down",
+    });
     assert.deepEqual(logs, [
       "[history] could not read the pool's past: the endpoint is down",
     ]);
@@ -427,28 +445,28 @@ describe("createPoolHistory: a read that fails", () => {
       entry("a", utc(2026, 9, 28)),
     ]);
     failLists(chain, "down");
-    await history.catchUp();
-    await history.catchUp();
+    await assert.rejects(history.catchUp(true));
+    await assert.rejects(history.catchUp(true));
     assert.equal(trouble.length, 1);
     failLists(chain, "still down, differently");
-    await history.catchUp();
+    await assert.rejects(history.catchUp(true));
     assert.deepEqual(trouble.slice(1), [
       "[history] could not read the pool's past: still down, differently",
     ]);
     failLists(chain, null);
-    await history.catchUp();
+    await history.catchUp(true);
     failLists(chain, "still down, differently");
-    await history.catchUp();
+    await assert.rejects(history.catchUp(true));
     assert.equal(trouble.length, 3);
   });
 
-  test("a read that a stop of the app or another list of providers ended is no trouble: the log warns of nothing", async () => {
+  test("a read that ended with the app or with its request is no trouble: the log warns of nothing", async () => {
     for (const ended of [new RpcStoppedError(), new PastListEndedError()]) {
       const { history, chain, logs } = poolKeeper([
         entry("a", utc(2026, 9, 28)),
       ]);
       failLists(chain, ended);
-      await history.catchUp();
+      await assert.rejects(history.catchUp(true), ended);
       assert.deepEqual(logs, [], ended.name);
       assert.equal(history.activity(), null);
     }
@@ -469,12 +487,12 @@ describe("createPoolHistory: a read that fails", () => {
         ? new Error("cut off")
         : null;
     };
-    await history.catchUp();
+    await assert.rejects(history.catchUp(true), { message: "cut off" });
     assert.deepEqual(logs, [
       "[history] could not read the pool's past: cut off",
     ]);
     assert.equal(history.activity(), null);
-    await history.catchUp();
+    await history.catchUp(true);
     assert.deepEqual(ranges, [
       { before: null, until: null },
       { before: "late-998", until: null },
@@ -489,24 +507,40 @@ describe("createPoolHistory: a read that fails", () => {
     assert.equal(history.openedAt(), utc(2026, 10, 1));
   });
 
-  test("after a reading failed, asking when the pool opened makes it again once the configured time has passed", async () => {
+  test("after a reading failed, whoever does not ask for a new one is told the same until the configured time has passed", async () => {
     const { history, chain, clock, ranges } = poolKeeper([
       entry("a", utc(2026, 9, 28)),
     ]);
     failLists(chain, "down");
-    await history.catchUp();
+    await assert.rejects(history.catchUp(false), { message: "down" });
     assert.equal(ranges.length, 1);
     failLists(chain, null);
     await clock.advance(RETRY_MS - 1);
-    assert.equal(history.openedAt(), null);
-    await settle();
-    await history.settled();
+    await assert.rejects(history.catchUp(false), { message: "down" });
     assert.equal(ranges.length, 1);
     await clock.advance(1);
-    /*- This ask starts the reading and does not wait for it. */
-    assert.equal(history.openedAt(), null);
-    await history.settled();
+    await history.catchUp(false);
     assert.equal(ranges.length, 2);
     assert.equal(history.openedAt(), utc(2026, 9, 28));
+  });
+
+  test("a new reading, asked for right after one that failed, is made at once", async () => {
+    const { history, chain } = poolKeeper([entry("a", utc(2026, 9, 28))]);
+    failLists(chain, "down");
+    await assert.rejects(history.catchUp(true), { message: "down" });
+    failLists(chain, null);
+    await history.catchUp(true);
+    assert.equal(history.openedAt(), utc(2026, 9, 28));
+    /*- And the failure is forgotten. */
+    await history.catchUp(false);
+  });
+
+  test("what was read before a failure is still known", async () => {
+    const { history, chain } = poolKeeper([entry("a", utc(2026, 9, 28))]);
+    await history.catchUp(true);
+    const before = history.activity();
+    failLists(chain, "down");
+    await assert.rejects(history.catchUp(true));
+    assert.deepEqual(history.activity(), before);
   });
 });

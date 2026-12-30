@@ -1,7 +1,7 @@
 /**
  * What the page's log says of the app's answers: a read of the pool and
- * the wallet, the Stats figures, a wallet's past, a transaction, and the
- * providers of the chain's past.
+ * the wallet, the Stats figures, the pool's past and a wallet's, a
+ * transaction, and the providers of the chain's past.
  *
  * Each line can be understood by itself. So it names the wallet it is
  * about, each amount has its token beside it, and each count says what
@@ -20,7 +20,10 @@ import type { HistoryProvidersView } from "../../../lib/rpc/history-providers.ts
 import { txText } from "../../../lib/staking/log-lines.ts";
 import type { OverviewView } from "../../../lib/staking/service.ts";
 import type { StatsView } from "../../../lib/staking/stats.ts";
-import type { HistoryView } from "../../../lib/staking/view-types.ts";
+import type {
+  HistoryView,
+  PoolPastView,
+} from "../../../lib/staking/view-types.ts";
 import { tokenText } from "./format.ts";
 
 /**
@@ -51,15 +54,25 @@ export function overviewLine(view: OverviewView): string {
  * @returns The line, with its tag.
  */
 export function statsLine(view: StatsView): string {
-  const { activity } = view;
-  const past =
-    activity === null
-      ? "not read yet"
-      : `read ${new Date(activity.readAt).toISOString()}, ` +
-        `whole= ${activity.complete}`;
   return (
     `[stats] slot= ${view.slot}, open stakes= ${view.openStakes}, ` +
-    `stakers= ${view.stakers}, holders= ${view.holders}, pool's past= ${past}`
+    `stakers= ${view.stakers}, holders= ${view.holders}`
+  );
+}
+
+/**
+ * Says what a read of the pool's past found.
+ *
+ * @param view - What it found.
+ * @returns The line, with its tag.
+ */
+export function activityLine(view: PoolPastView): string {
+  const { activity, behind } = view;
+  return (
+    `[stats] the pool's past: days with a transaction= ` +
+    `${activity.days.length}, whole= ${activity.complete}, read ` +
+    `${new Date(activity.readAt).toISOString()}` +
+    (behind === null ? "" : `, and no later: ${behind}`)
   );
 }
 

@@ -15,14 +15,11 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import { NOT_ANSWERING } from "../lib/ui/api.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
-import { settleAll } from "./helpers/fake-clock.ts";
 import {
-  appGiving,
   keptPool,
   keptView,
   keptWallet,
   madeUpKeeping,
-  type MadeUpKeeping,
 } from "./helpers/page-kept.ts";
 import { pageLogged, troubleIn, type PageLine } from "./helpers/page-log.ts";
 import {
@@ -30,8 +27,8 @@ import {
   pageServed,
   pageSilent,
   pageUnreachable,
-  type PageServer,
 } from "./helpers/page-requests.ts";
+import { underWay } from "./helpers/service-fakes.ts";
 
 /** What the storage of these tests holds. */
 const STORED = { pool: keptPool(5), wallets: [keptWallet(1, 3)] };
@@ -69,20 +66,6 @@ function onStored(): Array<readonly [string, string]> {
     .map(({ level, line }) => [level, line.replace("[stored] ", "")]);
 }
 
-/**
- * Lets a read of the pool's past end.
- *
- * @param made - The keeping told of it.
- * @param app - The app it then asks.
- */
-async function readEnds(made: MadeUpKeeping, app: PageServer): Promise<void> {
-  made.keeper.allow();
-  await pageServed(app, async () => {
-    made.keeper.keep(null, 9);
-    await settleAll();
-  });
-}
-
 describe("the page's log of what its browser stores, as the page opens", () => {
   test("says what was found: when the pool's past was read, how many wallets', and its size", () => {
     madeUpKeeping({ held: STORED });
@@ -117,8 +100,10 @@ describe("the page's log of what its browser stores, as the page opens", () => {
 });
 
 describe("the page's log of what its browser stores, once a read ends", () => {
-  test("says what was written", async () => {
-    await readEnds(madeUpKeeping(), appGiving(keptPool(9), null));
+  test("says what was written", () => {
+    const { keeper } = madeUpKeeping();
+    keeper.allow();
+    keeper.keep(keptView(keptPool(9)));
     const written = { pool: keptPool(9), wallets: [] };
     assert.deepEqual(onStored().at(-1), [
       "log",
@@ -128,13 +113,14 @@ describe("the page's log of what its browser stores, once a read ends", () => {
     assert.deepEqual(troubleIn(lines), []);
   });
 
-  test("warns when nothing could be written, and says why", async () => {
+  test("warns when nothing could be written, and says why", () => {
     for (const [ends, why] of [
       ["full", "no room is left"],
       ["refused", "it was refused"],
     ] as const) {
-      const made = madeUpKeeping({ ends: () => ends });
-      await readEnds(made, appGiving(keptPool(9), null));
+      const { keeper } = madeUpKeeping({ ends: () => ends });
+      keeper.allow();
+      keeper.keep(keptView(keptPool(9)));
       assert.deepEqual(onStored().at(-1), [
         "warn",
         `WARN nothing more was stored: ${why}`,
@@ -142,35 +128,43 @@ describe("the page's log of what its browser stores, once a read ends", () => {
     }
   });
 
-  test("warns when the app gave nothing to store, and says why", async () => {
-    await readEnds(madeUpKeeping(), pageUnreachable());
-    await readEnds(
-      madeUpKeeping(),
-      pageAnswering({ error: "Still starting." }, 503),
-    );
-    assert.deepEqual(troubleIn(lines), [
-      `[stored] WARN nothing was stored this time: ${UNREACHED}`,
-      "[stored] WARN nothing was stored this time: Still starting.",
-    ]);
+  test("says nothing of a read that gave nothing new to store", () => {
+    const { keeper } = madeUpKeeping({ held: STORED });
+    keeper.allow();
+    keeper.keep(keptView(null));
+    keeper.keep(keptView(keptPool(5)));
+    assert.equal(onStored().length, 1);
   });
 });
 
 describe("the page's log of what it hands back to the app", () => {
-  test("says what was handed, as a small step", async () => {
+  test("says what goes along with each request, as a small step", () => {
     const { keeper } = madeUpKeeping({ held: STORED });
-    await pageServed(pageAnswering({ history: null }), async () => {
-      await keeper.hand(dummyAddress(1));
-    });
+    const size = (part: unknown): number => JSON.stringify(part).length;
+    keeper.ofPool();
     assert.deepEqual(onStored().at(-1), [
       "debug",
-      `handed to the app: ${STORED_TEXT}`,
+      "handed to the app: the pool's past as of 1970-01-01T00:00:00.005Z, " +
+        `the pasts of 0 wallets, ${size({ ...STORED, wallets: [] })} ` +
+        "characters",
+    ]);
+    keeper.ofWallet(dummyAddress(1));
+    assert.deepEqual(onStored().at(-1), [
+      "debug",
+      "handed to the app: no past of the pool, the past of 1 wallet, " +
+        `${size({ ...STORED, pool: null })} characters`,
+    ]);
+    keeper.ofWallet(dummyAddress(9));
+    assert.deepEqual(onStored().at(-1), [
+      "debug",
+      "handed to the app: nothing",
     ]);
   });
 
   test("warns when the app did not take it, and says why", async () => {
     const { keeper } = madeUpKeeping({ held: STORED });
     await pageServed(pageUnreachable(), async () => {
-      await keeper.hand(null);
+      await keeper.hand(dummyAddress(1), underWay());
     });
     assert.deepEqual(troubleIn(lines), [
       `[stored] WARN the app did not take what is stored: ${UNREACHED}`,
@@ -181,7 +175,7 @@ describe("the page's log of what it hands back to the app", () => {
     const { keeper } = madeUpKeeping({ held: STORED });
     await pageServed(pageSilent(), async () => {
       const ending = new AbortController();
-      const handed = keeper.hand(null, ending.signal);
+      const handed = keeper.hand(dummyAddress(1), ending.signal);
       ending.abort();
       await assert.rejects(handed);
     });
@@ -190,39 +184,11 @@ describe("the page's log of what it hands back to the app", () => {
 });
 
 describe("the page's log of a deletion", () => {
-  test("says that the person deleted it here", () => {
+  test("says that the person deleted it", () => {
     madeUpKeeping({ held: STORED }).keeper.forget();
     assert.deepEqual(onStored().at(-1), [
       "log",
       `deleted by the person; ${STOPPED}`,
-    ]);
-  });
-
-  test("says that another page did, by the browser's news of it", () => {
-    madeUpKeeping({ held: STORED }).browser.emptyElsewhere();
-    assert.deepEqual(onStored().at(-1), [
-      "log",
-      `deleted by another page; ${STOPPED}`,
-    ]);
-  });
-
-  test("says that it was found deleted, before the browser's news of it", () => {
-    const { keeper, browser } = madeUpKeeping({ held: STORED });
-    browser.emptyUnheard();
-    keeper.facts();
-    keeper.facts();
-    assert.deepEqual(onStored().slice(1), [
-      ["log", `found deleted; ${STOPPED}`],
-    ]);
-  });
-
-  test("says that a write of the page's own had crossed it", async () => {
-    const made = madeUpKeeping({ held: STORED });
-    await readEnds(made, appGiving(keptPool(9), null));
-    made.browser.hearEmptied();
-    assert.deepEqual(onStored().slice(-2), [
-      ["log", "this page's write crossed a deletion: removed"],
-      ["log", `deleted by another page; ${STOPPED}`],
     ]);
   });
 
@@ -236,14 +202,10 @@ describe("the page's log of a deletion", () => {
     const wallet = dummyAddress(2);
     const made = madeUpKeeping({ held: STORED });
     made.keeper.allow();
-    await pageServed(
-      pageAnswering(keptView(null, keptWallet(2, 6))),
-      async () => {
-        made.keeper.keep(wallet, 6);
-        await settleAll();
-        await made.keeper.hand(wallet);
-      },
-    );
+    made.keeper.keep(keptView(null, keptWallet(2, 6)));
+    await pageServed(pageAnswering({ history: null }), async () => {
+      await made.keeper.hand(wallet, underWay());
+    });
     assert.equal(
       lines.some(({ line }) => line.includes(wallet)),
       false,

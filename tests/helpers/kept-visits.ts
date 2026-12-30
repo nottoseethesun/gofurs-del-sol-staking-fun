@@ -3,12 +3,13 @@
  * made-up chain of `kept-chain.ts`, for
  * `tests/kept-past-visits.test.ts`.
  *
- * Between two visits the past goes on, and the app may be started anew,
- * so that it holds nothing. At each visit the page hands over what its
- * browser kept, as a text that went through JSON and the checks of the
- * app. The app reads the pool's past and the wallet's, and gives back
- * what is worth keeping. The page joins that with what the browser's
- * storage holds. The app's own modules, and the page's, do all of that.
+ * Between two visits the past goes on, and the app may hold nothing
+ * more: it was started anew, or it read the past through a list that a
+ * request brought. At each visit the page hands over what its browser
+ * kept, as a text that went through JSON and the checks of the app. The
+ * app reads the pool's past and the wallet's, and gives back what is
+ * worth keeping. The page joins that with what the browser's storage
+ * holds. The app's own modules, and the page's, do all of that.
  *
  * Now and then the page hands over an older copy, as a tab does that
  * read the storage a while ago, or the storage was emptied.
@@ -33,8 +34,7 @@ import {
   type KeptStore,
 } from "../../app/staking/ui/kept-past.ts";
 import { messageOf } from "../../lib/error-message.ts";
-import type { HandKeptBody } from "../../lib/staking/api-paths.ts";
-import { apiBodies } from "../../lib/staking/api-schema.ts";
+import { apiBodies, type ApiBodies } from "../../lib/staking/api-schema.ts";
 import {
   createPoolHistory,
   type PoolHistory,
@@ -49,7 +49,6 @@ import {
   type KeptChecker,
 } from "../../lib/staking/kept-schema.ts";
 import type { PoolSnapshot } from "../../lib/staking/pool-reader.ts";
-import { walletAddress } from "../../lib/staking/service.ts";
 import type { KeptView } from "../../lib/staking/view-types.ts";
 import {
   createWalletPasts,
@@ -115,7 +114,7 @@ interface App {
 interface Bench {
   readonly chain: MadeUpChain;
   readonly checker: KeptChecker;
-  readonly body: (sent: unknown) => HandKeptBody;
+  readonly bodies: Pick<ApiBodies, "activity" | "history">;
   /** The time of the visit under way, in ms since 1970. */
   readonly clock: { now: number };
   /** Each transaction any run has read. */
@@ -172,6 +171,7 @@ function start(bench: Bench): App {
     stakePool: AT.stakePool,
     firstTransaction: chain.first,
     maxPages: 80,
+    cacheMs: 0,
     retryMs: 0,
     log,
     now,
@@ -191,20 +191,11 @@ function start(bench: Bench): App {
   });
   const exchange = createKeptExchange({
     checker,
-    takes: true,
+    isKept: true,
     of: { genesisHash: genesis(), stakePool: AT.stakePool },
     stakePool: AT.stakePool,
     history,
     walletPasts: pasts,
-    spansOf: (_snapshot, wallet, past, readAt) => ({
-      wallet,
-      chainTime: 0,
-      stakes: [],
-      complete: past.complete,
-      numbersRead: past.numbersRead,
-      readAt,
-    }),
-    walletAddress,
     log,
   });
   return { history, pasts, exchange, known: new Set() };
@@ -415,13 +406,17 @@ async function visitOnce(
   clock.now += 1_000;
   const copy = inStore(handed);
   const held = givenBy(app);
-  await app.exchange.take(
-    bench.body({
-      pool: copy.pool,
-      wallet: AT.wallet,
-      walletPast: copy.wallet,
-    }),
-    poolRead,
+  const { pool: ofPool } = bench.bodies.activity({ pool: copy.pool });
+  const { wallet, walletPast } = bench.bodies.history({
+    wallet: AT.wallet,
+    walletPast: copy.wallet,
+  });
+  assert.equal(wallet, AT.wallet);
+  app.exchange.takePool(ofPool ?? null);
+  await app.exchange.takeWallet(
+    AT.wallet,
+    walletPast ?? null,
+    await poolRead(),
   );
   const had = givenBy(app);
   compareKept(
@@ -430,7 +425,7 @@ async function visitOnce(
     endsOfBoth(held, copy, chain),
     "the app, once handed",
   );
-  await app.history.catchUp();
+  await app.history.catchUp(true).catch(() => undefined);
   const pool = app.history.activity()?.readAt === clock.now;
   if (pool) {
     comparePool(app.history, chain);
@@ -511,7 +506,7 @@ export async function visitsOf(
   const bench: Bench = {
     chain,
     checker: keptChecker(),
-    body: apiBodies().handKept,
+    bodies: apiBodies(),
     clock: { now: 1_800_000_000_000 },
     everRead: new Set(),
   };

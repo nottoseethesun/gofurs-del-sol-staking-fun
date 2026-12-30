@@ -2,15 +2,15 @@
  * The exchange of the kept past between the app and a page's browser.
  *
  * The app holds what it has read of the chain's past only while it
- * runs. A page's browser keeps the final part of it
- * (`kept-past.ts`), and the two pass it back and forth:
+ * runs. What it read through a list that a request brought, it holds only
+ * for that request (`pasts.ts`). A page's browser keeps the final part of
+ * the past (`kept-past.ts`), and the two pass it back and forth:
  *
- * - **Taken from a browser** when the page hands it over, before the
- *   page asks for anything the past is read for. The app takes what
- *   reaches further than what it holds (`kept-join.ts`), and then reads
- *   only what is newer.
- * - **Given to a browser** once a read of the past is over, to keep
- *   for the next visit.
+ * - **Taken from a browser** with each request that the past is read for.
+ *   The app takes what reaches further than what it holds
+ *   (`kept-join.ts`), and then reads only what is newer.
+ * - **Given to a browser** with the answer, once the read is over, to
+ *   keep for the next one.
  *
  * What a browser hands over is checked before it is used: against the
  * stored shape (`kept-schema.ts`), and against the network, the pool,
@@ -21,14 +21,14 @@
  * used only to show the past, and never to build a transaction.
  *
  * An app whose settings have browsers keep nothing (`history.json`)
- * takes nothing from them either. So where several people use one copy
- * of the app, no one's browser can tell the others a false past.
+ * takes nothing from them either, and gives them nothing. So where
+ * several people use one copy of the app, no one's browser can tell the
+ * others a false past.
  *
  * @module
  */
 import type { Address } from "@solana/kit";
 import type { Log } from "../log/log.ts";
-import type { HandKeptBody } from "./api-paths.ts";
 import type { PoolHistory } from "./history.ts";
 import {
   keptPoolOf,
@@ -39,20 +39,15 @@ import {
 } from "./kept-past.ts";
 import type { KeptChecker } from "./kept-schema.ts";
 import type { PoolSnapshot } from "./pool-reader.ts";
-import type { HistoryView, KeptTakenView, KeptView } from "./view-types.ts";
-import type { WalletPast } from "./wallet-history.ts";
-import {
-  pastOfKept,
-  type SnapshotOf,
-  type WalletPasts,
-} from "./wallet-pasts.ts";
+import type { KeptView } from "./view-types.ts";
+import type { WalletPasts } from "./wallet-pasts.ts";
 
 /** What the exchange uses. */
 export interface KeptExchangeDeps {
   /** Checks what a browser hands over against the stored shape. */
   readonly checker: KeptChecker;
-  /** Whether anything a browser hands over is taken. */
-  readonly takes: boolean;
+  /** Whether browsers keep anything at all. */
+  readonly isKept: boolean;
   /** Which pool, on which network, a kept past must be of. */
   readonly of: KeptOf;
   /** The stake pool. */
@@ -61,15 +56,6 @@ export interface KeptExchangeDeps {
   readonly history: Pick<PoolHistory, "seed" | "kept">;
   /** The wallets' pasts, as the app holds them. */
   readonly walletPasts: Pick<WalletPasts, "seed" | "kept">;
-  /** Tells a wallet's stakes over time from its past. */
-  readonly spansOf: (
-    snapshot: PoolSnapshot,
-    wallet: Address,
-    past: WalletPast,
-    readAt: number,
-  ) => HistoryView;
-  /** Reads a wallet's address as the page wrote it. */
-  readonly walletAddress: (text: string) => Address;
   /** Writes a line to the log. */
   readonly log: Log;
 }
@@ -77,18 +63,23 @@ export interface KeptExchangeDeps {
 /** The exchange of the kept past. */
 export interface KeptExchange {
   /**
-   * Takes what a browser kept.
+   * Takes the pool's past as a browser kept it.
    *
-   * @param handed - The pool's past, a wallet, and the wallet's past:
-   *   each may be left out.
-   * @param snapshotOf - Tells the pool with the wallet's open stakes.
-   * @returns The wallet's stakes over time as the app holds them now,
-   *   with no read of the wallet's past; `null` when it holds none.
+   * @param handed - What the browser kept; `null` for nothing.
    */
-  readonly take: (
-    handed: HandKeptBody,
-    snapshotOf: SnapshotOf,
-  ) => Promise<KeptTakenView>;
+  readonly takePool: (handed: unknown) => void;
+  /**
+   * Takes a wallet's past as a browser kept it.
+   *
+   * @param wallet - The wallet.
+   * @param handed - What the browser kept; `null` for nothing.
+   * @param snapshot - The pool, as last read.
+   */
+  readonly takeWallet: (
+    wallet: Address,
+    handed: unknown,
+    snapshot: PoolSnapshot,
+  ) => Promise<void>;
   /**
    * Gives what is worth keeping.
    *
@@ -96,7 +87,7 @@ export interface KeptExchange {
    *   the pool's alone.
    * @returns The final part of each past, where it has been read.
    */
-  readonly give: (wallet: string | null) => KeptView;
+  readonly give: (wallet: Address | null) => KeptView;
 }
 
 /**
@@ -107,8 +98,8 @@ export interface KeptExchange {
  */
 export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
   const { checker, of, history, walletPasts } = deps;
-  /*- A page hands its kept past over before each read, so what does
-      not fit is said once in a run, and not at each read. */
+  /*- A page hands its kept past over with each read, so what does not
+      fit is said once, and not at each read. */
   const said = new Set<string>();
   const unfit = (whose: string): void => {
     if (!said.has(whose)) {
@@ -128,69 +119,44 @@ export function createKeptExchange(deps: KeptExchangeDeps): KeptExchange {
     );
   };
 
-  const takePool = (handed: unknown): void => {
-    const kept = checker.pool(handed);
-    const past = kept === null ? null : poolPastOf(kept, of);
-    if (past === null) {
-      unfit("the pool's past");
-    } else if (history.seed(past)) {
-      took("the pool's past", past.readAt);
-    }
-  };
-
-  const takeWallet = async (
-    wallet: Address,
-    handed: unknown,
-    snapshotOf: SnapshotOf,
-  ): Promise<HistoryView | null> => {
-    const snapshot = await snapshotOf(wallet);
-    const kept = handed === null ? null : checker.wallet(handed);
-    const taken =
-      kept === null
-        ? null
-        : await walletKeptOf(kept, {
-            ...of,
-            stakePool: deps.stakePool,
-            program: snapshot.shape.program,
-            wallet,
-            rewardVaults: snapshot.shape.rewards.map(({ vault }) => vault),
-          });
-    if (taken !== null) {
-      if (walletPasts.seed(wallet, taken)) {
-        took(`the past of ${wallet}`, taken.readAt);
-      }
-    } else if (handed !== null) {
-      unfit("a wallet's past");
-    }
-    const held = walletPasts.kept(wallet);
-    return held === null
-      ? null
-      : deps.spansOf(snapshot, wallet, pastOfKept(held), held.readAt);
-  };
-
   return {
-    take: async (handed, snapshotOf) => {
-      /*- The check of a body lets `null` stand for a part left out. */
-      const wallet = handed.wallet ?? null;
-      const { pool = null, walletPast = null } = deps.takes ? handed : {};
-      if (pool !== null) {
-        takePool(pool);
+    takePool: (handed) => {
+      if (handed === null || !deps.isKept) {
+        return;
       }
-      return {
-        history:
-          wallet === null
-            ? null
-            : await takeWallet(
-                deps.walletAddress(wallet),
-                walletPast,
-                snapshotOf,
-              ),
-      };
+      const kept = checker.pool(handed);
+      const past = kept === null ? null : poolPastOf(kept, of);
+      if (past === null) {
+        unfit("the pool's past");
+      } else if (history.seed(past)) {
+        took("the pool's past", past.readAt);
+      }
+    },
+    takeWallet: async (wallet, handed, snapshot) => {
+      if (handed === null || !deps.isKept) {
+        return;
+      }
+      const kept = checker.wallet(handed);
+      const past =
+        kept === null
+          ? null
+          : await walletKeptOf(kept, {
+              ...of,
+              stakePool: deps.stakePool,
+              program: snapshot.shape.program,
+              wallet,
+              rewardVaults: snapshot.shape.rewards.map(({ vault }) => vault),
+            });
+      if (past === null) {
+        unfit("a wallet's past");
+      } else if (walletPasts.seed(wallet, past)) {
+        took(`the past of ${wallet}`, past.readAt);
+      }
     },
     give: (wallet) => {
-      const past = history.kept();
+      const past = deps.isKept ? history.kept() : null;
       const held =
-        wallet === null ? null : walletPasts.kept(deps.walletAddress(wallet));
+        deps.isKept && wallet !== null ? walletPasts.kept(wallet) : null;
       return {
         pool: past === null ? null : keptPoolOf(past, of),
         wallet:

@@ -1,9 +1,9 @@
 /**
  * Tests of the Stats section as the staking service serves it
  * (`lib/staking/service.ts`: `stats`): that it is read with the
- * service's settings, kept for the configured time, brought up to date
- * with the pool's past at each read, and searched without reading the
- * chain again.
+ * service's settings, kept for the configured time, and searched without
+ * reading the chain again. The pool's past, which has a request of its
+ * own, is tested in `service-activity.test.ts`.
  *
  * The pool is the hand-worked one of `helpers/service-stats.ts`: six
  * stakes of five wallets, 250 tokens for 400 shares, and seven holders
@@ -19,10 +19,8 @@
  */
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { PoolActivity } from "../lib/staking/history.ts";
 import { dummyAddress } from "./helpers/addresses.ts";
-import { holdable } from "./helpers/base-held-reads.ts";
-import { CLOCK_START, settleAll } from "./helpers/fake-clock.ts";
+import { CLOCK_START } from "./helpers/fake-clock.ts";
 import { serviceHarness, serviceSettings } from "./helpers/service-fakes.ts";
 import { statsWorld } from "./helpers/service-stats.ts";
 import {
@@ -163,97 +161,13 @@ describe("stats", () => {
     assert.equal((await service.stats("", false)).openStakes, 5);
   });
 
-  test("each read of the figures brings the pool's past up to date, once", async () => {
+  test("a read of the figures asks for nothing of the pool's past", async () => {
     const pool = await statsWorld();
     const { service, history } = serviceHarness(pool.world);
-    assert.equal(history.catchUps, 0);
     await service.stats("", false);
-    assert.equal(history.catchUps, 1);
-    await service.stats(pool.first, false);
-    assert.equal(history.catchUps, 1);
-    await service.stats("", true);
-    assert.equal(history.catchUps, 2);
-  });
-
-  test("asked fresh while the figures are being read, the pool's past is brought up to date beside that read, and once more with the one that follows it", async () => {
-    const pool = await statsWorld();
-    const { client } = pool.world.chain;
-    const listed = holdable(client.programAccounts);
-    const { service, history } = serviceHarness(pool.world, {
-      chain: { ...client, programAccounts: listed.read },
-    });
-    const slow = listed.holdNext();
-    const first = service.stats("", false);
-    await slow.taken;
-    assert.equal(history.catchUps, 1);
-    const fresh = service.stats("", true);
-    await settleAll();
-    assert.equal(history.catchUps, 1, "the read that follows has not begun");
-    slow.release();
-    await Promise.all([first, fresh]);
-    assert.equal(history.catchUps, 2);
-  });
-
-  test("the pool's transactions by day are handed on as the pool's past has them, and are missing until it has been read", async () => {
-    const pool = await statsWorld();
-    const { service, history } = serviceHarness(pool.world);
-    assert.equal((await service.stats("", false)).activity, null);
-    const activity: PoolActivity = {
-      days: [
-        { day: "2026-12-25", transactions: 3 },
-        { day: "2027-01-10", transactions: 1 },
-      ],
-      from: "2026-12-25",
-      to: "2027-01-15",
-      complete: true,
-      readAt: CLOCK_START,
-    };
-    history.activity = activity;
-    /*- The figures are the kept ones. What the pool's past knows now
-        is asked for each time. */
-    assert.deepEqual((await service.stats("", false)).activity, activity);
-  });
-
-  test("a map that was last brought up to date before the figures' read began is told as behind, and one brought up to date since is not", async () => {
-    const pool = await statsWorld();
-    const { service, history, clock } = serviceHarness(pool.world);
-    const mapReadAt = (readAt: number): PoolActivity => ({
-      days: [{ day: "2026-12-25", transactions: 3 }],
-      from: "2026-12-25",
-      to: "2027-01-15",
-      complete: true,
-      readAt,
-    });
-    const isBehind = async (): Promise<boolean> =>
-      (await service.stats("", false)).activityBehind;
-    /*- No map yet, then one a browser kept at an earlier visit. */
-    assert.equal(await isBehind(), true);
-    history.activity = mapReadAt(CLOCK_START - 1);
-    assert.equal(await isBehind(), true);
-    history.activity = mapReadAt(CLOCK_START);
-    assert.equal(await isBehind(), false);
-    await clock.advance(1_000);
-    assert.equal(await isBehind(), false, "the figures are the kept ones");
-  });
-
-  test("a past that is slow to read, or never answers, does not hold the figures up", async () => {
-    const pool = await statsWorld();
-    const settings = serviceSettings(pool.world);
-    const { service, history } = serviceHarness(pool.world, {
-      settings: {
-        ...settings,
-        history: { ...settings.history, statsWaitMs: 1 },
-      },
-    });
-    let asked = 0;
-    history.reading = () => {
-      asked += 1;
-      return new Promise(() => undefined);
-    };
-    const view = await service.stats("", false);
-    assert.equal(asked, 1);
-    assert.equal(view.openStakes, 6);
-    assert.equal(view.activity, null);
+    await service.stats(pool.first, true);
+    assert.deepEqual(history.catchUps, []);
+    assert.equal(pool.world.chain.asked.includes("signatures"), false);
   });
 });
 

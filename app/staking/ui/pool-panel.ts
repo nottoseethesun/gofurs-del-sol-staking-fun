@@ -65,6 +65,12 @@ export interface PoolPanel {
    * @param prices - The prices of that read.
    */
   readonly draw: (pool: PoolView, prices: Prices) => void;
+  /**
+   * Shows when the pool opened, which only the pool's past tells.
+   *
+   * @param at - The moment, in milliseconds since 1970.
+   */
+  readonly setOpened: (at: number) => void;
 }
 
 /**
@@ -148,11 +154,11 @@ export function createPoolPanel(marks: TokenMarks): PoolPanel {
         })),
         prices,
       );
+    },
+    setOpened: (openedAt) => {
       opened.textContent =
-        pool.openedAt === null
-          ? "held by the pool until claimed"
-          : `held by the pool until claimed${DOT}the pool opened ` +
-            bothTimes(pool.openedAt);
+        `held by the pool until claimed${DOT}the pool opened ` +
+        bothTimes(openedAt);
     },
   };
 }

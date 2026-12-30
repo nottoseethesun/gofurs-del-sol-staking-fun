@@ -515,8 +515,9 @@ server with systemd, and with
    it. The second one does so for requests from your site alone, which `map`
    picks out, so the app still refuses those of any other website. The last
    two lines raise two limits of nginx's own. The app may take ten minutes to
-   read a wallet's whole past, and nginx gives up after one. A browser may
-   hand the app two megabytes of stored history, and nginx takes one.
+   read the whole past of a wallet or of the pool, and nginx gives up after
+   one. A browser may hand the app two megabytes of stored history, and nginx
+   takes one.
 
    Take the file up with `sudo nginx -t && sudo systemctl reload nginx`. On a
    system of Red Hat's family, SELinux keeps nginx from the app until you run
@@ -531,8 +532,9 @@ server with systemd, and with
 
 As the host, you are the app's operator. Your server sees each visitor's IP
 address and wallet address, their transactions, and the keys to history
-providers that they set. The app writes no key down, but its log names
-wallets, and nginx's own log has the visitors' IP addresses. Updating the app
+providers that they set. The app uses such a key for the request that brings
+it, and then has it no more. It writes none down. But its log names wallets,
+and nginx's own log has the visitors' IP addresses. Updating the app
 is up to you: install it again as in step 1, with `@latest` after its name,
 then run `sudo systemctl restart gofurs-staking`. Obligations may apply to you
 under the law: read the

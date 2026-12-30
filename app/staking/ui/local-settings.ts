@@ -13,36 +13,26 @@
  * the rpc endpoints ({@link LocalSettings.orderAlong}), and is sent no
  * key.
  *
- * - **Read each time it is used.** Another tab of this browser may have
- *   changed it. So no tab ever goes by a setting that was cleared or
- *   replaced in another.
- * - **Checked each time it is read.** A stored value of any other shape
- *   than the client writes counts as nothing set, and is not mended
+ * - **Each tab runs by itself.** A tab reads what is stored as it opens.
+ *   From then on it goes by that, and by what the person sets in it, until
+ *   it is reloaded. No tab reacts to what another one does.
+ * - **All open tabs use the same storage.** So a tab stores only what the
+ *   person changes in it. The rest of what is stored stays as it is, since
+ *   another tab may have set it.
+ * - **Checked as it is read.** A stored value of any other shape than the
+ *   client writes counts as nothing set, and is not mended
  *   (`lib/config/own-settings.ts`).
  * - **Never lost without a word.** A browser may refuse to store a
- *   setting. That one then holds until the tab is closed, over what the
- *   browser stores, and the person is told so.
- * - **A changed list takes the place of the one it was made from, and of
- *   no other.** The server works it out, and may check a provider for
- *   seconds first. Another tab may set another list meanwhile, and the
- *   person may clear the settings. The change is then turned down
- *   ({@link LocalSettings.replaceList}).
- * - **A clearing holds in every tab.** The browser tells the others of it
- *   a moment late. As a tab hears of it, it lets go of what it alone held.
- *   It also removes its own last write, if that crossed the clearing and
- *   is still what the browser stores (`lib/ui/browser-store.ts`).
+ *   setting. That one then holds until the tab is closed, and the person
+ *   is told so.
  * - **Never in the log.** A list can hold a key, or an address with a
  *   key in it. The log says what is set, and never the value of a key
  *   or an address.
- *
- * `spec/settings.pml` checks the rules of storing and clearing in every
- * order of events, in two tabs at once.
  *
  * @module
  */
 import {
   ownSettingsOf,
-  type OwnProvider,
   type OwnSettings,
 } from "../../../lib/config/own-settings.ts";
 import type { OwnBody } from "../../../lib/staking/api-paths.ts";
@@ -60,17 +50,9 @@ export const NOT_STORED =
   "This browser did not let the app store that, so it holds only until " +
   "this tab is closed.";
 
-/** What was set as a change of the history providers was asked for. */
-export interface AskedFrom {
-  /** What its request brought along. */
-  readonly along: OwnBody;
-  /** How often everything had been cleared as the person asked for it. */
-  readonly clearings: number;
-}
-
 /** What a person set, as this browser keeps it. */
 export interface LocalSettings {
-  /** What is set now, in this tab or another. */
+  /** What is set now, in this tab. */
   readonly current: () => OwnSettings;
   /** What a request brings along when its answer goes by the settings. */
   readonly along: () => OwnBody;
@@ -84,21 +66,10 @@ export interface LocalSettings {
    */
   readonly set: (change: OwnSettings) => StoreOutcome;
   /**
-   * Sets the list of history providers that came of a change, in place of
-   * the list the change was made from.
-   *
-   * @param from - What was set as the change was asked for.
-   * @param changed - The list that came of it.
-   * @returns How the write ended; `null` when nothing was set, since the
-   *   list was changed or the settings were cleared meanwhile.
-   */
-  readonly replaceList: (
-    from: AskedFrom,
-    changed: ReadonlyArray<OwnProvider>,
-  ) => StoreOutcome | null;
-  /**
-   * How often everything was cleared since the page was opened: in this
-   * tab or, once the browser has told of it, in another.
+   * How often everything was cleared in this tab since it was opened. A
+   * change of the history providers can take seconds. So whoever stores
+   * what came of it can tell whether the person cleared the settings
+   * meanwhile.
    */
   readonly clearings: () => number;
   /**
@@ -135,42 +106,16 @@ export function setText(own: OwnSettings): string {
 }
 
 /**
- * Puts the list of history providers that is set into one text, so that
- * two can be compared.
- *
- * @param along - What a request brings along.
- * @returns The text. It can hold a key, and is never logged.
- */
-function listText({ own }: OwnBody): string {
-  return JSON.stringify(own?.historyProviders ?? null);
-}
-
-/**
  * Builds the keeping of what a person set.
  *
  * @param store - The value kept in the browser.
  * @returns The keeping.
  */
-export function createLocalSettings(
-  store: Pick<BrowserStore, "clear" | "onCleared" | "read" | "write">,
-): LocalSettings {
-  /*- What the browser did not store. It holds in this tab alone. */
-  let unstored: OwnSettings = {};
-  /*- Whether the browser did not let go of what the person cleared. This
-      tab then goes by what is stored no more. */
-  let isLeft = false;
-  /*- A stored value that does not fit is said once, not at each use. */
-  let isSaid = false;
-  let clearings = 0;
-
+export function createLocalSettings(store: BrowserStore): LocalSettings {
   const stored = (): OwnSettings => {
     const value = store.read();
-    if (value === null) {
-      return {};
-    }
-    const own = ownSettingsOf(value);
-    if (own === null && !isSaid) {
-      isSaid = true;
+    const own = value === null ? {} : ownSettingsOf(value);
+    if (own === null) {
       pageLog.warn(
         "[settings] what this browser stores of the settings does not fit: " +
           "it counts as nothing set",
@@ -179,63 +124,32 @@ export function createLocalSettings(
     return own ?? {};
   };
 
-  const current = (): OwnSettings => ({
-    ...(isLeft ? {} : stored()),
-    ...unstored,
-  });
+  /*- What this tab goes by: read once, as the page opens. */
+  let own = stored();
+  let clearings = 0;
 
-  const along = (): OwnBody => {
-    const own = current();
-    return Object.keys(own).length === 0 ? {} : { own };
-  };
-
-  const set = (change: OwnSettings): StoreOutcome => {
-    const next = { ...current(), ...change };
-    const outcome = store.write(next);
-    if (outcome === "kept") {
-      unstored = {};
-      isLeft = false;
-    } else {
-      unstored = { ...unstored, ...change };
-    }
-    pageLog.info(
-      `[settings] set now: ${setText(next)}; stored= ${outcome === "kept"}`,
-    );
-    return outcome;
-  };
-
-  /*- The browser's news that another tab cleared the settings. A write of
-      this tab's may have crossed that clearing. */
-  store.onCleared((isCrossed) => {
-    clearings += 1;
-    unstored = {};
-    isLeft = false;
-    if (isCrossed) {
-      store.clear();
-      pageLog.info("[settings] this tab's write crossed a clearing: removed");
-    }
-    pageLog.info("[settings] cleared in another tab");
-  });
-
-  pageLog.info(`[settings] set in this browser: ${setText(current())}`);
+  pageLog.info(`[settings] set in this browser: ${setText(own)}`);
   return {
-    current,
-    along,
+    current: () => own,
+    along: () => (Object.keys(own).length === 0 ? {} : { own }),
     orderAlong: () => {
-      const { rpcOrder } = current();
+      const { rpcOrder } = own;
       return rpcOrder === undefined ? {} : { own: { rpcOrder } };
     },
-    set,
-    replaceList: (from, changed) =>
-      clearings === from.clearings && listText(along()) === listText(from.along)
-        ? set({ historyProviders: changed })
-        : null,
+    set: (change) => {
+      own = { ...own, ...change };
+      /*- Another tab may have set the rest of what is stored. */
+      const outcome = store.write({ ...stored(), ...change });
+      pageLog.info(
+        `[settings] set now: ${setText(own)}; stored= ${outcome === "kept"}`,
+      );
+      return outcome;
+    },
     clearings: () => clearings,
     clear: () => {
-      const outcome = store.clear();
+      own = {};
       clearings += 1;
-      unstored = {};
-      isLeft = outcome !== "kept";
+      const outcome = store.clear();
       pageLog.info(`[settings] cleared; stored= ${outcome === "kept"}`);
       return outcome;
     },

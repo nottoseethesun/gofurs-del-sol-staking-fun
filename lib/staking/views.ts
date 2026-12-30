@@ -109,14 +109,9 @@ export function claimablesOf(
  * The pool's figures, for the page.
  *
  * @param snapshot - The pool, at one moment.
- * @param openedAt - When the pool's first transaction was: seconds
- *   since 1970; `null` while not known.
  * @returns The pool's view.
  */
-export function poolViewOf(
-  snapshot: PoolSnapshot,
-  openedAt: bigint | null,
-): PoolView {
+export function poolViewOf(snapshot: PoolSnapshot): PoolView {
   const { pool, shape } = snapshot;
   const now = rewardsNow(snapshot);
   const used = usedRewardPools(pool);
@@ -124,7 +119,6 @@ export function poolViewOf(
   return {
     slot: snapshot.slot.toString(),
     chainTime: Number(snapshot.chainTime) * MS,
-    openedAt: openedAt === null ? null : Number(openedAt) * MS,
     token: shape.token,
     stakeToken: shape.stakeToken,
     staked: snapshot.vaultAmount.toString(),

@@ -148,7 +148,7 @@ describe("the real pool's view", () => {
     const settings = poolSettings();
     const shape = await readShape(chain.client, settings);
     const snapshot = await readSnapshot(chain.client, settings, shape, null);
-    return poolViewOf(snapshot, null);
+    return poolViewOf(snapshot);
   }
 
   test("it gives the document's tokens staked, in existence and in shares", async () => {
@@ -215,10 +215,9 @@ describe("a pool's view", () => {
     /*- The model pool: 625 tokens staked of 5,000 in existence, an
         eighth. Its 1,000 shares over its 625 tokens weigh 1.6 on
         average. */
-    assert.deepEqual(poolViewOf(modelSnapshot(), null), {
+    assert.deepEqual(poolViewOf(modelSnapshot()), {
       slot: "4321",
       chainTime: 1_798_761_600_000,
-      openedAt: null,
       token: AT.token,
       stakeToken: AT.stakeToken,
       staked: "625000000",
@@ -255,25 +254,18 @@ describe("a pool's view", () => {
     });
   });
 
-  test("its times are in milliseconds, the pool's opening among them", () => {
-    /*- 2024-04-11 00:00 UTC is 1,712,793,600 seconds after 1970. */
+  test("its time is in milliseconds", () => {
     const view = poolViewOf(
       modelSnapshot({ slot: 9n, chainTime: MODEL_TIME + 5n }),
-      1_712_793_600n,
     );
     assert.equal(view.slot, "9");
     assert.equal(view.chainTime, 1_798_761_605_000);
-    assert.equal(view.openedAt, 1_712_793_600_000);
-    assert.equal(
-      new Date(view.openedAt ?? 0).toISOString(),
-      "2024-04-11T00:00:00.000Z",
-    );
   });
 
   test("burned tokens leave the circulating supply, and raise the share staked", () => {
     /*- 1,000 of the 5,000 tokens are burned. The 625 staked are then
         625 of 4,000. */
-    const view = poolViewOf(modelSnapshot({ burned: 1_000_000_000n }), null);
+    const view = poolViewOf(modelSnapshot({ burned: 1_000_000_000n }));
     assert.equal(view.burned, "1000000000");
     assert.equal(view.supply, "5000000000");
     assert.equal(view.circulating, "4000000000");
@@ -288,7 +280,6 @@ describe("a pool's view", () => {
         stakeSupply: 0n,
         rewardAmounts: [0n, 4_000n],
       }),
-      null,
     );
     assert.equal(view.staked, "0");
     assert.equal(view.totalShares, "0");
@@ -310,7 +301,6 @@ describe("a pool's view", () => {
           maxDuration: 130n * 86_400n,
         }),
       }),
-      null,
     );
     assert.equal(view.baseWeight, 1.5);
     assert.equal(view.maxWeight, 4);
@@ -321,7 +311,6 @@ describe("a pool's view", () => {
   test("its switches are the pool's", () => {
     const view = poolViewOf(
       modelSnapshot({ pool: modelPool({ flags: 1 + 4 }) }),
-      null,
     );
     assert.deepEqual(view.flags, {
       ...NO_FLAGS,
@@ -346,7 +335,6 @@ describe("a pool's rewards in its view", () => {
         pool: counted,
         rewardAmounts: [20_000_000n, 70_000_000_000n],
       }),
-      null,
     );
     assert.deepEqual(
       view.rewards.map((reward) => [reward.waiting, reward.uncounted]),
@@ -367,7 +355,6 @@ describe("a pool's rewards in its view", () => {
         pool: counted,
         rewardAmounts: [20_000_000n, 70_000_000_000n],
       }),
-      null,
     );
     assert.deepEqual(
       view.rewards.map((reward) => reward.perTokenAtBaseWeight),
@@ -381,7 +368,6 @@ describe("a pool's rewards in its view", () => {
         pool: { ...counted, baseWeight: 1_500_000_000n },
         rewardAmounts: [20_000_000n, 70_000_000_000n],
       }),
-      null,
     );
     assert.deepEqual(
       view.rewards.map((reward) => reward.perTokenAtBaseWeight),
@@ -400,7 +386,6 @@ describe("a pool's rewards in its view", () => {
         pool: counted,
         rewardAmounts: [0n, 70_000_000_000n],
       }),
-      null,
     );
     assert.equal(view.rewards[1]?.perTokenAtBaseWeight, "5700");
   });
@@ -408,7 +393,6 @@ describe("a pool's rewards in its view", () => {
   test("a vault that holds less than was counted has nothing uncounted", () => {
     const view = poolViewOf(
       modelSnapshot({ pool: counted, rewardAmounts: [0n, 15_000_000_000n] }),
-      null,
     );
     assert.equal(view.rewards[1]?.waiting, "15000000000");
     assert.equal(view.rewards[1]?.uncounted, "0");
@@ -431,7 +415,6 @@ describe("a pool's rewards in its view", () => {
     });
     const view = poolViewOf(
       modelSnapshot({ pool, shape, rewardAmounts: [0n, 4_000n] }),
-      null,
     );
     assert.deepEqual(view.rewards[1], {
       index: 2,
@@ -453,7 +436,6 @@ describe("a pool's rewards in its view", () => {
         shape: modelShape({ rewards: [] }),
         rewardAmounts: [],
       }),
-      null,
     );
     assert.deepEqual(view.rewards, []);
   });

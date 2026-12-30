@@ -10,6 +10,11 @@
  * (`lib/ui/next-read.ts`). Only the answer to the latest read is drawn
  * (`lib/ui/latest.ts`).
  *
+ * The pool's past, for the activity map, is read in the same way, and
+ * apart (`API_PATHS.activity`): it comes from the history providers, and
+ * can take longer. While what is new in it cannot be read, it is asked
+ * for sooner. The map then says why, and keeps the days it has.
+ *
  * The status line says what is being read, and then when the figures
  * shown were read. A read that fails says so gently, and the figures
  * of the read before stay, with the time they are from. When no
@@ -20,8 +25,7 @@
  * the pool at every read of it, the connected wallet, and the lock-up
  * the stake form shows. The charts, the heat maps and the list of
  * stakers write amounts of the staked token, so they are drawn once
- * both the figures and the pool are known. The activity map counts
- * transactions, and waits for the figures alone. The pool's timeline
+ * both the figures and the pool are known. The pool's timeline
  * waits for both as well: the pool gives it the chain's clock and the
  * reward vaults. It values the stakes at today's prices, which come
  * with the pool, so it is drawn again when a price has changed. The
@@ -30,9 +34,14 @@
  * @module
  */
 import { formatAmount, formatShare } from "../../../lib/format-amount.ts";
-import { API_PATHS, type StatsBody } from "../../../lib/staking/api-paths.ts";
+import {
+  API_PATHS,
+  type ActivityBody,
+  type StatsBody,
+} from "../../../lib/staking/api-paths.ts";
 import type { StatsView } from "../../../lib/staking/stats.ts";
 import type {
+  PoolPastView,
   PoolView,
   TokenView,
   WalletView,
@@ -59,7 +68,7 @@ import {
 import { createHeatmaps } from "./heatmaps.ts";
 import type { PastKeeper } from "./kept-past.ts";
 import type { LocalSettings } from "./local-settings.ts";
-import { statsLine } from "./log-lines.ts";
+import { activityLine, statsLine } from "./log-lines.ts";
 import type { Piece, TokenMarks } from "./marks.ts";
 import { createPoolTimeline } from "./pool-timeline.ts";
 import { sizeMark } from "./size-mark.ts";
@@ -79,19 +88,23 @@ export interface StatsPanelDeps {
   /** Opens the help topic of a key, as a circled "i" does. */
   readonly help: (key: string) => void;
   /** The keeping of the chain's past in this browser. */
-  readonly keeper: Pick<PastKeeper, "hand" | "keep">;
+  readonly keeper: Pick<PastKeeper, "keep" | "ofPool">;
+  /** Called as the pool's past is asked for. */
+  readonly pastAsked: () => void;
+  /** Told when the pool opened, in ms since 1970, once that is known. */
+  readonly opened: (at: number) => void;
 }
 
 /** The Stats section. */
 export interface StatsPanel {
   /**
-   * Reads the figures again. `fresh` asks the server to read the chain
-   * again rather than answer from what it keeps.
+   * Reads the figures and the pool's past again. `fresh` asks the server
+   * to read the chain again rather than answer from what it keeps.
    */
   readonly refresh: (fresh: boolean) => void;
   /**
-   * Reads the figures again when the pool's past is missing from them,
-   * or is not whole, as after it is asked of another provider.
+   * Reads the pool's past again when it is missing, not whole or not up
+   * to date, as after it is asked of another provider.
    */
   readonly readPast: () => void;
   /**
@@ -145,6 +158,11 @@ const NOT_READ_YET = "The figures are not read yet.";
 /** What a failure says when the server gave no sentence of its own. */
 const COULD_NOT_READ =
   "The figures could not be read. Use “Read Again Now” to try once more.";
+
+/** What stands in the map's place when the server gave no sentence. */
+const PAST_NOT_READ =
+  "The pool's past could not be read just now. The app tries again by " +
+  "itself.";
 
 /** What stands in each chart's place before the first read. */
 const WAITING = "Reading…";
@@ -320,6 +338,8 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
 
   /*- The figures of the latest read that succeeded; none yet. */
   let view: StatsView | null = null;
+  /*- The pool's past, as its latest read that succeeded told it. */
+  let past: PoolPastView | null = null;
   /*- The staked token, once the pool is read. */
   let staked: TokenView | null = null;
   /*- The pool as it was last read; none yet. The pool's timeline is
@@ -330,7 +350,6 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
 
   const say = (message: string): void => {
     charts.say(message);
-    activity.say(message);
     timeline.say(message);
     heatmaps.say(message);
     stakerList.say(message);
@@ -379,7 +398,6 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
     if (view === null) {
       return;
     }
-    activity.draw(view.activity);
     drawTimeline();
     if (staked === null) {
       charts.say(WAITING_FOR_POOL);
@@ -403,18 +421,6 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
     read(false);
   });
 
-  /*- Has the figures read again. The pool's past comes from other
-      endpoints than they do, and can take longer. Until it is as new as
-      they are, the page asks again sooner: the server answers with the
-      figures it has kept, and with the past once that is read. */
-  const arm = (): void => {
-    timer.arm(
-      view?.activityBehind === true
-        ? Math.min(info.refreshMs, info.statsRefreshMs)
-        : info.statsRefreshMs,
-    );
-  };
-
   const search = createWalletSearch(() => {
     read(false);
   });
@@ -422,10 +428,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
   const reader = latest<Ask, StatsView>({
     tag: "stats",
     what: "the pool's figures",
-    load: async (ask, signal) => {
-      /*- What this browser kept of the pool's past is handed over
-          first, so that the app lists only what is newer. */
-      await deps.keeper.hand(null, signal);
+    load: (ask, signal) => {
       const body: StatsBody = { ...ask, ...deps.settings.along() };
       return postJson<StatsView>(API_PATHS.stats, body, signal);
     },
@@ -438,11 +441,7 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
       tiles.stats(next);
       search.show(next.heatmap);
       drawFigures();
-      arm();
-      /*- The pool's past is kept once it has been read whole. */
-      if (next.activity?.complete === true) {
-        deps.keeper.keep(null, next.activity.readAt);
-      }
+      timer.arm(info.statsRefreshMs);
     },
     fail: (error) => {
       const message =
@@ -456,20 +455,78 @@ export function createStatsPanel(deps: StatsPanelDeps): StatsPanel {
         words.textContent = `${message} These figures are from ${from}.`;
       }
       setBusy(false);
-      arm();
+      timer.arm(info.statsRefreshMs);
     },
   });
 
+  const readPast = (fresh: boolean): void => {
+    pastTimer.disarm();
+    deps.pastAsked();
+    void pastReader.ask({ fresh });
+  };
+
+  const pastTimer = nextRead(() => {
+    readPast(false);
+  });
+
+  /*- Has the pool's past read again: sooner while it is not up to date. */
+  const armPast = (isBehind: boolean): void => {
+    pastTimer.arm(
+      isBehind
+        ? Math.min(info.refreshMs, info.statsRefreshMs)
+        : info.statsRefreshMs,
+    );
+  };
+
+  const pastReader = latest<Pick<Ask, "fresh">, PoolPastView>({
+    tag: "stats",
+    what: "the pool's past",
+    load: (ask, signal) => {
+      const body: ActivityBody = {
+        ...ask,
+        ...deps.keeper.ofPool(),
+        ...deps.settings.along(),
+      };
+      return postJson<PoolPastView>(API_PATHS.activity, body, signal);
+    },
+    draw: (next) => {
+      pageLog.info(activityLine(next));
+      past = next;
+      activity.draw(next.activity, next.behind);
+      if (next.openedAt !== null) {
+        deps.opened(next.openedAt);
+      }
+      deps.keeper.keep(next.keep);
+      armPast(next.behind !== null);
+    },
+    fail: (error) => {
+      const message = error instanceof ApiError ? error.message : PAST_NOT_READ;
+      if (past === null) {
+        activity.say(message);
+      } else {
+        past = { ...past, behind: message };
+        activity.draw(past.activity, message);
+      }
+      armPast(true);
+    },
+  });
+
+  const refresh = (fresh: boolean): void => {
+    read(fresh);
+    readPast(fresh);
+  };
+
   const againPress = onPress(again, () => {
-    read(true);
+    refresh(true);
   });
   say(WAITING);
+  activity.say(WAITING);
 
   return {
-    refresh: read,
+    refresh,
     readPast: () => {
-      if (view?.activity?.complete !== true) {
-        read(true);
+      if (past?.activity.complete !== true || past.behind !== null) {
+        readPast(true);
       }
     },
     setPool: (pool, read) => {

@@ -83,9 +83,8 @@ export function savedText(file: CalendarFileView): string {
 /**
  * Asks the app for a calendar file.
  *
- * What this browser kept of the past is handed over first, as before
- * each read of the past. So an app that was started again meanwhile
- * reads only what is newer.
+ * What this browser kept of the wallet's past goes along, as with each
+ * read of it. So the app reads only what is newer.
  *
  * @param keeper - The keeping of the chain's past in this browser.
  * @param settings - What the person set in this browser.
@@ -94,15 +93,15 @@ export function savedText(file: CalendarFileView): string {
  * @returns The file.
  */
 export async function askForFile(
-  keeper: Pick<PastKeeper, "hand">,
+  keeper: Pick<PastKeeper, "ofWallet">,
   settings: Pick<LocalSettings, "along">,
   ask: CalendarAsk,
   signal: AbortSignal,
 ): Promise<CalendarFileView> {
-  await keeper.hand(ask.wallet, signal);
   const body: CalendarBody = {
     ...ask,
     zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ...keeper.ofWallet(ask.wallet),
     ...settings.along(),
   };
   return postJson<CalendarFileView>(API_PATHS.calendar, body, signal);
@@ -124,7 +123,7 @@ export interface CalendarButtons {
  */
 export function setUpCalendar(
   wallet: () => string | null,
-  keeper: Pick<PastKeeper, "hand">,
+  keeper: Pick<PastKeeper, "ofWallet">,
   settings: Pick<LocalSettings, "along">,
 ): CalendarButtons {
   const group = byId("gofurs-calendar", HTMLDivElement);

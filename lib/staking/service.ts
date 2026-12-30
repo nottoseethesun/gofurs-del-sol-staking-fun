@@ -1,8 +1,8 @@
 /**
  * Everything the app does for the person using it, in one place: read
  * the pool and a wallet, preview a stake, prepare a transaction for the
- * wallet to sign, read the Stats section's figures, and read a wallet's
- * stakes over time.
+ * wallet to sign, read the Stats section's figures, and read the past of
+ * the pool and of a wallet.
  *
  * The server's routes (`app/staking/server/routes.ts`) call this for all
  * of it. Each read of the chain is kept for a short while
@@ -13,9 +13,11 @@
  * goes by it (`lib/config/own-settings.ts`): how old a price may be, the
  * order in which the rpc endpoints are asked, and the list of providers
  * the chain's past is read through. The service keeps none of it. What
- * it holds of the past, it holds for each list apart (`pasts.ts`). What
- * it holds of the pool as it is now is one for all: the endpoints are
- * the same in every order.
+ * it read through a person's own list goes as the request that brought
+ * the list is over (`pasts.ts`). So a call that needs the past takes a
+ * signal, which says that its request is over. What the service holds of
+ * the pool as it is now is one for all: the endpoints are the same in
+ * every order.
  *
  * A transaction is prepared in three steps: read the wallet fresh,
  * plan the instructions (`plan.ts`), and try the transaction out
@@ -40,14 +42,20 @@ import {
 import type { Log } from "../log/log.ts";
 import type { SeaCreatures } from "../prices/sea-creature.ts";
 import { UserError } from "../user-error.ts";
-import type { CalendarFormat, HandKeptBody } from "./api-paths.ts";
+import type {
+  ActivityBody,
+  CalendarBody,
+  HandKeptBody,
+  HistoryBody,
+} from "./api-paths.ts";
 import { assertZone } from "./calendar.ts";
 import type { Explain } from "./explain.ts";
 import { historyViewOf } from "./history-view.ts";
+import type { PoolHistory } from "./history.ts";
 import { createKeptExchange } from "./kept-exchange.ts";
 import type { KeptChecker } from "./kept-schema.ts";
 import { namedAccounts, type NamedAccount } from "./named-accounts.ts";
-import { createPasts, type PoolKeeper } from "./pasts.ts";
+import { createPasts, type HeldPast } from "./pasts.ts";
 import { planClaim, planStake, planUnstake, type TxPlan } from "./plan.ts";
 import type { PoolSettings, PoolSnapshot } from "./pool-reader.ts";
 import { createPoolReads } from "./pool-reads.ts";
@@ -57,21 +65,26 @@ import type {
   HistoryProgressView,
   HistoryView,
   KeptTakenView,
-  KeptView,
+  PoolPastView,
   PoolView,
   PreviewView,
   PriceView,
+  WalletPastView,
   WalletView,
 } from "./view-types.ts";
 import { poolViewOf, previewOf, stakeViewsOf, walletViewOf } from "./views.ts";
 import { walletCalendar, type CalendarHouse } from "./wallet-calendar.ts";
 import type { WalletPast } from "./wallet-history.ts";
-import { createWalletPasts, type WalletPasts } from "./wallet-pasts.ts";
+import { createWalletPasts, pastOfKept } from "./wallet-pasts.ts";
 
 /** Why a transaction was not registered: its request gave up waiting. */
 const GAVE_UP =
   "The request for this transaction gave up waiting for the network, so " +
   "none was prepared.";
+
+/** Why the pool's past is not up to date, for a failure with no words. */
+const NOT_CAUGHT_UP =
+  "What is new in the pool's past could not be read just now.";
 
 /** The pool, a wallet's place in it, and the wallet's transaction. */
 export interface OverviewView {
@@ -122,8 +135,6 @@ export interface ServiceSettings extends CalendarHouse {
   readonly history: {
     /** The most pages of one address's past that are read. */
     readonly maxPages: number;
-    /** How long the Stats figures wait for the pool's past, in ms. */
-    readonly statsWaitMs: number;
     /** How many never-used stake numbers in a row end the look. */
     readonly emptyRun: number;
     /** How long a wallet's past is kept, in milliseconds. */
@@ -145,7 +156,7 @@ export interface ServiceDeps {
   /** The lists of providers through which the chain's past is read. */
   readonly lists: Pick<PastLists, "use">;
   /** Opens what the chain's past says of the pool, as one list tells it. */
-  readonly poolHistoryOf: (past: PastReads) => PoolKeeper;
+  readonly poolHistoryOf: (past: PastReads) => PoolHistory;
   /** The configuration. */
   readonly settings: ServiceSettings;
   /** Names shares by their Sea Creature size. */
@@ -188,10 +199,14 @@ export interface StakeAction {
   readonly unwrap: boolean;
 }
 
+/** What a request asks for, without what its person set in the app. */
+export type Asked<Body> = Omit<Body, "own">;
+
 /**
  * Everything the app does for the person using it. What they set in the
  * app comes last in each call that goes by it, and is left out when
- * nothing is set.
+ * nothing is set. A signal named `over` aborts when the request is over
+ * before the call is.
  */
 export interface StakingService {
   /** Reads the pool and, when named, a wallet. */
@@ -232,42 +247,50 @@ export interface StakingService {
     own?: OwnSettings,
   ) => Promise<StatsView>;
   /**
+   * Brings the pool's past up to date, and tells its transactions by day.
+   *
+   * @throws When what is new cannot be read, and nothing is held from an
+   *   earlier read.
+   */
+  readonly activity: (
+    asked: Asked<ActivityBody>,
+    over: AbortSignal,
+    own?: OwnSettings,
+  ) => Promise<PoolPastView>;
+  /**
    * Reads a wallet's stakes over time, past and present. The first
    * read of a wallet with many past stakes takes a while.
    */
   readonly history: (
-    wallet: string,
-    fresh: boolean,
+    asked: Asked<HistoryBody>,
+    over: AbortSignal,
     own?: OwnSettings,
-  ) => Promise<HistoryView>;
+  ) => Promise<WalletPastView>;
   /** How far the read of a wallet's past has got. */
   readonly historyProgress: (
     wallet: string,
+    over: AbortSignal,
     own?: OwnSettings,
   ) => Promise<HistoryProgressView>;
   /**
-   * Takes what a browser kept of the chain's past, where it reaches
-   * further than what the app holds, so that only what is newer is read.
-   * A kept past that does not fit is passed over, and never an error.
+   * Takes what a browser kept of a wallet's past, where it reaches
+   * further than what the app holds. A kept past that does not fit is
+   * passed over, and never an error, here and in each call that brings
+   * one.
    *
-   * @returns The named wallet's stakes over time as they are held, at
-   *   once and with no read of its past: to be shown while the past is
-   *   brought up to date.
+   * @returns The wallet's stakes over time as they are held, at once and
+   *   with no read of its past: to be shown while the past is brought up
+   *   to date.
    */
-  readonly handKept: (handed: HandKeptBody) => Promise<KeptTakenView>;
-  /**
-   * What the app holds of the chain's past that can no longer change:
-   * for the browser to keep.
-   */
-  readonly takeKept: (
-    wallet: string | null,
+  readonly handKept: (
+    asked: Asked<HandKeptBody>,
+    over: AbortSignal,
     own?: OwnSettings,
-  ) => Promise<KeptView>;
+  ) => Promise<KeptTakenView>;
   /** Writes a calendar file of a wallet's unlock dates. */
   readonly calendar: (
-    wallet: string,
-    format: CalendarFormat,
-    zone: string,
+    asked: Asked<CalendarBody>,
+    over: AbortSignal,
     own?: OwnSettings,
   ) => Promise<CalendarFileView>;
 }
@@ -354,20 +377,43 @@ export function createStakingService(deps: ServiceDeps): StakingService {
       be read whole. */
   const historyOf = async (
     chain: ChainClient,
-    wallets: WalletPasts,
+    { wallets, exchange }: HeldPast,
     wallet: Address,
-    fresh: boolean,
+    asked: Pick<HistoryBody, "fresh" | "walletPast">,
   ): Promise<HistoryView> => {
+    /*- The check of a body lets `null` stand for a part left out. */
+    const fresh = asked.fresh ?? false;
     const snapshot = await reads.snapshot(chain, wallet, fresh);
+    await exchange.takeWallet(wallet, asked.walletPast ?? null, snapshot);
     const { past, readAt } = await wallets.read(wallet, fresh, async (one) =>
       reads.snapshot(chain, one, false),
     );
     return spansOf(snapshot, wallet, past, readAt);
   };
 
+  /** Brings the pool's past up to date; says why, where it cannot be. */
+  const caughtUp = async (
+    history: PoolHistory,
+    fresh: boolean,
+  ): Promise<Pick<PoolPastView, "activity" | "behind">> => {
+    let behind: string | null = null;
+    try {
+      await history.catchUp(fresh);
+    } catch (error) {
+      if (history.activity() === null) {
+        throw error;
+      }
+      behind = error instanceof UserError ? error.message : NOT_CAUGHT_UP;
+    }
+    const activity = history.activity();
+    if (activity === null) {
+      throw new Error("The pool's past was read, and nothing of it is held.");
+    }
+    return { activity, behind };
+  };
+
   const pasts = createPasts({
     lists: deps.lists,
-    statsWaitMs: settings.history.statsWaitMs,
     open: (past) => {
       const history = deps.poolHistoryOf(past);
       const wallets = createWalletPasts({
@@ -380,13 +426,11 @@ export function createStakingService(deps: ServiceDeps): StakingService {
       });
       const exchange = createKeptExchange({
         checker: deps.kept,
-        takes: settings.history.browser.characters > 0,
+        isKept: settings.history.browser.characters > 0,
         of: { genesisHash: settings.genesisHash, stakePool: pool.stakePool },
         stakePool: pool.stakePool,
         history,
         walletPasts: wallets,
-        spansOf,
-        walletAddress,
         log: deps.log,
       });
       return { history, wallets, exchange };
@@ -448,11 +492,8 @@ export function createStakingService(deps: ServiceDeps): StakingService {
       const snapshot = await withChain(own, async (chain) =>
         reads.snapshot(chain, wallet, fresh),
       );
-      const opened = await pasts.use(own, async ({ history }) =>
-        history.openedAt(),
-      );
       return {
-        pool: poolViewOf(snapshot, opened),
+        pool: poolViewOf(snapshot),
         accounts: namedAccounts(snapshot, settings.staking.burnAddresses),
         wallet:
           snapshot.wallet === null
@@ -507,60 +548,64 @@ export function createStakingService(deps: ServiceDeps): StakingService {
         planUnstake(snapshot, ask.nonce, ask.unwrap, planSettings),
       ),
     stats: async (wallet, fresh, own = {}) =>
-      pasts.use(own, async (state) => {
-        /*- A read of the figures that is due begins in the call, so its
-            count is known in the next line. The past is brought up to
-            date beside it. One that must wait for the read under way to
-            end begins only then, and the past follows it. */
-        const figures = withChain(own, async (chain) =>
-          reads.figures(chain, fresh),
-        );
-        const [data] = await Promise.all([
-          figures,
-          state.keepUp(reads.figuresRead()),
-        ]);
-        await state.keepUp(reads.figuresRead());
-        return statsViewOf(
-          data,
-          statsOptions,
-          wallet,
-          state.history.activity(),
-        );
+      statsViewOf(
+        await withChain(own, async (chain) => reads.figures(chain, fresh)),
+        statsOptions,
+        wallet,
+      ),
+    activity: async (asked, over, own = {}) =>
+      pasts.use(own, over, async ({ history, exchange }) => {
+        exchange.takePool(asked.pool ?? null);
+        const read = await caughtUp(history, asked.fresh ?? false);
+        const opened = history.openedAt();
+        return {
+          ...read,
+          openedAt: opened === null ? null : Number(opened) * 1_000,
+          keep: exchange.give(null),
+        };
       }),
-    history: async (walletText, fresh, own = {}) => {
-      const wallet = walletAddress(walletText);
+    history: async (asked, over, own = {}) => {
+      const wallet = walletAddress(asked.wallet);
       return withChain(own, async (chain) =>
-        pasts.use(own, async ({ wallets }) =>
-          historyOf(chain, wallets, wallet, fresh),
-        ),
+        pasts.use(own, over, async (held) => ({
+          history: await historyOf(chain, held, wallet, asked),
+          keep: held.exchange.give(wallet),
+        })),
       );
     },
-    historyProgress: async (walletText, own = {}) => {
+    historyProgress: async (walletText, over, own = {}) => {
       const wallet = walletAddress(walletText);
-      return pasts.use(own, async ({ wallets }) => wallets.progress(wallet));
-    },
-    handKept: async (handed) => {
-      const own = handed.own ?? {};
-      return withChain(own, async (chain) =>
-        pasts.use(own, async ({ exchange }) =>
-          exchange.take(handed, async (wallet) =>
-            reads.snapshot(chain, wallet, false),
-          ),
-        ),
+      return pasts.use(own, over, async ({ wallets }) =>
+        wallets.progress(wallet),
       );
     },
-    takeKept: async (wallet, own = {}) =>
-      pasts.use(own, async ({ exchange }) => exchange.give(wallet)),
-    calendar: async (walletText, format, zone, own = {}) => {
-      const wallet = walletAddress(walletText);
+    handKept: async (asked, over, own = {}) => {
+      const wallet = walletAddress(asked.wallet);
+      return withChain(own, async (chain) =>
+        pasts.use(own, over, async ({ wallets, exchange }) => {
+          const snapshot = await reads.snapshot(chain, wallet, false);
+          await exchange.takeWallet(wallet, asked.walletPast ?? null, snapshot);
+          const held = wallets.kept(wallet);
+          return {
+            history:
+              held === null
+                ? null
+                : spansOf(snapshot, wallet, pastOfKept(held), held.readAt),
+          };
+        }),
+      );
+    },
+    calendar: async (asked, over, own = {}) => {
+      const { format, zone } = asked;
+      const wallet = walletAddress(asked.wallet);
       assertZone(zone);
       return withChain(own, async (chain) =>
         walletCalendar(settings, {
           wallet,
           snapshot: await reads.snapshot(chain, wallet, false),
           history: async () =>
-            pasts.use(own, async ({ wallets }) =>
-              historyOf(chain, wallets, wallet, false),
+            pasts.use(own, over, async (held) =>
+              historyOf(chain, held, wallet, asked),
             ),
           format,
           zone,

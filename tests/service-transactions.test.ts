@@ -39,6 +39,7 @@ import {
 import { CLOCK_START, fakeClock, settleAll } from "./helpers/fake-clock.ts";
 import {
   heldTracker,
+  historyOf,
   serviceHarness,
   type HeldTracker,
 } from "./helpers/service-fakes.ts";
@@ -375,7 +376,7 @@ describe("what a page is told once a transaction settles", () => {
       (await service.overview(null, false)).pool.staked,
       "468686838",
     );
-    assert.equal((await service.history(wallet, false)).stakes.length, 1);
+    assert.equal((await historyOf(service, wallet)).stakes.length, 1);
     assert.equal((await service.stats("", false)).openStakes, 1);
     const signature = await sign(run, await prepareStake(run));
     await stakeLands(run);
@@ -398,7 +399,7 @@ describe("what a page is told once a transaction settles", () => {
       (await service.overview(null, false)).pool.staked,
       "478686838",
     );
-    const history = await service.history(wallet, false);
+    const history = await historyOf(service, wallet);
     assert.deepEqual(
       history.stakes.map(({ depositSignature }) => depositSignature),
       ["made-stake-0", "made-stake-1"],

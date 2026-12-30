@@ -9,6 +9,8 @@
  *   one whose request began it (`lib/staking/pool-reads.ts`).
  * - **The list of history providers.** Each request whose answer tells
  *   of the chain's past goes to the past through the list it brought.
+ *   The list, and what was read through it, is there for that request
+ *   alone.
  * - **How often the prices are asked for.** It decides how old a price
  *   in the answer can be.
  *
@@ -17,18 +19,21 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { ChainClient } from "../lib/chain/chain-client.ts";
+import type { PastReads } from "../lib/chain/past-chain.ts";
 import type { OwnList } from "../lib/chain/past-lists.ts";
 import type { OwnSettings } from "../lib/config/own-settings.ts";
+import type { PoolActivity } from "../lib/staking/history.ts";
 import { createPoolReads, type PoolReads } from "../lib/staking/pool-reads.ts";
 import type { StakingService } from "../lib/staking/service.ts";
 import { noLog } from "./helpers/base-log.ts";
-import { fakeClock } from "./helpers/fake-clock.ts";
+import { CLOCK_START, fakeClock } from "./helpers/fake-clock.ts";
 import {
   fakeCreatures,
   oneList,
   pastReadsOf,
   serviceHarness,
   serviceSettings,
+  underWay,
   type HarnessOptions,
 } from "./helpers/service-fakes.ts";
 import {
@@ -41,6 +46,15 @@ import { DAY, GOFURS } from "./helpers/service-world.ts";
 /** The order a person set. */
 const ORDER = ["Three", "One", "Two"];
 
+/** The pool's transactions by day, for whoever asks for them. */
+const ACTIVITY: PoolActivity = {
+  days: [],
+  from: "2027-01-01",
+  to: "2027-01-15",
+  complete: true,
+  readAt: CLOCK_START,
+};
+
 /** The history providers a person set. */
 const LIST = [{ name: "added.example", url: "https://added.example/key" }];
 
@@ -52,15 +66,6 @@ const OWN: OwnSettings = { rpcOrder: ORDER, historyProviders: LIST };
  * person who set nothing.
  */
 type Ask = (service: StakingService, own?: OwnSettings) => Promise<unknown>;
-
-/**
- * A signal of a request that is still waiting for its answer.
- *
- * @returns The signal, which never aborts.
- */
-function stillWaiting(): AbortSignal {
-  return new AbortController().signal;
-}
 
 /**
  * The hand-worked wallet's world, with a second stake that can be
@@ -85,6 +90,7 @@ type Requests = Readonly<
     | "prepareUnstake"
     | "stats"
     | "history"
+    | "handKept"
     | "calendar",
     Ask
   >
@@ -104,46 +110,44 @@ function requests(made: WalletWorld): Requests {
     prepareStake: (service, own) =>
       service.prepareStake(
         { wallet, amount: GOFURS, lockupSeconds: 60n * DAY, nonce: 2 },
-        stillWaiting(),
+        underWay(),
         own,
       ),
     prepareClaim: (service, own) =>
       service.prepareClaim(
         { wallet, nonce: 0, unwrap: false },
-        stillWaiting(),
+        underWay(),
         own,
       ),
     prepareUnstake: (service, own) =>
       service.prepareUnstake(
         { wallet, nonce: 1, unwrap: false },
-        stillWaiting(),
+        underWay(),
         own,
       ),
     stats: (service, own) => service.stats("", false, own),
-    history: (service, own) => service.history(wallet, false, own),
-    calendar: (service, own) => service.calendar(wallet, "ics", "UTC", own),
+    history: (service, own) => service.history({ wallet }, underWay(), own),
+    handKept: (service, own) => service.handKept({ wallet }, underWay(), own),
+    calendar: (service, own) =>
+      service.calendar({ wallet, format: "ics", zone: "UTC" }, underWay(), own),
   };
 }
 
 /**
- * Each request whose answer tells of the chain's past, or that takes or
- * gives what a browser keeps of it.
+ * Each request whose answer tells of the chain's past.
  *
  * @param made - The hand-worked wallet's world.
  * @returns Each request by its name.
  */
 function pastRequests(made: WalletWorld): Readonly<Record<string, Ask>> {
-  const { overview, stats, history, calendar } = requests(made);
+  const { history, handKept, calendar } = requests(made);
   return {
-    overview,
-    stats,
+    activity: (service, own) => service.activity({}, underWay(), own),
     history,
+    handKept,
     calendar,
     historyProgress: (service, own) =>
-      service.historyProgress(made.wallet, own),
-    handKept: (service, own) =>
-      service.handKept(own === undefined ? {} : { own }),
-    takeKept: (service, own) => service.takeKept(null, own),
+      service.historyProgress(made.wallet, underWay(), own),
   };
 }
 
@@ -163,10 +167,35 @@ function notedLists(made: WalletWorld): {
   return {
     used,
     lists: {
-      use: async (own, work) => {
+      use: async (own, over, work) => {
         used.push(own);
-        return use(own, work);
+        return use(own, over, work);
       },
+    },
+  };
+}
+
+/**
+ * Lists of the past's providers, of which each that a request brings goes
+ * as the request is answered. That the app's own lists do so is tested in
+ * `chain-past-lists.test.ts`.
+ *
+ * @param past - The reads of the past, through whichever list.
+ * @returns The lists.
+ */
+function goingLists(past: PastReads): NonNullable<HarnessOptions["lists"]> {
+  const shipped = { ...past, ended: underWay() };
+  return {
+    use: async (own, _over, work) => {
+      if (own.length === 0) {
+        return work(shipped);
+      }
+      const ending = new AbortController();
+      try {
+        return await work({ ...past, ended: ending.signal });
+      } finally {
+        ending.abort();
+      }
     },
   };
 }
@@ -209,7 +238,8 @@ describe("the list of history providers that a person set", () => {
     const made = await unstakableWorld();
     for (const [name, ask] of Object.entries(pastRequests(made))) {
       const { lists, used } = notedLists(made);
-      const { service } = serviceHarness(made.world, { lists });
+      const { service, history } = serviceHarness(made.world, { lists });
+      history.activity = ACTIVITY;
       await ask(service, OWN);
       assert.deepEqual(used, [LIST], name);
     }
@@ -219,10 +249,50 @@ describe("the list of history providers that a person set", () => {
     const made = await unstakableWorld();
     for (const [name, ask] of Object.entries(pastRequests(made))) {
       const { lists, used } = notedLists(made);
-      const { service } = serviceHarness(made.world, { lists });
+      const { service, history } = serviceHarness(made.world, { lists });
+      history.activity = ACTIVITY;
       await ask(service);
       assert.deepEqual(used, [[]], name);
     }
+  });
+
+  test("is asked for nothing by a request about the pool and the wallet as they are now", async () => {
+    const made = await unstakableWorld();
+    const { overview, preview, prepareStake, prepareClaim, stats } =
+      requests(made);
+    for (const ask of [overview, preview, prepareStake, prepareClaim, stats]) {
+      const { lists, used } = notedLists(made);
+      const { service } = serviceHarness(made.world, { lists });
+      await ask(service, OWN);
+      assert.deepEqual(used, []);
+    }
+  });
+});
+
+describe("what was read through the list that a request brought", () => {
+  test("is gone once the request is answered: the next request that brings the list has the past read anew, and one that brings none is told nothing of it", async () => {
+    const { world, wallet } = await walletWorld();
+    const { service } = serviceHarness(world, {
+      lists: goingLists(pastReadsOf(world.chain.client)),
+    });
+    /** Reads the wallet's past; tells how often its lists were asked for. */
+    const read = async (own?: OwnSettings): Promise<number> => {
+      const mark = world.chain.asked.length;
+      await service.history({ wallet }, underWay(), own);
+      const asked = world.chain.asked.slice(mark);
+      return asked.filter((method) => method === "signatures").length;
+    };
+    const whole = await read(OWN);
+    assert.ok(whole > 0);
+    assert.equal(await read(OWN), whole);
+    assert.equal(await read(), whole);
+    assert.equal(await read(), 0, "what the list of rpc.json gave stays");
+    const { handKept } = service;
+    assert.deepEqual(await handKept({ wallet }, underWay(), OWN), {
+      history: null,
+    });
+    const shared = await handKept({ wallet }, underWay());
+    assert.notEqual(shared.history, null);
   });
 });
 
@@ -307,20 +377,17 @@ describe("a read of the pool that several people share", () => {
     assert.deepEqual(readBy, ["two"]);
   });
 
-  test("is so for the figures of the Stats section too, and each read of them is counted", async () => {
+  test("is so for the figures of the Stats section too", async () => {
     const made = await walletWorld();
     const { reads, through, readBy } = readsBench(made);
-    assert.equal(reads.figuresRead(), 0);
     const [one, two] = await Promise.all([
       reads.figures(through("one"), false),
       reads.figures(through("two"), false),
     ]);
     assert.equal(one, two);
-    assert.equal(reads.figuresRead(), 1);
     assert.deepEqual([...new Set(readBy)], ["one"]);
     readBy.length = 0;
     await reads.figures(through("two"), true);
-    assert.equal(reads.figuresRead(), 2);
     assert.deepEqual([...new Set(readBy)], ["two"]);
   });
 

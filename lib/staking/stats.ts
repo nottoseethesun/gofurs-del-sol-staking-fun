@@ -21,7 +21,6 @@ import { getAddressDecoder, getU64Decoder, type Address } from "@solana/kit";
 import { TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
 import type { ChainClient } from "../chain/chain-client.ts";
 import type { SeaCreatures } from "../prices/sea-creature.ts";
-import type { PoolActivity } from "./history.ts";
 import { poolTimelineOf, type PoolSpanView } from "./pool-timeline.ts";
 import {
   heatCell,
@@ -61,8 +60,8 @@ const OWNER_AND_AMOUNT = 40;
 /** How many points the weight curve is drawn through. */
 const CURVE_STEPS = 20;
 
-/** What a read of the Stats section's figures brings. */
-export interface StatsRead {
+/** What the Stats section is drawn from. */
+export interface StatsData {
   /** The pool, at the moment of the read. */
   readonly snapshot: PoolSnapshot;
   /** Every open stake's receipt. */
@@ -77,12 +76,6 @@ export interface StatsRead {
   readonly sizes: ReadonlyArray<SizeCount>;
   /** When the read ended, in milliseconds since 1970. */
   readonly readAt: number;
-}
-
-/** What the Stats section is drawn from. */
-export interface StatsData extends StatsRead {
-  /** When the read was asked for, in milliseconds since 1970. */
-  readonly beganAt: number;
 }
 
 /** How many stakers are of one Sea Creature size. */
@@ -207,17 +200,6 @@ export interface StatsView {
   }>;
   /** The heat maps. */
   readonly heatmap: HeatmapView;
-  /**
-   * The transactions that named the pool, counted by day; `null` while
-   * the pool's past has not been read.
-   */
-  readonly activity: PoolActivity | null;
-  /**
-   * Whether that count is still to be brought up to date with these
-   * figures. The pool's past comes from other endpoints, and can take
-   * longer. The page then asks again sooner.
-   */
-  readonly activityBehind: boolean;
   /** Every open stake, oldest first, for the pool's timeline. */
   readonly timeline: ReadonlyArray<PoolSpanView>;
 }
@@ -307,7 +289,7 @@ export async function readStats(
   options: Pick<StatsOptions, "labels">,
   creatures: SeaCreatures,
   now: () => number,
-): Promise<StatsRead> {
+): Promise<StatsData> {
   const [snapshot, receiptRead, tokenRead] = await Promise.all([
     readSnapshot(chain, settings, shape, null),
     chain.programAccounts(settings.program, {
@@ -535,15 +517,12 @@ function charted(staker: ListedStaker): TopStaker {
  * @param data - What was read.
  * @param options - The Stats section's configuration.
  * @param wallet - A wallet to find among the holders; empty for none.
- * @param activity - The pool's transactions by day; `null` while the
- *   pool's past has not been read.
  * @returns The view.
  */
 export function statsViewOf(
   data: StatsData,
   options: StatsOptions,
   wallet: string,
-  activity: PoolActivity | null,
 ): StatsView {
   const { snapshot, receipts } = data;
   const nowMonth = monthOf(snapshot.chainTime);
@@ -595,8 +574,6 @@ export function statsViewOf(
       wallet: found?.owner ?? null,
       neighbors: options.neighbors,
     },
-    activity,
-    activityBehind: activity === null || activity.readAt < data.beganAt,
     timeline: poolTimelineOf(snapshot, receipts),
   };
 }

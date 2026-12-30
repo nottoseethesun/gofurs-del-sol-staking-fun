@@ -7,14 +7,15 @@
  * transactions counted by day, and the past stakes of the wallets
  * that were connected (`lib/staking/kept-past.ts`).
  *
- * - **Handed over before each read.** Before the page asks for the
- *   Stats figures, for a wallet's stakes over time or for a calendar
- *   file, it hands the app what it kept. The app takes what reaches
- *   further than what it holds, as after it was started again, and
- *   then lists only what is newer.
- * - **Kept only once a read is over.** When a read of the past has
- *   ended, the page asks the app what is worth keeping, and writes
- *   it. Nothing is written part of the way through a read.
+ * - **Handed over with each read.** When the page asks for the pool's
+ *   past, for a wallet's stakes over time or for a calendar file, what it
+ *   kept of that past goes along. The app takes what reaches further than
+ *   what it holds, and then lists only what is newer. What it reads
+ *   through a list of history providers of the person's own, it holds for
+ *   that one request (`lib/staking/pasts.ts`).
+ * - **Kept only once a read is over.** The answer to a read has what is
+ *   worth keeping, and the page writes that. Nothing is written part of
+ *   the way through a read.
  * - **The app's to check, not the page's.** The page reads of a kept
  *   past only what it is of, how far each part reaches, and when it
  *   was read. The app checks the rest each time it is handed back. A
@@ -29,23 +30,14 @@
  *   joined with what the storage holds, part by part: the one that
  *   reaches further stays (`lib/staking/kept-join.ts`). So a reading
  *   that a provider could not answer whole takes nothing away.
- * - **Another tab's writes are kept.** The storage is read again just
- *   before each write, and joined in the same way.
- * - **Deleted in one tab, deleted for all.** Once the person deletes
- *   what is kept, the page writes nothing more. A page hears of a
- *   deletion made in another tab, and then does the same. The
- *   browser's news of it can come a moment late. So a page that had a
- *   kept past, and finds none when it reads the storage again, takes
- *   it for deleted.
- * - **Taken back when a write crossed a deletion.** Until the news
- *   comes, a browser can also show the page the value that was
- *   deleted, and the page can write in that moment. So as it hears of
- *   a deletion, the page removes what the storage holds, if that is
- *   such a write of its own (`lib/ui/browser-store.ts`). What another
- *   page wrote is not its to remove.
- * - **Stopped for one page only.** That a page stopped is held in its
- *   memory, and never in the storage. So it ends with the page: once
- *   reloaded or opened again, the page keeps the past as before.
+ * - **Each tab runs by itself.** All open tabs use the same storage. So
+ *   it is read again just before each write, and joined in the same way:
+ *   what another tab stored stays. No tab reacts to what another does.
+ * - **Once deleted, no more is written.** After the person deletes what
+ *   is kept, this page writes nothing more. It holds that in its memory,
+ *   and never in the storage. So once reloaded or opened again, it keeps
+ *   the past as before. Another tab that is open goes on by itself, and
+ *   can keep the past again.
  * - **Never needed.** With the storage full, switched off or emptied,
  *   the page works as before. The past is then read from the network.
  * - **Never silent.** What was found, handed over, stored and deleted
@@ -59,8 +51,9 @@
 import { isRecord } from "../../../lib/is-record.ts";
 import {
   API_PATHS,
+  type ActivityBody,
   type HandKeptBody,
-  type TakeKeptBody,
+  type HistoryBody,
 } from "../../../lib/staking/api-paths.ts";
 import {
   LAST_MOMENT,
@@ -131,38 +124,38 @@ export interface KeptFacts {
    */
   readonly outcome: StoreOutcome | null;
   /**
-   * Whether what was kept has been deleted since the page was opened,
-   * in this tab or elsewhere in this browser, so that the page writes
-   * nothing more.
+   * Whether the person has deleted what was kept, in this page, since it
+   * was opened. It then writes nothing more.
    */
   readonly deleted: boolean;
 }
 
 /** The keeping of the chain's past in this browser. */
 export interface PastKeeper {
+  /** What this browser kept of the pool's past, for a request's body. */
+  readonly ofPool: () => Pick<ActivityBody, "pool">;
   /**
-   * Hands the app what this browser kept: the pool's past, and the
-   * named wallet's.
+   * What this browser kept of a wallet's past, for a request's body.
    *
-   * @param wallet - The connected wallet; `null` when none is.
+   * @param wallet - The wallet.
+   */
+  readonly ofWallet: (wallet: string) => Pick<HistoryBody, "walletPast">;
+  /**
+   * Hands the app what this browser kept of a wallet's past, to see at
+   * once what the app then holds of it.
+   *
+   * @param wallet - The connected wallet.
    * @param signal - Ends the call early.
    * @returns The wallet's stakes over time as the app holds them,
    *   with no read of the wallet's past; `null` when it holds none, or
    *   could not be asked. It rejects only when the call was ended.
    */
   readonly hand: (
-    wallet: string | null,
-    signal?: AbortSignal,
+    wallet: string,
+    signal: AbortSignal,
   ) => Promise<HistoryView | null>;
-  /**
-   * Keeps what a read of the past found, once the read is over.
-   *
-   * @param wallet - The wallet whose past was read; `null` when the
-   *   pool's was.
-   * @param readAt - When it was read. A reading that is kept already
-   *   is not fetched again.
-   */
-  readonly keep: (wallet: string | null, readAt: number) => void;
+  /** Keeps what a read of the past gave to keep. */
+  readonly keep: (view: KeptView) => void;
   /**
    * Lets the page write to the browser's storage from now on, unless
    * what was kept has been deleted meanwhile.
@@ -188,7 +181,7 @@ export interface PastKeeperDeps {
   readonly limits: KeptLimits;
   /**
    * What the person set. The app holds the past apart for each list of
-   * history providers, so each hand-over names the one that is set.
+   * history providers, so a hand-over names the one that is set.
    */
   readonly settings: Pick<LocalSettings, "along">;
   /**
@@ -528,42 +521,10 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
     pageLog.info(`[stored] found in this browser: ${storedText(held)}`);
   }
   let allowed = false;
-  /*- Whether what was kept was deleted, in this tab or elsewhere in
-      this browser. It is never stored, so it ends with the page. */
+  /*- Whether the person deleted what was kept, in this page. It is never
+      stored, so it ends with the page. */
   let deleted = false;
   let outcome: StoreOutcome | null = null;
-
-  const stopKeeping = (): void => {
-    held = EMPTY;
-    allowed = false;
-    deleted = true;
-  };
-  /*- The browser's news that another page deleted what was kept. A
-      write of this page's may have crossed that deletion. */
-  const hearDeletion = (isCrossed: boolean): void => {
-    if (isCrossed) {
-      store.clear();
-      pageLog.info("[stored] this page's write crossed a deletion: removed");
-    }
-    pageLog.info(`[stored] deleted by another page; ${STOPPED}`);
-    stopKeeping();
-  };
-  if (available) {
-    store.onCleared(hearDeletion);
-  }
-
-  /*- Reads the storage again. Where something was kept and nothing is
-      there now, it was deleted, and the browser's news of that may
-      still be on its way. */
-  const readAgain = (): void => {
-    const stored = store.read();
-    if (stored === null && !isEmpty(held)) {
-      pageLog.info(`[stored] found deleted; ${STOPPED}`);
-      stopKeeping();
-      return;
-    }
-    held = storeOf(stored);
-  };
 
   /*- Writes the store, with fewer wallets while the browser has no
       room for it. */
@@ -598,50 +559,30 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
     deleted,
   });
 
-  const take = async (wallet: string | null): Promise<void> => {
-    try {
-      const body: TakeKeptBody = {
-        ...(wallet === null ? {} : { wallet }),
-        ...settings.along(),
-      };
-      const view = await postJson<KeptView>(API_PATHS.takeKept, body);
-      /*- One step with no wait in it: the storage is read, added to
-          and written. So what another tab wrote meanwhile is kept. */
-      readAgain();
-      /*- The person may have deleted what was kept meanwhile. */
-      if (!allowed) {
-        return;
-      }
-      const next = merged(held, view, limits, Date.now());
-      if (JSON.stringify(next) !== JSON.stringify(held)) {
-        write(next);
-      }
-    } catch (error) {
-      /*- Nothing is kept this time. The next read that ends tries
-          again. */
-      logFailed("[stored] nothing was stored this time", error);
-    }
+  /*- Says what goes along with a request, for whoever looks at each
+      small step. */
+  const handed = (part: KeptStore): void => {
+    pageLog.verbose(`[stored] handed to the app: ${storedText(part)}`);
+  };
+  const ofWallet = (wallet: string): Pick<HistoryBody, "walletPast"> => {
+    const past = walletIn(held, wallet);
+    handed({ pool: null, wallets: past === null ? [] : [past] });
+    return past === null ? {} : { walletPast: past };
   };
 
   return {
+    ofPool: () => {
+      handed({ pool: held.pool, wallets: [] });
+      return held.pool === null ? {} : { pool: held.pool };
+    },
+    ofWallet,
     hand: async (wallet, signal) => {
-      const past = wallet === null ? null : walletIn(held, wallet);
-      if (held.pool === null && wallet === null) {
-        return null;
-      }
       const body: HandKeptBody = {
-        ...(held.pool === null ? {} : { pool: held.pool }),
-        ...(wallet === null ? {} : { wallet }),
-        ...(past === null ? {} : { walletPast: past }),
+        wallet,
+        ...ofWallet(wallet),
         ...settings.along(),
       };
       try {
-        pageLog.verbose(
-          `[stored] handed to the app: ${storedText({
-            pool: held.pool,
-            wallets: past === null ? [] : [past],
-          })}`,
-        );
         const taken = await postJson<KeptTakenView>(
           API_PATHS.handKept,
           body,
@@ -656,28 +597,35 @@ export function createPastKeeper(deps: PastKeeperDeps): PastKeeper {
         return null;
       }
     },
-    keep: (wallet, readAt) => {
-      const kept = wallet === null ? held.pool : walletIn(held, wallet);
-      if (!allowed || !available || kept?.at === readAt) {
+    keep: (view) => {
+      if (!allowed || !available) {
         return;
       }
-      void take(wallet);
+      /*- One step with no wait in it: the storage is read, added to and
+          written. So what another tab stored stays. */
+      held = storeOf(store.read());
+      const next = merged(held, view, limits, Date.now());
+      if (JSON.stringify(next) !== JSON.stringify(held)) {
+        write(next);
+      }
     },
     allow: () => {
       allowed = !deleted;
     },
     facts: () => {
-      /*- Another tab may have written, or deleted, since. */
+      /*- All open tabs use the same storage: it is read as it is now. */
       if (available) {
-        readAgain();
+        held = storeOf(store.read());
       }
       return factsOf();
     },
     forget: () => {
       const ended = store.clear();
       if (ended === "kept") {
+        held = EMPTY;
+        allowed = false;
+        deleted = true;
         pageLog.info(`[stored] deleted by the person; ${STOPPED}`);
-        stopKeeping();
       }
       return ended;
     },

@@ -392,6 +392,32 @@ describe("the API's routes", () => {
     assert.deepEqual(lines, []);
   });
 
+  test("a refusal that no one is left to read, since the browser is gone, is a small step in the log; a fault stays an error", async () => {
+    const browser = new AbortController();
+    let thrown: Error = new UserError("The request is over.", 503);
+    const { handler, lines, steps } = world([
+      {
+        method: "GET",
+        path: /^\/api\/slow$/,
+        handle: async () => {
+          browser.abort();
+          throw thrown;
+        },
+      },
+    ]);
+    const ask = async (): Promise<Response> =>
+      handler(new Request(pageRead("/api/slow"), { signal: browser.signal }));
+    assert.equal((await ask()).status, 503);
+    assert.deepEqual(lines, []);
+    assert.ok(steps.some((step) => step.includes("The request is over.")));
+    thrown = new Error("a fault");
+    assert.equal((await ask()).status, 500);
+    assert.deepEqual(
+      lines.map(({ level }) => level),
+      ["error"],
+    );
+  });
+
   test("the log never has what follows a path, where a person may have pasted a private key", async () => {
     const pasted = "5".repeat(88);
     const { handler, steps, lines } = world([

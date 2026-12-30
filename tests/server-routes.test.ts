@@ -9,9 +9,10 @@
  * The routes are asked through the app's handler, as the client asks
  * them. Request bodies are tested in `server-routes-bodies.test.ts`,
  * the deadlines in `server-routes-deadlines.test.ts`, the routes about
- * a transaction in `server-routes-transactions.test.ts`, the two routes
- * of the kept past in `server-routes-kept.test.ts`, and the routes of
- * the history providers in `server-settings-routes.test.ts`.
+ * a transaction in `server-routes-transactions.test.ts`, what a browser
+ * kept of the past, which some requests bring, in
+ * `server-routes-kept.test.ts`, and the routes of the history providers
+ * in `server-settings-routes.test.ts`.
  *
  * @module
  */
@@ -33,6 +34,7 @@ import {
 } from "./helpers/http-requests.ts";
 import {
   apiWorld,
+  askedIn,
   sampleInfo,
   sampleOwnSettings,
   sampleWallet,
@@ -95,6 +97,7 @@ function asTheClientAsks(
     }),
     declined: pageChange(txPath(API_PATHS.declined, "tx-1"), {}),
     stats: pageChange(API_PATHS.stats, { wallet, fresh: false }),
+    activity: pageChange(API_PATHS.activity, { fresh: false }),
     calendar: pageChange(API_PATHS.calendar, {
       wallet,
       format: "ics",
@@ -103,7 +106,6 @@ function asTheClientAsks(
     history: pageChange(API_PATHS.history, { wallet, fresh: false }),
     historyProgress: pageChange(API_PATHS.historyProgress, { wallet }),
     handKept: pageChange(API_PATHS.handKept, { wallet }),
-    takeKept: pageChange(API_PATHS.takeKept, { wallet }),
     rpc: pageChange(API_PATHS.rpc, {}),
     providers: pageChange(API_PATHS.providers, {}),
     addProvider: pageChange(API_PATHS.addProvider, {
@@ -168,11 +170,11 @@ describe("the API's paths", () => {
         "signed",
         "declined",
         "stats",
+        "activity",
         "calendar",
         "history",
         "historyProgress",
         "handKept",
-        "takeKept",
         "updates",
       ],
     );
@@ -186,7 +188,7 @@ describe("the API's paths", () => {
       pageRead(txPath(API_PATHS.signed, "tx-1")),
       pageRead(API_PATHS.overview),
       pageRead(API_PATHS.stats),
-      pageRead(API_PATHS.takeKept),
+      pageRead(API_PATHS.activity),
       pageChange(API_PATHS.app, {}),
       pageChange(txPath(API_PATHS.transaction, "tx-1"), {}),
     ];
@@ -273,9 +275,24 @@ describe("the reads", () => {
       ]),
       [200],
     );
-    assert.deepEqual(world.calls, [
-      { name: "history", args: [wallet, false] },
-      { name: "history", args: [wallet, true] },
+    assert.deepEqual(askedIn(world.calls), [
+      { name: "history", args: [{ wallet }] },
+      { name: "history", args: [{ wallet, fresh: true }] },
+    ]);
+  });
+
+  test("the pool's past is read afresh when asked", async () => {
+    const world = apiWorld();
+    const first = await world.handler(pageChange(API_PATHS.activity, {}));
+    assert.equal(first.status, 200);
+    assert.deepEqual(await first.json(), world.views.activity);
+    assert.deepEqual(
+      await statusesFor(world.handler, API_PATHS.activity, [{ fresh: true }]),
+      [200],
+    );
+    assert.deepEqual(askedIn(world.calls), [
+      { name: "activity", args: [{}] },
+      { name: "activity", args: [{ fresh: true }] },
     ]);
   });
 
@@ -283,19 +300,17 @@ describe("the reads", () => {
     const world = apiWorld();
     const wallet = sampleWallet();
     const own = sampleOwnSettings();
+    const file = { wallet, format: "ics", zone: "UTC" };
     const reads: ReadonlyArray<
       readonly [path: string, body: object, args: ReadonlyArray<unknown>]
     > = [
       [API_PATHS.overview, { wallet }, [wallet, false, own]],
       [API_PATHS.stats, { wallet }, [wallet, false, own]],
-      [API_PATHS.history, { wallet }, [wallet, false, own]],
+      [API_PATHS.activity, {}, [{}, own]],
+      [API_PATHS.history, { wallet }, [{ wallet }, own]],
       [API_PATHS.historyProgress, { wallet }, [wallet, own]],
-      [API_PATHS.takeKept, { wallet }, [wallet, own]],
-      [
-        API_PATHS.calendar,
-        { wallet, format: "ics", zone: "UTC" },
-        [wallet, "ics", "UTC", own],
-      ],
+      [API_PATHS.handKept, { wallet }, [{ wallet }, own]],
+      [API_PATHS.calendar, file, [file, own]],
     ];
     for (const [path, body] of reads) {
       const response = await world.handler(pageChange(path, { ...body, own }));
@@ -303,7 +318,7 @@ describe("the reads", () => {
       assert.equal((await response.text()).includes("made-up-key"), false);
     }
     assert.deepEqual(
-      world.calls.map(({ args }) => args),
+      askedIn(world.calls).map(({ args }) => args),
       reads.map(([, , args]) => args),
     );
     assert.equal(world.lines.join().includes("made-up-key"), false);
@@ -321,7 +336,7 @@ describe("the reads", () => {
       numbers: 3,
       transactions: 12,
     });
-    assert.deepEqual(world.calls, [
+    assert.deepEqual(askedIn(world.calls), [
       { name: "historyProgress", args: [wallet] },
     ]);
   });
@@ -382,11 +397,14 @@ describe("the calendar file", () => {
       ]),
       [200, 200],
     );
-    assert.deepEqual(world.calls, [
-      { name: "calendar", args: [wallet, "ics", "America/Chicago"] },
-      { name: "calendar", args: [wallet, "google-csv", "UTC"] },
-      { name: "calendar", args: [wallet, "outlook-csv", "Z".repeat(64)] },
-    ]);
+    assert.deepEqual(
+      askedIn(world.calls).flatMap(({ args }) => args),
+      [
+        { wallet, format: "ics", zone: "America/Chicago" },
+        { wallet, format: "google-csv", zone: "UTC" },
+        { wallet, format: "outlook-csv", zone: "Z".repeat(64) },
+      ],
+    );
   });
 
   test("is refused when the format is missing or unknown, or the time zone's name longer than any zone's", async () => {
